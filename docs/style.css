@@ -119,9 +119,10 @@ h1 span { color: var(--ink-3); }
 .card.video span { color: var(--ink-2); font-size: 15px; }
 .card.video { transition: transform .2s var(--ease-out); }
 .card.video:hover { transform: translateY(-2px); }
-.people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--rule); }
+.people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--rule); }
 .people figure { margin: 0; }
 .people blockquote { margin: 0 0 12px; font-size: 17px; color: var(--ink); }
+.people figcaption { color: var(--ink-3); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .people figcaption a { color: var(--ink-3); font-size: 14px; font-weight: 600; text-underline-offset: 3px; text-decoration-color: var(--rule); }
 
 /* Feature chapters */
