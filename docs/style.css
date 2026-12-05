@@ -77,7 +77,6 @@ section[id] { scroll-margin-top: 80px; }
 .btn:active { transform: translateY(0); }
 .btn.line { background: none; color: var(--ink); border-color: var(--rule); }
 .btn.line:hover { border-color: var(--ink-3); }
-.btn svg { width: 20px; height: 20px; fill: currentColor; }
 .btn code { font: 600 16px var(--font-mono); letter-spacing: .08em; }
 .btn .meta { font-weight: 500; opacity: .6; font-size: 15px; }
 .cta { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
@@ -85,7 +84,7 @@ section[id] { scroll-margin-top: 80px; }
 /* Hero */
 .hero { padding: 168px 0 0; text-align: center; }
 h1 { font: 800 clamp(52px, 11vw, 150px)/.92 var(--font-display); letter-spacing: -.045em; margin: 0; overflow-wrap: anywhere; }
-h1 span { color: var(--ink-3); }
+.hero h1 { max-width: 1000px; margin-inline: auto; font-size: clamp(40px, 8vw, 100px); text-wrap: balance; }
 .lede { max-width: 560px; margin: 28px auto 36px; color: var(--ink-2); font-size: 20px; }
 .fine { color: var(--ink-3); font-size: 14px; margin: 20px 0 0; }
 
@@ -93,10 +92,9 @@ h1 span { color: var(--ink-3); }
 .screen img { width: 100%; border-radius: 18px; box-shadow: 0 50px 120px -40px var(--glow); }
 .switch { display: flex; justify-content: center; margin-top: 28px; }
 .toggle { display: inline-flex; padding: 5px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--rule); }
-.toggle button { display: inline-flex; align-items: center; gap: 8px; font: 600 16px var(--font-body); padding: 11px 24px 11px 18px; border-radius: 999px; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
+.toggle button { font: 600 16px var(--font-body); padding: 11px 24px; border-radius: 999px; border: 0; background: none; color: var(--ink-2); cursor: pointer; }
 .toggle button:hover { color: var(--ink); }
 .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.toggle svg { width: 20px; height: 20px; fill: currentColor; }
 
 
 
@@ -140,7 +138,7 @@ h1 span { color: var(--ink-3); }
 .small p { margin: 0; color: var(--ink-2); font-size: 16px; }
 
 /* Numbers */
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 120px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 120px; }
 .stats div { border-top: 1px solid var(--rule); padding-top: 20px; min-width: 0; }
 .stats strong { display: block; font: 700 clamp(36px, 4.6vw, 64px)/1 var(--font-display); letter-spacing: -.04em; white-space: nowrap; }
 .stats span { color: var(--ink-3); font-size: 15px; }
