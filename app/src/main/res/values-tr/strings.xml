@@ -17,11 +17,11 @@
     <string name="amazon_fire_tv">Amazon Fire TV</string>
     <string name="video_added">\"%1$s\" eklendi. Uygulamak için Bu videoyu kullan\'ı seçin.</string>
     <string name="use_video">Bu videoyu kullan</string>
-    <string name="remove_video">Video kaldır…</string>
+    <string name="remove_video">Videoyu kaldır…</string>
     <string name="video_sources_credit">Ana ekranınız için hareketli bir sahne seçin. Seçim yapınca indirme başlar.</string>
     <string name="video_keep_one">Kullanılmayan sahneleri sil</string>
     <string name="video_keep_one_desc">Kendi videolarınız ve ekran koruyucu sahneleri kalır</string>
-    <string name="video_downloading">Video indiriliyor: %1$d%%</string>
+    <string name="video_downloading">Video indiriliyor: %%%1$d</string>
     <string name="video_download_failed">Bu video indirilemedi veya oynatılamadı. Ağı ve depolamayı kontrol edin.</string>
     <string name="video_cannot_play">Bu TV bu videoyu oynatamıyor. Başka bir duvar kağıdı seçin.</string>
     <string name="n_of_m">%1$d / %2$d</string>
@@ -227,7 +227,7 @@
     <string name="recent_apps">Son uygulamalar</string>
     <string name="act_plume_recents">Plume son uygulamalar</string>
     <string name="recent_previews">Uygulama pencere önizlemeleri</string>
-    <string name="help_recent_previews">Ana Ekran Plume\'u açsın seçeneğini açın. Bir uygulama açıp Ana Ekran tuşuna iki kez basınca son ekranı Son uygulamalar\'da görünür. Önizlemeler Akıcı ses\'i duraklatır.</string>
+    <string name="help_recent_previews">Ana Ekran Plume\'u açsın seçeneğini açın. Bir uygulama açıp Ana Ekran tuşuna iki kez basınca uygulamanın son ekranı Son uygulamalar\'da görünür. Önizlemeler Akıcı ses özelliğini duraklatır.</string>
     <string name="smooth_volume_preview_pause">Önizlemeler için duraklatıldı</string>
     <string name="recent_previews_enable">Önizlemeleri etkinleştir</string>
     <string name="recent_previews_disclosure">Plume, başka bir uygulamadayken Ana Ekran tuşuna bastığınızda veya Son uygulamalar\'ı açtığınızda mevcut ekranı yakalamak için Ana Ekran erişilebilirlik servisini kullanır. En fazla altı uygulamanın son ekranını yalnızca bu TV\'de saklar. Bunları asla paylaşmaz veya yedeğe eklemez. Silmek için bu ayarı kapatın.</string>
