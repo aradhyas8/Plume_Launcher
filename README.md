@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  <a href="https://plumelauncher.xyz/#guides">Plume Launcher setup guides</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/aradhyas8/Plume_Launcher?label=release"></a>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84">
   <img alt="APK size" src="https://img.shields.io/badge/APK-0.6%20MB-blue">

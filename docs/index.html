@@ -3,13 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plume Launcher</title>
+<title>Plume Launcher for Android TV and Google TV</title>
 <meta name="description" content="An ad-free, open-source home screen for Android TV and Google TV. Install it with Downloader code 2125356.">
 <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
 <meta property="og:title" content="Plume Launcher">
+<meta property="og:site_name" content="Plume Launcher">
+<meta property="og:url" content="https://plumelauncher.xyz/">
 <meta property="og:description" content="An ad-free, open-source home screen for Android TV and Google TV.">
 <meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
+<link rel="canonical" href="https://plumelauncher.xyz/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "Plume Launcher",
+  "url": "https://plumelauncher.xyz/"
+}
+</script>
 <link rel="icon" href="plume-icon.png">
 <link rel="apple-touch-icon" href="plume-icon.png">
 <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
@@ -100,11 +111,11 @@
 
     <section aria-label="Numbers">
       <div class="stats">
-        <div><strong>19k+</strong><span>Downloads</span></div>
+        <div><strong id="apk-downloads">22,130</strong><span>APK downloads</span></div>
         <div><strong id="stars">433</strong><span>GitHub stars</span></div>
         <div><strong>0</strong><span>Ads, trackers, accounts</span></div>
       </div>
-      <p class="stats-note">GitHub APK downloads as of November 2026.</p>
+      <p class="stats-note">Total APK downloads from GitHub Releases as of <time id="apk-download-month" datetime="2026-12">December 2026</time>.</p>
     </section>
 
     <section class="end" id="get">
@@ -126,10 +137,22 @@
           <p><strong>USB drive.</strong> <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download the APK</a>, copy it to a USB drive and open it with a file manager on the TV.</p>
           <p><strong>adb.</strong> From a computer on the same network:</p>
           <div class="cmd"><code>adb install Plume-1.8.apk</code><button type="button" class="copy" data-copy="adb install Plume-1.8.apk" aria-label="Copy command"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></button></div>
-          <p><strong>Android 13 and newer.</strong> Android greys out the Home button switch for apps installed outside the Play Store. The <a href="https://github.com/aradhyas8/Plume_Launcher#home-button-on-android-13-and-newer">README explains the one-time fix</a>.</p>
+          <p><strong>Android 13 and newer.</strong> Android greys out the Home button switch for apps installed outside the Play Store. The <a href="https://github.com/aradhyas8/Plume_Launcher#android-13-and-newer">README explains the one-time fix</a>.</p>
         </div>
       </details>
-      <p class="play">Coming soon to Google Play.</p>
+      <p class="play">Plume is in Google Play testing. The public release is coming soon.</p>
+    </section>
+
+    <section class="home-guides" id="guides" aria-labelledby="guides-title">
+      <h2 id="guides-title">Guides</h2>
+      <ul class="guide-links" role="list">
+        <li><a href="plume-vs-projectivy/">Plume vs Projectivy Launcher</a></li>
+        <li><a href="speed-up-google-tv/">Speed up Google TV</a></li>
+        <li><a href="remove-google-tv-ads/">Remove Google TV home screen ads</a></li>
+        <li><a href="apple-tv-style-launcher/">Give Google TV an Apple TV-style home</a></li>
+        <li><a href="hisense-tcl-launcher/">Set up Plume on Hisense or TCL</a></li>
+        <li><a href="chromecast-launcher/">Set up Plume on Chromecast with Google TV</a></li>
+      </ul>
     </section>
   </div>
 </main>
@@ -220,6 +243,32 @@
   fetch(api)
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (repo) { if (repo.stargazers_count) document.getElementById('stars').textContent = repo.stargazers_count.toLocaleString('en'); })
+    .catch(function () {});
+
+  // Keep the dated snapshot if any page of GitHub's release list is unavailable.
+  function countApkDownloads(url, total) {
+    return fetch(url).then(function (response) {
+      if (!response.ok) throw new Error('Release list is unavailable');
+      var next = (response.headers.get('Link') || '').match(/<([^>]+)>;\s*rel="next"/);
+      return response.json().then(function (releases) {
+        releases.forEach(function (release) {
+          release.assets.forEach(function (asset) {
+            if (/\.apk$/i.test(asset.name)) total += asset.download_count;
+          });
+        });
+        return next ? countApkDownloads(next[1], total) : total;
+      });
+    });
+  }
+  countApkDownloads(api + '/releases?per_page=100', 0)
+    .then(function (total) {
+      if (!Number.isSafeInteger(total) || total <= 0) return;
+      var now = new Date();
+      var month = document.getElementById('apk-download-month');
+      document.getElementById('apk-downloads').textContent = total.toLocaleString('en-US');
+      month.dateTime = now.toISOString().slice(0, 7);
+      month.textContent = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    })
     .catch(function () {});
 })();
 </script>
