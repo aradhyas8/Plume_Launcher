@@ -1,0 +1,84 @@
+{
+  "slug": "plume-vs-monet",
+  "name": "Monet Launcher",
+  "title": "Plume vs Monet Launcher | Plume Launcher",
+  "description": "Compare Plume and Monet for Android TV. See how their design, customization, Continue Watching, and pricing differ before you switch.",
+  "intro": "Plume and Monet both give Android TV and Google TV a different home screen. Plume keeps the focus on a short favorites row and Continue Watching. Monet offers more ways to shape the home screen, with multiple profiles and additional integrations. Choose based on how much control you want over the TV interface.",
+  "plumeFit": "Choose Plume if you want a focused home screen with a favorites row, optional Continue Watching, and customization available without a paid unlock. Plume is free and open source.",
+  "rivalFit": "Choose Monet if you want more home screen controls, separate user profiles, and a wider set of integrations. Monet lists core features as free and offers a one-time premium unlock for advanced customization; check its current listing for the exact feature gates.",
+  "screenshotUrl": "https://play.google.com/store/apps/details?id=com.klevico.monet",
+  "rows": [
+    {
+      "feature": "Home screen focus",
+      "plume": "A focused home screen built around favorites, with Continue Watching available as a separate row.",
+      "rival": "Rows can include Continue Watching, recommendations, Live TV, favorites, apps, and HDMI inputs. You can show, hide, and reorder rows.",
+      "source": "https://github.com/Klevico/Monet-Launcher"
+    },
+    {
+      "feature": "Customization and price",
+      "plume": "Free and open source, with custom wallpapers and app artwork.",
+      "rival": "Core features are free. Monet offers a one-time premium unlock for advanced customization. The exact current premium feature gates are not verified here.",
+      "source": "https://play.google.com/store/apps/details?id=com.klevico.monet"
+    },
+    {
+      "feature": "Profiles and controls",
+      "plume": "A simpler launcher setup for households that do not need separate home screen profiles.",
+      "rival": "Includes multiple user profiles and per-app PIN locks, with each profile able to use its own layout and style.",
+      "source": "https://github.com/Klevico/Monet-Launcher"
+    },
+    {
+      "feature": "Continue Watching and integrations",
+      "plume": "Supports Continue Watching through Android TV's Watch Next data, subject to what each streaming app provides.",
+      "rival": "Supports Continue Watching, Live TV, and HDMI rows. Its listing also describes additional services and integrations.",
+      "source": "https://play.google.com/store/apps/details?id=com.klevico.monet"
+    },
+    {
+      "feature": "Project and code",
+      "plume": "Open-source Android TV launcher. Review its source and releases on GitHub.",
+      "rival": "The official Monet GitHub repository distributes signed APKs; it states that the app source code is not part of that repository.",
+      "source": "https://github.com/Klevico/Monet-Launcher"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "A focused home or a configurable dashboard",
+      "paragraphs": [
+        "Plume is designed for people who want a short path to their favorite apps and shows already in progress. Its layout keeps the everyday choices visible without asking you to build many rows.",
+        "Monet is a better fit when you want to arrange more of the TV experience yourself. Its listed options include adjustable rows, widgets, wallpapers, app folders, profiles, and Live TV or HDMI inputs. More options also mean more settings to configure."
+      ]
+    },
+    {
+      "heading": "Compare the features you will use",
+      "paragraphs": [
+        "Both launchers support Continue Watching, but availability depends on the streaming apps and Android TV data they expose. A row in the launcher does not guarantee that every service will provide titles.",
+        "Monet has broader listed customization and integration options. Plume's main distinction is its focused layout and free, open-source model. This comparison does not claim that either launcher runs faster or uses less memory."
+      ]
+    },
+    {
+      "heading": "Check Monet's current premium details",
+      "paragraphs": [
+        "Monet's Play listing describes core features as free and a one-time premium unlock for advanced customization. It does not establish the exact current boundary for every setting. Review the current in-app purchase details before deciding whether those options fit your budget."
+      ]
+    },
+    {
+      "heading": "Switch when you are ready",
+      "paragraphs": [
+        "You can try Plume alongside Monet and decide which home screen works better with your remote and streaming apps. Follow the setup steps for your TV to choose a home launcher. If you want to return to your previous launcher, use your device's home app settings or the instructions for that device."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "Plume Launcher v1.8 README",
+      "url": "https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md"
+    },
+    {
+      "label": "Monet Launcher on Google Play",
+      "url": "https://play.google.com/store/apps/details?id=com.klevico.monet"
+    },
+    {
+      "label": "Monet Launcher official GitHub repository",
+      "url": "https://github.com/Klevico/Monet-Launcher"
+    }
+  ]
+}

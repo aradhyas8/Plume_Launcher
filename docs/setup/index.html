@@ -63,6 +63,8 @@
   ]
 }
 </script>
+<script src="../measurement-config.js" defer></script>
+<script src="../measurement.js" defer></script>
 </head>
 <body>
 <a class="guide-skip" href="#main">Skip to content</a>
@@ -98,17 +100,17 @@
           <li><strong>Open Plume</strong> from your apps. The Home button setup starts by itself. See <a href="#set-home">Make Home open Plume</a>.</li>
         </ol>
         <h3>Which file to use</h3>
-        <p>Use <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Plume.apk</a> from the latest GitHub release. It is one file of 563 KB for all supported TVs. GitHub is the only official source. After the first install, Plume updates itself from <strong>Plume settings → Updates</strong>.</p>
+        <p>Use <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Plume.apk</a> from the latest GitHub release. Use the GitHub build to get updates from <strong>Plume settings → Updates</strong>.</p>
         <h3>From a USB drive or a computer</h3>
         <ul>
           <li><strong>USB drive.</strong> Copy Plume.apk to the drive, plug it into the TV, and open the file with a file manager.</li>
-          <li><strong>ADB over Wi-Fi.</strong> Use the connection method shown by your TV. Android 11 and newer can pair under <strong>Developer options → Wireless debugging</strong>. Older devices can show a network-debugging address and port.</li>
+          <li><strong>ADB over Wi-Fi.</strong> Use Wireless debugging or network debugging, depending on which option your TV offers. Wireless debugging needs a pairing code.</li>
         </ul>
 <pre><code>adb pair &lt;tv-address&gt;:&lt;pairing-port&gt;
 adb connect &lt;tv-address&gt;:&lt;connection-port&gt;
 adb install Plume.apk</code></pre>
-        <p>For Wireless debugging, enter the pairing code from the TV after <code>adb pair</code>. Then connect using the separate connection address and port shown by the TV. On older network-debugging menus, use the address and port shown there; do not assume a fixed port. <a href="https://developer.android.com/studio/run/device">Android wireless debugging instructions</a></p>
-        <p>Plume is in Google Play testing. GitHub is the official source until the Play release.</p>
+        <p>For Wireless debugging, enter the pairing code from the TV after <code>adb pair</code>. Then connect using the separate connection address and port shown by the TV. On older network-debugging menus, use the address and port shown there; do not assume a fixed port. <a href="https://developer.android.com/tools/adb#wireless-android11-command-line">Android wireless debugging instructions</a></p>
+        <p>This guide covers the public GitHub build. Google Play distribution and features can differ.</p>
       </section>
 
       <section id="set-home" aria-labelledby="set-home-title">
@@ -122,9 +124,9 @@ adb install Plume.apk</code></pre>
         </ol>
         <p>Is the switch grey, or does Android block it? Go to <a href="#android-13">Android 13 and newer</a>.</p>
         <h3>Why Plume asks for Accessibility</h3>
-        <p>Google TV keeps its own launcher as Home, even when you pick another app. Fire TV never gives the Home key to apps. An Accessibility service is the only way an app can act on the Home key there. Android shows a strong warning for every Accessibility service, because a service can ask for a lot. Plume’s service, <strong>Plume: Home button</strong>, asks for little:</p>
+        <p>On supported Google TV builds, Plume’s Accessibility service can open Plume when you press Home. On supported Android-based Fire OS devices, it can open Plume after Amazon’s home screen appears.</p>
         <ul>
-          <li><strong>It catches Home</strong> and opens Plume. Holding Home still opens the Google TV dashboard.</li>
+          <li><strong>Home.</strong> The service handles Home on devices that let it receive the key. On supported Google TV builds, holding Home can open the Google TV dashboard.</li>
           <li><strong>It sees remote key presses</strong>, so it can act on Home and on keys you set in <strong>Remote keys</strong>. Other keys go on to the TV unchanged.</li>
           <li><strong>It sees which app comes to the front</strong>, so it can cover the TV’s own home screen when it opens, and list apps in Recent apps.</li>
           <li><strong>App window previews are optional.</strong> When enabled, Plume saves up to six recent app screenshots in its private storage on the TV. Turning previews off clears the saved images. Preview support depends on Android version.</li>
@@ -137,13 +139,13 @@ adb install Plume.apk</code></pre>
         <p>Some Android 13 and newer devices restrict Accessibility for apps installed outside Google Play. The menus vary by device. If your TV blocks Plume’s switch, setup shows <strong>Allow Plume’s Home button</strong> and offers the steps available on your TV. <a href="https://support.google.com/android/answer/12623953">Android Help: Allow restricted settings</a></p>
         <ol>
           <li>Select <strong>Open App info</strong>. Select <strong>Allow restricted settings</strong>. On some TVs it is under the <strong>⋮</strong> menu. Press Back, select <strong>Open Accessibility</strong> again, and turn on the switch.</li>
-          <li>Most Google TV builds hide <strong>Allow restricted settings</strong>. Then select <strong>I can’t find it</strong>. Setup shows <strong>Unlock it once with ADB</strong>, with your TV’s address and a QR code to step-by-step help (from Plume 1.9 it opens this page).</li>
+          <li>If your TV hides <strong>Allow restricted settings</strong>, select <strong>I can’t find it</strong> and follow the ADB steps below.</li>
         </ol>
         <h3>Unlock it once with adb</h3>
         <p>Use a computer, or a phone adb app, on the same network as the TV.</p>
         <ol>
           <li>On the TV, open <strong>Settings → System → About</strong>. Press <strong>Android TV OS build</strong> seven times to turn on Developer options.</li>
-          <li>For Android 11 and newer, open <strong>Developer options → Wireless debugging</strong>. Choose <strong>Pair device with pairing code</strong>. For older Android TV builds, enable the network debugging option shown by the TV. Menu names vary.</li>
+          <li>If your TV offers <strong>Wireless debugging</strong>, open it and select <strong>Pair device with pairing code</strong>. On TVs with legacy network debugging, enable that option and skip the pairing command.</li>
           <li>For Wireless debugging, pair with the address, port, and code shown in the pairing dialog. Then connect to the separate address and port shown on the Wireless debugging screen. For older network debugging, connect to the address and port shown by the TV:</li>
         </ol>
 <pre><code>adb pair &lt;tv-address&gt;:&lt;pairing-port&gt;
@@ -153,7 +155,7 @@ adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pr
           <li>Enter the pairing code if prompted, then accept the ADB authorization prompt on the TV.</li>
           <li>Select <strong>Try again</strong> in Plume. Plume turns on its Home button service by itself.</li>
         </ol>
-        <p>You do this once. The same grant lets Plume turn its Home service back on after a force-stop, and set the Gallery screensaver. Everything else works without it.</p>
+        <p>The GitHub build can use this grant to restore its Home service after a force-stop, and to set the Gallery screensaver where available.</p>
       </section>
 
       <section id="your-tv" aria-labelledby="your-tv-title">
@@ -191,7 +193,7 @@ adb reboot</code></pre>
 
       <section id="fire-tv" aria-labelledby="fire-tv-title">
         <h2 id="fire-tv-title">Fire TV</h2>
-        <p>Plume works on Fire TV, with limits. Fire OS never gives the Home key to apps. Plume’s Home button service watches for Amazon’s home screen and opens Plume over it.</p>
+        <p>Only some Android-based Fire TV devices with Fire OS 7 or later can run Plume. The APK requires Android 8 or later and cannot run on Fire OS 5, Fire OS 6, or Vega OS. Check <a href="https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html">Amazon’s device and OS list</a> before installing.</p>
         <ol>
           <li>Install Downloader from the Amazon Appstore and enter <code>2125356</code>. Allow Downloader to install apps when Fire TV asks.</li>
           <li>Open Plume. Setup goes straight to <strong>Turn on Plume’s Home button</strong>. Select <strong>Open Accessibility</strong> and turn on <strong>Plume: Home button</strong>.</li>

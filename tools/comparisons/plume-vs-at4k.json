@@ -1,0 +1,90 @@
+{
+  "slug": "plume-vs-at4k",
+  "name": "AT4K Launcher",
+  "title": "Plume vs AT4K Launcher | Plume Launcher",
+  "description": "Compare Plume and AT4K Launcher for Android TV and Google TV. See how their app rows, Watch Next, wallpapers, icons, and pricing differ.",
+  "intro": "Plume and AT4K both offer a more personal home screen for Android TV and Google TV. Both include Watch Next and background customization. The main choice is between Plume’s focused favorites row and AT4K’s broader app layout with more paid customization options.",
+  "plumeFit": "Choose Plume if you want a simple favorites row, free custom artwork, and an open-source launcher.",
+  "rivalFit": "Choose AT4K if you want a larger app row, custom image or video backgrounds, and individual app icon choices in one TV-first launcher.",
+  "screenshotUrl": "https://play.google.com/store/apps/details?id=com.overdevs.at4k",
+  "rows": [
+    {
+      "feature": "Home screen layout",
+      "plume": "A single favorites row keeps the apps you choose in one place.",
+      "rival": "AT4K supports up to six apps per row with Premium. This can suit a longer list of regular apps.",
+      "source": "https://at4klauncher.com/help"
+    },
+    {
+      "feature": "Watch Next",
+      "plume": "Continue Watching shows eligible programs from supported apps.",
+      "rival": "AT4K also includes Watch Next. It follows the currently focused app, which can make its recommendations feel more tied to the app you browse.",
+      "source": "https://at4klauncher.com/help"
+    },
+    {
+      "feature": "Backgrounds",
+      "plume": "Custom wallpapers and video backgrounds are available without a paid upgrade.",
+      "rival": "AT4K Premium unlocks custom image wallpapers, image URLs, and video wallpapers. Built-in gradients provide another option.",
+      "source": "https://at4klauncher.com/help"
+    },
+    {
+      "feature": "App icons",
+      "plume": "Plume supports custom app artwork as part of its free feature set.",
+      "rival": "AT4K Premium lets you choose a custom image for an app icon. Check the current help page for the available icon options and plan details.",
+      "source": "https://at4klauncher.com/help"
+    },
+    {
+      "feature": "Price and project",
+      "plume": "Plume is free and open source.",
+      "rival": "AT4K offers a free launcher and a one-time Premium purchase for additional customization. Check the publisher for current price and included features.",
+      "source": "https://at4klauncher.com/help"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "Pick the home screen that matches your app list",
+      "paragraphs": [
+        "Plume keeps the main app area to one favorites row. That layout works well when you use a small group of apps and want to reach them quickly.",
+        "AT4K can show six apps per row with Premium. A larger row gives you room for more apps without changing launchers, while Plume keeps the choice set compact."
+      ]
+    },
+    {
+      "heading": "Both include Watch Next",
+      "paragraphs": [
+        "Both launchers can show Watch Next content from supported apps. AT4K follows the focused app, so its recommendations respond to the app you highlight. Plume presents eligible Continue Watching items in a dedicated row.",
+        "Availability depends on the streaming app and its support for Android TV Watch Next. Check your own apps to see which titles appear."
+      ]
+    },
+    {
+      "heading": "Compare the customization you need",
+      "paragraphs": [
+        "Plume includes custom wallpapers, video backgrounds, and app artwork for free. AT4K keeps built-in gradients available and places custom image and video backgrounds, extra gradients, six-app rows, and custom app icons in its one-time Premium tier.",
+        "AT4K’s help page lists the current Premium features. Review it before you buy because plan details can change."
+      ]
+    },
+    {
+      "heading": "Which launcher should you choose?",
+      "paragraphs": [
+        "Choose Plume for a short favorites row, free visual customization, and an open-source project. Choose AT4K if you prefer a larger app row or want its Premium customization in a TV-first interface.",
+        "Try the app layout and Watch Next behavior with your own remote and streaming apps. The better fit depends on how you use your TV."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "AT4K Launcher Help",
+      "url": "https://at4klauncher.com/help"
+    },
+    {
+      "label": "AT4K Launcher official site",
+      "url": "https://at4klauncher.com/"
+    },
+    {
+      "label": "AT4K Launcher on Google Play",
+      "url": "https://play.google.com/store/apps/details?id=com.overdevs.at4k"
+    },
+    {
+      "label": "Plume v1.8 feature list",
+      "url": "https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md"
+    }
+  ]
+}

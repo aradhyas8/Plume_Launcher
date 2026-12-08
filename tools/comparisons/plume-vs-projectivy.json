@@ -1,0 +1,83 @@
+{
+  "slug": "plume-vs-projectivy",
+  "name": "Projectivy Launcher",
+  "title": "Plume vs Projectivy Launcher | Plume Launcher",
+  "description": "Compare Plume and Projectivy on Android TV and Google TV. See layout, free customization, Premium features, and what it takes to switch.",
+  "intro": "Choose Plume for one favorites row and free personalization. Choose Projectivy if you prefer to organize your Home into categories and channels.",
+  "plumeFit": "Free and open source. Includes your photos, video wallpapers, icon packs, and individual app artwork.",
+  "rivalFit": "Free and ad-free core. A one-time Premium purchase adds advanced customization and parental controls.",
+  "screenshotUrl": "https://projectivylauncher.com/",
+  "rows": [
+    {
+      "feature": "Home layout",
+      "plume": "One favorites row and an optional Continue Watching row.",
+      "rival": "Organize apps and content into categories and channels.",
+      "source": "https://projectivylauncher.com/"
+    },
+    {
+      "feature": "Price",
+      "plume": "Free and open source under GPL-3.0.",
+      "rival": "Free core with a one-time Premium purchase.",
+      "source": "https://projectivylauncher.com/#faq"
+    },
+    {
+      "feature": "Wallpaper and app artwork",
+      "plume": "Custom photos, video wallpapers, icon packs, and per-app pictures come free.",
+      "rival": "Custom wallpaper and deeper icon customization require Premium.",
+      "source": "https://projectivylauncher.com/#faq"
+    },
+    {
+      "feature": "Family settings",
+      "plume": "A PIN can lock edits to the layout.",
+      "rival": "Premium includes parental controls.",
+      "source": "https://projectivylauncher.com/#faq"
+    },
+    {
+      "feature": "Install",
+      "plume": "Official APK from GitHub or Downloader on the TV.",
+      "rival": "Available on Google Play.",
+      "source": "https://play.google.com/store/apps/details?id=com.spocky.projengmenu"
+    },
+    {
+      "feature": "Launcher privacy",
+      "plume": "No launcher account, ads, or analytics.",
+      "rival": "No launcher ads. Optional anonymous stability and usage reports.",
+      "source": "https://projectivylauncher.com/#faq"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "Choose the Home you will use every day",
+      "paragraphs": [
+        "Start with the same favorite apps on both launchers. Try opening one app and picking up a show from Home. Plume’s Continue Watching row depends on compatible data from your streaming apps.",
+        "Projectivy suits viewers who want more categories and broader parental controls. Plume gives viewers with a short list of favorite apps a simpler layout."
+      ]
+    },
+    {
+      "heading": "What the memory figures show",
+      "paragraphs": [
+        "An earlier project test on one Hisense Google TV reported about 50–70 MB for Plume and 65–70 MB for Projectivy. The ranges overlap. A current head-to-head benchmark is still outstanding."
+      ]
+    },
+    {
+      "heading": "Test the Home button before switching",
+      "paragraphs": [
+        "Google TV updates can affect custom Home behavior. Open each launcher from the apps list first. Turn off the other launcher’s Home override before you assign one. Restart your device and press Home to check the result."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "Projectivy Premium and privacy FAQ",
+      "url": "https://projectivylauncher.com/#faq"
+    },
+    {
+      "label": "Earlier Plume memory measurements",
+      "url": "https://github.com/aradhyas8/Plume_Launcher/blob/main/README.md#how-it-compares"
+    },
+    {
+      "label": "Reported Google TV Home override changes",
+      "url": "https://www.androidauthority.com/google-tv-update-blocks-projectivy-override-3649445/"
+    }
+  ]
+}

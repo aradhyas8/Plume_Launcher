@@ -1,0 +1,83 @@
+{
+  "slug": "plume-vs-flauncher",
+  "name": "FLauncher",
+  "title": "Plume vs FLauncher | Plume Launcher",
+  "description": "Compare Plume and FLauncher for Android TV. See how Plume's playback row and video wallpaper compare with FLauncher's open-source category-based app launcher.",
+  "intro": "Choose Plume if you want a TV home screen with a dedicated Continue Watching row, video wallpapers, and customizable app tiles. Choose FLauncher if you want a free, open-source launcher centered on app categories and wallpaper, with installation through Google Play.",
+  "plumeFit": "Best for a customizable home screen that brings installed apps and eligible playback activity together, with photo or video wallpaper options.",
+  "rivalFit": "Best for people who prefer a free, open-source Android TV launcher organized around app categories and want a Google Play install route.",
+  "screenshotUrl": "https://play.google.com/store/apps/details?id=me.efesser.flauncher",
+  "rows": [
+    {
+      "feature": "Price and license",
+      "plume": "Free and open source under GPL-3.0.",
+      "rival": "Free and open source; the project is published on GitLab.",
+      "source": "https://gitlab.com/flauncher/flauncher"
+    },
+    {
+      "feature": "Home screen focus",
+      "plume": "App tiles plus a dedicated Continue Watching row for eligible playback activity.",
+      "rival": "App-focused home screen with customizable categories.",
+      "source": "https://play.google.com/store/apps/details?id=me.efesser.flauncher"
+    },
+    {
+      "feature": "Wallpaper and appearance",
+      "plume": "Free photo, local or uploaded video, and built-in aerial wallpapers; supports compatible icon packs and per-app artwork.",
+      "rival": "Supports wallpaper and category customization. Check the listing and project for current device support.",
+      "source": "https://gitlab.com/flauncher/flauncher"
+    },
+    {
+      "feature": "Install path",
+      "plume": "Install from the official project release page; Plume's setup guide covers TV installation.",
+      "rival": "Install from its Google Play listing on supported devices.",
+      "source": "https://play.google.com/store/apps/details?id=me.efesser.flauncher"
+    },
+    {
+      "feature": "Playback resume",
+      "plume": "Shows eligible Android TV Watch Next activity in a dedicated Continue Watching row; app and device support affect what appears.",
+      "rival": "Designed around apps and categories; consult its current listing for supported media features.",
+      "source": "https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md"
+    }
+  ],
+  "sections": [
+    {
+      "heading": "Which Android TV launcher fits your home screen?",
+      "paragraphs": [
+        "Plume and FLauncher are free, open-source launchers. Their home screens serve different priorities. Plume combines app access with a dedicated Continue Watching row. FLauncher organizes apps into customizable categories.",
+        "Choose Plume for video wallpaper options and eligible playback activity on the home screen. Choose FLauncher for a category-based app launcher available through Google Play. Device compatibility and app support can affect the result."
+      ]
+    },
+    {
+      "heading": "Compare installation and customization",
+      "paragraphs": [
+        "FLauncher has an official Google Play listing, which gives supported devices a store-based installation path. Plume provides its official release and TV setup instructions through the project site.",
+        "Both projects offer wallpaper customization. Plume documents photo, video, and aerial wallpaper choices, along with compatible icon packs and individual app artwork. FLauncher highlights app categories and wallpaper options in its project materials."
+      ]
+    },
+    {
+      "heading": "Playback rows and app organization",
+      "paragraphs": [
+        "Plume includes a dedicated Continue Watching row for eligible Android TV Watch Next activity. What appears depends on the device, Android version, and streaming app.",
+        "FLauncher focuses on organizing installed apps into categories. This suits a home screen where direct app selection is the main task. Review the current listing and project notes for details that matter to your device."
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "label": "FLauncher on Google Play",
+      "url": "https://play.google.com/store/apps/details?id=me.efesser.flauncher"
+    },
+    {
+      "label": "FLauncher official GitLab project",
+      "url": "https://gitlab.com/flauncher/flauncher"
+    },
+    {
+      "label": "Plume v1.8 feature notes",
+      "url": "https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md"
+    },
+    {
+      "label": "Plume official setup guide",
+      "url": "https://plumelauncher.xyz/setup/#install"
+    }
+  ]
+}
