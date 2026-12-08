@@ -3,9 +3,9 @@
   "name": "FLauncher",
   "title": "Plume vs FLauncher | Plume Launcher",
   "description": "Compare Plume and FLauncher for Android TV. See how Plume's playback row and video wallpaper compare with FLauncher's open-source category-based app launcher.",
-  "intro": "Choose Plume if you want a TV home screen with a dedicated Continue Watching row, video wallpapers, and customizable app tiles. Choose FLauncher if you want a free, open-source launcher centered on app categories and wallpaper, with installation through Google Play.",
-  "plumeFit": "Best for a customizable home screen that brings installed apps and eligible playback activity together, with photo or video wallpaper options.",
-  "rivalFit": "Best for people who prefer a free, open-source Android TV launcher organized around app categories and want a Google Play install route.",
+  "intro": "Two free, open-source launchers. Choose between playback shortcuts and app categories.",
+  "plumeFit": "Favorites and Continue Watching on Home, with photo and video wallpapers.",
+  "rivalFit": "App categories, custom wallpaper, and installation from Google Play.",
   "screenshotUrl": "https://play.google.com/store/apps/details?id=me.efesser.flauncher",
   "rows": [
     {
