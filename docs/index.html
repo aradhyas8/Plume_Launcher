@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plume Launcher for Android TV and Google TV</title>
-<meta name="description" content="An ad-free, open-source home screen for Android TV and Google TV. Install it with Downloader code 2125356.">
+<meta name="description" content="Plume is a free, ad-free, open-source home screen for Android TV and Google TV. Install it on your TV with Downloader code 2125356.">
 <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
@@ -69,9 +69,8 @@
       </a>
       <a class="btn line" href="#get" aria-label="Downloader code 2125356, see install steps">Downloader&nbsp;<code>2125356</code></a>
     </div>
-    <p class="fine">On your TV, use Downloader code 2125356. The APK file is for USB or adb. <a href="setup/">Full setup guide</a></p>
+    <p class="fine">On your TV, use Downloader code 2125356. · <a href="setup/">Full setup guide</a></p>
     <p class="fine">Open source (GPL-3.0) · No account · No analytics · <a href="privacy.html">Permissions explained</a></p>
-    <p class="fine"><span id="hero-version">v1.8</span> · <time id="hero-date" datetime="2026-11-23">23 Nov 2026</time> · <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">What's new</a></p>
   </section>
 
   <div class="screen">
@@ -152,6 +151,7 @@
 
     <section class="end" id="get">
       <h2>Get Plume.</h2>
+      <p class="fine"><span id="hero-version">v1.8</span> · <time id="hero-date" datetime="2026-11-23">23 Nov 2026</time> · <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">What's new</a></p>
       <div class="digits" aria-label="Downloader code 2 1 2 5 3 5 6"><span>2</span><span>1</span><span>2</span><span>5</span><span>3</span><span>5</span><span>6</span></div>
       <div class="cta">
         <button type="button" class="btn" data-copy="2125356">Copy code</button>
@@ -161,7 +161,7 @@
       <ol class="steps">
         <li><strong>Get Downloader</strong><span>Search the Play Store on your TV for <em>Downloader</em> by AFTVnews and install it.</span></li>
         <li><strong>Enter the code</strong><span>Open Downloader, type <b>2125356</b> and select Go. Allow it to install apps when asked.</span></li>
-        <li><strong>Open Plume</strong><span>Its settings open on first launch to set the Home button. After that, Plume updates itself.</span></li>
+        <li><strong>Open Plume</strong><span>Home button setup starts on first launch. After that, Plume updates itself.</span></li>
       </ol>
       <p class="fine"><a href="setup/">Full setup guide</a>: Home button, Android 13 and newer, each TV brand.</p>
       <details class="more">
@@ -173,7 +173,7 @@
           <p><strong>Android 13 and newer.</strong> Android greys out the Home button switch for apps installed outside the Play Store. The <a href="setup/#android-13">setup guide explains the one-time fix</a>.</p>
         </div>
       </details>
-      <p class="play">Plume is in Google Play testing. The public release is coming soon.</p>
+      <p class="play">Plume is in Google Play testing. GitHub is the official source until the Play release.</p>
     </section>
 
     <section class="home-guides" id="guides" aria-labelledby="guides-title">
@@ -196,7 +196,7 @@
       </details>
       <details class="more">
         <summary>Why does Android show an Accessibility warning?</summary>
-        <div class="more-body"><p>Plume uses an accessibility service, <strong>Plume: Home button</strong>, to make Home open Plume. It listens for the Home button, any remote keys you remap, and app window changes. It cannot read the text on your screen. It captures the screen only if you turn on <strong>App window previews</strong> for Recent apps, and keeps those previews on the TV. <a href="setup/#set-home">How to turn it on</a>.</p></div>
+        <div class="more-body"><p>Plume uses an accessibility service, <strong>Plume: Home button</strong>, to make Home open Plume. It listens for the Home button, any remote keys you remap, and app window changes. It cannot read the text or fields of other apps. With <strong>App window previews</strong> on (Android 11 and newer), it saves a picture of the last screen of up to six recent apps, on the TV only. <a href="setup/#set-home">How to turn it on</a>.</p></div>
       </details>
       <details class="more">
         <summary>How do I go back to Google TV?</summary>
@@ -204,11 +204,11 @@
       </details>
       <details class="more">
         <summary>Does it work on Fire TV?</summary>
-        <div class="more-body"><p>Yes, with limits. Fire OS keeps the Home button to itself, so Plume covers Amazon's home when it appears. On Fire OS 7, Plume shows about 5 seconds after Home. Remote keys cannot be remapped. <a href="setup/#fire-tv">Fire TV setup</a>.</p></div>
+        <div class="more-body"><p>Yes, with limits. Fire OS keeps the Home button to itself, so Plume covers Amazon's home when it appears. On Fire OS 7, Plume shows about 5 seconds after Home. Remote keys cannot be remapped. The one-time adb grant makes it open faster on Fire OS 7 and 8. <a href="setup/#fire-tv">Fire TV setup</a>.</p></div>
       </details>
       <details class="more">
         <summary>Is Plume on the Play Store?</summary>
-        <div class="more-body"><p>Not yet. A Play Store version is being prepared. Until then, <a href="https://github.com/aradhyas8/Plume_Launcher/releases">GitHub</a> is the official source for the APK.</p></div>
+        <div class="more-body"><p>Not yet. Plume is in Google Play testing. <a href="https://github.com/aradhyas8/Plume_Launcher/releases">GitHub</a> is the official source until the Play release.</p></div>
       </details>
     </section>
   </div>
