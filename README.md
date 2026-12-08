@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme-plume-icon.png" alt="Plume logo" width="128">
+  <img src=".github/readme/readme-plume-icon.png" alt="Plume logo" width="128">
 </p>
 
 <h1 align="center">Plume Launcher</h1>
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/home-dunes-dark-frosted.png" alt="Plume home screen with Sossusvlei Dunes wallpaper, dark theme and frosted glass tiles" width="100%">
+  <img src=".github/readme/home-dunes-dark-frosted.png" alt="Plume home screen with Sossusvlei Dunes wallpaper, dark theme and frosted glass tiles" width="100%">
 </p>
 
 <p align="center"><em>Sossusvlei Dunes · Dark theme · Frosted glass</em></p>
@@ -29,12 +29,12 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/home-whale-light-frosted.png" alt="Plume home screen with Humpback Whale wallpaper, light theme and frosted glass tiles" width="100%">
+      <img src=".github/readme/home-whale-light-frosted.png" alt="Plume home screen with Humpback Whale wallpaper, light theme and frosted glass tiles" width="100%">
       <br>
       <em>Humpback Whale · Light theme · Frosted glass</em>
     </td>
     <td width="50%" align="center">
-      <img src="docs/home-moonlit-dark-clear.png" alt="Plume home screen with Moonlit Ridge wallpaper, dark theme and clear glass tiles" width="100%">
+      <img src=".github/readme/home-moonlit-dark-clear.png" alt="Plume home screen with Moonlit Ridge wallpaper, dark theme and clear glass tiles" width="100%">
       <br>
       <em>Moonlit Ridge · Dark theme · Clear glass</em>
     </td>
