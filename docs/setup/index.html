@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set a Custom Launcher as Home on Google TV | Plume</title>
-<meta name="description" content="Set Plume as the default launcher on Google TV and Android TV. Install it with Downloader code 2125356, make Home open it, and fix a greyed-out switch.">
+<title>Install Plume on Google TV and Android TV | Plume</title>
+<meta name="description" content="Install Plume on Google TV or Android TV, set up the Home button, review Fire TV limits, and return to your original home screen.">
 <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://plumelauncher.xyz/setup/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plume Launcher">
-<meta property="og:title" content="Set a Custom Launcher as Home on Google TV | Plume">
-<meta property="og:description" content="Set Plume as the default launcher on Google TV and Android TV. Install it with Downloader code 2125356, make Home open it, and fix a greyed-out switch.">
+<meta property="og:title" content="Install Plume on Google TV and Android TV | Plume">
+<meta property="og:description" content="Install Plume on Google TV or Android TV, set up the Home button, review Fire TV limits, and return to your original home screen.">
 <meta property="og:url" content="https://plumelauncher.xyz/setup/">
 <meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
 <meta property="og:image:alt" content="Plume’s Google TV home screen with a row of apps, Continue Watching, and a Sand Dunes wallpaper">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Set a Custom Launcher as Home on Google TV | Plume">
+<meta name="twitter:title" content="Install Plume on Google TV and Android TV | Plume">
 <link rel="icon" href="../plume-icon.png">
 <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
@@ -27,8 +27,8 @@
   "@graph": [
     {
       "@type": "Article",
-      "headline": "Set a Custom Launcher as Home on Google TV | Plume",
-      "description": "Set Plume as the default launcher on Google TV and Android TV. Install it with Downloader code 2125356, make Home open it, and fix a greyed-out switch.",
+      "headline": "Install Plume on Google TV and Android TV | Plume",
+      "description": "Install Plume on Google TV or Android TV, set up the Home button, review Fire TV limits, and return to your original home screen.",
       "image": "https://plumelauncher.xyz/home-dark.webp",
       "datePublished": "2026-12-08",
       "dateModified": "2026-12-08",
@@ -74,7 +74,7 @@
   <article>
     <header class="hero wrap guide-hero">
       <h1>Set Plume as your default launcher on Google TV and Android TV</h1>
-      <p class="lede">Install Plume on your Google TV or Android TV, then make the Home button on your remote open it. This page also covers Fire TV, a greyed-out switch on Android 13, and how to go back.</p>
+      <p class="lede">Install Plume on Google TV or Android TV, set up the Home button, and learn how to return to your previous home screen. Fire TV support has device and OS limits.</p>
       <div class="cta">
         <a class="btn" href="#install">Install Plume</a>
         <a class="btn line" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
@@ -102,10 +102,12 @@
         <h3>From a USB drive or a computer</h3>
         <ul>
           <li><strong>USB drive.</strong> Copy Plume.apk to the drive, plug it into the TV, and open the file with a file manager.</li>
-          <li><strong>adb.</strong> Turn on debugging on the TV, then run this from a computer on the same network:</li>
+          <li><strong>ADB over Wi-Fi.</strong> Use the connection method shown by your TV. Android 11 and newer can pair under <strong>Developer options → Wireless debugging</strong>. Older devices can show a network-debugging address and port.</li>
         </ul>
-<pre><code>adb connect &lt;tv-address&gt;:5555
+<pre><code>adb pair &lt;tv-address&gt;:&lt;pairing-port&gt;
+adb connect &lt;tv-address&gt;:&lt;connection-port&gt;
 adb install Plume.apk</code></pre>
+        <p>For Wireless debugging, enter the pairing code from the TV after <code>adb pair</code>. Then connect using the separate connection address and port shown by the TV. On older network-debugging menus, use the address and port shown there; do not assume a fixed port. <a href="https://developer.android.com/studio/run/device">Android wireless debugging instructions</a></p>
         <p>Plume is in Google Play testing. GitHub is the official source until the Play release.</p>
       </section>
 
@@ -113,7 +115,7 @@ adb install Plume.apk</code></pre>
         <h2 id="set-home-title">Make Home open Plume</h2>
         <p>Open Plume the first time and it walks you through the Home button setup. It tries each way that can work on your TV and stops at the first one that does. To start it again, select <strong>Finish setup</strong> at the top of Plume settings, or <strong>Plume settings → Home &amp; remote → Run setup again</strong>.</p>
         <ol>
-          <li><strong>Make Plume your home screen.</strong> Only on Android TV models that let an app be the Home app. Select <strong>Continue</strong> and choose Plume. Google TV and Fire TV skip this step, because they keep their own home.</li>
+          <li><strong>Choose a Home app, when offered.</strong> Some Android TV models let you select Plume as the Home app. Follow the TV prompt and confirm the choice. Google TV and Fire TV keep their own Home app, so use Plume’s Home button service instead.</li>
           <li><strong>Turn on Plume’s Home button.</strong> Select <strong>Open Accessibility</strong>. Select <strong>Plume: Home button</strong>, turn it on, then press Back.</li>
           <li><strong>Press Home on your remote.</strong> Plume checks that Home comes back to it. If another home screen opens, open Plume from your apps again and setup tries the next way.</li>
           <li><strong>Home is set.</strong> On Google TV, hold Home to open the Google TV dashboard.</li>
@@ -125,14 +127,14 @@ adb install Plume.apk</code></pre>
           <li><strong>It catches Home</strong> and opens Plume. Holding Home still opens the Google TV dashboard.</li>
           <li><strong>It sees remote key presses</strong>, so it can act on Home and on keys you set in <strong>Remote keys</strong>. Other keys go on to the TV unchanged.</li>
           <li><strong>It sees which app comes to the front</strong>, so it can cover the TV’s own home screen when it opens, and list apps in Recent apps.</li>
-          <li><strong>It cannot read the text or fields of other apps.</strong> With <strong>App window previews</strong> on (Android 11 and newer), it saves a picture of the last screen of up to six recent apps, on the TV only.</li>
-          <li><strong>It sends nothing.</strong> Plume has no analytics, no ads, and no account. The <a href="../privacy.html">privacy page</a> lists every connection Plume makes. The <a href="https://github.com/aradhyas8/Plume_Launcher">source code</a> is public.</li>
+          <li><strong>App window previews are optional.</strong> When enabled, Plume saves up to six recent app screenshots in its private storage on the TV. Turning previews off clears the saved images. Preview support depends on Android version.</li>
+          <li><strong>The app has no analytics, ads, or account.</strong> Some optional app features can use network connections. The <a href="../privacy.html">privacy page</a> lists app connections. The <a href="https://github.com/aradhyas8/Plume_Launcher">source code</a> is public.</li>
         </ul>
       </section>
 
       <section id="android-13" aria-labelledby="android-13-title">
-        <h2 id="android-13-title">Android 13 and newer: switch greyed out</h2>
-        <p>Android 13 and newer grey out the Accessibility switch for apps installed outside the Play Store. Setup then shows <strong>Allow Plume’s Home button</strong>.</p>
+        <h2 id="android-13-title">If Android blocks the Accessibility switch</h2>
+        <p>Some Android 13 and newer devices restrict Accessibility for apps installed outside Google Play. The menus vary by device. If your TV blocks Plume’s switch, setup shows <strong>Allow Plume’s Home button</strong> and offers the steps available on your TV. <a href="https://support.google.com/android/answer/12623953">Android Help: Allow restricted settings</a></p>
         <ol>
           <li>Select <strong>Open App info</strong>. Select <strong>Allow restricted settings</strong>. On some TVs it is under the <strong>⋮</strong> menu. Press Back, select <strong>Open Accessibility</strong> again, and turn on the switch.</li>
           <li>Most Google TV builds hide <strong>Allow restricted settings</strong>. Then select <strong>I can’t find it</strong>. Setup shows <strong>Unlock it once with ADB</strong>, with your TV’s address and a QR code to step-by-step help (from Plume 1.9 it opens this page).</li>
@@ -141,13 +143,14 @@ adb install Plume.apk</code></pre>
         <p>Use a computer, or a phone adb app, on the same network as the TV.</p>
         <ol>
           <li>On the TV, open <strong>Settings → System → About</strong>. Press <strong>Android TV OS build</strong> seven times to turn on Developer options.</li>
-          <li>Open <strong>Settings → System → Developer options</strong>. Turn on <strong>Network debugging</strong>. Some TVs call it <strong>USB debugging</strong>.</li>
-          <li>Run these two commands. Use the address that Plume shows:</li>
+          <li>For Android 11 and newer, open <strong>Developer options → Wireless debugging</strong>. Choose <strong>Pair device with pairing code</strong>. For older Android TV builds, enable the network debugging option shown by the TV. Menu names vary.</li>
+          <li>For Wireless debugging, pair with the address, port, and code shown in the pairing dialog. Then connect to the separate address and port shown on the Wireless debugging screen. For older network debugging, connect to the address and port shown by the TV:</li>
         </ol>
-<pre><code>adb connect &lt;tv-address&gt;:5555
+<pre><code>adb pair &lt;tv-address&gt;:&lt;pairing-port&gt;
+adb connect &lt;tv-address&gt;:&lt;connection-port&gt;
 adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pre>
         <ol start="4">
-          <li>Accept the debugging prompt on the TV.</li>
+          <li>Enter the pairing code if prompted, then accept the ADB authorization prompt on the TV.</li>
           <li>Select <strong>Try again</strong> in Plume. Plume turns on its Home button service by itself.</li>
         </ol>
         <p>You do this once. The same grant lets Plume turn its Home service back on after a force-stop, and set the Gallery screensaver. Everything else works without it.</p>
@@ -161,9 +164,9 @@ adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pr
               <tr><th scope="col">TV or device</th><th scope="col">What to expect</th><th scope="col">Notes</th></tr>
             </thead>
             <tbody>
-              <tr><th scope="row">Google TV (any brand)</th><td>Turn on <strong>Plume: Home button</strong>. Google TV keeps its own launcher as Home, so the Home app setting does not help.</td><td>Hold Home for the Google TV dashboard. On Android 13 and newer, expect the <a href="#android-13">adb unlock</a>.</td></tr>
+              <tr><th scope="row">Google TV</th><td>Google TV keeps its own launcher as Home. Turn on <strong>Plume: Home button</strong> if you want a short press to open Plume.</td><td>Hold Home for the Google TV dashboard. Some Android 13 and newer builds restrict Accessibility for sideloaded apps. See the <a href="#android-13">unlock steps</a>.</td></tr>
               <tr><th scope="row">Android TV (older models)</th><td>Setup first asks to make Plume the Home app. If Home still opens the old screen, it turns on the Home button service.</td><td>Menu names vary by brand.</td></tr>
-              <tr><th scope="row">Chromecast with Google TV, Google TV Streamer</th><td>Same as Google TV.</td><td>These run Android 14 (<a href="https://9to5google.com/2025/06/24/new-android-14-chromecast-update/">Chromecast update</a>, <a href="https://tomsguide.com/entertainment/streaming-devices/google-tv-streamer-will-be-the-first-device-to-feature-android-14-for-tv">Streamer</a>), so expect the <a href="#android-13">adb unlock</a>. See the <a href="../chromecast-launcher/">Chromecast guide</a>.</td></tr>
+              <tr><th scope="row">Chromecast with Google TV, Google TV Streamer</th><td>Same Home button behavior as Google TV.</td><td>Check your device build before troubleshooting. See the <a href="../chromecast-launcher/">Chromecast guide</a> and follow the Android restriction steps only if the switch is blocked.</td></tr>
               <tr><th scope="row">onn 4K</th><td>Same as Google TV.</td><td></td></tr>
               <tr><th scope="row">Sony Bravia</th><td>Google TV models: same as Google TV. Android TV models: same as Android TV.</td><td></td></tr>
               <tr><th scope="row">Nvidia Shield</th><td>Same as Android TV.</td><td>Plume 1.8 recognizes the Shield home screen.</td></tr>
@@ -195,7 +198,7 @@ adb reboot</code></pre>
         </ol>
         <h3>Known limits in Plume 1.8</h3>
         <ul>
-          <li><strong>Amazon’s home shows first.</strong> On Fire OS 7, Android holds back app starts for about 5 seconds after Home. With the one-time <a href="#android-13">adb grant</a>, Plume 1.8 opens sooner on Fire OS 7 and 8.</li>
+          <li><strong>Home behavior varies.</strong> Fire TV controls the Home key. Plume may appear over Amazon’s home screen, and timing can vary by device and Fire OS version. We do not claim the same behavior across models.</li>
           <li><strong>Remote keys cannot be set.</strong> Fire OS does not pass the keys to Plume.</li>
           <li><strong>Recent apps opens a different way.</strong> Pressing Home twice does not work. Hold OK on the All apps icon instead.</li>
           <li><strong>Amazon’s Network status screen opens with no highlighted button</strong> while the service is on. Press Down until <strong>Advanced</strong> is highlighted.</li>
@@ -236,7 +239,7 @@ adb reboot</code></pre>
         <h2 id="faq-title">Frequently asked questions</h2>
         <details class="more">
           <summary>Is Plume safe? Is it open source?</summary>
-          <div class="more-body"><p>Plume is open source under the GPL-3.0 license, and the <a href="https://github.com/aradhyas8/Plume_Launcher">full source is on GitHub</a>. It has no analytics, no ads, and no account. Download it only from GitHub or with Downloader code 2125356.</p></div>
+          <div class="more-body"><p>Plume is open source under the GPL-3.0 license, and the <a href="https://github.com/aradhyas8/Plume_Launcher">full source is on GitHub</a>. The app has no analytics, ads, or account. Some optional app features use network connections; see the <a href="../privacy.html">privacy page</a>. Download Plume from GitHub or use Downloader code 2125356.</p></div>
         </details>
         <details class="more">
           <summary>Does Plume remove ads inside apps?</summary>
@@ -244,7 +247,7 @@ adb reboot</code></pre>
         </details>
         <details class="more">
           <summary>Will Plume slow down my TV?</summary>
-          <div class="more-body"><p>Plume is 563 KB and uses no third-party libraries. In the <a href="https://github.com/aradhyas8/Plume_Launcher#how-it-compares">project’s benchmark</a> on one Hisense Google TV with 1.8 GB of RAM, Plume used about 50–70 MB of RAM. Google TV’s launcher used about 93 MB.</p></div>
+          <div class="more-body"><p>The Plume 1.8 APK is about 563 KB. Older project notes report memory figures from one Hisense Android 12 TV, but those figures are not current measurements for Plume 1.8. They do not establish performance on other TVs. See the <a href="https://github.com/aradhyas8/Plume_Launcher#how-it-compares">project notes</a> for context.</p></div>
         </details>
         <details class="more">
           <summary>Does Plume work without a Google account?</summary>

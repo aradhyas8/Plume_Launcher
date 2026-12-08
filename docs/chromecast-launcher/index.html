@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Launcher for Chromecast with Google TV | Plume Launcher</title>
-<meta name="description" content="Install Plume on Chromecast with Google TV HD or 4K, or on Google TV Streamer. Set up the Home button and keep using Google Cast.">
+<title>Plume for Chromecast with Google TV | Plume Launcher</title>
+<meta name="description" content="Install Plume on Chromecast with Google TV or Google TV Streamer. Set up the Home button and keep using Google Cast.">
 <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://plumelauncher.xyz/chromecast-launcher/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plume Launcher">
-<meta property="og:title" content="Launcher for Chromecast with Google TV | Plume Launcher">
-<meta property="og:description" content="Install Plume on Chromecast with Google TV HD or 4K, or on Google TV Streamer. Set up the Home button and keep using Google Cast.">
+<meta property="og:title" content="Plume for Chromecast with Google TV | Plume Launcher">
+<meta property="og:description" content="Install Plume on Chromecast with Google TV or Google TV Streamer. Set up the Home button and keep using Google Cast.">
 <meta property="og:url" content="https://plumelauncher.xyz/chromecast-launcher/">
 <meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
 <meta property="og:image:alt" content="Plume showing a row of apps on its home screen over the Sand Dunes wallpaper">
@@ -27,7 +27,7 @@
     {
       "@type": "Article",
       "headline": "Plume for Chromecast with Google TV",
-      "description": "Install Plume on Chromecast with Google TV HD or 4K, or on Google TV Streamer. Set up the Home button and keep using Google Cast.",
+      "description": "Install Plume on Chromecast with Google TV or Google TV Streamer. Set up the Home button and keep using Google Cast.",
       "image": "https://plumelauncher.xyz/home-dark.webp",
       "author": {
         "@type": "Organization",
@@ -97,12 +97,11 @@
       </section>
 
       <section>
-        <h2>Install on the streaming device</h2>
+        <h2 id="install-device">Install on the streaming device</h2>
         <p><strong>Install Plume on the Chromecast or Streamer.</strong> Switch the TV to its HDMI input and use the device’s Voice Remote to open its apps and settings.</p>
         <p>After you install and open Plume, select <strong>Plume settings → Home &amp; remote → Home opens Plume</strong>. Enable <strong>Plume: Home button</strong> in Accessibility. Open a streaming app and press Home to try it. <a href="../setup/#set-home">Plume’s Home button setup</a></p>
-        <p><strong>Expect a grey switch.</strong> As of December 2026, Chromecast with Google TV (HD and 4K) and Google TV Streamer run Android 14. On Android 13 and newer, the <strong>Plume: Home button</strong> switch is grey for apps you install as an APK. Unlock it once over adb with the <a href="../setup/#android-13">Android 13 steps</a>. Check your version under <strong>Settings → System → About</strong>. Keep Google TV Home enabled.</p>
-        <!-- Sources: https://9to5google.com/2025/06/24/new-android-14-chromecast-update/ (Android 14 for Chromecast with Google TV), https://www.androidauthority.com/google-tv-streamer-android-14-for-tvs-3469245/ (Streamer ships with Android 14), https://support.google.com/chromecast/answer/7124014 (current UTT builds, checked 8 December 2026) -->
-        <p>Google moved Chromecast with Google TV to Android 14 in 2025, as <a href="https://9to5google.com/2025/06/24/new-android-14-chromecast-update/">9to5Google reported</a>. Google TV Streamer <a href="https://www.androidauthority.com/google-tv-streamer-android-14-for-tvs-3469245/">launched with Android 14</a>. See Google’s <a href="https://support.google.com/chromecast/answer/7124014">firmware versions page</a> for the current builds.</p>
+        <p><strong>If Android blocks the switch, follow the device-specific steps.</strong> Some Android 13 and newer builds restrict Accessibility for apps installed outside Google Play. This behavior is not the same on every build. Check <strong>Settings → System → About</strong>, then use the <a href="../setup/#android-13">Accessibility troubleshooting steps</a> only if the switch is blocked. Keep Google TV Home enabled.</p>
+        <p>Android versions and settings can change with device updates. Check the version on your own device before you follow the <a href="../setup/#android-13">setup troubleshooting steps</a>. Google’s <a href="https://support.google.com/chromecast/answer/7124014">firmware versions page</a> lists Chromecast builds.</p>
       </section>
 
       <section>
