@@ -7,18 +7,44 @@
 <meta name="description" content="An ad-free, open-source home screen for Android TV and Google TV. Install it with Downloader code 2125356.">
 <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
-<meta property="og:title" content="Plume Launcher">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Plume Launcher for Android TV and Google TV">
 <meta property="og:site_name" content="Plume Launcher">
 <meta property="og:url" content="https://plumelauncher.xyz/">
 <meta property="og:description" content="An ad-free, open-source home screen for Android TV and Google TV.">
 <meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:image:alt" content="Plume home screen with Sand Dunes wallpaper, dark theme and frosted glass">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://plumelauncher.xyz/">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "WebSite",
   "name": "Plume Launcher",
-  "url": "https://plumelauncher.xyz/"
+  "url": "https://plumelauncher.xyz/",
+  "publisher": {
+    "@type": "Organization",
+    "name": "Plume Launcher",
+    "logo": "https://plumelauncher.xyz/plume-icon.png"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Plume Launcher",
+  "operatingSystem": "Android TV, Google TV (Android 8.0+)",
+  "applicationCategory": "UtilitiesApplication",
+  "softwareVersion": "1.8",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "downloadUrl": "https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "image": "https://plumelauncher.xyz/home-dark.webp",
+  "url": "https://plumelauncher.xyz/",
+  "sameAs": "https://github.com/aradhyas8/Plume_Launcher"
 }
 </script>
 <link rel="icon" href="plume-icon.png">
@@ -38,15 +64,21 @@
     <h1>An ad-free home screen for Android TV and Google TV</h1>
     <p class="lede">Open your apps and resume your shows. Plume is free and open source.</p>
     <div class="cta">
-      <a class="btn" id="download" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">
+      <a class="btn" id="download" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">
         <span>Download APK</span><span class="meta" id="download-meta">0.6 MB</span>
       </a>
       <a class="btn line" href="#get" aria-label="Downloader code 2125356, see install steps">Downloader&nbsp;<code>2125356</code></a>
     </div>
+    <p class="fine">On your TV, use Downloader code 2125356. The APK file is for USB or adb. <a href="setup/">Full setup guide</a></p>
+    <p class="fine">Open source (GPL-3.0) · No account · No analytics · <a href="privacy.html">Permissions explained</a></p>
+    <p class="fine"><span id="hero-version">v1.8</span> · <time id="hero-date" datetime="2026-11-23">23 Nov 2026</time> · <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">What's new</a></p>
   </section>
 
   <div class="screen">
-    <img id="shot" src="home-dark.webp" alt="Plume home screen with Sand Dunes wallpaper, dark theme and frosted glass" width="1920" height="1080">
+    <picture>
+      <source id="shot-source" media="(prefers-color-scheme: light)" srcset="home-light.webp">
+      <img id="shot" src="home-dark.webp" alt="Plume home screen with Sand Dunes wallpaper, dark theme and frosted glass" width="1920" height="1080" fetchpriority="high">
+    </picture>
   </div>
   <div class="switch">
     <div class="toggle" role="group" aria-label="Site and screenshot theme">
@@ -98,7 +130,7 @@
         <div><h3>Glass</h3><p>Clear or Frosted tiles. The selected one rises. Text stays readable on any picture.</p></div>
         <div><h3>Continue Watching</h3><p>Your shows and films from your apps, with the time left. Stremio and Nuvio too.</p></div>
         <div><h3>Cue</h3><p>A small pill for what's playing, live scores and rain alerts. Then it goes away.</p></div>
-        <div><h3>Make it yours</h3><p>Five tile sizes, logos, banners or icon packs. Reorder, hide, PIN-lock the layout.</p></div>
+        <div><h3>Make it yours</h3><p>Three tile sizes, logos, banners or icon packs. Reorder, hide, PIN-lock the layout.</p></div>
         <div><h3>Your Home button</h3><p>Home opens Plume, even on Google TV. Remap other remote keys too.</p></div>
         <div><h3>Sources and Recent apps</h3><p>Switch HDMI inputs from the top bar. Press Home twice for recent apps.</p></div>
         <div><h3>No ads, no tracking</h3><p>No sponsored rows, no account, no analytics. Settings stay on your TV.</p></div>
@@ -111,11 +143,11 @@
 
     <section aria-label="Numbers">
       <div class="stats">
-        <div><strong id="apk-downloads">22,130</strong><span>APK downloads</span></div>
+        <div><strong id="apk-downloads">22,130</strong><span>Downloads, incl. updates</span></div>
         <div><strong id="stars">433</strong><span>GitHub stars</span></div>
         <div><strong>0</strong><span>Ads, trackers, accounts</span></div>
       </div>
-      <p class="stats-note">Total APK downloads from GitHub Releases as of <time id="apk-download-month" datetime="2026-12">December 2026</time>.</p>
+      <p class="stats-note">Total APK downloads from GitHub Releases, including in-app updates, as of <time id="apk-download-month" datetime="2026-12">December 2026</time>.</p>
     </section>
 
     <section class="end" id="get">
@@ -123,21 +155,22 @@
       <div class="digits" aria-label="Downloader code 2 1 2 5 3 5 6"><span>2</span><span>1</span><span>2</span><span>5</span><span>3</span><span>5</span><span>6</span></div>
       <div class="cta">
         <button type="button" class="btn" data-copy="2125356">Copy code</button>
-        <a class="btn line" id="download-2" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download APK</a>
+        <a class="btn line" id="download-2" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
       </div>
-      <p class="fine">Requires Android 8.0 or newer.</p>
+      <p class="fine">Requires Android 8.0 or newer. <a href="setup/#fire-tv">Fire TV: works with limits</a>.</p>
       <ol class="steps">
         <li><strong>Get Downloader</strong><span>Search the Play Store on your TV for <em>Downloader</em> by AFTVnews and install it.</span></li>
         <li><strong>Enter the code</strong><span>Open Downloader, type <b>2125356</b> and select Go. Allow it to install apps when asked.</span></li>
         <li><strong>Open Plume</strong><span>Its settings open on first launch to set the Home button. After that, Plume updates itself.</span></li>
       </ol>
+      <p class="fine"><a href="setup/">Full setup guide</a>: Home button, Android 13 and newer, each TV brand.</p>
       <details class="more">
         <summary>Other ways to install</summary>
         <div class="more-body">
-          <p><strong>USB drive.</strong> <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download the APK</a>, copy it to a USB drive and open it with a file manager on the TV.</p>
+          <p><strong>USB drive.</strong> <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download the APK</a>, copy it to a USB drive and open it with a file manager on the TV.</p>
           <p><strong>adb.</strong> From a computer on the same network:</p>
-          <div class="cmd"><code>adb install Plume-1.8.apk</code><button type="button" class="copy" data-copy="adb install Plume-1.8.apk" aria-label="Copy command"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></button></div>
-          <p><strong>Android 13 and newer.</strong> Android greys out the Home button switch for apps installed outside the Play Store. The <a href="https://github.com/aradhyas8/Plume_Launcher#android-13-and-newer">README explains the one-time fix</a>.</p>
+          <div class="cmd"><code>adb install Plume.apk</code><button type="button" class="copy" data-copy="adb install Plume.apk" aria-label="Copy command"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></button></div>
+          <p><strong>Android 13 and newer.</strong> Android greys out the Home button switch for apps installed outside the Play Store. The <a href="setup/#android-13">setup guide explains the one-time fix</a>.</p>
         </div>
       </details>
       <p class="play">Plume is in Google Play testing. The public release is coming soon.</p>
@@ -154,6 +187,30 @@
         <li><a href="chromecast-launcher/">Set up Plume on Chromecast with Google TV</a></li>
       </ul>
     </section>
+
+    <section class="home-guides" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <details class="more">
+        <summary>Is Plume safe?</summary>
+        <div class="more-body"><p>Plume is open source under GPL-3.0, so anyone can read the code on <a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a>. It has no account and no analytics. The <a href="privacy.html">privacy page</a> explains its permissions and when it connects to the internet.</p></div>
+      </details>
+      <details class="more">
+        <summary>Why does Android show an Accessibility warning?</summary>
+        <div class="more-body"><p>Plume uses an accessibility service, <strong>Plume: Home button</strong>, to make Home open Plume. It listens for the Home button, any remote keys you remap, and app window changes. It cannot read the text on your screen. It captures the screen only if you turn on <strong>App window previews</strong> for Recent apps, and keeps those previews on the TV. <a href="setup/#set-home">How to turn it on</a>.</p></div>
+      </details>
+      <details class="more">
+        <summary>How do I go back to Google TV?</summary>
+        <div class="more-body"><p>Open <strong>Plume settings → Home &amp; remote</strong> and turn off <strong>Home opens Plume</strong>. Do not disable the stock launcher. <a href="setup/#go-back">Full steps</a>.</p></div>
+      </details>
+      <details class="more">
+        <summary>Does it work on Fire TV?</summary>
+        <div class="more-body"><p>Yes, with limits. Fire OS keeps the Home button to itself, so Plume covers Amazon's home when it appears. On Fire OS 7, Plume shows about 5 seconds after Home. Remote keys cannot be remapped. <a href="setup/#fire-tv">Fire TV setup</a>.</p></div>
+      </details>
+      <details class="more">
+        <summary>Is Plume on the Play Store?</summary>
+        <div class="more-body"><p>Not yet. A Play Store version is being prepared. Until then, <a href="https://github.com/aradhyas8/Plume_Launcher/releases">GitHub</a> is the official source for the APK.</p></div>
+      </details>
+    </section>
   </div>
 </main>
 
@@ -169,6 +226,7 @@
   // The Dark/Light switch sets the theme of the whole site. The hero shows the matching home screen
   // and the Continue Watching chapter shows the other one.
   var shot = document.getElementById('shot');
+  var shotSource = document.getElementById('shot-source');
   var shot2 = document.getElementById('shot-2');
   var cap2 = document.getElementById('shot-2-cap');
   var buttons = document.querySelectorAll('[data-shot]');
@@ -178,15 +236,14 @@
   };
   function show(theme) {
     var other = theme === 'light' ? 'dark' : 'light';
-    shot.src = 'home-' + theme + '.webp';
+    // The <source> wins over img.src, so point both at the chosen theme. First paint uses the device theme.
+    shotSource.srcset = shot.src = 'home-' + theme + '.webp';
     shot.alt = info[theme].alt;
     shot2.src = 'home-' + other + '.webp';
     shot2.alt = info[other].alt;
     cap2.textContent = info[other].cap;
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.shot === theme)); });
   }
-  ['dark', 'light'].forEach(function (t) { new Image().src = 'home-' + t + '.webp'; });
-
   buttons.forEach(function (b) {
     b.addEventListener('click', function () {
       var theme = b.dataset.shot;
@@ -224,7 +281,7 @@
     });
   });
 
-  // Point the download buttons straight at the latest APK, and show the live star count, when GitHub answers.
+  // Show the latest version, its date and APK size, and the live star count, when GitHub answers.
   var api = 'https://api.github.com/repos/aradhyas8/Plume_Launcher';
   fetch(api + '/releases/latest')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
@@ -232,12 +289,14 @@
       var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
       if (!apk) return;
       var version = 'v' + rel.tag_name.replace(/^v/i, '');
-      document.getElementById('download').href = apk.browser_download_url;
-      document.getElementById('download-2').href = apk.browser_download_url;
+      var date = document.getElementById('hero-date');
       document.getElementById('download-meta').textContent = (apk.size / 1048576).toFixed(1) + ' MB';
       document.getElementById('top-version').textContent = version;
-      document.querySelectorAll('.cmd code').forEach(function (c) { c.textContent = 'adb install ' + apk.name; });
-      document.querySelectorAll('.cmd [data-copy]').forEach(function (b) { b.dataset.copy = 'adb install ' + apk.name; });
+      document.getElementById('hero-version').textContent = version;
+      if (rel.published_at) {
+        date.dateTime = rel.published_at.slice(0, 10);
+        date.textContent = new Date(rel.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      }
     })
     .catch(function () {});
   fetch(api)
