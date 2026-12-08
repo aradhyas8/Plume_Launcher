@@ -95,6 +95,8 @@ You need Android TV or Google TV on **Android 8.0 or newer**.
 > [!WARNING]
 > **Do not disable the stock launcher.** On many TVs this breaks setup screens, input switching or the boot itself, and some TVs then need a factory reset. Use the Home button service instead. `plume-install.sh --disable-stock-launcher` is the only safe path, works on Fire TV only, and can undo itself.
 
+<a id="home-button-on-android-13-and-newer"></a>
+
 <details>
 <summary><b>Android 13 and newer</b></summary>
 
