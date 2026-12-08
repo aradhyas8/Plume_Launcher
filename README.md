@@ -98,6 +98,8 @@ You need Android TV or Google TV on **Android 8.0 or newer**.
 <details>
 <summary><b>Android 13 and newer</b></summary>
 
+<a id="home-button-on-android-13-and-newer"></a>
+
 #### Android 13 and newer
 
 Android 13+ greys out the Accessibility switch for sideloaded apps, and most Google TV builds hide **Allow restricted settings**. If your TV shows that menu, use it: **Settings → Apps → Plume → ⋮ → Allow restricted settings**. If not, unlock it once from a computer or a phone adb app on the same network:
