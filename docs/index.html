@@ -3,14 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plume Launcher</title>
+<title>Plume Launcher for Android TV and Google TV</title>
 <meta name="description" content="An ad-free, open-source home screen for Android TV and Google TV. Install it with Downloader code 2125356.">
 <meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
 <meta property="og:title" content="Plume Launcher">
+<meta property="og:site_name" content="Plume Launcher">
+<meta property="og:url" content="https://plumelauncher.xyz/">
 <meta property="og:description" content="An ad-free, open-source home screen for Android TV and Google TV.">
 <meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
 <link rel="canonical" href="https://plumelauncher.xyz/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "Plume Launcher",
+  "url": "https://plumelauncher.xyz/"
+}
+</script>
 <link rel="icon" href="plume-icon.png">
 <link rel="apple-touch-icon" href="plume-icon.png">
 <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
@@ -72,12 +82,12 @@
         </a>
       </div>
       <div class="people">
-        <figure><blockquote>“Overall, it's a fantastic launcher and easily my new daily driver.”</blockquote><figcaption>u/Strict-Drummer7230 on Reddit</figcaption></figure>
+        <figure><blockquote>“Overall, it's a fantastic launcher and easily my new daily driver.”</blockquote><figcaption><a href="https://www.reddit.com/r/PlumeLauncher/comments/1y5vrpd/found_a_hidden_gem_for_google_tv_plume_launcher/">u/Strict-Drummer7230 on Reddit</a></figcaption></figure>
         <figure><blockquote>“I just discovered Plume by random, this is wonderful! More beautiful than the new FireTV home.”</blockquote><figcaption><a href="https://github.com/aradhyas8/Plume_Launcher/issues/271">DJiK on GitHub</a></figcaption></figure>
-        <figure><blockquote>“Everything I need, no ads, simple. I highly recommend it.”</blockquote><figcaption>u/java02 on Reddit</figcaption></figure>
+        <figure><blockquote>“Everything I need, no ads, simple. I highly recommend it.”</blockquote><figcaption><a href="https://www.reddit.com/r/PlumeLauncher/comments/1y5vrpd/comment/19t7pqyuqp9vk/">u/java02 on Reddit</a></figcaption></figure>
         <figure><blockquote>“As a UX/UI designer that is super clean and modern looking! I love that!”</blockquote><figcaption>u/UnhingedSloops on Reddit</figcaption></figure>
         <figure><blockquote>“Huge kudos for Plume Launcher! The minimalist philosophy, the sleek Glass aesthetic, the zero-ads/zero-tracking approach…”</blockquote><figcaption><a href="https://github.com/aradhyas8/Plume_Launcher/issues/264">FloMarl69 on GitHub</a></figcaption></figure>
-        <figure><blockquote>“Thank you so much for your work. It looks like I have a new TV.”</blockquote><figcaption>u/MisantropoGO on Reddit</figcaption></figure>
+        <figure><blockquote>“updating from within the app works perfectly now”</blockquote><figcaption><a href="https://www.reddit.com/r/PlumeLauncher/comments/1y5vrpd/comment/19t7k215bby2r/">u/lilith-darling on Reddit</a></figcaption></figure>
       </div>
     </section>
 
@@ -101,11 +111,11 @@
 
     <section aria-label="Numbers">
       <div class="stats">
-        <div><strong>19k+</strong><span>Downloads</span></div>
+        <div><strong id="apk-downloads">22,130</strong><span>APK downloads</span></div>
         <div><strong id="stars">433</strong><span>GitHub stars</span></div>
         <div><strong>0</strong><span>Ads, trackers, accounts</span></div>
       </div>
-      <p class="stats-note">GitHub APK downloads as of November 2026.</p>
+      <p class="stats-note">Total APK downloads from GitHub Releases as of <time id="apk-download-month" datetime="2026-12">December 2026</time>.</p>
     </section>
 
     <section class="end" id="get">
@@ -233,6 +243,32 @@
   fetch(api)
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (repo) { if (repo.stargazers_count) document.getElementById('stars').textContent = repo.stargazers_count.toLocaleString('en'); })
+    .catch(function () {});
+
+  // Keep the dated snapshot if any page of GitHub's release list is unavailable.
+  function countApkDownloads(url, total) {
+    return fetch(url).then(function (response) {
+      if (!response.ok) throw new Error('Release list is unavailable');
+      var next = (response.headers.get('Link') || '').match(/<([^>]+)>;\s*rel="next"/);
+      return response.json().then(function (releases) {
+        releases.forEach(function (release) {
+          release.assets.forEach(function (asset) {
+            if (/\.apk$/i.test(asset.name)) total += asset.download_count;
+          });
+        });
+        return next ? countApkDownloads(next[1], total) : total;
+      });
+    });
+  }
+  countApkDownloads(api + '/releases?per_page=100', 0)
+    .then(function (total) {
+      if (!Number.isSafeInteger(total) || total <= 0) return;
+      var now = new Date();
+      var month = document.getElementById('apk-download-month');
+      document.getElementById('apk-downloads').textContent = total.toLocaleString('en-US');
+      month.dateTime = now.toISOString().slice(0, 7);
+      month.textContent = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    })
     .catch(function () {});
 })();
 </script>
