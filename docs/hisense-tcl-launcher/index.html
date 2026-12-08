@@ -38,7 +38,9 @@
         "@type": "WebPage",
         "@id": "https://plumelauncher.xyz/hisense-tcl-launcher/"
       },
-      "inLanguage": "en"
+      "inLanguage": "en",
+      "datePublished": "2026-12-07",
+      "dateModified": "2026-12-08"
     },
     {
       "@type": "BreadcrumbList",
@@ -74,7 +76,7 @@
       <p class="lede">Use Plume on Hisense and TCL models that run Google TV or Android TV. Check your TV’s system first, then set up your remote.</p>
       <div class="cta">
         <a class="btn" href="#install">Try Plume</a>
-        <a class="btn line" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download APK</a>
+        <a class="btn line" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
       </div>
     </header>
     <figure class="screen guide-screen">
@@ -82,39 +84,51 @@
       <figcaption>Plume’s home screen with Continue Watching and a row of apps.</figcaption>
     </figure>
     <div class="wrap doc guide-copy">
+      <p class="date">Updated <time datetime="2026-12-08">8 December 2026</time></p>
       <section>
         <h2>Check which system your TV runs</h2>
-        <p><strong>Check the operating system on your exact model.</strong> Plume runs on Google TV and Android TV with Android 8.0 or newer. Hisense also sells TVs with VIDAA and Roku TV. TCL sells TVs with Roku TV too. <a href="https://www.hisense-usa.com/televisions/smart-tv-platforms">Hisense TV platforms</a> · <a href="https://us.tcl.com/collections/home-theater">TCL TV lineup</a></p>
+        <p><strong>Check the operating system on your exact model.</strong> Plume runs on Google TV and Android TV with Android 8.0 or newer. Hisense also sells TVs with VIDAA and Roku TV. TCL also sells TVs with Roku TV and Fire TV. <a href="https://www.hisense-usa.com/televisions/smart-tv-platforms">Hisense TV platforms</a> · <a href="https://us.tcl.com/collections/tv-for-sale">TCL TV lineup</a></p>
         <ol>
           <li>On Google TV, open <strong>Settings → System → About</strong>. Look for <strong>Android TV OS version</strong>. <a href="https://support.tcl.com/us-googletv-common-questions/2331799">TCL’s settings guide</a></li>
           <li>On an older Android TV, look for <strong>About</strong> under <strong>Device Preferences</strong>. Menu names vary by model. <a href="https://support.tcl.com/en_CA/how-to-check-the-software-version-of-your-tcl-android-tv">TCL’s Android TV instructions</a></li>
           <li>If your TV runs Roku TV or VIDAA, use a compatible Google TV device on an HDMI input. Install Plume on that device. <a href="../chromecast-launcher/">Set up Plume on an external Google TV device</a></li>
+          <li>If your TCL TV runs Fire TV, Plume works with limits. See <a href="../setup/#fire-tv">Plume on Fire TV</a>.</li>
         </ol>
       </section>
 
       <section>
         <h2>Set up the Home button</h2>
-        <p>After you install Plume, open it from your TV’s apps. In <strong>Plume settings → Home &amp; remote</strong>, select <strong>Home opens Plume</strong>. Turn on <strong>Plume: Home button</strong> in Accessibility. If your Android TV offers a <strong>Home app</strong> setting, you can select Plume there instead. <a href="https://github.com/aradhyas8/Plume_Launcher#make-home-open-plume">Plume’s Home button setup</a></p>
-        <p>On Android 13 or newer, the accessibility switch can appear grey after you install the APK. Follow the <a href="https://github.com/aradhyas8/Plume_Launcher#android-13-and-newer">one-time setup for Android 13 and newer</a>. Keep the original launcher enabled so the TV can use its setup screens and input controls.</p>
+        <p>After you install Plume, open it from your TV’s apps. In <strong>Plume settings → Home &amp; remote</strong>, select <strong>Home opens Plume</strong>. Turn on <strong>Plume: Home button</strong> in Accessibility. If your Android TV offers a <strong>Home app</strong> setting, you can select Plume there instead. <a href="../setup/#set-home">Plume’s Home button setup</a></p>
+        <p>On Android 13 or newer, the accessibility switch can appear grey after you install the APK. Follow the <a href="../setup/#android-13">one-time setup for Android 13 and newer</a>. Keep the original launcher enabled so the TV can use its setup screens and input controls.</p>
       </section>
 
       <section>
         <h2>Switch between apps and HDMI inputs</h2>
-        <p>If you use a console or cable box, look for <strong>Sources</strong> in Plume’s top bar. It lists the inputs your TV exposes to Plume. Use your TV remote’s Input button if a source is missing. <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Plume release notes</a></p>
+        <p>If you use a console or cable box, look for <strong>Sources</strong> in Plume’s top bar. It lists the inputs your TV exposes to Plume. Hold <strong>OK</strong> on an input to pin it to the apps row. Use your TV remote’s Input button if a source is missing. <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Plume release notes</a></p>
+        <p>A device that names itself over HDMI-CEC gets its own logo. Plume knows PlayStation, Xbox, Nintendo Switch, Apple TV, Shield, and Chromecast. Other players and cable boxes get a general icon.</p>
         <p>Test Home from an app and from your usual HDMI input. Some TV models handle the button differently outside the app screen.</p>
+      </section>
+      <section>
+        <h2>Fixes for specific TVs</h2>
+        <p>Plume 1.7 and 1.8 include fixes for TVs from these makers:</p>
+        <ul>
+          <li><strong>CVTE-based TVs.</strong> On some models, Home returns to Plume from HDMI or Live TV. On supported models, press <strong>Source</strong> or select <strong>TV sources</strong> to open the TV’s own source panel.</li>
+          <li><strong>Hisense.</strong> On Hisense lushan TVs, Plume uses 1080p wallpapers. Before, the background could show black.</li>
+          <li><strong>Philips.</strong> On Philips TVs with Android 12, Continue Watching shows Watch Next. Before, the row stayed empty.</li>
+        </ul>
+        <p>See the <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">changelog</a> for the full list.</p>
       </section>
 
       <section class="card guide-install" id="install" aria-labelledby="install-title">
         <h2 id="install-title">Try Plume on your TV</h2>
         <p>Free and open source for Google TV and Android TV 8.0 or newer.</p>
-        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download Plume APK</a></div>
-        <h3>Install from your remote</h3>
+        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a></div>
         <ol class="guide-instructions">
-          <li><strong>Get Downloader.</strong> Find Downloader by AFTVnews on Google Play on your TV.</li>
-          <li><strong>Enter <code>2125356</code>.</strong> If your TV asks, allow Downloader to install apps.</li>
-          <li><strong>Open Plume.</strong> Install the APK, then open Plume from your apps and select <strong>Finish setup</strong>.</li>
+          <li><strong>Get Plume.</strong> In the Downloader app on your TV, enter <code>2125356</code>.</li>
+          <li><strong>Open Plume</strong> from your apps.</li>
+          <li><strong>Follow its Home setup.</strong> Select <strong>Finish setup</strong> in Plume settings.</li>
         </ol>
-        <p><strong>Google Play release coming soon.</strong> Plume is in testing. For USB or ADB, see the <a href="../#get">other install options</a>.</p>
+        <p><a href="../setup/">Full setup guide</a>: other ways to install, the Home button on your TV, and how to go back.</p>
       </section>
 
       <section>
@@ -136,6 +150,7 @@
       <section aria-labelledby="related-title">
         <h2 id="related-title">Related guides</h2>
         <ul class="guide-links" role="list">
+        <li><a href="../setup/">Set up Plume</a></li>
         <li><a href="../chromecast-launcher/">Set up Plume on Chromecast with Google TV</a></li>
         <li><a href="../speed-up-google-tv/">Speed up Google TV</a></li>
         <li><a href="../remove-google-tv-ads/">Remove Google TV home screen ads</a></li>
