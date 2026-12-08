@@ -16,7 +16,6 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 ## Unreleased
 
-- Add six guides for Plume setup and use on the website.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 
 ## 1.8
