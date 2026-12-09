@@ -252,19 +252,7 @@
     b.addEventListener('click', function () {
       var theme = b.dataset.shot;
       if (theme === plumeTheme()) return;
-      var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!document.startViewTransition || still) return plumeSetTheme(theme);
-      var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-      var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      document.startViewTransition(function () {
-        plumeSetTheme(theme);
-        return shot.decode ? shot.decode().catch(function () {}) : null;
-      }).ready.then(function () {
-        document.documentElement.animate(
-          { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
-          { duration: 650, easing: 'cubic-bezier(.2, .8, .2, 1)', pseudoElement: '::view-transition-new(root)' }
-        );
-      });
+      plumeSetTheme(theme);
     });
   });
   document.addEventListener('themechange', function (e) { show(e.detail); });
