@@ -191,16 +191,18 @@ footer a:hover { color: var(--ink); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* Privacy and terms */
-.doc { max-width: 760px; padding-top: 128px; }
+.doc { max-width: 760px; padding-top: clamp(104px, 9vw, 128px); }
 .doc h1 { font: 700 clamp(40px, 7vw, 72px)/1 var(--font-display); letter-spacing: -.04em; margin: 0 0 8px; }
 .doc .date { color: var(--ink-3); margin: 0 0 40px; }
-.doc h2 { font: 600 22px/1.3 var(--font-display); margin: 44px 0 8px; }
+.doc h2 { font: 600 22px/1.3 var(--font-display); margin: var(--space-title) 0 8px; }
 .doc p, .doc li { color: var(--ink-2); }
 .doc strong { color: var(--ink); }
 .doc table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0; }
 .doc th, .doc td { text-align: left; padding: 10px 8px; vertical-align: top; }
 .doc th { color: var(--ink-3); font-weight: 500; }
 .doc code { background: var(--paper-2); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+.doc a { text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
+.doc a:hover { text-decoration-color: currentColor; }
 .table-scroll { overflow-x: auto; }
 .top nav { display: flex; gap: 4px; border-radius: 999px; padding: 2px; }
 .top nav a { text-decoration: none; padding: 10px 14px; border-radius: 999px; font-size: 15px; color: var(--ink-2); white-space: nowrap; }
