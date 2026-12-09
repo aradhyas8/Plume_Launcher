@@ -3,9 +3,9 @@
   "name": "AT4K Launcher",
   "title": "Plume vs AT4K Launcher | Plume Launcher",
   "description": "Compare Plume and AT4K Launcher for Android TV and Google TV. See how their app rows, Watch Next, wallpapers, icons, and pricing differ.",
-  "intro": "Compare two ad-free launchers with different layouts and customization costs.",
-  "plumeFit": "Free custom photos, video wallpapers, and app artwork in a simple favorites row.",
-  "rivalFit": "Free core. Premium adds custom wallpapers, icons, and a sixth app per row.",
+  "intro": "Keep your favorite apps close, or build a larger Home with app-specific Watch Next.",
+  "plumeFit": "Keep a short favorites row, with your own photos, video wallpapers, and individual app artwork for free.",
+  "rivalFit": "Choose your own video and app artwork. AT4K offers focused-app Watch Next; custom art and a sixth app per row are Premium.",
   "screenshotUrl": "https://play.google.com/store/apps/details?id=com.overdevs.at4k",
   "rows": [
     {
