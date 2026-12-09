@@ -382,7 +382,6 @@ footer a:hover { color: var(--ink); }
   gap: clamp(18px, 5vw, 72px);
   margin: 0;
   padding-block: clamp(20px, 2.3vw, 32px);
-  border-block: 1px solid var(--rule);
 }
 .comparison-summary dt { font: 650 clamp(20px, 1.7vw, 24px)/1.2 var(--font-display); letter-spacing: -.018em; }
 .comparison-summary dd { max-width: 52ch; margin: 7px 0 0; color: var(--ink-2); }
