@@ -286,6 +286,7 @@
     if (statReduce.matches) {
       statEls.downloads.textContent = statFormat.format(statTargets.downloads);
       statEls.stars.textContent = statFormat.format(statTargets.stars);
+      statsSection.classList.add('is-in');
       return;
     }
     statsSection.classList.add('is-in');
