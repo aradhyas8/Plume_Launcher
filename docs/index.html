@@ -35,7 +35,7 @@
 
 <main>
   <section class="hero wrap">
-    <h1>An ad-free home screen for Android TV and Google TV</h1>
+    <h1>An <span class="accent">ad-free</span> home screen for Android TV and Google TV</h1>
     <p class="lede">Open your apps and resume your shows. Plume is free and open source.</p>
     <div class="cta">
       <a class="btn" id="download" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">
@@ -224,6 +224,96 @@
     });
   });
 
+  // Count the numbers when they enter the viewport. The HTML values stay as the no-JS truth.
+  var statsSection = document.querySelector('.stats');
+  var statEls = {
+    downloads: document.getElementById('apk-downloads'),
+    stars: document.getElementById('stars')
+  };
+  var statTargets = {
+    downloads: Number((statEls.downloads.textContent || '').replace(/\D/g, '')) || 0,
+    stars: Number((statEls.stars.textContent || '').replace(/\D/g, '')) || 0
+  };
+  var statShown = { downloads: 0, stars: 0 };
+  var statTokens = { downloads: 0, stars: 0 };
+  var statStarted = false;
+  var statFormat = new Intl.NumberFormat('en-US');
+  var statReduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function countStat(name, from, to, duration) {
+    var el = statEls[name];
+    var token = ++statTokens[name];
+    var start = performance.now();
+    var chars = statFormat.format(to).replace(/\D/g, '').length;
+    var length = duration || Math.min(1200, Math.max(700, 350 + 120 * chars));
+    el.setAttribute('aria-label', statFormat.format(to));
+    function tick(now) {
+      if (token !== statTokens[name]) return;
+      if (document.hidden) {
+        el.textContent = statFormat.format(to);
+        statShown[name] = to;
+        return;
+      }
+      var p = Math.min(1, (now - start) / length);
+      var eased = 1 - Math.pow(1 - p, 3);
+      var value = Math.round(from + (to - from) * eased);
+      el.textContent = statFormat.format(value);
+      statShown[name] = value;
+      if (p < 1) requestAnimationFrame(tick);
+      else {
+        el.textContent = statFormat.format(to);
+        statShown[name] = to;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function setStat(name, value) {
+    if (!Number.isFinite(value) || value <= 0) return;
+    statTargets[name] = value;
+    if (!statStarted) return;
+    if (statReduce.matches) {
+      statEls[name].textContent = statFormat.format(value);
+      statShown[name] = value;
+      return;
+    }
+    countStat(name, statShown[name], value, 500);
+  }
+
+  function revealStats() {
+    if (statStarted) return;
+    statStarted = true;
+    if (statReduce.matches) {
+      statEls.downloads.textContent = statFormat.format(statTargets.downloads);
+      statEls.stars.textContent = statFormat.format(statTargets.stars);
+      return;
+    }
+    statsSection.classList.add('is-in');
+    countStat('downloads', 0, statTargets.downloads);
+    countStat('stars', 0, statTargets.stars);
+  }
+
+  if (statsSection && !statReduce.matches) statsSection.setAttribute('data-reveal', '');
+  if (statsSection && 'IntersectionObserver' in window) {
+    var statObserver = new IntersectionObserver(function (entries, observer) {
+      if (entries.some(function (entry) { return entry.isIntersecting; })) {
+        observer.disconnect();
+        revealStats();
+      }
+    }, { threshold: 0.35, rootMargin: '0px 0px -10% 0px' });
+    statObserver.observe(statsSection);
+  } else {
+    revealStats();
+  }
+  if (statReduce.addEventListener) statReduce.addEventListener('change', function () {
+    if (!statReduce.matches || !statStarted) return;
+    statTokens.downloads++;
+    statTokens.stars++;
+    statEls.downloads.textContent = statFormat.format(statTargets.downloads);
+    statEls.stars.textContent = statFormat.format(statTargets.stars);
+    statsSection.classList.add('is-in');
+  });
+
   // Point the download buttons straight at the latest APK, and show the live star count, when GitHub answers.
   var api = 'https://api.github.com/repos/aradhyas8/Plume_Launcher';
   fetch(api + '/releases/latest')
@@ -242,7 +332,7 @@
     .catch(function () {});
   fetch(api)
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (repo) { if (repo.stargazers_count) document.getElementById('stars').textContent = repo.stargazers_count.toLocaleString('en'); })
+    .then(function (repo) { if (repo.stargazers_count) setStat('stars', repo.stargazers_count); })
     .catch(function () {});
 
   // Keep the dated snapshot if any page of GitHub's release list is unavailable.
@@ -265,7 +355,7 @@
       if (!Number.isSafeInteger(total) || total <= 0) return;
       var now = new Date();
       var month = document.getElementById('apk-download-month');
-      document.getElementById('apk-downloads').textContent = total.toLocaleString('en-US');
+      setStat('downloads', total);
       month.dateTime = now.toISOString().slice(0, 7);
       month.textContent = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     })
