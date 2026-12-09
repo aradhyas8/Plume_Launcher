@@ -38,7 +38,9 @@
         "@type": "WebPage",
         "@id": "https://plumelauncher.xyz/apple-tv-style-launcher/"
       },
-      "inLanguage": "en"
+      "inLanguage": "en",
+      "datePublished": "2026-12-07",
+      "dateModified": "2026-12-08"
     },
     {
       "@type": "BreadcrumbList",
@@ -60,6 +62,8 @@
   ]
 }
 </script>
+<script src="../measurement-config.js" defer></script>
+<script src="../measurement.js" defer></script>
 </head>
 <body>
 <a class="guide-skip" href="#main">Skip to content</a>
@@ -74,7 +78,7 @@
       <p class="lede">Put your favorite apps in one row over a full-screen wallpaper. Plume gives Android TV and Google TV a home screen with glass tiles and no sponsored rows.</p>
       <div class="cta">
         <a class="btn" href="#install">Try Plume</a>
-        <a class="btn line" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download APK</a>
+        <a class="btn line" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
       </div>
     </header>
     <figure class="screen guide-screen">
@@ -82,12 +86,14 @@
       <figcaption>Plume with Arctic Aurora wallpaper and Clear glass.</figcaption>
     </figure>
     <div class="wrap doc guide-copy">
+      <p class="date">Updated <time datetime="2026-12-08">8 December 2026</time></p>
       <section>
         <h2>Give your favorite apps the first row</h2>
         <p><strong>Put your favorite apps in the first row.</strong> On Apple TV 4K, some top-row apps show a preview when you highlight them. In Plume, you can arrange the app row and add a separate Continue Watching row. <a href="https://support.apple.com/en-lamr/guide/tv/atvbad14dc6a/tvos">See how the Apple TV 4K Home Screen works</a>.</p>
         <ol>
           <li>In <strong>Plume settings</strong> → <strong>Apps row</strong>, select <strong>Rearrange apps</strong>. Put the apps you use every night where you can reach them first.</li>
-          <li>Pick a <strong>Size</strong> you can read from your seat. Use <strong>Colour</strong> under <strong>Icon style</strong> for familiar app logos.</li>
+          <li>Pick a <strong>Size</strong> you can read from your seat: <strong>Standard</strong>, <strong>Large</strong>, or <strong>Largest</strong>.</li>
+          <li>For wide app art like the Apple TV Home Screen, select <strong>Icon style</strong> → <strong>Banner</strong>. Choose <strong>Colour</strong> for square colour logos, or <strong>Monochrome</strong> and <strong>Monochrome banner</strong> for a quieter row.</li>
           <li>Set <strong>App names</strong> to <strong>On focus</strong> to see the name of the app you highlight.</li>
           <li>For apps you use less often, hold <strong>OK</strong> and select <strong>Remove from row</strong>. You can still open them from <strong>All apps</strong>.</li>
         </ol>
@@ -96,30 +102,43 @@
       <section>
         <h2>Set the glass and wallpaper</h2>
         <p>Open <strong>Plume settings</strong> → <strong>Style</strong> → <strong>Glass</strong>. Choose <strong>Frosted</strong> for a soft blur behind the tiles or <strong>Clear</strong> to keep the picture sharp.</p>
-        <p>In <strong>Style</strong> → <strong>Wallpaper</strong>, pick a still photo to use Clear glass. For a moving backdrop, open <strong>Live wallpapers</strong> and choose a scene. Plume uses Frosted glass with video. <a href="https://github.com/aradhyas8/Plume_Launcher#wallpapers-and-screensavers">See the wallpaper options</a>.</p>
+        <p>Clear glass needs a still wallpaper. With a video wallpaper, Plume uses Frosted. <a href="https://github.com/aradhyas8/Plume_Launcher#wallpapers-and-screensavers">See the wallpaper options</a>.</p>
+      </section>
+      <section>
+        <h2>Use Apple aerial scenes as wallpaper and screensaver</h2>
+        <p>Plume includes Aerial Views: moving scenes from Apple, NASA, and Amazon. Each scene downloads once, only when you pick it.</p>
+        <ol>
+          <li><strong>Wallpaper.</strong> Open <strong>Plume settings</strong> → <strong>Wallpaper</strong> → <strong>Aerial Views</strong>. Pick a group, then a scene. The download starts when you select it.</li>
+          <li><strong>Screensaver.</strong> Open <strong>Plume settings</strong> → <strong>Screensaver</strong> → <strong>Screensaver</strong> → <strong>Aerial Views</strong>. Download one or more Apple scenes, then select <strong>Use Aerial Views</strong>.</li>
+          <li><strong>Check it.</strong> Select <strong>Preview</strong> in the Screensaver section to start it now. Use <strong>Start after</strong> to set when it starts.</li>
+        </ol>
+        <p>An Apple scene you already downloaded for the wallpaper plays in the screensaver without a second download.</p>
       </section>
       <section id="compare-at4k">
-        <h2>Plume or AT4K for an Apple TV-style layout?</h2>
+        <h2>Plume, AT4K, or Arc for an Apple TV-style layout?</h2>
+        <p><a href="../plume-vs-at4k/">Compare Plume and AT4K</a> for wallpaper, app icons, and Watch Next.</p>
         <p><strong>Try Plume for one app row over your wallpaper.</strong> Clear and Frosted glass let you adjust how much of the picture shows through the tiles.</p>
         <p><strong>Try AT4K for a grid and Top Shelf previews.</strong> AT4K lays out apps in a grid and can show content previews above it. <a href="https://at4klauncher.com/apple-tv-launcher-android-google-tv">AT4K’s layout guide</a></p>
+        <!-- Sources: https://www.androidauthority.com/google-tv-arc-launcher-3656748/ (10 April 2026), https://github.com/meddouribadis/arclauncher (README and license, checked 8 December 2026) -->
+        <p><strong>Try Arc for a grid with categories.</strong> <a href="https://www.androidauthority.com/google-tv-arc-launcher-3656748/">Android Authority</a> describes Arc Launcher as inspired by Apple TV. Like Plume, it is open source under GPL-3.0 and has no ads. Arc puts apps in a grid you can group into categories, with Watch Next in a row at the top. It supports your own video wallpapers and photo slideshows. Arc is on Google Play and GitHub. To make Home open Arc, its <a href="https://github.com/meddouribadis/arclauncher">README</a> suggests a button-remapping app or an adb command. As of December 2026.</p>
+        <p>Plume keeps one app row, adds built-in Aerial Views scenes, and has its own Home button setting on Google TV.</p>
       </section>
 
       <section>
         <h2>Make this layout your everyday Home</h2>
-        <p>Try the app row with your remote before you set up the Home button. On Google TV, select <strong>Plume settings</strong> → <strong>Home &amp; remote</strong> → <strong>Home opens Plume</strong>. On Android TV devices that offer a Home app setting, you can select Plume there. <a href="https://github.com/aradhyas8/Plume_Launcher#make-home-open-plume">Find the Home button steps for your device</a>.</p>
+        <p>Try the app row with your remote before you set up the Home button. On Google TV, select <strong>Plume settings</strong> → <strong>Home &amp; remote</strong> → <strong>Home opens Plume</strong>. On Android TV devices that offer a Home app setting, you can select Plume there. <a href="../setup/#set-home">Find the Home button steps for your device</a>.</p>
       </section>
 
       <section class="card guide-install" id="install" aria-labelledby="install-title">
         <h2 id="install-title">Try Plume on your TV</h2>
         <p>Free and open source for Google TV and Android TV 8.0 or newer.</p>
-        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">Download Plume APK</a></div>
-        <h3>Install from your remote</h3>
+        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a></div>
         <ol class="guide-instructions">
-          <li><strong>Get Downloader.</strong> Find Downloader by AFTVnews on Google Play on your TV.</li>
-          <li><strong>Enter <code>2125356</code>.</strong> If your TV asks, allow Downloader to install apps.</li>
-          <li><strong>Open Plume.</strong> Install the APK, then open Plume from your apps and select <strong>Finish setup</strong>.</li>
+          <li><strong>Get Plume.</strong> In the Downloader app on your TV, enter <code>2125356</code>.</li>
+          <li><strong>Open Plume</strong> from your apps.</li>
+          <li><strong>Follow the Home setup that opens.</strong> To run it later, select <strong>Finish setup</strong> in Plume settings.</li>
         </ol>
-        <p><strong>Google Play release coming soon.</strong> Plume is in testing. For USB or ADB, see the <a href="../#get">other install options</a>.</p>
+        <p><a href="../setup/">Full setup guide</a>: other ways to install, the Home button on your TV, and how to go back.</p>
       </section>
 
       <section>
@@ -137,6 +156,7 @@
       <section aria-labelledby="related-title">
         <h2 id="related-title">Related guides</h2>
         <ul class="guide-links" role="list">
+        <li><a href="../setup/">Set up Plume</a></li>
         <li><a href="../remove-google-tv-ads/">Remove Google TV home screen ads</a></li>
         <li><a href="../plume-vs-projectivy/">Plume vs Projectivy Launcher</a></li>
         <li><a href="../hisense-tcl-launcher/">Set up Plume on Hisense or TCL</a></li>

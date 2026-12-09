@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme-plume-icon.png" alt="Plume logo" width="128">
+  <img src=".github/readme/readme-plume-icon.png" alt="Plume logo" width="128">
 </p>
 
 <h1 align="center">Plume Launcher</h1>
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/home-dunes-dark-frosted.png" alt="Plume home screen with Sossusvlei Dunes wallpaper, dark theme and frosted glass tiles" width="100%">
+  <img src=".github/readme/home-dunes-dark-frosted.png" alt="Plume home screen with Sossusvlei Dunes wallpaper, dark theme and frosted glass tiles" width="100%">
 </p>
 
 <p align="center"><em>Sossusvlei Dunes · Dark theme · Frosted glass</em></p>
@@ -29,12 +29,12 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/home-whale-light-frosted.png" alt="Plume home screen with Humpback Whale wallpaper, light theme and frosted glass tiles" width="100%">
+      <img src=".github/readme/home-whale-light-frosted.png" alt="Plume home screen with Humpback Whale wallpaper, light theme and frosted glass tiles" width="100%">
       <br>
       <em>Humpback Whale · Light theme · Frosted glass</em>
     </td>
     <td width="50%" align="center">
-      <img src="docs/home-moonlit-dark-clear.png" alt="Plume home screen with Moonlit Ridge wallpaper, dark theme and clear glass tiles" width="100%">
+      <img src=".github/readme/home-moonlit-dark-clear.png" alt="Plume home screen with Moonlit Ridge wallpaper, dark theme and clear glass tiles" width="100%">
       <br>
       <em>Moonlit Ridge · Dark theme · Clear glass</em>
     </td>
@@ -60,18 +60,20 @@ Plume replaces the cluttered stock home screen with the two things you actually 
 
 ## How it compares
 
-Measured on a Hisense Google TV (Android 12, 1.8 GB RAM):
+Historical measurements reported for one Hisense Google TV (Android 12, 1.8 GB RAM):
 
 | | Plume | Projectivy Launcher | Google TV launcher |
 |---|---|---|---|
 | APK size | **0.6 MB** | ~10–14 MB | ~25 MB |
 | RAM while running | **~50–70 MB** | ~65–70 MB | ~93 MB, plus a ~22 MB helper process |
 | Extra background services | **Optional notification listener** | 2 | 1 always-on helper |
-| Return to home from an app | **~95 ms** | – | – |
+| Return to home from an app | Not measured in a comparable test | – | – |
+
+The report does not identify the app versions or measurement method. Treat the RAM values as a rough range from that setup, not a current benchmark or evidence that Plume makes TVs faster in general. APK sizes also depend on release and packaging.
 
 ## Install
 
-You need Android TV or Google TV on **Android 8.0 or newer**.
+You need Android TV or Google TV on **Android 8.0 or newer**. Fire TV support requires Android-based Fire OS on Android 8.0 or newer, which starts with Fire OS 7. Plume does not support Fire OS 5 or 6, or Vega OS. Check [Amazon's device and OS list](https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html) for your model.
 
 1. Install the latest APK from [Releases](https://github.com/aradhyas8/Plume_Launcher/releases/latest):
    - **Downloader app:** enter code **`2125356`**. It always points to the latest release.
@@ -81,37 +83,42 @@ You need Android TV or Google TV on **Android 8.0 or newer**.
 3. Allow the **TV listings** permission when asked. Continue Watching needs it.
 4. Make the Home button open Plume. Find your TV below.
 
-### Make Home open Plume
+### Choose how the Home button opens Plume
+
+Android can use Plume as the selected Home app on devices that offer that choice. On other devices, Plume's optional Accessibility service can redirect Home to Plume while the stock launcher stays installed and enabled. The service covers the stock Home screen; it does not replace or remove it.
 
 | Your TV | What to do |
 |---|---|
-| **Google TV / Android TV** | **Plume settings → Home & remote → Home opens Plume**, then turn on **Plume: Home button** in Accessibility. Or choose Plume as the **Home app**. |
+| **Google TV / Android TV** | Choose Plume as the **Home app** if the TV offers that option. Or turn on **Home opens Plume** in Plume settings and enable **Plume: Home button** in Accessibility. |
 | **Android 13+, switch greyed out** | Unlock it once over adb. See [Android 13 and newer](#android-13-and-newer). |
 | **Fire TV** | The Home button service covers Amazon's home with Plume. See [Fire TV](#fire-tv). |
 | **Xiaomi TV** | The Home button service needs an adb grant and two HyperOS settings. See [Xiaomi TV](#xiaomi-tv). |
 | **Any TV, from a computer** | Run [`tools/plume-install.sh`](tools/plume-install.sh). See [Set up over adb](#set-up-over-adb). |
-| **Other tools** | A launcher app such as **Launcher Manager**, or `adb shell pm disable-user` on the stock launcher. |
-
 > [!WARNING]
-> **Do not disable the stock launcher.** On many TVs this breaks setup screens, input switching or the boot itself, and some TVs then need a factory reset. Use the Home button service instead. `plume-install.sh --disable-stock-launcher` is the only safe path, works on Fire TV only, and can undo itself.
+> **Keep the stock launcher enabled.** Disabling it can break setup screens, input switching, or startup. Use the Home app choice or Plume's Home button service instead.
+
+<a id="home-button-on-android-13-and-newer"></a>
 
 <details>
 <summary><b>Android 13 and newer</b></summary>
 
 #### Android 13 and newer
 
-Android 13+ greys out the Accessibility switch for sideloaded apps, and most Google TV builds hide **Allow restricted settings**. If your TV shows that menu, use it: **Settings → Apps → Plume → ⋮ → Allow restricted settings**. If not, unlock it once from a computer or a phone adb app on the same network:
+Android can restrict Accessibility access for apps installed outside a trusted app store. If your TV offers **Allow restricted settings**, use **Settings → Apps → Plume → ⋮ → Allow restricted settings**, then enable Plume's Accessibility service. The menu and labels vary by device. See [Google's restricted settings guide](https://support.google.com/android/answer/12623953?hl=en).
 
-1. **Settings → System → About**: press **Android TV OS build** seven times.
-2. **Settings → System → Developer options**: turn on **Network debugging** (**USB debugging** on some TVs).
-3. Run, with the address Plume shows:
+If the menu is unavailable, grant Plume's optional `WRITE_SECURE_SETTINGS` permission over adb. First enable Developer options on the TV. On many Android TV devices, open **Settings → System → About** and select **Android TV OS build** seven times. Then use one of the debugging methods the TV provides:
 
-   ```sh
-   adb connect <tv-address>:5555
-   adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS
-   ```
+- **Wireless debugging:** Pair with the pairing address and port shown on the TV using `adb pair <tv-address>:<pairing-port>`. Enter the pairing code shown on the TV. Then connect with `adb connect <tv-address>:<connection-port>`, using the separate connection address and port shown by Wireless debugging. Follow [Android's adb wireless debugging guide](https://developer.android.com/tools/adb).
+- **Legacy network debugging:** If the TV explicitly offers this option, enable it and connect with the address and port shown by that TV. Do not assume the port is `5555`.
+- **USB debugging:** Connect the TV to the computer by USB and use `adb devices` to confirm the connection.
 
-4. Accept the prompt on the TV, then choose **Try again** in Plume. Plume turns the service on by itself.
+After adb connects, run:
+
+```sh
+adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS
+```
+
+Accept any prompt on the TV, then choose **Try again** in Plume. Plume turns the service on by itself.
 
 The same grant also lets Plume set the Gallery screensaver and turn its Home service back on after a force-stop. Everything else works without it.
 </details>
@@ -121,7 +128,7 @@ The same grant also lets Plume set the Gallery screensaver and turn its Home ser
 
 #### Fire TV
 
-Fire OS never gives the Home key to apps. The Home button service watches for Amazon's home and covers it with Plume. Limits:
+On supported Android-based Fire TV devices, the Home button service can show Plume after Home opens Amazon's home. It does not replace the stock launcher. Fire TV support starts at Fire OS 7; it excludes Fire OS 5 and 6 and Vega OS. See [Amazon's device and OS list](https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html). Limits:
 
 - **On Fire OS 7, Plume shows about 5 seconds after Home.** Android holds back app starts for 5 seconds after Home. See [#153](../../issues/153).
 - **Amazon's Network status screen opens with no highlighted button** while the service is on. Press Down until **Advanced** is highlighted, or turn the service off for a moment.
@@ -288,7 +295,7 @@ The file can contain the manual weather location. Keep the exported file private
 ## Privacy
 
 Recent apps stores app package names and their last-opened times on the TV, in Plume's settings. It sends this history nowhere.
-If you enable App window previews, the Home accessibility service captures the screen when you press Home or the Recent apps shortcut. It keeps up to six previews in memory and clears them when you turn off previews or disable the service.
+If you enable App window previews, the Home accessibility service captures the screen when you press Home or the Recent apps shortcut. Plume keeps up to six preview images in its private on-device storage and does not include them in backups. Turning previews off deletes the saved images. Stopping the Home service keeps them on the TV for the next time it runs. This matches the [v1.8 preview storage code](https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/app/src/main/java/dev/plume/RecentApps.kt).
 Without the Home button service, the history includes only apps opened from Plume. Clearing Plume's data removes the history.
 
 Plume has no analytics, no ads and no account. It only connects to the internet to:
