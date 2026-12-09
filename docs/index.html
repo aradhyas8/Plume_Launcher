@@ -52,6 +52,8 @@
 <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<script src="measurement-config.js" defer></script>
+<script src="measurement.js" defer></script>
 </head>
 <body>
 <div class="top">
@@ -61,16 +63,16 @@
 
 <main>
   <section class="hero wrap">
-    <h1>An ad-free home screen for Android TV and Google TV</h1>
-    <p class="lede">Open your apps and resume your shows. Plume is free and open source.</p>
+    <h1>Your favorite apps. Your next episode.</h1>
+    <p class="lede">A lightweight, ad-free home for Android TV and Google TV. Open your favorite apps and resume shows in supported apps, with free wallpapers and app artwork.</p>
     <div class="cta">
-      <a class="btn" id="download" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">
+      <a class="btn" id="download" data-placement="hero" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">
         <span>Download APK</span><span class="meta" id="download-meta">0.6 MB</span>
       </a>
       <a class="btn line" href="#get" aria-label="Downloader code 2125356, see install steps">Downloader&nbsp;<code>2125356</code></a>
     </div>
     <p class="fine">On your TV, use Downloader code 2125356 · <a href="setup/">Full setup guide</a></p>
-    <p class="fine">Open source (GPL-3.0) · No account · No analytics · <a href="privacy.html">Permissions explained</a></p>
+    <p class="fine">Open source (GPL-3.0) · No launcher account or analytics · <a href="privacy.html">Permissions explained</a></p>
   </section>
 
   <div class="screen">
@@ -130,8 +132,8 @@
         <div><h3>Continue Watching</h3><p>Your shows and films from your apps, with the time left. Stremio and Nuvio too.</p></div>
         <div><h3>Cue</h3><p>A small pill for what's playing, live scores and rain alerts. Then it goes away.</p></div>
         <div><h3>Make it yours</h3><p>Three tile sizes, logos, banners or icon packs. Reorder, hide, PIN-lock the layout.</p></div>
-        <div><h3>Your Home button</h3><p>Home opens Plume, even on Google TV. Remap other remote keys too.</p></div>
-        <div><h3>Sources and Recent apps</h3><p>Switch HDMI inputs from the top bar. Press Home twice for recent apps.</p></div>
+        <div><h3>Your Home button</h3><p>Set Home to open Plume on supported builds. <a href="setup/#set-home">See the setup steps</a>.</p></div>
+        <div><h3>Sources and Recent apps</h3><p>Switch HDMI inputs from the top bar on supported devices. Hold OK on All apps to find Recent apps.</p></div>
         <div><h3>No ads, no tracking</h3><p>No sponsored rows, no account, no analytics. Settings stay on your TV.</p></div>
       </div>
       <div class="pair">
@@ -155,21 +157,21 @@
       <div class="digits" aria-label="Downloader code 2 1 2 5 3 5 6"><span>2</span><span>1</span><span>2</span><span>5</span><span>3</span><span>5</span><span>6</span></div>
       <div class="cta">
         <button type="button" class="btn" data-copy="2125356">Copy code</button>
-        <a class="btn line" id="download-2" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
+        <a class="btn line" id="download-2" data-placement="install" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
       </div>
       <ol class="steps">
         <li><strong>Get Downloader</strong><span>Install <em>Downloader</em> by AFTVnews from your TV’s app store.</span></li>
         <li><strong>Enter the code</strong><span>Type <b>2125356</b> and select Go. Allow installs when asked.</span></li>
         <li><strong>Open Plume</strong><span>Follow the Home button setup. Plume updates itself after that.</span></li>
       </ol>
-      <p class="fine">Android 8.0 or newer. Fire TV works with limits. <a href="setup/">Full setup guide</a></p>
+      <p class="fine">Android 8.0 or newer. Some Android-based Fire OS devices work with limits. <a href="setup/">Full setup guide</a></p>
       <details class="more">
         <summary>Other ways to install</summary>
         <div class="more-body">
           <p><strong>USB drive.</strong> <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download the APK</a>, copy it to a USB drive and open it with a file manager on the TV.</p>
           <p><strong>adb.</strong> From a computer on the same network:</p>
           <div class="cmd"><code>adb install Plume.apk</code><button type="button" class="copy" data-copy="adb install Plume.apk" aria-label="Copy command"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></button></div>
-          <p><strong>Android 13 and newer.</strong> Android greys out the Home button switch for apps installed outside the Play Store. The <a href="setup/#android-13">setup guide explains the one-time fix</a>.</p>
+          <p><strong>Android 13 and newer.</strong> Some Android builds restrict Accessibility for sideloaded apps. The <a href="setup/#android-13">setup guide explains the one-time fix</a>.</p>
         </div>
       </details>
       <p class="play">Plume is in Google Play testing. GitHub is the official source until the Play release.</p>
@@ -179,6 +181,9 @@
       <h2 id="guides-title">Guides</h2>
       <ul class="guide-links" role="list">
         <li><a href="plume-vs-projectivy/">Plume vs Projectivy Launcher</a></li>
+        <li><a href="plume-vs-monet/">Plume vs Monet Launcher</a></li>
+        <li><a href="plume-vs-at4k/">Plume vs AT4K Launcher</a></li>
+        <li><a href="plume-vs-flauncher/">Plume vs FLauncher</a></li>
         <li><a href="speed-up-google-tv/">Speed up Google TV</a></li>
         <li><a href="remove-google-tv-ads/">Remove Google TV home screen ads</a></li>
         <li><a href="apple-tv-style-launcher/">Give Google TV an Apple TV-style home</a></li>
@@ -203,7 +208,7 @@
       </details>
       <details class="more">
         <summary>Does it work on Fire TV?</summary>
-        <div class="more-body"><p>Yes, with limits. Home can take a few seconds, and remote keys cannot be remapped. <a href="setup/#fire-tv">Fire TV setup</a>.</p></div>
+        <div class="more-body"><p>Some devices with Android-based Fire OS 7 or later work with limits. Vega OS devices cannot install the Android APK. <a href="setup/#fire-tv">Fire TV setup</a>.</p></div>
       </details>
       <details class="more">
         <summary>Is Plume on the Play Store?</summary>
@@ -276,7 +281,12 @@
   document.querySelectorAll('[data-copy]').forEach(function (b) {
     b.addEventListener('click', function () {
       if (!navigator.clipboard) return say(b.dataset.copy);
-      navigator.clipboard.writeText(b.dataset.copy).then(function () { say('Copied ' + b.dataset.copy); }, function () { say(b.dataset.copy); });
+      navigator.clipboard.writeText(b.dataset.copy).then(function () {
+        say('Copied ' + b.dataset.copy);
+        if (b.dataset.copy === '2125356' && window.PlumeMeasurement) {
+          window.PlumeMeasurement.trackDownloaderCopy('home-install');
+        }
+      }, function () { say(b.dataset.copy); });
     });
   });
 
