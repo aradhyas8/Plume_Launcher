@@ -19,7 +19,8 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../plume-icon.png">
 <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=9ea29e266dc9">
+<link rel="stylesheet" href="../comparison.css?v=0e309b14d0c7">
 <script src="../theme.js"></script>
 <script src="../measurement-config.js" defer></script>
 <script src="../measurement.js" defer></script>
@@ -72,11 +73,11 @@
   <article>
     <header class="hero wrap guide-hero comparison-hero">
       <div class="comparison-intro">
-        <h1>Plume vs Monet Launcher</h1>
+        <h1>Plume vs <span>Monet</span></h1>
         <p class="lede">Keep one shared Home simple, or set up separate spaces for each viewer.</p>
         <div class="cta">
           <a class="btn" data-placement="hero" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a>
-          <a class="comparison-jump" href="#install" aria-label="Install on TV with Downloader code 2125356">Downloader <span>2125356</span></a>
+          <a class="comparison-jump" href="#install">Install on your TV</a>
         </div>
       </div>
       <dl class="comparison-summary">
@@ -118,14 +119,21 @@
         <p>You can try Plume alongside Monet and decide which home screen works better with your remote and streaming apps. Follow the setup steps for your TV to choose a home launcher. If you want to return to your previous launcher, use your device&#x27;s home app settings or the instructions for that device.</p>
       </section>
       <section class="guide-install comparison-install" id="install" aria-labelledby="install-title">
-        <h2 id="install-title">Try Plume on your TV</h2>
-        <p>Enter <code>2125356</code> in Downloader on your TV, or download the APK here.</p>
-        <div class="cta">
-          <a class="btn" data-placement="install" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a>
-          <button class="btn line" type="button" data-downloader-copy="2125356" data-placement="install" hidden>Copy Downloader code</button>
+        <h2 id="install-title">Install Plume</h2>
+        <div class="comparison-install-paths">
+          <div class="comparison-install-path">
+            <h3>On your TV</h3>
+            <p>Open Downloader and enter <code>2125356</code>.</p>
+            <button class="btn line" type="button" data-downloader-copy="2125356" data-placement="install" hidden>Copy Downloader code</button>
+            <p class="comparison-copy-status" role="status"></p>
+          </div>
+          <div class="comparison-install-path">
+            <h3>From a phone or computer</h3>
+            <p>Get the official APK to transfer to your TV.</p>
+            <a class="btn" data-placement="install" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a>
+          </div>
         </div>
-        <p class="comparison-copy-status" role="status"></p>
-        <p>Open Plume from your apps before you assign the Home button. Leave the system launcher enabled.</p>
+        <p class="comparison-install-note">Try Plume from your apps before you assign the Home button. Keep the system launcher enabled.</p>
         <ul class="comparison-setup-links" role="list">
           <li><a href="../setup/#install">Installation steps</a></li>
           <li><a href="../setup/#set-home">Set up Home</a></li>
