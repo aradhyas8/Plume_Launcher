@@ -52,6 +52,7 @@
 <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<script src="site.js" defer></script>
 <script src="measurement-config.js" defer></script>
 <script src="measurement.js" defer></script>
 </head>
@@ -63,7 +64,7 @@
 
 <main>
   <section class="hero wrap">
-    <h1>Your favorite apps. Your next episode.</h1>
+    <h1>Your favorite apps. Your <span class="accent">next episode</span>.</h1>
     <p class="lede">A lightweight, ad-free home for Android TV and Google TV. Open your favorite apps and resume shows in supported apps, with free wallpapers and app artwork.</p>
     <div class="cta">
       <a class="btn" id="download" data-placement="hero" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">
@@ -71,8 +72,10 @@
       </a>
       <a class="btn line" href="#get" aria-label="Downloader code 2125356, see install steps">Downloader&nbsp;<code>2125356</code></a>
     </div>
-    <p class="fine">On your TV, use Downloader code 2125356 · <a href="setup/">Full setup guide</a></p>
-    <p class="fine">Open source (GPL-3.0) · No launcher account or analytics · <a href="privacy.html">Permissions explained</a></p>
+    <div class="hero-notes fine">
+      <p>TV install: code 2125356 · <a href="setup/">Setup guide</a></p>
+      <p>Open source · No account or analytics · <a href="privacy.html">Permissions</a></p>
+    </div>
   </section>
 
   <div class="screen">
@@ -153,7 +156,7 @@
 
     <section class="end" id="get">
       <h2>Get Plume.</h2>
-      <p class="fine"><span id="hero-version">v1.8</span> · <time id="hero-date" datetime="2026-11-23">23 Nov 2026</time> · <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">What's new</a></p>
+      <p class="fine"><span id="hero-version">v1.8</span> · <time id="hero-date" datetime="2026-11-23">23 Nov 2026</time> · <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">What's new</a></p>
       <div class="digits" aria-label="Downloader code 2 1 2 5 3 5 6"><span>2</span><span>1</span><span>2</span><span>5</span><span>3</span><span>5</span><span>6</span></div>
       <div class="cta">
         <button type="button" class="btn" data-copy="2125356">Copy code</button>
@@ -248,23 +251,27 @@
     cap2.textContent = info[other].cap;
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.shot === theme)); });
   }
+  var themeTransition;
   buttons.forEach(function (b) {
     b.addEventListener('click', function () {
       var theme = b.dataset.shot;
       if (theme === plumeTheme()) return;
+      if (themeTransition) themeTransition.skipTransition();
       var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!document.startViewTransition || still) return plumeSetTheme(theme);
       var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-      document.startViewTransition(function () {
+      themeTransition = document.startViewTransition(function () {
         plumeSetTheme(theme);
         return shot.decode ? shot.decode().catch(function () {}) : null;
-      }).ready.then(function () {
+      });
+      themeTransition.ready.then(function () {
         document.documentElement.animate(
           { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
           { duration: 650, easing: 'cubic-bezier(.2, .8, .2, 1)', pseudoElement: '::view-transition-new(root)' }
         );
-      });
+      }).catch(function () {});
+      themeTransition.finished.finally(function () { themeTransition = null; });
     });
   });
   document.addEventListener('themechange', function (e) { show(e.detail); });
@@ -292,6 +299,11 @@
 
   // Show the latest version, its date and APK size, and the live star count, when GitHub answers.
   var api = 'https://api.github.com/repos/aradhyas8/Plume_Launcher';
+  function publishStat(id, value) {
+    var el = document.getElementById(id);
+    el.dataset.rolling = '';
+    el.textContent = value.toLocaleString('en-US');
+  }
   fetch(api + '/releases/latest')
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (rel) {
@@ -310,7 +322,7 @@
     .catch(function () {});
   fetch(api)
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (repo) { if (repo.stargazers_count) document.getElementById('stars').textContent = repo.stargazers_count.toLocaleString('en'); })
+    .then(function (repo) { if (Number.isSafeInteger(repo.stargazers_count)) publishStat('stars', repo.stargazers_count); })
     .catch(function () {});
 
   // Keep the dated snapshot if any page of GitHub's release list is unavailable.
@@ -333,7 +345,7 @@
       if (!Number.isSafeInteger(total) || total <= 0) return;
       var now = new Date();
       var month = document.getElementById('apk-download-month');
-      document.getElementById('apk-downloads').textContent = total.toLocaleString('en-US');
+      publishStat('apk-downloads', total);
       month.dateTime = now.toISOString().slice(0, 7);
       month.textContent = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     })
