@@ -52,6 +52,7 @@
 <link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="theme.js"></script>
+<script src="site.js" defer></script>
 <script src="measurement-config.js" defer></script>
 <script src="measurement.js" defer></script>
 </head>
@@ -63,7 +64,7 @@
 
 <main>
   <section class="hero wrap">
-    <h1>Your favorite apps. Your next episode.</h1>
+    <h1>Your favorite apps. Your <span class="accent">next episode</span>.</h1>
     <p class="lede">A lightweight, ad-free home for Android TV and Google TV. Open your favorite apps and resume shows in supported apps, with free wallpapers and app artwork.</p>
     <div class="cta">
       <a class="btn" id="download" data-placement="hero" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">
@@ -248,11 +249,27 @@
     cap2.textContent = info[other].cap;
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.shot === theme)); });
   }
+  var themeTransition;
   buttons.forEach(function (b) {
     b.addEventListener('click', function () {
       var theme = b.dataset.shot;
       if (theme === plumeTheme()) return;
-      plumeSetTheme(theme);
+      if (themeTransition) themeTransition.skipTransition();
+      var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!document.startViewTransition || still) return plumeSetTheme(theme);
+      var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      themeTransition = document.startViewTransition(function () {
+        plumeSetTheme(theme);
+        return shot.decode ? shot.decode().catch(function () {}) : null;
+      });
+      themeTransition.ready.then(function () {
+        document.documentElement.animate(
+          { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 650, easing: 'cubic-bezier(.2, .8, .2, 1)', pseudoElement: '::view-transition-new(root)' }
+        );
+      }).catch(function () {});
+      themeTransition.finished.finally(function () { themeTransition = null; });
     });
   });
   document.addEventListener('themechange', function (e) { show(e.detail); });
