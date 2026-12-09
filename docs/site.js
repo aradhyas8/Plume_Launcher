@@ -48,16 +48,17 @@
   // Numbers: count to the value already in the markup, once, when seen.
   function roll(el, duration) {
     var end = Number(String(el.textContent).replace(/[^\d]/g, '')) || 0;
-    if (!end) return;
     var token = String(Date.now()) + Math.random();
     el.dataset.rolling = token;
     var start = performance.now();
     function step(now) {
       if (el.dataset.rolling !== token) return;
       var t = Math.min(1, (now - start) / duration);
-      el.textContent = Math.round(end * (1 - Math.pow(1 - t, 3))).toLocaleString('en-US');
+      var value = end ? Math.round(end * (1 - Math.pow(1 - t, 3))) : Math.round(1 - t);
+      el.textContent = value.toLocaleString('en-US');
       if (t < 1) requestAnimationFrame(step);
     }
+    if (!end) el.textContent = '1';
     requestAnimationFrame(step);
   }
 
