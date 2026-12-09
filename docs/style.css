@@ -204,6 +204,7 @@ footer a:hover { color: var(--ink); }
 .doc a { text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 .doc a:hover { text-decoration-color: currentColor; }
 .table-scroll { overflow-x: auto; }
+.table-scroll table { min-width: 520px; }
 .top nav { display: flex; gap: 4px; border-radius: 999px; padding: 2px; }
 .top nav a { text-decoration: none; padding: 10px 14px; border-radius: 999px; font-size: 15px; color: var(--ink-2); white-space: nowrap; }
 .top nav a:hover, .top nav a[aria-current] { color: var(--ink); }
