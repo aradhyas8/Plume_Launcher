@@ -19,13 +19,15 @@
 - minSdk 26 and targetSdk 36 do not change.
 - No new interfaces, base classes, dependency injection, event buses or "manager" layers. A class exists only when it owns state or views.
 - APK size grows by no more than 2 KB per PR and 6 KB in total, against the S0 baseline.
+- Build and verify after every step. No public release per step: steps merge to `main`, and the next normal release ships them.
+- The 1,500-line size for `MainActivity` is a guideline, not a requirement.
 
 ## Architecture rules
 
 1. **Entry points stay at the root.** Every manifest class stays in `dev.plume`, in its own file.
 2. **One folder per feature.** Code that changes together sits together. For example, the Cue settings pages go into `cue/`, not `settings/`.
 3. **Data code has no Views.** Constructors take only what they use: `PackageManager`, `ContentResolver`, `SharedPreferences`, an `Executor`. Results are plain classes. JVM unit tests cover them.
-4. **View code is a class that owns its views and state.** Example: `class AppRow(private val a: MainActivity, private val row: LinearLayout)`. The class holds its own fields (for example `lastApp`) and reads shared state through a few `internal` members of `MainActivity`: `prefs`, `io`, `ui`, `dark`, `glass`, `isl`.
+4. **View code is a class that owns its views and state, and takes only what it uses.** Pass views, `SharedPreferences`, `Handler`/`Executor`, other extracted classes (for example `Tiles`), values that change as `() -> T` (for example `dark: () -> Boolean`), and actions in other features as lambdas (for example `onOpen: (App) -> Unit`). Example: `class AppRow(row: LinearLayout, prefs: SharedPreferences, tiles: Tiles, onOpen: (App) -> Unit)`. Pass `MainActivity` only when a class needs many Activity calls (dialogs, `startActivity`, permission requests, settings pages), and say why in the PR. The class holds its own fields, for example `lastApp`.
 5. **Shared helpers become `Context` extensions** in `ui/Ui.kt`, for example `fun Context.dp(v: Int): Int` and `toast`.
 6. **No new extension functions on `MainActivity`.** They hide dependencies. The existing `CueView` stays as it is.
 7. **`MainActivity` orchestrates.** When one feature must refresh another (glass change → rows), `MainActivity` calls both.
@@ -113,17 +115,30 @@ The views in `ui/` and `cue/` are named in XML (`<dev.plume.FittingLabel>` and o
 
 Each step is one branch and one draft PR. The app ships after every step. A PR only moves code, plus the smallest edits that make it compile (`private` → `internal`, or passing a value as a parameter). Review each PR with `git diff --color-moved=dimmed-zebra`.
 
-- [ ] **S0 Baseline (no code).** Record on `main`: release APK size; unit test count; on the TV, app-row jank %, PSS and warm start (method under Verification). Save the numbers in this file.
+- [ ] **S0 Baseline (no code).** Record on `main`: release APK size; unit test count; on the TV, app-row jank %, PSS and warm start (method under Verification); the golden focus trace (see Characterization tests). Save the numbers in this file.
 - [ ] **S1 Folders.** `git mv` the existing files into the folders above, fix the `package` and `import` lines and the XML tags, move tests to match, and split `IslandAlarm` and `Updated` into root files. No logic changes.
 - [ ] **S2 Shared helpers and top-level functions.** Create `ui/Ui.kt` (`dp`, `toast`, shared constants). Move the top-level functions from lines 1–315 to their feature files. The existing tests cover them unchanged.
-- [ ] **S3 Home data.** Move apps, Continue Watching and weather data into `home/Apps.kt`, `home/Watch.kt` and `home/Weather.kt` as plain classes. Add `AppsTest` (row order from the `order`/`sort` prefs, `row_hidden`, pinned inputs) and `WatchTest` (`splitCards` order and hidden sources), using `FakePrefs` from `RemapTest` moved into a shared test file. **Perf gate.**
-- [ ] **S4 Home views.** Move tiles, the apps row, the cards row, posters, ink, `homeNav`, hold menus and top-bar edit into `home/`. Each class owns its fields (`lastApp`, `lastCard`, `lastTop`, `returnTo`, `openedFrom`). `homeNav` moves unchanged. **Perf gate.**
+- [ ] **S3 Home data.** First add `WatchTest` for `splitCards` on today's code (only `private` → `internal` in place). Then move apps, Continue Watching and weather data into `home/Apps.kt`, `home/Watch.kt` and `home/Weather.kt` as plain classes, and add `AppsTest` (row order from the `order`/`sort` prefs, `row_hidden`, pinned inputs) with `FakePrefs` from `RemapTest` moved into a shared test file. The golden focus trace also pins row order. **Perf gate.**
+- [ ] **S4a Tiles.** `style`, `rimCard`, `Baked`, `appTile`, `bannerTile`, `tile`, `glyph`, `accent` → `home/Tiles.kt`. Check: smoke 1, 6. **Perf gate** (focus motion runs here).
+- [ ] **S4b Ink.** `fitInk`, `inkBehind`, `ink` → `home/Ink.kt`. Check: smoke 6 on a light and a dark wallpaper.
+- [ ] **S4c Apps row.** `renderApps`, names, row label, align, edit/reorder, launch, `settleRow` → `home/AppRow.kt`, with `lastApp`, `returnTo`, `openedFrom`. Check: smoke 1, 2, 4, golden trace.
+- [ ] **S4d Cards row.** `showWatchNext`, `addCardsTo`, `watchCard`, `bindCard`, `swapCards`, posters → `home/WatchRow.kt`, with `lastCard`. Check: smoke 2, 5, golden trace. **Perf gate.**
+- [ ] **S4e Navigation and menus.** `homeNav` (unchanged), `homeFocusable`, focus keys → `home/HomeNav.kt`; hold menus → `home/HoldMenus.kt`. Check: smoke 1, 2, 3, golden trace.
+- [ ] **S4f Top bar edit.** `applyTopBar`, edit mode, tray, sources popup → `home/TopBarEdit.kt`, with `lastTop`. Check: smoke 3, golden trace.
 - [ ] **S5 Overlays.** Use one PR per area: (a) `allapps/`, (b) `wallpaper/`, (c) `settings/` + `home/HomePages.kt` + `cue/CueSettings.kt`. Settings pages that belong to a feature go to that feature's folder.
-- [ ] **S6 The rest.** `setup/`, `update/`, `screensaver/`, `remote/KeyPages.kt`. `MainActivity.kt` ends at 1,500 lines or fewer. **Perf gate.**
+- [ ] **S6 The rest.** `setup/`, `update/`, `screensaver/`, `remote/KeyPages.kt`. Aim for about 1,500 lines left in `MainActivity.kt`. **Perf gate.**
+
+## Characterization tests
+
+Write these before the step that moves the logic. They must pass on today's code, then pass again unchanged after the move.
+
+- **JVM tests** where the logic is already a function with inputs: the existing `InkTest`, `PinTest`, `LauncherAppsTest`, `HdmiInputsTest`, `ContinueWatchingTest`, `IconStyleTest` and `VersionTest` pin the top-level functions moved in S2. Before S2, add tests for any moved top-level function that has none (`newestPerApp`, `sourceCards`, `byWeight`, `dropSessions`, `preferTvApps`). Before S3, add `WatchTest` for `splitCards`.
+- **Golden focus trace** for logic that only runs inside the Activity (row order, `homeNav`, return to tile, top bar): `tools/focus-trace.sh` sends a fixed list of D-pad keys over adb (never OK) and writes the focused element after each key. S0 saves the output as `design/focus-trace-s0.txt`. Each later PR reruns it on the TV; the output must match line for line, apart from lines for apps installed or removed since S0.
+- The instrumented `ActivityTest` needs a debug build, which cannot install over the release-signed Plume on the TV without data loss. It is not used here.
 
 ## Verification
 
-**Every PR:**
+**Every PR (build and verify, no public release):**
 - CI passes: `./gradlew testDebugUnitTest lintDebug assembleRelease`, `tools/pr-rules.sh`, APK size diff within budget.
 - `git diff --color-moved` shows mostly moved blocks; any new line has a reason in the PR body.
 - Install the release APK on the TV and run the smoke list. Run the TV performance tests only at the perf gates.
@@ -166,3 +181,15 @@ Theme engine and layout document, focus map by regions, Look value, settings row
 ## Before S1
 
 Open PRs that touch moved files conflict with S1: #262 (`fix/home-setup-adb`) and #313 (`feat/play-build`). Merge or close them before S1, or rebase them after. #328 (translations) and #341 (website) do not conflict.
+
+## S0 results
+
+Measured on `main` at `3d702abb`, 2026-12-10.
+
+| Metric | Value |
+|---|---|
+| Release APK (`app-release.apk`) | 576,754 B |
+| Unit tests (`testDebugUnitTest`) | 311 passed, 0 failed, 0 skipped |
+| `MainActivity.kt` | 8,315 lines |
+| TV: app-row jank, PSS, warm start | not measured yet: TV offline |
+| Golden focus trace | not recorded yet: TV offline |
