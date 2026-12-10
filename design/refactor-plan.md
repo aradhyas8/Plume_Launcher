@@ -1,0 +1,168 @@
+# Split MainActivity: refactor plan
+
+> **For agentic workers:** use superpowers:executing-plans or superpowers:subagent-driven-development. Each step is one branch and one PR off `main`. Steps use checkboxes.
+
+**Goal:** Split the 8,315-line `MainActivity.kt` into feature folders, with no change in behaviour, look, preferences or performance.
+
+**Architecture:** Feature packages under `dev.plume`. Data code moves into plain classes and functions with no Views. View code moves into classes that own their own views and state. `MainActivity` keeps the lifecycle, the receivers, key dispatch and the wiring between features.
+
+**Tech stack:** Kotlin, native Android Views, `org.json`, JUnit 4 (tests only). No new dependencies.
+
+**Baseline:** `main` at `3d702abb`. All line numbers below refer to that commit.
+
+## Global constraints
+
+- Behaviour, look, text, animations and timing stay identical. Each PR moves code; it does not redesign code.
+- Zero runtime dependencies. `tools/pr-rules.sh` must pass.
+- Classes named in the manifest stay in package `dev.plume` with their current names: `MainActivity`, `LauncherEntry`, `HomeOverride`, `MediaListener`, `InputActivity`, `ApkProvider`, `GalleryDream`, `GalleryPreview`, `IslandAlarm`, `Updated`. The system stores some of these names; for example, the TV saves `dev.plume/.HomeOverride` as an enabled accessibility service. A rename turns Home off for every user after the update.
+- Preference keys, the `home` prefs file, file paths and the `SettingsTransfer` format (`version: 1`) do not change.
+- minSdk 26 and targetSdk 36 do not change.
+- No new interfaces, base classes, dependency injection, event buses or "manager" layers. A class exists only when it owns state or views.
+- APK size grows by no more than 2 KB per PR and 6 KB in total, against the S0 baseline.
+
+## Architecture rules
+
+1. **Entry points stay at the root.** Every manifest class stays in `dev.plume`, in its own file.
+2. **One folder per feature.** Code that changes together sits together. For example, the Cue settings pages go into `cue/`, not `settings/`.
+3. **Data code has no Views.** Constructors take only what they use: `PackageManager`, `ContentResolver`, `SharedPreferences`, an `Executor`. Results are plain classes. JVM unit tests cover them.
+4. **View code is a class that owns its views and state.** Example: `class AppRow(private val a: MainActivity, private val row: LinearLayout)`. The class holds its own fields (for example `lastApp`) and reads shared state through a few `internal` members of `MainActivity`: `prefs`, `io`, `ui`, `dark`, `glass`, `isl`.
+5. **Shared helpers become `Context` extensions** in `ui/Ui.kt`, for example `fun Context.dp(v: Int): Int` and `toast`.
+6. **No new extension functions on `MainActivity`.** They hide dependencies. The existing `CueView` stays as it is.
+7. **`MainActivity` orchestrates.** When one feature must refresh another (glass change → rows), `MainActivity` calls both.
+
+## Folder structure (target)
+
+```
+app/src/main/java/dev/plume/
+  MainActivity.kt        lifecycle, receivers, dispatchKeyEvent/routeKey, wiring (target ≤ 1,500 lines)
+  HomeOverride.kt  MediaListener.kt  InputActivity.kt  ApkProvider.kt
+  Gallery.kt (GalleryDream, GalleryPreview)  IslandAlarm.kt  Updated.kt
+  home/        Home screen
+    Apps.kt          App, loadApps, hdmiInputs, listed, sortedApps, pins, order        (data)
+    Watch.kt         Prog, CardSource, Cards, queryWatchNext, readPrograms, splitCards,
+                     appChannels, continueChannels, sort keys                          (data)
+    ShowRows.kt      (existing)                                                         (data)
+    Weather.kt       fetch, geo, cache read/write                                       (data)
+    Appearance.kt    prefersDark, autoDark, applyTheme, clock face + Sun.kt (existing)
+    Tiles.kt         style, rimCard, Baked, appTile, bannerTile, tile, glyph, accent
+    AppRow.kt        renderApps, names, row label, align, edit/reorder, settleRow
+    WatchRow.kt      showWatchNext, addCardsTo, watchCard, bindCard, swapCards, posters
+    Ink.kt           fitInk, inkBehind, ink, inkFor
+    HomeNav.kt       homeNav, focus memory, focusKey, homeViewFor (moved as is)
+    HoldMenus.kt     onHold, appMenu, watchMenu, popupMenu
+    TopBar.kt        (existing, pure) + TopBarEdit.kt (applyTopBar, edit mode, tray)
+    HomePages.kt     settings pages for Home: row names, Continue Watching sources and
+                     channels, weather city, clock formats
+    ClockFormat.kt   (existing)
+    AppPictures.kt  IconPacks.kt  (existing)
+  allapps/     AllApps.kt (grid, mobile apps, recent windows) + RecentApps.kt (existing)
+  settings/    SettingsPanel.kt (panel, pages, router), Rows.kt (settingsRow, heroRow, choices,
+               artChoices, switch), Lock.kt (PIN), Backup.kt (UI) + SettingsTransfer.kt (existing)
+  wallpaper/   Wallpaper.kt (choices, load, decode), Pickers.kt (built-in, photos, video,
+               uploads, shows), Bing.kt ShowsWall.kt Tmdb.kt TmdbKeyTransfer.kt WallpaperPack.kt
+               WallpaperUpload.kt VideoWallpaper.kt PhotoWallpaperSurface.kt (existing)
+  screensaver/ ScreensaverSettings.kt + AerialViews.kt ScreensaverTiming.kt (existing)
+  cue/         Cue*.kt (existing) + CueSettings.kt (Cue, sports, live-now, timer pages)
+  remote/      Remap.kt (existing) + KeyPages.kt (key remap pages)
+  setup/       HomeSetup.kt (default-home flow, popups) + HomeWatch.kt HomeAlarm.kt LocalAdb.kt
+  update/      Updater.kt (check, download, install, what's new)
+  ui/          Ui.kt (dp, toast, shared constants) + Glass.kt FittingLabel.kt CrossfadeLabel.kt
+               SnapScrollView.kt OptionArt.kt Qr.kt (existing)
+app/src/test/java/dev/plume/   same folders as main
+```
+
+The views in `ui/` and `cue/` are named in XML (`<dev.plume.FittingLabel>` and others in `activity_main.xml` and `cue_body.xml`). Update those tags in the same PR that moves the class.
+
+## Move map: MainActivity.kt → destination
+
+| Lines (3d702abb) | Responsibility | Destination | Step |
+|---|---|---|---|
+| 1–315 | top-level helpers (`watchSortKey`, `inRow`, `hdmiIcon`, `hashPin`, `newerVersion`, `isBannerStyle`, …) | file of the feature that uses each | S2 |
+| 296 | `Updated` receiver | `Updated.kt` (root) | S1 |
+| 325–337 | `App`, `Prog`, `CardSource`, `Cards` | `home/Apps.kt`, `home/Watch.kt` | S3 |
+| 446–720 | lifecycle | stays | – |
+| 724–1130 | Home button service, default-home setup popups | `setup/HomeSetup.kt` | S6 |
+| 1133–1310 | dark/light, clock formats, ink | `home/Appearance.kt`, `home/Ink.kt` | S4 |
+| 1311–2458 | wallpaper choices, load, video, pickers, uploads; glass look and apply (1349–1450, glass follows the backdrop) | `wallpaper/Wallpaper.kt`, `wallpaper/Pickers.kt` | S5 |
+| 2459–2746 | TMDB key, show-art sources, featured line | `wallpaper/Pickers.kt` | S5 |
+| 2747–2828 | remote key pages | `remote/KeyPages.kt` | S6 |
+| 2829–3165 | photo folders, QR upload | `wallpaper/Pickers.kt` | S5 |
+| 3167–3610 | settings panel, `renderSettings` | `settings/SettingsPanel.kt` | S5 |
+| 3612–3895 | Cue access, Cue and sports pages | `cue/CueSettings.kt` | S5 |
+| 3896–3980 | clock format pages | `home/HomePages.kt` | S5 |
+| 4033–4225 | PIN lock | `settings/Lock.kt` | S5 |
+| 4226–4617 | settings widgets | `settings/Rows.kt` | S5 |
+| 4619–4810 | apps data, HDMI inputs, pins | `home/Apps.kt` | S3 |
+| 4812–5180 | apps row, tiles | `home/AppRow.kt`, `home/Tiles.kt` | S4 |
+| 5181–5289 | `dispatchKeyEvent`, `routeKey` | stays | – |
+| 5290–5338 | `homeNav`, `homeFocusable` | `home/HomeNav.kt` | S4 |
+| 5339–5550 | hold-OK menus | `home/HoldMenus.kt` | S4 |
+| 5551–5940 | top bar edit, tray, sources popup | `home/TopBarEdit.kt` | S4 |
+| 5938–6118 | row edit, launch, return to tile | `home/AppRow.kt` | S4 |
+| 6119–6490 | All apps, recent windows | `allapps/AllApps.kt` | S5 |
+| 6490–6750 | screensaver settings | `screensaver/ScreensaverSettings.kt` | S6 |
+| 6750–7046 | self-update, backup UI | `update/Updater.kt`, `settings/Backup.kt` | S6 |
+| 7047–7200 | weather fetch and city picker | `home/Weather.kt` (data) | S3; city picker to `home/HomePages.kt` in S5 |
+| 7205–7580 | Continue Watching data, channel pages | `home/Watch.kt` (data) | S3; source and channel pages to `home/HomePages.kt` in S5 |
+| 7583–7935 | cards row, posters | `home/WatchRow.kt` | S4 |
+| 7937–8062 | `style`, `rimCard`, `Baked` | `home/Tiles.kt` | S4 |
+| 8065 | `dp` | `ui/Ui.kt` | S2 |
+| 8170–8315 | constants | file of the feature that uses each | with that step |
+
+## Order
+
+Each step is one branch and one draft PR. The app ships after every step. A PR only moves code, plus the smallest edits that make it compile (`private` → `internal`, or passing a value as a parameter). Review each PR with `git diff --color-moved=dimmed-zebra`.
+
+- [ ] **S0 Baseline (no code).** Record on `main`: release APK size; unit test count; on the TV, app-row jank %, PSS and warm start (method under Verification). Save the numbers in this file.
+- [ ] **S1 Folders.** `git mv` the existing files into the folders above, fix the `package` and `import` lines and the XML tags, move tests to match, and split `IslandAlarm` and `Updated` into root files. No logic changes.
+- [ ] **S2 Shared helpers and top-level functions.** Create `ui/Ui.kt` (`dp`, `toast`, shared constants). Move the top-level functions from lines 1–315 to their feature files. The existing tests cover them unchanged.
+- [ ] **S3 Home data.** Move apps, Continue Watching and weather data into `home/Apps.kt`, `home/Watch.kt` and `home/Weather.kt` as plain classes. Add `AppsTest` (row order from the `order`/`sort` prefs, `row_hidden`, pinned inputs) and `WatchTest` (`splitCards` order and hidden sources), using `FakePrefs` from `RemapTest` moved into a shared test file. **Perf gate.**
+- [ ] **S4 Home views.** Move tiles, the apps row, the cards row, posters, ink, `homeNav`, hold menus and top-bar edit into `home/`. Each class owns its fields (`lastApp`, `lastCard`, `lastTop`, `returnTo`, `openedFrom`). `homeNav` moves unchanged. **Perf gate.**
+- [ ] **S5 Overlays.** Use one PR per area: (a) `allapps/`, (b) `wallpaper/`, (c) `settings/` + `home/HomePages.kt` + `cue/CueSettings.kt`. Settings pages that belong to a feature go to that feature's folder.
+- [ ] **S6 The rest.** `setup/`, `update/`, `screensaver/`, `remote/KeyPages.kt`. `MainActivity.kt` ends at 1,500 lines or fewer. **Perf gate.**
+
+## Verification
+
+**Every PR:**
+- CI passes: `./gradlew testDebugUnitTest lintDebug assembleRelease`, `tools/pr-rules.sh`, APK size diff within budget.
+- `git diff --color-moved` shows mostly moved blocks; any new line has a reason in the PR body.
+- Install the release APK on the TV and run the smoke list. Run the TV performance tests only at the perf gates.
+
+**Smoke list (TV, focus-checked keys, Home via the `hid` remote):**
+1. Home opens with the first tile focused; Left/Right and Up/Down follow today's rules (apps row wraps at the end, cards stop).
+2. Open an app from a tile and from a card; Home returns to the same tile/card and the row settles.
+3. Hold OK on a tile, a card and a top-bar icon: the same menus appear.
+4. Reorder the apps row; hide an app; pin an HDMI input; the order survives a restart.
+5. Continue Watching: switch the source pill; per-channel paging with Up/Down.
+6. Switch glass Off/Frosted/Clear and light/dark: rows rebuild, text colour follows the wallpaper.
+7. All apps opens, recent windows show, Back returns to Home.
+8. Settings: open each top-level page; change row size; Back closes.
+9. Cue pill shows a timer; weather shows; screensaver test starts.
+10. Back up settings, change two, restore: values return.
+
+**Perf gate (TV method in the `tv-perf-testing` notes, same session as an S0 build):**
+
+| Metric | Method | Pass |
+|---|---|---|
+| App-row jank | `dumpsys gfxinfo` reset, 2 × (9 Right + 9 Left), 3 runs | median ≤ S0 + 1 point |
+| Memory | TOTAL PSS after fresh start, 3 runs | ≤ S0 + 2 MB |
+| Warm start | `am start -W` HOME intent, 5 runs | median ≤ S0 + 10 ms |
+| APK size | release build | ≤ S0 + 6 KB in total |
+
+Never press Home after `am force-stop` (it drops `HomeOverride`). Cold start needs a method without force-stop; settle it in S0, or skip cold start.
+
+## Review focus
+
+1. **Direct Boot:** `onCreate` returns early before unlock. A moved class must not read prefs or files in its constructor. Create it lazily, or after the unlock check.
+2. **Late callbacks:** results from `io` must not touch Views after `onDestroy` (see #147). Keep the existing checks when moving `ui.post` blocks.
+3. **Rebuild triggers:** a package change while resumed, a glass change, the dark flip `recreate()`, and a changed icon pack must still rebuild the same rows.
+4. **Focus memory:** `lastApp`/`lastCard`/`lastTop` move into their row classes; `homeNav` must still read them after a rebuild.
+5. **Shared drawables:** `Baked` caches per key; one cache instance only, or memory grows on glass changes.
+
+## Deferred (not in this plan)
+
+Theme engine and layout document, focus map by regions, Look value, settings rows as data, Cue as a placeable surface, monetization and theme distribution. After S6 these become changes to single folders (`home/`, `settings/`) instead of edits across `MainActivity`.
+
+## Before S1
+
+Open PRs that touch moved files conflict with S1: #262 (`fix/home-setup-adb`) and #313 (`feat/play-build`). Merge or close them before S1, or rebase them after. #328 (translations) and #341 (website) do not conflict.
