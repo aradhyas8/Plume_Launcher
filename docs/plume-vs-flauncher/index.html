@@ -14,12 +14,12 @@
 <meta property="og:title" content="Plume vs FLauncher">
 <meta property="og:description" content="Compare Plume and FLauncher for Android TV. See how Plume&#x27;s playback row and video wallpaper compare with FLauncher&#x27;s open-source category-based app launcher.">
 <meta property="og:url" content="https://plumelauncher.xyz/plume-vs-flauncher/">
-<meta property="og:image" content="https://plumelauncher.xyz/home-light.webp">
+<meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
 <meta property="og:image:alt" content="A row of favorite apps above Continue Watching on Plume Home.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../plume-icon.png">
 <link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../style.css?v=20261209-compare2">
 <script src="../theme.js"></script>
 <script src="../site.js" defer></script>
 <script src="../measurement-config.js" defer></script>
@@ -32,7 +32,7 @@
       "@type": "Article",
       "headline": "Plume vs FLauncher",
       "description": "Compare Plume and FLauncher for Android TV. See how Plume's playback row and video wallpaper compare with FLauncher's open-source category-based app launcher.",
-      "image": "https://plumelauncher.xyz/home-light.webp",
+      "image": "https://plumelauncher.xyz/home-dark.webp",
       "author": {
         "@type": "Organization",
         "name": "Plume Launcher",
@@ -40,7 +40,7 @@
       },
       "mainEntityOfPage": "https://plumelauncher.xyz/plume-vs-flauncher/",
       "inLanguage": "en",
-      "dateModified": "2026-12-08"
+      "dateModified": "2026-12-09"
     },
     {
       "@type": "BreadcrumbList",
@@ -75,6 +75,8 @@
       <div class="comparison-intro">
         <h1><span class="accent">Plume</span> vs FLauncher</h1>
         <p class="lede">Choose a Home for your apps, or go straight back to an eligible episode.</p>
+        <p class="comparison-price"><strong>Free</strong> vs <strong>Free</strong></p>
+        <p class="comparison-price-note">Both launchers are free and open source.</p>
         <div class="cta">
           <a class="btn" data-placement="hero" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a>
           <a class="comparison-jump" href="#install" aria-label="Install on TV with Downloader code 2125356">Downloader <span>2125356</span></a>
@@ -84,23 +86,24 @@
         <div><dt>Plume</dt><dd>Open your favorite apps, then resume eligible episodes from Continue Watching. Add your own photo or video wallpaper for free.</dd></div>
         <div><dt>FLauncher</dt><dd>Organize apps into categories. FLauncher is free, open source, and available on Google Play.</dd></div>
       </dl>
-      <figure class="comparison-screen">
-        <img src="../home-light.webp" alt="A row of favorite apps above Continue Watching on Plume Home." width="1920" height="1080" fetchpriority="high">
-        <figcaption><span>Plume · Favorites and Continue Watching</span><a href="https://play.google.com/store/apps/details?id=me.efesser.flauncher">Official FLauncher preview</a></figcaption>
-      </figure>
+      <section class="comparison-screens" aria-labelledby="screens-title">
+        <div class="comparison-screens-heading"><p>Home screen comparison</p><h2 id="screens-title">See them side by side</h2></div>
+        <figure class="comparison-screen"><figcaption><span class="comparison-screen-name">Plume</span><span class="comparison-screen-note">Favorites and Continue Watching</span></figcaption><div class="comparison-screen-media"><img src="../home-dark.webp" alt="Plume Home shows favorite apps and Continue Watching over a dunes wallpaper." width="1920" height="1080" fetchpriority="high"></div></figure>
+        <figure class="comparison-screen"><figcaption><span class="comparison-screen-name">FLauncher</span><span class="comparison-screen-note">Official Google Play screenshot</span></figcaption><div class="comparison-screen-media"><img src="https://play-lh.googleusercontent.com/AbDBv8VgcEWzSrQExmhk8uhxm-IEMCMQZEp_YIy2eMRYzDTcCQ5jqVsA9Sx9_PF-Y6GPvqipY7nG0TtwvLMJU_Y=w1052-h592" alt="FLauncher Home with Favorites and Applications categories on a starry background." loading="lazy"></div></figure>
+      </section>
     </header>
     <div class="wrap doc guide-copy comparison-copy">
       <section class="comparison-features" aria-labelledby="compare-title">
         <h2 id="compare-title">Features and pricing</h2>
-        <p class="date">Plume team · Checked <time datetime="2026-12-08">8 December 2026</time></p>
+        <p class="date">Plume team · Checked <time datetime="2026-12-09">9 December 2026</time></p>
           <table class="comparison-table" role="table" aria-labelledby="compare-title">
             <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Feature</th><th scope="col" role="columnheader">Plume</th><th scope="col" role="columnheader">FLauncher</th></tr></thead>
             <tbody role="rowgroup">
-            <tr role="row"><th scope="row" role="rowheader">Price and license</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Free and open source under GPL-3.0.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Free and open source; the project is published on GitLab. <a href="https://gitlab.com/flauncher/flauncher" aria-label="Source for Price and license">Source</a></td></tr>
-            <tr role="row"><th scope="row" role="rowheader">Home screen focus</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>App tiles plus a dedicated Continue Watching row for eligible playback activity.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>App-focused home screen with customizable categories. <a href="https://play.google.com/store/apps/details?id=me.efesser.flauncher" aria-label="Source for Home screen focus">Source</a></td></tr>
-            <tr role="row"><th scope="row" role="rowheader">Wallpaper and appearance</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Free photo, local or uploaded video, and built-in aerial wallpapers; supports compatible icon packs and per-app artwork.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Supports wallpaper and category customization. Check the listing and project for current device support. <a href="https://gitlab.com/flauncher/flauncher" aria-label="Source for Wallpaper and appearance">Source</a></td></tr>
-            <tr role="row"><th scope="row" role="rowheader">Install path</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Install from the official project release page; Plume&#x27;s setup guide covers TV installation.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Install from its Google Play listing on supported devices. <a href="https://play.google.com/store/apps/details?id=me.efesser.flauncher" aria-label="Source for Install path">Source</a></td></tr>
-            <tr role="row"><th scope="row" role="rowheader">Playback resume</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Shows eligible Android TV Watch Next activity in a dedicated Continue Watching row; app and device support affect what appears.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Designed around apps and categories; consult its current listing for supported media features. <a href="https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md" aria-label="Source for Playback resume">Source</a></td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Price and license</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Free and open source under GPL-3.0.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Free and open source; the project is published on GitLab.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Home screen focus</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>App tiles plus a dedicated Continue Watching row for eligible playback activity.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>App-focused home screen with customizable categories.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Wallpaper and appearance</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Free photo, local or uploaded video, and built-in aerial wallpapers; supports compatible icon packs and per-app artwork.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Supports wallpaper and category customization. Check the listing and project for current device support.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Install path</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Install from the official project release page; Plume&#x27;s setup guide covers TV installation.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Install from its Google Play listing on supported devices.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Playback resume</th><td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>Shows eligible Android TV Watch Next activity in a dedicated Continue Watching row; app and device support affect what appears.</td><td role="cell"><span class="comparison-cell-name" aria-hidden="true">FLauncher</span>Designed around apps and categories; consult its current listing for supported media features.</td></tr>
             </tbody>
           </table>
       </section>
@@ -131,15 +134,6 @@
           <li><a href="../setup/#go-back">Restore your original Home</a></li>
         </ul>
       </section>
-      <section class="comparison-sources">
-        <h2>Sources</h2>
-        <ul>
-          <li><a href="https://play.google.com/store/apps/details?id=me.efesser.flauncher">FLauncher on Google Play</a></li>
-          <li><a href="https://gitlab.com/flauncher/flauncher">FLauncher official GitLab project</a></li>
-          <li><a href="https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md">Plume v1.8 feature notes</a></li>
-          <li><a href="https://plumelauncher.xyz/setup/#install">Plume official setup guide</a></li>
-        </ul>
-      </section>
       <section>
         <h2>Related guides</h2>
         <ul class="guide-links" role="list">
@@ -150,6 +144,16 @@
           <li><a href="../apple-tv-style-launcher/">Give Google TV an Apple TV-style home</a></li>
         </ul>
         <p><a href="../#guides">All Plume guides</a></p>
+      </section>
+      <section class="comparison-sources">
+        <h2>Sources</h2>
+        <ul>
+          <li><a href="https://play.google.com/store/apps/details?id=me.efesser.flauncher">FLauncher on Google Play</a></li>
+          <li><a href="https://play.google.com/store/apps/details?id=me.efesser.flauncher">FLauncher official Home screenshot</a></li>
+          <li><a href="https://gitlab.com/flauncher/flauncher">FLauncher official GitLab project</a></li>
+          <li><a href="https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md">Plume v1.8 feature notes</a></li>
+          <li><a href="https://plumelauncher.xyz/setup/#install">Plume official setup guide</a></li>
+        </ul>
       </section>
     </div>
   </article>
