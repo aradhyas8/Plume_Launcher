@@ -191,5 +191,17 @@ Measured on `main` at `3d702abb`, 2026-12-10.
 | Release APK (`app-release.apk`) | 576,754 B |
 | Unit tests (`testDebugUnitTest`) | 311 passed, 0 failed, 0 skipped |
 | `MainActivity.kt` | 8,315 lines |
-| TV: app-row jank, PSS, warm start | not measured yet: TV offline |
-| Golden focus trace | not recorded yet: TV offline |
+| TV: app-row jank, PSS, warm start | not measured yet: TV offline (`adb connect 192.168.2.53:5555` timed out, 2026-12-10) |
+| Golden focus trace | script added (`tools/focus-trace.sh`, checked against a fake `adb` only); output not recorded yet: TV offline |
+
+## Progress
+
+| Step | Branch / PR | Commits | Result |
+|---|---|---|---|
+| S0 | `docs/refactor-plan` / #346 | see this PR | build numbers recorded; TV numbers and `design/focus-trace-s0.txt` pending (TV offline) |
+
+Rulings made during execution:
+
+- S0 TV parts are blocked by hardware, not failed. S1 has no perf gate, so S1 goes ahead as a draft PR. Its smoke list and trace comparison run on the TV, against an S0 build in the same session, before merge.
+- Open PRs #262 and #313 are not merged or closed. They get a rebase after S1 merges (the plan allows this).
+- The progress record lives in this file (the user asked for the plan to be the single source of truth), not in a separate ledger.
