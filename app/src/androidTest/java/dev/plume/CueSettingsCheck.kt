@@ -11,6 +11,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import dev.plume.cue.CueSports
+import dev.plume.cue.SPORTS_PIN
+import dev.plume.cue.SPORTS_TEAM
+import dev.plume.cue.SportsGame
+import dev.plume.cue.SportsSide
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection

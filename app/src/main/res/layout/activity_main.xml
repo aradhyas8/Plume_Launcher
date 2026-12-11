@@ -250,7 +250,7 @@
         <!-- Both rows: the scroller reaches 16dp (one grid gap) past the content edges on each side and
              clips there. That is room for the focus lift, while the next item, a gap away, stays hidden.
              Same on left and right, and SnapScrollView scrolls by whole items. -->
-        <dev.plume.SnapScrollView
+        <dev.plume.ui.SnapScrollView
             android:id="@+id/appScroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -279,7 +279,7 @@
                     android:orientation="horizontal" />
 
                 <!-- Name of the focused app, slid under its tile (tvOS style). In the scroll content, so it scrolls along. -->
-                <dev.plume.FittingLabel
+                <dev.plume.ui.FittingLabel
                     android:id="@+id/rowLabel"
                     android:layout_width="200dp"
                     android:layout_height="20dp"
@@ -298,9 +298,9 @@
                     android:orientation="horizontal"
                     android:visibility="gone" />
             </LinearLayout>
-        </dev.plume.SnapScrollView>
+        </dev.plume.ui.SnapScrollView>
 
-        <dev.plume.CrossfadeLabel
+        <dev.plume.ui.CrossfadeLabel
             android:id="@+id/watchTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -312,7 +312,7 @@
             android:visibility="gone" />
 
         <!-- 16dp between the title and the cards: room for the focused card's rise (~13dp). -->
-        <dev.plume.SnapScrollView
+        <dev.plume.ui.SnapScrollView
             android:id="@+id/watchScroll"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -334,7 +334,7 @@
                 android:layout_height="wrap_content"
                 android:clipChildren="false"
                 android:orientation="horizontal" />
-        </dev.plume.SnapScrollView>
+        </dev.plume.ui.SnapScrollView>
     </LinearLayout>
 
     <!-- All apps: hidden until the Apps tile is pressed; Back closes it. -->
@@ -366,7 +366,7 @@
                 android:text="@string/all_apps"
                 android:textSize="20sp" />
 
-            <dev.plume.RecentWindowStrip
+            <dev.plume.allapps.RecentWindowStrip
                 android:id="@+id/recentWindows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -383,7 +383,7 @@
                     android:clipChildren="false"
                     android:clipToPadding="false"
                     android:orientation="horizontal" />
-            </dev.plume.RecentWindowStrip>
+            </dev.plume.allapps.RecentWindowStrip>
 
             <TextView
                 android:id="@+id/allAppsInfo"
@@ -415,7 +415,7 @@
         android:clickable="true"
         android:visibility="gone">
 
-        <dev.plume.GlassBox
+        <dev.plume.ui.GlassBox
             android:id="@+id/settingsPanel"
             android:layout_width="440dp"
             android:layout_height="match_parent"
@@ -472,6 +472,6 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:textSize="14sp" />
-        </dev.plume.GlassBox>
+        </dev.plume.ui.GlassBox>
     </FrameLayout>
 </FrameLayout>

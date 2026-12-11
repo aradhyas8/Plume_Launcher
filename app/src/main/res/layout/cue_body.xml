@@ -103,7 +103,7 @@
                             android:minWidth="30dp"
                             android:textSize="12sp" />
 
-                        <dev.plume.CueBar
+                        <dev.plume.cue.CueBar
                             android:id="@+id/cueProgress"
                             android:layout_width="0dp"
                             android:layout_height="4dp"
@@ -147,7 +147,7 @@
                 android:scaleType="fitCenter"
                 android:visibility="gone" />
 
-            <dev.plume.EqBars
+            <dev.plume.cue.EqBars
                 android:id="@+id/cueEq"
                 android:layout_width="12dp"
                 android:layout_height="12dp"

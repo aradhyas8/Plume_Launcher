@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.remote.Remap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

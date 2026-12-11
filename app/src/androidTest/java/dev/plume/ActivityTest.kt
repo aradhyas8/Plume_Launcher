@@ -16,6 +16,8 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
+import dev.plume.allapps.HomePress
+import dev.plume.remote.Remap
 
 /** Framework-only device tests: run connectedDebugAndroidTest on an awake TV with HDMI and tuner inputs. */
 class ActivityTest : Instrumentation() {
