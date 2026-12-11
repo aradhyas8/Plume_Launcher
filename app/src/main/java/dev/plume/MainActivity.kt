@@ -111,6 +111,11 @@ import dev.plume.wallpaper.VideoWallpaper
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import dev.plume.home.ICON_STYLE_KEYS
 import dev.plume.home.App
+import dev.plume.wallpaper.applyGlass
+import dev.plume.home.HomeRef
+import dev.plume.home.Pending
+import dev.plume.home.pendingAfterDrain
+import dev.plume.home.focusRef
 import dev.plume.home.fitInk
 import dev.plume.home.iconShadow
 import dev.plume.home.ink
@@ -376,6 +381,7 @@ class MainActivity : Activity() {
         applicationContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
         getSystemService(TvInputManager::class.java)?.registerCallback(inputCallback, ui)
 
+        drainHomeRebuild()
         if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(TV_LISTINGS), 1)
         }
@@ -387,6 +393,7 @@ class MainActivity : Activity() {
             if (getSystemService(UserManager::class.java).isUserUnlocked) rebuildWhenUnlocked()
             return
         }
+        drainHomeRebuild()
         resumed = true
         isl.start()
         CueOverlay.home(true)
@@ -413,10 +420,7 @@ class MainActivity : Activity() {
             if (settingsScrim.visibility == View.VISIBLE) renderSettings(back) else openLauncherSettings(back)
         }
         hidden = false
-        if (wantDark() != dark) {
-            recreate()
-            return
-        }
+        if (wantDark() != dark) rebuildHome()
         // Only rebuild what changed, so focus stays where it was when returning from an app.
         if (appsDirty) refreshApps() else if (homeApps.host?.childCount == 0) homeApps.renderApps()
         checkIconPack()
@@ -449,7 +453,8 @@ class MainActivity : Activity() {
     /** Auto theme flips at sunrise and sunset (or 7:00 and 19:00) even while the home screen just sits there. */
     private val themeTick = object : Runnable {
         override fun run() {
-            if (wantDark() != dark && !wallpaperPickerOpen()) recreate() else ui.postDelayed(this, 60_000L)
+            if (wantDark() != dark && !wallpaperPickerOpen()) rebuildHome()
+            ui.postDelayed(this, 60_000L)
         }
     }
 
@@ -576,6 +581,11 @@ class MainActivity : Activity() {
         focus?.requestFocus()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) drainHomeRebuild()
+    }
+
     @Deprecated("Home screen: Back only closes overlays")
     override fun onBackPressed() {
         if (!ready) return
@@ -586,6 +596,7 @@ class MainActivity : Activity() {
                 recentWindows.leave { if (recents.isOpen) closeAllApps() }
             allApps.visibility == View.VISIBLE -> closeAllApps()
         }
+        drainHomeRebuild()
     }
 
     // ---------- theme ----------
@@ -1038,7 +1049,7 @@ class MainActivity : Activity() {
     internal var openedFrom: WeakReference<View>? = null // the tile or card an app was opened from, until we come back
 
     /** What Home goes back to: the pressed tile's package or the pressed card's [cardKey], and null for an app that Plume did not start. */
-    internal var returnKey: String? = null
+    internal var returnKey: HomeRef? = null
 
     // ---------- all apps ----------
 
@@ -1051,6 +1062,39 @@ class MainActivity : Activity() {
         if (recent) return recents.open(at)
         recents.hide()
         allAppsScreen.open()
+    }
+
+    private var pendingRebuild: Pending? = null
+    private var rebuildSeq = 0
+
+    internal fun drainHomeRebuild() {
+        val pending = pendingRebuild ?: return
+        rebuildHome(pending.ref)
+        pendingRebuild = pendingAfterDrain(pendingRebuild, pending)
+    }
+
+    internal fun rebuildHome(ref: HomeRef? = null) {
+        if (!ready || recreating || isFinishing || isDestroyed) return
+        if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE || !hasWindowFocus()) {
+            pendingRebuild = Pending(ref, ++rebuildSeq)
+            return
+        }
+        val target = ref ?: focusRef(currentFocus)
+        val appX = layout.appScroll?.scrollX ?: 0
+        val cardX = layout.watchScroll?.scrollX ?: 0
+        applyTheme()
+        baked.clear()
+        glass.clearTiles()
+        homeApps.renderApps()
+        homeCards.redraw()
+        homeTop.applyTopBar()
+        isl.style()
+        applyGlass(refreshRows = false)
+        fitInk()
+        showWeather()
+        homeFallback(homeViewFor(target), homeApps, homeCards, homeTop)?.requestFocus()
+        layout.appScroll?.scrollTo(appX, 0)
+        layout.watchScroll?.scrollTo(cardX, 0)
     }
 
     /** Rebuilds every Home row with the current look. Other features call this, so they never reach into the rows. */
@@ -1072,6 +1116,7 @@ class MainActivity : Activity() {
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow }
         homeFallback(again ?: layout.topIcons[R.id.allAppsButton], homeApps, homeCards, homeTop)?.requestFocus() // back where it was opened from
+        drainHomeRebuild()
     }
 
     @Volatile internal var aerialDownload: String? = null // the scene file being fetched, one at a time

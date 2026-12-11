@@ -67,9 +67,19 @@ internal fun MainActivity.cardKey(p: Prog) = "card|${p.title}|${p.pkg}|${p.inten
 
 internal fun MainActivity.focusKey(v: View?): String? = (v?.getTag(R.id.watchRow) as? Prog)?.let { cardKey(it) } ?: v?.tag as? String
 
-/** The tile or card that [key] names, with the cards built up to it; null when it left the rows (uninstalled, hidden, off the list). */
-internal fun MainActivity.homeViewFor(key: String): View? {
-    return homeApps.viewFor(key) ?: homeCards.viewFor(key)
+internal fun MainActivity.focusRef(v: View?): HomeRef? {
+    v ?: return null
+    val group = NavGroups(this).groups().firstOrNull { it.owns(v) } ?: return null
+    val key = if (group.id == NavOrder.TOP || group.id == NavOrder.TITLE) v.id.toString() else focusKey(v) ?: return null
+    return HomeRef(group.id, key)
+}
+
+internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = when (ref?.group) {
+    NavOrder.APPS -> homeApps.viewFor(ref.key)
+    NavOrder.CARDS -> homeCards.viewFor(ref.key)
+    NavOrder.TOP -> layout.topIcons.values.firstOrNull { it.id.toString() == ref.key }
+    NavOrder.TITLE -> homeCards.title?.takeIf { it.id.toString() == ref.key }
+    else -> null
 }
 
 /** Where a restore lands: [preferred] when it can take focus, else the first usable view of the apps row, the cards row, the top bar. */

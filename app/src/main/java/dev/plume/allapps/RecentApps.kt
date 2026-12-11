@@ -16,6 +16,8 @@ import dev.plume.home.inkBehind
 import dev.plume.ui.dp
 import dev.plume.ui.pill
 import java.lang.ref.WeakReference
+import dev.plume.home.HomeRef
+import dev.plume.home.focusRef
 
 /**
  * Recent launches, not running tasks. The installed app list removes entries for apps that are gone. An app
@@ -54,7 +56,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     val homePress = HomePress()
 
     /** Where Back returns: the view and its tag, so a rebuilt tile is found again. */
-    private var back: Pair<WeakReference<View>, String?>? = null
+    private var back: Pair<WeakReference<View>, HomeRef?>? = null
 
     /** Clear all, small, at the end of the title's line. Made once. */
     val clear by lazy {
@@ -73,7 +75,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         a.activeMenu?.dismiss()
         a.setupDialog?.dismiss()
         // Back from Recent apps returns focus to where it was (a menu is its own window: then its icon).
-        if (!isOpen) back = a.currentFocus?.let { WeakReference(it) to (it.tag as? String) }
+        if (!isOpen) back = a.currentFocus?.let { WeakReference(it) to a.focusRef(it) }
         val opening = !isOpen
         isOpen = true
         val list = recentApps(a.homeApps.sortedApps().filter { !it.pkg.startsWith(HDMI) },
@@ -107,7 +109,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     }
 
     /** Closed: returns where Back goes (null when Recent apps was not open). */
-    fun close(): Pair<WeakReference<View>, String?>? {
+    fun close(): Pair<WeakReference<View>, HomeRef?>? {
         val to = back.takeIf { isOpen }
         back = null
         isOpen = false
