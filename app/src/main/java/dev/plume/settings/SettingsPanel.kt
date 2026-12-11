@@ -50,6 +50,7 @@ import dev.plume.home.Cards
 import dev.plume.home.ClockFormat
 import dev.plume.home.Sun
 import dev.plume.home.channelKey
+import dev.plume.home.homeFallback
 import dev.plume.home.channelOn
 import dev.plume.home.clockFace
 import dev.plume.home.clockSize
@@ -184,7 +185,8 @@ internal fun MainActivity.closeLauncherSettings() {
     pageBack = null
     settingsScrim.visibility = View.GONE
     homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
-    (panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)).requestFocus()
+    val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)
+    (if (allApps.visibility == View.VISIBLE) back else homeFallback(back, homeApps, homeCards, homeTop))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
     if (updateTheme) recreate()
 }

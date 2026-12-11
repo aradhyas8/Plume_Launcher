@@ -72,3 +72,9 @@ internal fun MainActivity.focusKey(v: View?): String? = (v?.getTag(R.id.watchRow
 internal fun MainActivity.homeViewFor(key: String): View? {
     return homeApps.viewFor(key) ?: homeCards.viewFor(key)
 }
+
+/** Where a restore lands: [preferred] when it can take focus, else the first usable view of the apps row, the cards row, the top bar. */
+internal fun homeFallback(preferred: View?, apps: AppRow, cards: WatchRow, top: TopRow): View? {
+    fun usable(v: View?) = v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable }
+    return usable(preferred) ?: usable(apps.first()) ?: usable(cards.first()) ?: usable(top.first())
+}
