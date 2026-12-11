@@ -1,6 +1,6 @@
 # S9: Level 1 theme engine plan
 
-> **Status:** draft, third revision. Budget decision accepted (section 12). No application code exists for this plan.
+> **Status:** draft, revision 5. Budget decision accepted (section 12). Four independent review rounds are recorded in section 13. No application code exists for this plan.
 > **Baseline:** `main` at `c1b803fa` (S8 merged).
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `design/` or `tools/`.
 > **Inputs:** `design/architecture-audit.md` (S7), `design/refactor-plan.md`, `design/component-independence-plan.md` (S8).
@@ -146,8 +146,8 @@ internal class Look(
 - `Space` holds: `gridGap`, `rowGap`.
 - `Shape` holds: `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius`.
 - `Focus` holds: `lift`, `rise`, `duration`, `sheenAlpha`.
-- Typography uses the three clock faces and two title faces that the code already resolves: `light`, `bold`, `serif` for the clock, `light`, `medium`, `bold` for titles. `serif` maps to the bundled `R.font.clock_serif` (`Appearance.kt:47`). A theme cannot ship a font file in Level 1.
-- `GlassSpec` replaces the numbers that the `GlassStyle` enum carries today (`ui/Glass.kt:126-138`): `tintRest`, `tintLit`, `dim`, `scrim`, `radius`, `lens`, `grain`, `edge`, `shade`. `FROSTED` and `CLEAR` become two constant specs with today's numbers. `GlassStyle` is removed. `GlassLook` keeps `style` as the stored choice and gains the `GlassSpec`, so `Look.equals` sees every number that changes the glass and a Clear pane no longer carries the Frosted numbers.
+- Typography uses the three clock faces and three title faces that the code already resolves: `light`, `bold`, `serif` for the clock, `light`, `medium`, `bold` for titles. `serif` maps to the bundled `R.font.clock_serif` (`Appearance.kt:47`). A theme cannot ship a font file in Level 1.
+- `GlassSpec` takes the numbers that the `GlassStyle` enum carries today (`ui/Glass.kt:126-138`): `tintRest`, `tintLit`, `dim`, `scrim`, `radius`, `lens`, `grain`, `edge`, `shade`. The enum is removed, and its two entries become the `FROSTED` and `CLEAR` `GlassSpec` constants, with today's numbers. `GlassLook` keeps `style` as the stored choice and gains the `GlassSpec`, so `Look.equals` sees every number that changes the glass and a Clear pane no longer carries the Frosted numbers.
 
 ### 5.4 Navigation model
 
@@ -528,7 +528,7 @@ Each PR:
 1. `./gradlew testDebugUnitTest` passes. The count only grows.
 2. `./gradlew lintDebug` has 0 errors.
 3. `sh tools/pr-rules.sh <base>` passes. No new library and no new permission.
-4. `./gradlew assembleRelease` builds. Report two numbers against `main`: the release-APK delta and the number of classes or DEX bytes added. Code growth is measured on the release APK, as S6 and S8 measured it: ≤ 2 KB per PR and ≤ 12 KB cumulative against S0 (section 12). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
+4. `./gradlew assembleRelease` builds. Report two numbers: the release-APK delta against `main`, and the cumulative release-APK delta against S0. Code growth is measured on the release APK, as S6 and S8 measured it: ≤ 2 KB per PR and ≤ 12 KB cumulative (section 12). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
 5. The default Home passes the golden focus trace (`tools/focus-trace.sh`).
 6. Six Home screenshots (light and dark × glass Off/Frosted/Clear) match the baseline hashes, unless the step changes a visible value by design.
 
@@ -578,7 +578,7 @@ Known limitations:
 
 ## 12. Decision: APK budget (accepted)
 
-The refactor plan allowed +6 KB in total against S0. S6 used +2,532 B and S8 +1,508 B. 1,936 B remained.
+The refactor plan allowed +6 KB in total against S0. S6 used +2,532 B and S8 +1,508 B. 1,936 B remained (section 3 explains the 24 B difference between the two reports).
 
 The engine estimate is +3,500 to +5,500 B of release-APK growth, plus about 6 KB of packed theme JSON for three packs. That exceeded the remaining budget.
 
@@ -635,7 +635,20 @@ Third review, same reviewer, revision 3: **reject**, 14 defects. Nine of the ten
 
 Also fixed: the stale `space` paragraph in §7.1, the "decision required" row in §11, the status line, missing field defaults, the padding order (`top, start, bottom, end`), gate 7's header, gate 8's scope, the §5.8 reference to S9p, the options table now says what each option changes, and C7's credit.
 
-No item from any review is open without a stated fix. The fourth pass runs before merge.
+Fourth review, cheaper model, revision 4: **reject with two failed items and four contradictions**. All six were small:
+
+| Defect | Fix in revision 5 |
+|---|---|
+| Gate 4 asked for "classes or DEX bytes" as the second number, but §12 asks for the cumulative release-APK delta | Gate 4 reports the per-PR delta and the cumulative delta, both release-APK bytes |
+| The status line still said "third revision" while §13 described a fourth pass | Status line says revision 5 and four rounds |
+| §5.3 said `GlassStyle` is removed; §13 said it becomes two constant specs | §5.3 says the enum is removed and its two entries become the `FROSTED` and `CLEAR` `GlassSpec` constants |
+| §5.3 said "two title faces" and then listed three | "three title faces" |
+| §12 gave 1,936 B without the section 3 reconciliation | §12 points to section 3 |
+| No further item | — |
+
+The same pass confirmed all three packs parse, obey the field set, whitelist, duplicate rule and cue-in-dock rule, and that the glass numbers equal `ui/Glass.kt:136-137`.
+
+No item from any review is open without a stated fix. A fifth pass runs before merge.
 
 ## 14. References
 
