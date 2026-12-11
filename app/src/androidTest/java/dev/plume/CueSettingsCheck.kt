@@ -1,5 +1,7 @@
 package dev.plume
 
+import dev.plume.settings.closeLauncherSettings
+import dev.plume.cue.pickGames
 import android.app.Dialog
 import android.app.Instrumentation
 import android.content.Context

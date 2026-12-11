@@ -290,9 +290,8 @@ class ActivityTest : Instrumentation() {
 
     private fun checkHomeSequence(activity: MainActivity, keyCode: Int? = null, popup: Boolean = false) {
         android.util.Log.i("HomeSequenceCheck", "START popup=$popup key=$keyCode activity=${System.identityHashCode(activity)}")
-        val homePress = MainActivity::class.java.getDeclaredField("systemHomePress").apply { isAccessible = true }
         val previous = HomePress::class.java.getDeclaredField("previous").apply { isAccessible = true }
-        fun armedAt(): Long? = previous.get(homePress.get(activity)) as Long?
+        fun armedAt(): Long? = previous.get(activity.recents.homePress) as Long?
         fun home() {
             val intent = homeIntent()
             val expected = intent.getIntExtra("test_home_sequence", 0)

@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.wallpaper.pickUploads
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
@@ -47,8 +48,7 @@ class WallpaperUploadsCheck(private val runner: Instrumentation) {
             }
             runOnMainSync {
                 activity.findViewById<View>(R.id.launcherSettings).performClick()
-                MainActivity::class.java.getDeclaredMethod("pickUploads", Boolean::class.javaPrimitiveType, String::class.java)
-                    .apply { isAccessible = true }.invoke(activity, false, null)
+                activity.pickUploads(false, null)
                 select('B')
             }
             SystemClock.sleep(300)
