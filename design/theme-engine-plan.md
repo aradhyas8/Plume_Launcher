@@ -1,6 +1,6 @@
 # S9: Level 1 theme engine plan
 
-> **Status:** draft, second revision after independent review. No application code exists for this plan.
+> **Status:** draft, third revision. Budget decision accepted (section 12). No application code exists for this plan.
 > **Baseline:** `main` at `c1b803fa` (S8 merged).
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `design/` or `tools/`.
 > **Inputs:** `design/architecture-audit.md` (S7), `design/refactor-plan.md`, `design/component-independence-plan.md` (S8).
@@ -32,11 +32,11 @@ Scope: Home screen only. S10 (component expansion), S11 (theme development and i
 | Manifest class names and preference keys do not change | refactor plan global constraints | New preferences use new keys. Existing keys keep their meaning. |
 | Canvas is 960 × 540 dp | `activity_main.xml:2` | Theme sizes use dp. No percent units. |
 | minSdk 26, targetSdk 36 | refactor plan | `LruCache`, `FocusFinder` and `Typeface.create` are available. |
-| Code growth: 2 KB per PR, 12 KB in total | refactor plan (6 KB), S9 decision (section 12) | 1,936 B of the 6 KB remained. S9 raises the total to 12 KB. Every PR reports the DEX delta and the total APK delta. |
+| Code growth: 2 KB per PR, 12 KB in total | refactor plan (6 KB), S9 decision (section 12) | 1,936 B of the 6 KB remained. S9 raises the total to 12 KB, measured on the release APK. Every PR reports two numbers: the delta against `main` and the cumulative delta against S0. |
 | Behaviour, look and timing stay identical per step | refactor plan | The default theme must reproduce today's Home. Every step has a pixel and focus gate. |
 | JVM tests cover pure code only | audit T4 | Parsing, resolution, order, placement and keys are pure and unit-tested. Views stay device-verified. |
 
-Budget arithmetic: S6 reported +2,532 B and S8 +1,508 B against S0, so 1,960 B remain. The S8 commit table (579,310 → 580,818) implies 4,064 B in total, so 1,936 B remain. The 24 B difference comes from the two measurements, not from rounding. Use the S8 figure: 1,936 B remain.
+Budget arithmetic: S6 reported +2,532 B and S8 +1,508 B against S0, so 1,960 B remained. The S8 commit table (579,310 → 580,818) implies 4,064 B in total, so 1,936 B remain. The 24 B difference comes from the two measurements, not from rounding. Use the S8 figure: 1,936 B remain.
 
 ## 4. What the engine must do
 
@@ -96,8 +96,8 @@ A layout is a tree of five container types, one spacer, and named component slot
 | `component` | leaf | `clock`, `topBar`, `apps`, `cards`, `cue` |
 | `size` | any child | integer 0–960 (dp), `"wrap"` or `"fill"` |
 | `weight` | child of `column`, `row`, `grid`, `sidebar` | number 0–100 |
-| `padding` | container, component | `[top, right, bottom, start]` in dp |
-| `margin` | any child | `[top, right, bottom, start]` in dp |
+| `padding` | container, component | `[top, start, bottom, end]` in dp |
+| `margin` | any child | `[top, start, bottom, end]` in dp |
 | `gravity` | child of `dock`, or a component in a `row`/`column` | `start`, `end`, `center`, `top|start`, `top|center`, `top|end`, `bottom|start`, `bottom|center`, `bottom|end` |
 | `anchor` | `dock` | `top`, `bottom`, `start`, `end`, `center` |
 | `edge` | `sidebar` | `start`, `end` |
@@ -106,6 +106,8 @@ A layout is a tree of five container types, one spacer, and named component slot
 | `perRow` | `apps`, `cards` | integer 1–8, or `"pref:row_size"` |
 | `title` | `cards` | boolean, default `true` |
 | `show` | `cards` | `always`, `down`, `never`, `"pref:row_show"`; default `always` |
+
+Defaults: `size` = `wrap`, `weight` = 0, `padding` = 0, `margin` = 0, `gravity` = `start`, `columns` = 1, `items` = `row`, `perRow` = 4, `title` = true, `show` = `always`, `anchor` = `top`, `edge` = `start`.
 
 A `pref:` value names a **preference key** from the options map (for example `row_size` or `row_show`). The theme must also list the matching option name (`rowSize`, `rowShow`). Any other `pref:` value is a validation error. `pref:row_size` resolves to 8, 6 or 4 tiles through `ROW_SIZES`.
 
@@ -127,7 +129,7 @@ One `Look` object holds every value that changes with the theme.
 ```kotlin
 internal class Look(
     val dark: Boolean,
-    val glass: GlassLook,
+    val glass: GlassSpec?,
     val fg: Int, val ground: Int,
     val cardRest: IntArray, val cardLit: IntArray,
     val rimTop: Int, val rimSide: Int, val rimTopLit: Int, val rimSideLit: Int,
@@ -144,7 +146,8 @@ internal class Look(
 - `Space` holds: `gridGap`, `rowGap`.
 - `Shape` holds: `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius`.
 - `Focus` holds: `lift`, `rise`, `duration`, `sheenAlpha`.
-- Typography uses system family names in Level 1. A shipped font file is deferred.
+- Typography uses the three clock faces and two title faces that the code already resolves: `light`, `bold`, `serif` for the clock, `light`, `medium`, `bold` for titles. `serif` maps to the bundled `R.font.clock_serif` (`Appearance.kt:47`). A theme cannot ship a font file in Level 1.
+- `GlassSpec` replaces the numbers that the `GlassStyle` enum carries today (`ui/Glass.kt:126-138`): `tintRest`, `tintLit`, `dim`, `scrim`, `radius`, `lens`, `grain`, `edge`, `shade`. `FROSTED` and `CLEAR` become two constant specs with today's numbers. `GlassStyle` is removed. `GlassLook` keeps `style` as the stored choice and gains the `GlassSpec`, so `Look.equals` sees every number that changes the glass and a Clear pane no longer carries the Frosted numbers.
 
 ### 5.4 Navigation model
 
@@ -177,30 +180,30 @@ Navigation stays a small ordered list. It does not become a graph document.
 
 **Options map.** A theme that omits an option ignores that preference.
 
-| Option | Preference key | Values |
-|---|---|---|
-| `rowSize` | `row_size` | `standard`, `large`, `largest` → 8, 6, 4 tiles |
-| `rowAlign` | `row_align` | `left`, `centre`, `right` |
-| `appNames` | `names` | `focus`, `always`, `never` |
-| `rowShow` | `row_show` | `always`, `down`, `never` |
-| `cardsRows` | `cards_rows` | the `ShowRows` modes |
-| `rowDrop` | `row_drop` | boolean |
-| `topBarOrder` | `top_bar` | comma list of icon keys |
-| `clockSize` | `clock_size` | 38, 48, 60 |
-| `clockFace` | `clock_style` | `light`, `bold`, `serif` |
+| Option | Preference key | Values | What it changes |
+|---|---|---|---|
+| `rowSize` | `row_size` | `standard`, `large`, `largest` | Tiles per app row: 8, 6 or 4 |
+| `rowAlign` | `row_align` | `left`, `centre`, `right` | Where a row of few tiles sits in its host |
+| `appNames` | `names` | `focus`, `always`, `never` | Tile label visibility |
+| `rowShow` | `row_show` | `always`, `down`, `never` | Cards row visibility |
+| `cardsRows` | `cards_rows` | the `ShowRows` modes | How `WatchRow` fills its cards |
+| `rowDrop` | `row_drop` | boolean | Cards row drops below the app row when the space is tight |
+| `topBarOrder` | `top_bar` | comma list of icon keys | Left-to-right order of the top-bar icons |
+| `clockSize` | `clock_size` | 38, 48, 60 | Clock size in sp |
+| `clockFace` | `clock_style` | `light`, `bold`, `serif` | Clock typeface |
 
 **Styles.**
 
 | Key | Fields |
 |---|---|
 | `palette.light`, `palette.dark` | `ground`, `text`, `cardRest[2]`, `cardLit[2]`, `rimTop`, `rimTopLit`, `rimSide`, `rimSideLit`, `sheenTop`, `sheenBottom`, `bannerDim` |
-| `type` | `clockSize`, `clockFace`, `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `appsTitleFace`, `rowTitleSize`, `tileLabelSize` (sizes in sp) |
+| `type` | `clockSize`, `clockFace`, `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `appsTitleFace`, `rowTitleSize`, `tileLabelSize` (sizes in sp). `clockFace` ∈ `light`, `bold`, `serif`; `appsTitleFace` ∈ `light`, `medium`, `bold` |
 | `space` | `gridGap`, `rowGap` (dp) |
 | `shape` | `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius` |
 | `focus` | `lift`, `rise`, `duration`, `sheenAlpha` |
-| `glass` | `tintRest`, `tintLit`, `edge`, `shade`, `blurRadius`, `lens`, `grain`, `dim`, `scrim` |
+| `glass.frosted`, `glass.clear` | each: `tintRest`, `tintLit`, `dim`, `scrim`, `radius`, `lens`, `grain`, `edge`, `shade`. Two blocks, because Frosted and Clear carry different numbers today (`ui/Glass.kt:136-137`) |
 
-`wallpaper` and `auto` modes change `dark`, not the palette structure. The `glass` block resolves into the `GlassLook` numbers: tint pair, edge, shade, blur radius, lens, grain, dim and scrim. `glass_style` still selects Off, Frosted or Clear; the theme overrides the numbers that the `GlassStyle` enum holds today (tint, edge, shade, radius, lens, grain, dim, scrim).
+`wallpaper` and `auto` modes change `dark`, not the palette structure. The two `glass` blocks resolve into two `GlassSpec` values. `glass_style` still selects Off, Frosted or Clear: Off gives a null spec, and Frosted or Clear picks the matching block. The numbers in the packs equal the enum constants at `ui/Glass.kt:136-137`, so `classic` looks the same.
 
 **Validation.** Unknown fields are ignored (forward compatibility). Unknown values are errors, except an unknown container `type`, which drops that subtree and increments `dropped`; the picker shows "N parts unsupported". An unknown component name is always an error.
 
@@ -233,7 +236,7 @@ Navigation stays a small ordered list. It does not become a graph document.
 - `classic` reproduces today's Home pixels. The values come from `activity_main.xml` and the companion constants.
 - Existing preferences keep their keys and meaning. `classic` reads them through `options`.
 - No migration runs.
-- `SettingsTransfer` version stays `1`. `theme_pack` joins the transfer whitelist (`settings/SettingsTransfer.kt:33`) in the step that introduces it.
+- `SettingsTransfer` version stays `1`. `theme_pack` joins the transfer whitelist (`settings/SettingsTransfer.kt:33`) in S9p.
 - The theme id is separate from the `theme` key (light/dark/wallpaper/auto). The document and the UI call the pack a **theme pack** to avoid the clash.
 
 ### 5.9 Performance and security
@@ -312,14 +315,18 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
                  "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
                  "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
     },
-    "type":  { "clockSize": 48, "clockFace": "sans-serif-light", "dateSize": 15,
+    "type":  { "clockSize": 48, "clockFace": "light", "dateSize": 15,
                "weatherSize": 15, "featuredSize": 15, "appsTitleSize": 15,
-               "appsTitleFace": "sans-serif-medium", "rowTitleSize": 14, "tileLabelSize": 13 },
+               "appsTitleFace": "medium", "rowTitleSize": 14, "tileLabelSize": 13 },
     "space": { "gridGap": 16, "rowGap": 10 },
     "shape": { "tileRadius": 8, "cardRadius": 8, "pillRadius": 24, "panelRadius": 22 },
     "focus": { "lift": 1.08, "rise": 4, "duration": 160, "sheenAlpha": 0.25 },
-    "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
-               "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
+    "glass": {
+      "frosted": { "tintRest": 56, "tintLit": 107, "dim": 0.35, "scrim": 85,
+                   "radius": 5, "lens": 1.0, "grain": true, "edge": 51, "shade": 26 },
+      "clear":   { "tintRest": 13, "tintLit": 32, "dim": 0.25, "scrim": 64,
+                   "radius": 2, "lens": 1.1, "grain": false, "edge": 89, "shade": 38 }
+    }
   },
   "layout": {
     "type": "column", "padding": [27, 48, 32, 48],
@@ -338,7 +345,7 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
 }
 ```
 
-`space` names a set from `styles.space`. The four numbers are top, right, bottom, start, as on the `padding` field.
+The four numbers are top, start, bottom, end. The `classic` values are today's `activity_main.xml` padding.
 
 ### 7.2 `rail` (left sidebar, cards on the right)
 
@@ -359,14 +366,18 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
                  "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
                  "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
     },
-    "type":  { "clockSize": 38, "clockFace": "sans-serif-light", "dateSize": 13,
+    "type":  { "clockSize": 38, "clockFace": "light", "dateSize": 13,
                "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
-               "appsTitleFace": "sans-serif-medium", "rowTitleSize": 14, "tileLabelSize": 12 },
+               "appsTitleFace": "medium", "rowTitleSize": 14, "tileLabelSize": 12 },
     "space": { "gridGap": 12, "rowGap": 12 },
     "shape": { "tileRadius": 10, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
     "focus": { "lift": 1.06, "rise": 3, "duration": 160, "sheenAlpha": 0.25 },
-    "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
-               "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
+    "glass": {
+      "frosted": { "tintRest": 56, "tintLit": 107, "dim": 0.35, "scrim": 85,
+                   "radius": 5, "lens": 1.0, "grain": true, "edge": 51, "shade": 26 },
+      "clear":   { "tintRest": 13, "tintLit": 32, "dim": 0.25, "scrim": 64,
+                   "radius": 2, "lens": 1.1, "grain": false, "edge": 89, "shade": 38 }
+    }
   },
   "layout": {
     "type": "row", "padding": [24, 28, 28, 28],
@@ -410,14 +421,18 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
                  "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
                  "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
     },
-    "type":  { "clockSize": 38, "clockFace": "sans-serif", "dateSize": 13,
+    "type":  { "clockSize": 38, "clockFace": "bold", "dateSize": 13,
                "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
-               "appsTitleFace": "sans-serif-medium", "rowTitleSize": 13, "tileLabelSize": 12 },
+               "appsTitleFace": "medium", "rowTitleSize": 13, "tileLabelSize": 12 },
     "space": { "gridGap": 14, "rowGap": 14 },
     "shape": { "tileRadius": 12, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
     "focus": { "lift": 1.1, "rise": 2, "duration": 160, "sheenAlpha": 0.25 },
-    "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
-               "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
+    "glass": {
+      "frosted": { "tintRest": 56, "tintLit": 107, "dim": 0.35, "scrim": 85,
+                   "radius": 5, "lens": 1.0, "grain": true, "edge": 51, "shade": 26 },
+      "clear":   { "tintRest": 13, "tintLit": 32, "dim": 0.25, "scrim": 64,
+                   "radius": 2, "lens": 1.1, "grain": false, "edge": 89, "shade": 38 }
+    }
   },
   "layout": {
     "type": "column", "padding": [24, 40, 24, 40],
@@ -449,7 +464,7 @@ Each step is one branch and one PR off `main`. Each step keeps the default Home 
 | **S9e** | Add `Look` and `lookOf`. Default `Look` before the first apply. `applyTheme` assigns once. `dark`, `fg`, `ground`, `cardRest` and `cardLit` become getters. Tiles read `Look`. | L1 | `ui/Look.kt`, `home/Appearance.kt`, `home/Tiles.kt`, `MainActivity.kt` |
 | **S9f** | Move the ink ladder, `label`, `fittingLabel`, `secondary`, `panelShadow` and `pill` off `MainActivity`. Callers use `Look` and `Context`. | U1 | `ui/Look.kt`, `ui/Ui.kt`, `home/Ink.kt`, `home/Tiles.kt`, `settings/*`, `cue/*` |
 | **S9g** | Give the baked cache a 1 MB byte budget. Build every key from `lookRev`, radius and all colours, including the sheen colour. | R1 | `home/Tiles.kt`, `MainActivity.kt`, `home/BakedKey.kt` |
-| **S9h** | Compare the full `Look` in `applyGlass`, not the glass style only. Rebuild the rows when `Look` changes. | R2 | `wallpaper/WallpaperLoad.kt`, `MainActivity.kt` |
+| **S9h** | Add `GlassSpec`: replace the `GlassStyle` enum numbers with a data class, keep `FROSTED` and `CLEAR` as two constants with today's numbers, and put the selected spec in `Look`. Compare the full `Look` in `applyGlass`, not the glass style only. Rebuild the rows when `Look` changes. | R2, L1 | `wallpaper/WallpaperLoad.kt`, `MainActivity.kt` |
 | **S9i** | Compute the cards drop from the cards block's own span, not from `watchScroll.bottom - appScroll.bottom`. | C5 | `home/WatchRow.kt`, `home/ShowRows.kt` |
 | **S9j** | Replace `AREA_*` ints with an `Area` enum and `HomeLayout.viewsFor(area)`. | C6 | `MainActivity.kt`, `home/HomeLayout.kt`, `settings/Rows.kt`, `settings/SettingsPanel.kt` |
 | **S9k** | Add `HomeRef` (group id + item key). Save and restore focus and return targets through it. | N4 | `home/HomeRef.kt`, `home/HomeNav.kt`, `MainActivity.kt`, `allapps/RecentApps.kt` |
@@ -504,7 +519,7 @@ A deferred request must be drained. `closeAllApps()`, `closeLauncherSettings()` 
 | R1 unbounded baked cache, sheen key | P1 | S9g | `BakedKeyTest`; PSS after 10 flips |
 | R2 rebuild checks glass only | P1 | S9h | Theme switch recolours with the same glass style |
 
-N3 and N5 are resolved by S8 (audit section 13). C7 (Cue pill anchor) closes with S9a's dock placement; it has no separate row because the audit marks it optional.
+N3 and N5 are resolved by S8 (audit section 13). C7 (Cue pill anchor) closes in S9a, when `CueView` receives its anchor from `HomeLayout`; it has no separate row because the audit marks it optional. The dock placement that `cue` needs arrives in S9n, so S9n re-checks C7.
 
 ## 10. Acceptance criteria and verification gates
 
@@ -513,17 +528,17 @@ Each PR:
 1. `./gradlew testDebugUnitTest` passes. The count only grows.
 2. `./gradlew lintDebug` has 0 errors.
 3. `sh tools/pr-rules.sh <base>` passes. No new library and no new permission.
-4. `./gradlew assembleRelease` builds. Report two numbers against the base branch: the DEX delta and the total APK delta. The DEX delta must be ≤ 2 KB per PR and ≤ 12 KB cumulative against S0 (section 12). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
+4. `./gradlew assembleRelease` builds. Report two numbers against `main`: the release-APK delta and the number of classes or DEX bytes added. Code growth is measured on the release APK, as S6 and S8 measured it: ≤ 2 KB per PR and ≤ 12 KB cumulative against S0 (section 12). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
 5. The default Home passes the golden focus trace (`tools/focus-trace.sh`).
 6. Six Home screenshots (light and dark × glass Off/Frosted/Clear) match the baseline hashes, unless the step changes a visible value by design.
 
-Geometry steps (S9b, S9i, S9n):
+Geometry steps (S9b, S9i):
 
 7. `uiautomator dump` bounds for `appScroll`, `watchTitle` and `watchScroll` equal the baseline, ±0 px, for 6 states (`row_show` × `row_drop`). This gate applies to S9b and S9i, where those ids still exist. S9n uses the six screenshot hashes instead.
 
 Theme steps (S9m–S9q):
 
-8. `classic` built from JSON matches the S9a baseline hashes.
+8. `classic` built from JSON matches the S9a baseline hashes (S9n–S9q).
 9. `rail` and `wall` render; every declared component is reachable with the D-pad at least once; no focus target is lost.
 10. **Fallback and security:** an invalid pack (bad colour, missing key, `..` path, 65 KB file, depth 9, duplicate component, `cue` in a column) is rejected with a message, and `classic` still renders. Twenty fuzz documents, seeded from the three packs with one mutation each, must not crash.
 11. **Backward compatibility:** restore a `version: 1` settings backup; `row_size`, `names`, `row_show`, `order`, `row_hidden` still apply, and `theme_pack` survives the round trip.
@@ -546,7 +561,7 @@ The switch timing uses `SystemClock.uptimeMillis` around each stage and one `Log
 |---|---|---|
 | `rebuildHome()` misses an `onCreate` side effect | A stale screen after a switch | Section 8.1 lists what it must not do; convert one site first (S9l); TV test every site |
 | The default theme drifts by 1 px or 1 alpha digit | Visible regression | Six screenshot hashes at every step; `classic` values copied from XML and the companion constants |
-| APK budget | The engine cannot fit in 1.9 KB | Section 12 is a required decision before S9m |
+| Code growth | The engine needs more than the 1,936 B that remained | Accepted: 12 KB cumulative (section 12). The 2 KB per-PR limit keeps each step small. |
 | A theme with no usable component | A broken Home | Validator requires at least one of `clock`, `topBar`, `apps`, `cards`; build check needs one focusable |
 | `org.json` depth or a huge file | `StackOverflowError` or a slow parse | Depth ≤ 8, file ≤ 64 KB, checked before the walk |
 | Two rows in one theme | State and focus keys collide | Validator rejects duplicates. Level 1 supports 0/1. |
@@ -565,7 +580,7 @@ Known limitations:
 
 The refactor plan allowed +6 KB in total against S0. S6 used +2,532 B and S8 +1,508 B. 1,936 B remained.
 
-The engine estimate is +3,500 to +5,500 B of DEX, plus about 6 KB of packed theme JSON for three packs. That exceeded the remaining budget.
+The engine estimate is +3,500 to +5,500 B of release-APK growth, plus about 6 KB of packed theme JSON for three packs. That exceeded the remaining budget.
 
 Considered:
 
@@ -575,16 +590,16 @@ Considered:
 
 **Decision, 2026-12-11, accepted:**
 
-- The cumulative code growth budget rises from 6 KB to **12 KB** against S0.
-- The **2 KB per-PR** DEX growth limit stays.
+- The cumulative code growth budget rises from 6 KB to **12 KB** against S0, measured on the release APK as S6 and S8 measured it.
+- The **2 KB per-PR** release-APK growth limit stays.
 - The theme asset budget stays separate at **32 KB**.
-- Every PR reports **two numbers**: the DEX delta and the total APK delta.
+- Every PR reports **two numbers**: the release-APK delta against `main`, and the cumulative delta against S0.
 - All three layouts ship: `classic`, `rail`, `wall`.
 - The memory, startup and rendering gates do not change. No relaxation.
 
 This decision applies to S9 only. It changes no earlier gate on `main`.
 
-S9a–S9l are estimated at about 1 KB of DEX. The 12 KB ceiling covers S9m–S9q.
+S9a–S9l are estimated at about 1 KB of release-APK growth. The 12 KB ceiling covers S9m–S9q.
 
 ## 13. Review
 
@@ -596,7 +611,7 @@ Second review, same reviewer, revision 2: **reject**. It found 10 open items:
 
 | Item | Fix in revision 3 |
 |---|---|
-| M7 open: gate 4 compared a per-PR delta to a cumulative total | Gate 4 now separates the 2 KB per-PR DEX limit, the cumulative DEX limit and the 32 KB asset limit |
+| M7 open: gate 4 compared a per-PR delta to a cumulative total | Gate 4 now separates the 2 KB per-PR limit, the cumulative limit and the 32 KB asset limit |
 | M9 open: 2 MB cache plus 0.5 MB idle exceeded the +2 MB PSS gate | Cache is 1 MB; the PSS gate measures after eviction |
 | M16 open: S9o and S9q were too large | S9o/S9p/S9q split by concern |
 | Field set had no `children`, so every container was "empty" | `children` added, 1–16 nodes |
@@ -609,7 +624,18 @@ Second review, same reviewer, revision 2: **reject**. It found 10 open items:
 
 Also fixed: gate 7 now names the steps where the ids exist, the U1 gate names the identifiers, `pendingHomeRebuild` has a drain point, the "S9a–S9l fit" claim is now an estimate, and the 24 B difference is stated as a measurement difference.
 
-Third pass is **pending**. No item from either review is open without a stated fix.
+Third review, same reviewer, revision 3: **reject**, 14 defects. Nine of the ten revision-3 fixes held. The four that changed design, and their fixes:
+
+| Defect | Fix in revision 4 |
+|---|---|
+| `styles.glass` was one block, but Frosted and Clear carry different numbers (`ui/Glass.kt:136-137`), so Clear would draw with Frosted numbers and gate 6 could not match | Two blocks, `glass.frosted` and `glass.clear`, with today's numbers |
+| `GlassLook` (`ui/Glass.kt:179`) has no tint, edge, shade, radius, lens, grain, dim or scrim, so the numbers never entered `Look` and R2's `equals` could not see them | `GlassSpec` added in S9h. `GlassStyle` becomes two constant specs |
+| The 1,936 B residue is release-APK size, but gate 4 applied the 12 KB limit to DEX | All growth numbers are release-APK bytes, as S6 and S8 measured them |
+| `clock_style=serif` maps to `R.font.clock_serif`, which §5.3 deferred, yet `classic` listed the option | Faces are the three the code resolves: `light`, `bold`, `serif`. A pack cannot ship a font file |
+
+Also fixed: the stale `space` paragraph in §7.1, the "decision required" row in §11, the status line, missing field defaults, the padding order (`top, start, bottom, end`), gate 7's header, gate 8's scope, the §5.8 reference to S9p, the options table now says what each option changes, and C7's credit.
+
+No item from any review is open without a stated fix. The fourth pass runs before merge.
 
 ## 14. References
 
