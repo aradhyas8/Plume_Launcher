@@ -1,5 +1,11 @@
 package dev.plume
 
+import dev.plume.update.whatsNewCard
+import dev.plume.update.checkUpdate
+import dev.plume.update.notesUnseen
+import dev.plume.update.updateBadge
+import dev.plume.update.installStatus
+import dev.plume.update.installerClosed
 import dev.plume.screensaver.downloadPaintings
 import dev.plume.screensaver.galleryOn
 import dev.plume.screensaver.photoScreensaver
@@ -49,20 +55,16 @@ import dev.plume.home.settleRow
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
-import android.app.PendingIntent
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
-import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.ColorFilter
 import android.graphics.ColorMatrix
 import android.graphics.PixelFormat
@@ -85,10 +87,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
-import android.text.SpannableString
 import android.text.TextUtils
-import android.text.style.BulletSpan
-import android.text.style.StyleSpan
 import android.util.LruCache
 import android.view.Gravity
 import android.view.KeyEvent
@@ -114,7 +113,6 @@ import dev.plume.cue.weatherIcon
 import dev.plume.home.IconPacks
 import dev.plume.home.ShowRows
 import dev.plume.remote.Remap
-import dev.plume.settings.SettingsTransfer
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.FittingLabel
 import dev.plume.ui.GlassDrawable
@@ -145,15 +143,10 @@ import dev.plume.home.loadApps
 import dev.plume.home.CardSource
 import dev.plume.home.Prog
 import dev.plume.ui.dp
-import dev.plume.update.dropSessions
-import dev.plume.update.newerVersion
 import dev.plume.wallpaper.PHOTOS
-import java.io.File
 import java.lang.ref.WeakReference
-import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URL
 import java.util.concurrent.Executors
 import org.json.JSONObject
 import dev.plume.wallpaper.packDir
@@ -183,7 +176,6 @@ import dev.plume.cue.cancelCueAdb
 import dev.plume.settings.showPage
 import dev.plume.settings.page
 import dev.plume.home.updateIconPackSetting
-import dev.plume.settings.showPanel
 
 class MainActivity : Activity() {
 
@@ -575,36 +567,6 @@ class MainActivity : Activity() {
     internal var leftDuringTest = false
     internal var previewAt = -1 // debug builds: which popup the preview is on, -1 when not previewing
     internal var restrictedTried = false // App info's "Allow restricted settings" already offered this round
-
-    /**
-     * Once after an update: the first six CHANGELOG.md entries of this version, so put the best ones first.
-     * The card shows each entry's bold headline and the sentence after it; See all changes shows the rest.
-     * Closing it counts as reading the notes, which clears the dot on the Plume settings icon.
-     */
-    private fun whatsNewCard() {
-        prefs.edit().putString("seen_notes", myVersion()).apply()
-        updateBadge()
-        val notes = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            getString(R.string.whats_new).split('\n').filter { !it.startsWith("#") }.take(6).forEach {
-                val head = it.indexOf("**", 2)
-                val cut = if (head < 0) -1 else it.indexOf(". ", head + 2)
-                addView(label("", 15f).apply {
-                    text = noteText(if (cut < 0) it else it.substring(0, cut + 1))
-                    maxLines = Int.MAX_VALUE
-                    ellipsize = null
-                    setLineSpacing(0f, 1.15f)
-                    setPadding(0, dp(12), 0, 0)
-                })
-            }
-        }
-        homePopup(0, getString(R.string.whats_new_card_title, myVersion()), null, notes,
-            getString(R.string.done) to { setupDialog?.dismiss() },
-            getString(R.string.see_all_changes) to {
-                setupDialog?.dismiss()
-                unlock { openLauncherSettings(R.string.updates); showUpdates() }
-            }, frosted = true)
-    }
 
     private fun allAppsIntent(i: Intent?) =
         i?.action == Intent.ACTION_ALL_APPS || i?.getBooleanExtra(Remap.OPEN_ALL_APPS, false) == true
@@ -1195,290 +1157,9 @@ class MainActivity : Activity() {
     @Volatile internal var checking = false
     @Volatile internal var updating = false
 
-    internal fun myVersion() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+    internal var transferringSettings = false
 
-    /** The newer version a check found, if any (null again once it's installed). */
-    internal fun availableUpdate() = prefs.getString("upd_ver", null)?.takeIf { newerVersion(it, myVersion()) }
-
-    private fun checkUpdate(force: Boolean) {
-        if (checking || !force && System.currentTimeMillis() - prefs.getLong("upd_time", 0) < 24 * 3600_000L) return
-        checking = true
-        if (force) renderSettings(R.string.updates)
-        io.execute {
-            val latest = try {
-                getJson("https://api.github.com/repos/$REPO/releases/latest").getString("tag_name").removePrefix("v")
-            } catch (e: Exception) {
-                android.util.Log.w("Plume", "update check failed ($e)")
-                null
-            }
-            if (latest != null) prefs.edit().putString("upd_ver", latest).putLong("upd_time", System.currentTimeMillis()).apply()
-            ui.post {
-                if (isDestroyed) return@post
-                checking = false
-                val ver = availableUpdate()
-                if (ver != null && (force || prefs.getString("upd_told", null) != ver)) {
-                    prefs.edit().putString("upd_told", ver).apply()
-                    if (!force) toast(getString(R.string.update_available_toast, ver), long = true)
-                } else if (force) {
-                    toast(if (latest == null) getString(R.string.update_check_failed) else getString(R.string.up_to_date_toast))
-                }
-                updateBadge()
-                if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.updates)
-            }
-        }
-    }
-
-    private var transferringSettings = false
-
-    internal fun showBackup() {
-        showPage(getString(R.string.backup), listOf(
-            page(getString(R.string.save_settings), "") {
-                unlock(back = { showBackup() }) {
-                    if (settingsScrim.visibility != View.VISIBLE) showPanel()
-                    transferSettings(false)
-                }
-            },
-            page(getString(R.string.load_settings), "") { confirmLoadSettings() },
-        ), top = label(getString(R.string.help_settings_transfer), 14f).apply { maxLines = 6; ellipsize = null }) {
-            renderSettings(R.string.backup)
-        }
-    }
-
-    private fun confirmLoadSettings() = unlock(back = { showBackup() }) {
-        if (settingsScrim.visibility != View.VISIBLE) showPanel()
-        val path = try { SettingsTransfer.file(this).path } catch (e: Exception) {
-            toast(getString(R.string.settings_transfer_failed), long = true)
-            return@unlock
-        }
-        showPage(getString(R.string.load_settings), listOf(
-            page(getString(R.string.load_settings), "") { transferSettings(true) },
-            page(getString(R.string.cancel), "") { showBackup() },
-        ), top = label(getString(R.string.settings_load_warning, path), 14f).apply { maxLines = 12; ellipsize = null }) {
-            showBackup()
-        }
-    }
-
-    private fun transferSettings(load: Boolean) {
-        if (transferringSettings) return
-        transferringSettings = true
-        val snapshot = prefs.all
-        io.execute {
-            val result = runCatching {
-                val file = SettingsTransfer.file(this)
-                val list = loadApps(packageManager, packageName)
-                val extras = list.filter { it.extra }.map { it.pkg }.toSet()
-                if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras)
-                else SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
-                file.path
-            }
-            ui.post {
-                transferringSettings = false
-                if (isDestroyed) return@post
-                result.onSuccess { path ->
-                    if (load) {
-                        prefs.edit().remove("reopen_settings").remove("return_settings").remove("return_dream").apply()
-                        recreate()
-                    } else showPage(getString(R.string.save_settings), listOf(
-                        page(getString(R.string.done), "") { showBackup() },
-                    ), top = label(getString(R.string.settings_saved, path), 14f).apply { maxLines = 12; ellipsize = null }) {
-                        showBackup()
-                    }
-                }.onFailure { e ->
-                    android.util.Log.w("Plume", "Settings transfer failed", e)
-                    toast(getString(R.string.settings_transfer_failed), long = true)
-                }
-            }
-        }
-    }
-
-    /** What's new in this version (the CHANGELOG.md section the build put in), with check or install on top. */
-    internal fun showUpdates() {
-        prefs.edit().putString("seen_notes", myVersion()).apply()
-        updateBadge()
-        val ver = availableUpdate()
-        showPage(getString(R.string.whats_new_title, myVersion()), listOf(
-            if (ver != null) page(getString(R.string.install_update, ver)) { installUpdate(ver) }
-            else page(getString(R.string.check_updates)) { checkUpdate(force = true) },
-        ), back = { renderSettings(R.string.updates) })
-        // Focusable, lit on focus, so Down walks through notes longer than the panel and it scrolls along.
-        getString(R.string.whats_new).split('\n').forEach {
-            if (it.startsWith("#")) {
-                settingsList.addView(label(it.substring(1), 13f).apply {
-                    setTypeface(typeface, Typeface.BOLD)
-                    setPadding(dp(14), dp(18), dp(14), dp(2))
-                })
-                return@forEach
-            }
-            settingsList.addView(label("", 13f).apply {
-                text = noteText(it)
-                maxLines = Int.MAX_VALUE
-                ellipsize = null
-                alpha = 0.7f
-                isFocusable = true
-                setOnFocusChangeListener { v, focused -> v.alpha = if (focused) 1f else 0.7f }
-                setPadding(dp(14), dp(10), dp(14), dp(2))
-            })
-        }
-        settingsList.getChildAt(0).nextFocusDownId = View.NO_ID // showPage stops Down at its last row
-        settingsList.getChildAt(settingsList.childCount - 1).let { it.id = View.generateViewId(); it.nextFocusDownId = it.id }
-    }
-
-    /** A What's new entry with a bullet, its **marked** words bold and the marks removed. */
-    private fun noteText(entry: String): SpannableString {
-        val parts = entry.split("**")
-        val s = SpannableString(parts.joinToString(""))
-        var at = 0
-        parts.forEachIndexed { i, part ->
-            if (i % 2 == 1) s.setSpan(StyleSpan(Typeface.BOLD), at, at + part.length, 0)
-            at += part.length
-        }
-        s.setSpan(BulletSpan(dp(10), fg), 0, s.length, 0)
-        return s
-    }
-
-    /** Notes the user hasn't opened since updating. A fresh install has nothing new to tell. */
-    internal fun notesUnseen(): Boolean {
-        val info = packageManager.getPackageInfo(packageName, 0)
-        return info.firstInstallTime != info.lastUpdateTime && prefs.getString("seen_notes", null) != info.versionName
-    }
-
-    private val badge by lazy { GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(BADGE) } }
-
-    /** A dot on the Plume settings icon while an update waits or its notes are unread. */
-    private fun updateBadge() {
-        val icon = findViewById<ImageView>(R.id.launcherSettings)
-        icon.overlay.clear()
-        if (availableUpdate() == null && !notesUnseen()) return
-        val size = dp(9)
-        badge.setBounds(icon.width - size - dp(3), dp(3), icon.width - dp(3), dp(3) + size)
-        icon.overlay.add(badge)
-    }
-
-    private fun installUpdate(ver: String) {
-        if (updating) return
-        if (!packageManager.canRequestPackageInstalls()) {
-            toast(getString(R.string.allow_installs), long = true, system = true)
-            return openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
-        }
-        updating = true
-        renderSettings(R.string.updates)
-        val installer = packageManager.packageInstaller
-        val apk = File(cacheDir, ApkProvider.NAME)
-        io.execute {
-            val ok = try {
-                apk.delete()
-                // Copied by hand, not copyTo, so Cue can show how far the download is.
-                val conn = URL("https://github.com/$REPO/releases/download/v$ver/Plume.apk").openConnection() as HttpURLConnection
-                conn.connectTimeout = 5000
-                conn.readTimeout = 5000
-                val total = conn.contentLengthLong
-                ui.post { isl.updateDone = 0f; isl.show() }
-                conn.inputStream.use { input ->
-                    apk.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        var got = 0L
-                        var shown = 0
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            got += n
-                            val pc = if (total > 0) (got * 100 / total).toInt() else 0
-                            if (pc != shown) { shown = pc; ui.post { isl.updateDone = pc / 100f; isl.show() } }
-                        }
-                    }
-                }
-                ui.post { isl.updateDone = 1f; isl.show() }
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setAppPackageName(packageName)
-                // Android 12+ can skip the confirm box when we're the app's installer; otherwise Android asks.
-                if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-                val id = installer.createSession(params)
-                installer.openSession(id).use { session ->
-                    try {
-                        apk.inputStream().use { input ->
-                            session.openWrite("Plume.apk", 0, apk.length()).use { out ->
-                                input.copyTo(out)
-                                session.fsync(out)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        session.abandon()
-                        throw e
-                    }
-                    val done = PendingIntent.getActivity(this, 0,
-                        Intent(this, MainActivity::class.java).setAction(UPDATE_STATUS),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                    session.commit(done.intentSender)
-                }
-                true
-            } catch (e: Exception) {
-                android.util.Log.w("Plume", "update download failed ($e)")
-                apk.delete()
-                false
-            }
-            ui.post {
-                if (isDestroyed) return@post
-                if (!ok) {
-                    isl.updateDone = -1f
-                    isl.show()
-                    updating = false
-                    toast(getString(R.string.update_download_failed), long = true)
-                }
-                if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.updates)
-            }
-        }
-    }
-
-    /** The install session reports back here: show Android's confirm box (or the TV's own installer), or say why it failed. */
-    private fun installStatus(intent: Intent) {
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            try {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it) }
-                return
-            } catch (_: ActivityNotFoundException) {
-                // Some TVs (Xiaomi HyperOS) have no confirm box: their own installer takes the file instead.
-                return openApk()
-            }
-        }
-        updating = false
-        isl.updateDone = -1f
-        isl.show()
-        if (status != PackageInstaller.STATUS_SUCCESS) {
-            File(cacheDir, ApkProvider.NAME).delete()
-            val why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-            android.util.Log.w("Plume", "update install failed: $status $why")
-            if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
-                toast(getString(R.string.update_install_failed), long = true)
-            }
-        }
-        if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.updates)
-    }
-
-    /** Opens the file in the TV's own installer, for a TV without the confirm box. */
-    private fun openApk() {
-        updating = false
-        try {
-            startActivityForResult(Intent(Intent.ACTION_VIEW)
-                .setDataAndType(ApkProvider.uri(this), "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), INSTALL_REQUEST)
-        } catch (_: Exception) {
-            installerClosed()
-            toast(getString(R.string.update_install_failed), long = true)
-        }
-        if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.updates)
-    }
-
-    /**
-     * Only now drops the waiting session: dropping it sends its result back to this activity, which would bring Plume
-     * back over the installer. After a successful update Plume restarts instead, and Updated drops it.
-     */
-    private fun installerClosed() {
-        dropSessions(this)
-        File(cacheDir, ApkProvider.NAME).delete()
-    }
+    internal val badge by lazy { GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(BADGE) } }
 
     // ---------- weather (under the date) ----------
     // Location comes from the public IP (ipwho.is): a TV has no GPS and Android TV no location service.

@@ -1,5 +1,6 @@
 package dev.plume.cue
 
+import dev.plume.update.availableUpdate
 import dev.plume.setup.homeSetUp
 import dev.plume.setup.homePopup
 import android.content.ComponentName
