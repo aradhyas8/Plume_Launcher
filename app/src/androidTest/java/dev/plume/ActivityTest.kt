@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.home.startApp
 import dev.plume.setup.homePopup
 import android.app.Activity
 import android.app.Instrumentation
@@ -254,8 +255,6 @@ class ActivityTest : Instrumentation() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitForIdleSync()
-            val startApp = MainActivity::class.java.getDeclaredMethod("startApp", Intent::class.java, View::class.java)
-                .apply { isAccessible = true }
             val returnTo = MainActivity::class.java.getDeclaredField("returnTo").apply { isAccessible = true }
             var attempts = 0
             val monitor = object : ActivityMonitor() {
@@ -268,7 +267,7 @@ class ActivityTest : Instrumentation() {
             try {
                 runOnMainSync {
                     returnTo.set(activity, "previous")
-                    startApp.invoke(activity, Intent("dev.plume.test.PROTECTED"), null)
+                    (activity as MainActivity).startApp(Intent("dev.plume.test.PROTECTED"), null)
                     check(returnTo.get(activity) == "previous") { "Failed launch changed return focus" }
                     check(targetContext.getString(R.string.cant_open_app) in texts(activity.window.decorView)) {
                         "Missing app launch error"
