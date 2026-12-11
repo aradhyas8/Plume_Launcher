@@ -1,5 +1,7 @@
 package dev.plume.settings
 
+import dev.plume.remote.keysSummary
+import dev.plume.remote.pickKeys
 import dev.plume.setup.homeServiceOn
 import dev.plume.setup.toggleHomeButton
 import dev.plume.setup.isDefaultHome
