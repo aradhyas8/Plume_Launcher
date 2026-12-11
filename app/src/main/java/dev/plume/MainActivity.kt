@@ -1075,6 +1075,16 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    /** Rebuilds every Home row with the current look. Other features call this, so they never reach into the rows. */
+    internal fun refreshHome() {
+        applyTheme()
+        baked.clear()
+        glass.clearTiles()
+        homeApps.renderApps()
+        homeCards.redraw()
+        isl.style()
+    }
+
     internal fun closeAllApps() {
         allApps.visibility = View.GONE
         val back = recents.close()

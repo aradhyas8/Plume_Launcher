@@ -12,9 +12,7 @@ import android.provider.Settings
 import android.widget.ImageView
 import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.home.Cards
 import dev.plume.home.DARK_TEXT_2
-import dev.plume.home.applyTheme
 import dev.plume.ui.decode
 import dev.plume.home.fitInk
 import dev.plume.home.style
@@ -156,14 +154,7 @@ internal fun MainActivity.applyGlass() {
         else shown?.let { Bitmap.createBitmap(glassBlur(it, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
-    if (was?.first != look) { // the card tints and which tiles get frost follow the look
-        applyTheme()
-        baked.clear()
-        glass.clearTiles()
-        homeApps.renderApps()
-        homeCards.redraw()
-        isl.style()
-    }
+    if (was?.first != look) refreshHome() // the card tints and which tiles get frost follow the look
     showPanelGlass()
 }
 
