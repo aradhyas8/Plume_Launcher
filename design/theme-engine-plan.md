@@ -1,6 +1,6 @@
 # S9: Level 1 theme engine plan
 
-> **Status:** draft, revision 5. Budget decision accepted (section 12). Four independent review rounds are recorded in section 13. No application code exists for this plan.
+> **Status:** draft, revision 5, **approved** by independent review (five rounds, section 13). Budget decision accepted (section 12). No application code exists for this plan.
 > **Baseline:** `main` at `c1b803fa` (S8 merged).
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `design/` or `tools/`.
 > **Inputs:** `design/architecture-audit.md` (S7), `design/refactor-plan.md`, `design/component-independence-plan.md` (S8).
@@ -648,7 +648,9 @@ Fourth review, cheaper model, revision 4: **reject with two failed items and fou
 
 The same pass confirmed all three packs parse, obey the field set, whitelist, duplicate rule and cue-in-dock rule, and that the glass numbers equal `ui/Glass.kt:136-137`.
 
-No item from any review is open without a stated fix. A fifth pass runs before merge.
+Fifth review, same cheaper model, revision 5: **approve**. All six revision-5 items passed. The pass also confirmed, with `json.loads`, that the three packs parse, carry all seven top-level keys, have `glass.frosted` and `glass.clear` with nine keys each, and use no layout key outside the closed field set. It found no remaining contradiction.
+
+Review status: **approved**. No item from any round is open.
 
 ## 14. References
 
