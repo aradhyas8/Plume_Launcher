@@ -99,10 +99,18 @@ on_home() { # the Home screen in front and the settings panel closed
 }
 
 panel_open() { # the settings panel in front
-    dump
-    if ! visible settingsScrim; then tap_text "Plume settings"; fi
-    dump
-    visible settingsScrim || die "the settings panel did not open"
+    # The first tap can land while Home is still drawing after an install, so the panel is opened again
+    # rather than failing the run: a missed tap used to abort a twelve-minute capture.
+    i=0
+    while [ $i -lt 4 ]; do
+        dump
+        visible settingsScrim && return 0
+        xy=$(centre "Plume settings" 2>/dev/null) || xy=
+        [ -n "$xy" ] && $adb shell input tap $xy
+        sleep 2
+        i=$((i + 1))
+    done
+    die "the settings panel did not open"
 }
 
 to_style() { # the Style page: Theme, Glass, Open from tile
