@@ -73,14 +73,14 @@ internal class CueView(private val a: MainActivity) {
     // and the others as small marks beside it. Selected, the tile opens down into rows: the marks (Left and Right
     // pick which thing shows), the music's progress bar (Left and Right seek) and the shown thing's buttons. An alert
     // opens it for a few seconds by itself, without taking focus. Only on the home screen: Plume draws over no app.
-    val cue by lazy { a.findViewById<LinearLayout>(R.id.cue) }
-    val cueTop by lazy { a.findViewById<View>(R.id.cueTop) }
-    val cueMore by lazy { a.findViewById<View>(R.id.cueMore) }
-    val cueChips by lazy { a.findViewById<LinearLayout>(R.id.cueChips) }
-    val cueArt by lazy { a.findViewById<ImageView>(R.id.cueArt) }
-    val cueArt2 by lazy { a.findViewById<ImageView>(R.id.cueArt2) }
-    val cueActions by lazy { a.findViewById<LinearLayout>(R.id.cueActions) }
-    val cueBar by lazy { a.findViewById<CueBar>(R.id.cueProgress) }
+    private val cue get() = checkNotNull(a.layout.cue)
+    val cueTop by lazy { cue.findViewById<View>(R.id.cueTop) }
+    val cueMore by lazy { cue.findViewById<View>(R.id.cueMore) }
+    val cueChips by lazy { cue.findViewById<LinearLayout>(R.id.cueChips) }
+    val cueArt by lazy { cue.findViewById<ImageView>(R.id.cueArt) }
+    val cueArt2 by lazy { cue.findViewById<ImageView>(R.id.cueArt2) }
+    val cueActions by lazy { cue.findViewById<LinearLayout>(R.id.cueActions) }
+    val cueBar by lazy { cue.findViewById<CueBar>(R.id.cueProgress) }
 
     enum class CueRow { MARKS, BAR, ACTIONS }
 
@@ -139,12 +139,14 @@ internal class CueView(private val a: MainActivity) {
     fun on(key: String, default: Boolean = true) = a.prefs.getBoolean(key, default)
 
     fun MainActivity.setUpCue() {
+        val cue = layout.cue ?: return
         styleCue()
         cue.setOnClickListener { cueOk() }
     }
 
     /** A glass tile like the app row's, open or not: the same Glass style, theme, tint and focus light. */
     fun MainActivity.styleCue() {
+        val cue = layout.cue ?: return
         style(cue, dp(CUE_ROUND), card = true, lift = 1f, rise = false, sheen = false) { focused ->
             // An alert selected stays while Cue is selected, then goes if its time is over.
             CueAlerts.held = if (focused) cueItem?.key else null
@@ -297,6 +299,7 @@ internal class CueView(private val a: MainActivity) {
     /** Builds everything again from the sources: the items, which one shows, open or not, and when to look again. */
     fun MainActivity.showCue() {
         if (isDestroyed || !glassReady()) return // a delayed refresh after a theme change rebuilt the screen
+        val cue = layout.cue ?: return
         val now = System.currentTimeMillis()
         cueList = cueAll(now)
         ui.removeCallbacks(cueTick)
@@ -735,6 +738,7 @@ internal class CueView(private val a: MainActivity) {
 
     /** A timer just started: make sure Cue is on to show it. */
     fun MainActivity.cueStarted(key: String) {
+        val cue = layout.cue ?: return
         cueHidden -= key
         if (!on("isl_on")) prefs.edit().putBoolean("isl_on", true).apply()
         showCue()

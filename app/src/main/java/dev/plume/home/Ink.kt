@@ -97,7 +97,7 @@ internal fun MainActivity.iconShadow(v: ImageView) {
  */
 internal fun MainActivity.inkBehind(views: List<View>): Int {
     val t = wpFrames.firstOrNull() ?: return fg
-    val wall = findViewById<View>(R.id.wallpaper)
+    val wall = layout.wallpaper
     val at = IntArray(2)
     wall.getLocationInWindow(at)
     val (wx, wy) = at[0] to at[1]

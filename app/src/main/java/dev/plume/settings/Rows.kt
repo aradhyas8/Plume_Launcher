@@ -60,7 +60,7 @@ internal fun MainActivity.areaBounds(area: Int?): RectF? {
         AREA_APPS -> listOfNotNull<View>(layout.appScroll)
         // "On Down" hides the row by sliding it out, still VISIBLE, so isShown below can't tell.
         AREA_SHOWS -> if (homeCards.rowShow() == "down" && !homeCards.rowOut) return null
-            else listOf(findViewById(R.id.watchTitle), findViewById<View>(R.id.watchScroll))
+            else listOfNotNull(layout.watchTitle, layout.watchScroll)
         else -> return null
     }.filter { it.isShown && it.height > 0 }
     if (views.isEmpty()) return null

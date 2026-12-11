@@ -21,6 +21,7 @@ import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
 import dev.plume.home.HomeLayout
+import dev.plume.home.buildHome
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
@@ -76,7 +77,6 @@ import android.view.KeyEvent
 import android.view.SoundEffectConstants
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -84,7 +84,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.Toast
-import android.view.SurfaceView
+
 import dev.plume.allapps.AllApps
 import dev.plume.allapps.RecentApps
 import dev.plume.allapps.RecentWindows
@@ -167,7 +167,8 @@ class MainActivity : Activity() {
 
     internal val isl by lazy { CueView(this) }
     /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
-    internal val layout by lazy { HomeLayout(this) }
+    internal lateinit var layout: HomeLayout
+        private set
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     /** The pack loaded when Home is set up: what to build from, and why a stored pack was rejected. */
     internal lateinit var themeLoad: ThemeLoad
@@ -269,17 +270,17 @@ class MainActivity : Activity() {
         }
         ready = true
         setContentView(R.layout.activity_main)
-        glass = GlassLayer(this)
-        layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
-            { layout.wallpaper?.alpha = 0f },
-            { layout.wallpaper?.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
-        for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
-        // The chosen pack, loaded at the one point Home is built. A missing, unreadable or invalid pack
-        // falls back to classic with its reason; nothing is swapped yet, so the classic Home stays as is.
         themeLoad = loadThemePack(prefs.getString(THEME_PACK, null)) { id ->
             assets.open("themes/$id/theme.json").use { it.readBytes() }
         }
+        val root = findViewById<FrameLayout>(R.id.root)
+        glass = GlassLayer(this)
+        buildHome(root, glass, themeLoad.theme?.layout)
+        layout = HomeLayout(this, root)
+        videoWallpaper = VideoWallpaper(layout.videoWallpaper,
+            { layout.wallpaper.alpha = 0f },
+            { layout.wallpaper.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
+        for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
         homeApps = AppRow(this, layout.appRow)
         homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
         homeTop = TopRow(this, layout.topBar, layout.topIcons)
@@ -668,7 +669,7 @@ class MainActivity : Activity() {
         }.also { ui.postDelayed(it, if (long) 3500L else 2000L) }
     }
 
-    internal val photoWallpaper by lazy { PhotoWallpaperSurface(findViewById(R.id.photoWallpaper)) { ground } }
+    internal val photoWallpaper by lazy { PhotoWallpaperSurface(layout.photoWallpaper) { ground } }
 
     internal var wallpaperLoad = 0
     internal var wallpaperFadeRunning = false
@@ -1110,7 +1111,7 @@ class MainActivity : Activity() {
     internal fun closeAllApps() {
         allApps.visibility = View.GONE
         val back = recents.close()
-        findViewById<View>(R.id.content).visibility = View.VISIBLE
+        layout.content.visibility = View.VISIBLE
         homeFocusable(true)
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.

@@ -19,8 +19,8 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     fun entryOf(id: String) = groups.firstOrNull { it.id == id }?.entry
     val apps = entryOf(NavOrder.APPS)
     val cards = entryOf(NavOrder.CARDS)
-    val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
-    if (v === isl.cue) return isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
+    val isle = layout.cue?.takeIf { it.visibility == View.VISIBLE }
+    if (v === isle) return isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
     val at = groups.indexOfFirst { it.owns(v) }
     if (at < 0) return null
     val group = groups[at]
@@ -59,7 +59,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
 
 /** Overlays (All apps, launcher settings) sit on top of the home rows; keep focus from slipping behind them. */
 internal fun MainActivity.homeFocusable(on: Boolean) {
-    findViewById<ViewGroup>(R.id.content).descendantFocusability =
+    layout.content.descendantFocusability =
         if (on) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
 }
 

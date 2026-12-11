@@ -117,7 +117,7 @@ internal fun MainActivity.glassSurface(round: Float, flatRight: Boolean = false)
 internal fun MainActivity.styleGlass(g: GlassDrawable, round: Float, flatRight: Boolean = false) {
     g.round = round
     g.flatRight = flatRight
-    g.ref = findViewById(R.id.root) // the wallpaper the blur shows, also for a menu in its own window
+    g.ref = layout.root // the wallpaper the blur shows, also for a menu in its own window
     g.wash = glassLook().wash()
     g.highlight = if (dark) 0x26FFFFFF else 0x66FFFFFF
     g.setBlur(surfaceBlur)
@@ -190,7 +190,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         }
         return
     }
-    val view = findViewById<ImageView>(R.id.wallpaper)
+    val view = layout.wallpaper
     if (resumed && choice == Bing.CHOICE) Bing.refresh(applicationContext, prefs)
     val video = choice.startsWith("video:")
     val slideshow = choice.startsWith("folder:")
