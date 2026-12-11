@@ -117,7 +117,7 @@ Each step is one branch and one draft PR. The app ships after every step. A PR o
 
 - [ ] **S0 Baseline (no code).** Record on `main`: release APK size; unit test count; on the TV, app-row jank %, PSS and warm start (method under Verification); the golden focus trace (see Characterization tests). Save the numbers in this file.
 - [x] **S1 Folders.** `git mv` the existing files into the folders above, fix the `package` and `import` lines and the XML tags, move tests to match, and split `IslandAlarm` and `Updated` into root files. No logic changes.
-- [ ] **S2 Shared helpers and top-level functions.** Create `ui/Ui.kt` (`dp`, `toast`, shared constants). Move the top-level functions from lines 1–315 to their feature files. The existing tests cover them unchanged.
+- [x] **S2 Shared helpers and top-level functions.** Create `ui/Ui.kt` (`dp`, `toast`, shared constants). Move the top-level functions from lines 1–315 to their feature files. The existing tests cover them unchanged.
 - [ ] **S3 Home data.** First add `WatchTest` for `splitCards` on today's code (only `private` → `internal` in place). Then move apps, Continue Watching and weather data into `home/Apps.kt`, `home/Watch.kt` and `home/Weather.kt` as plain classes, and add `AppsTest` (row order from the `order`/`sort` prefs, `row_hidden`, pinned inputs) with `FakePrefs` from `RemapTest` moved into a shared test file. The golden focus trace also pins row order. **Perf gate.**
 - [ ] **S4a Tiles.** `style`, `rimCard`, `Baked`, `appTile`, `bannerTile`, `tile`, `glyph`, `accent` → `home/Tiles.kt`. Check: smoke 1, 6. **Perf gate** (focus motion runs here).
 - [ ] **S4b Ink.** `fitInk`, `inkBehind`, `ink` → `home/Ink.kt`. Check: smoke 6 on a light and a dark wallpaper.
@@ -202,7 +202,7 @@ Measured on `main` at `3d702abb`, 2026-12-10.
 |---|---|---|---|
 | S0 | `docs/refactor-plan` / #346 | see this PR | build numbers recorded; TV numbers and trace recorded on the TV, 2026-12-10 |
 | S1 | `refactor/s1-folders` / #347, merged | 3e5bce5c, squashed to 35f69023 on `main` | 311 tests pass; lint 0 errors; release APK 576,794 B (+40 B); `pr-rules.sh` pass. TV: focus trace identical to S0; jank 0.19 % ×3; PSS 69.7, 61.6, 61.6 MB. Smoke (guarded OK): 1 trace pass; 2 tile → app → Home returns to the same tile (same on S0); 3 hold menus on tile and card pass; 7 All apps pass; 9 Cue music pill shows (weather off on this TV, same on S0); no crash in logcat. Not run (time): 4, 5, 6, 8, 10. Codex review: no findings. Merged 2026-12-10. |
-| S2 | `refactor/s2-helpers` / #348, draft | e1e17846 | 311 tests pass; lint 0 errors; release APK 576,594 B (−160 B against S0); `pr-rules.sh` pass; `MainActivity.kt` 8,377 → 8,201 lines. Fresh review: no findings. TV: not run (no perf gate; the request was existing tests and CI). Awaiting review. |
+| S2 | `refactor/s2-helpers` / #348, merged | e1e17846 + e60e6bd9 (unused imports dropped), squashed to 533969a5 on `main` | 311 tests pass; lint 0 errors; release APK 576,594 B (−160 B against S0); `pr-rules.sh` pass; `MainActivity.kt` 8,377 → 8,201 lines. Fresh review and Codex review: no findings. CI pass. TV: not run (no perf gate; the request was existing tests and CI). Merged 2026-12-10. |
 
 Rulings made during execution:
 
