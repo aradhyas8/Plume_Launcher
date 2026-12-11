@@ -42,6 +42,8 @@ import dev.plume.MainActivity.Companion.ROW_TILES
 import dev.plume.R
 import dev.plume.ui.GlassStyle
 import dev.plume.ui.dp
+import dev.plume.wallpaper.glassActive
+import dev.plume.wallpaper.glassLook
 
 /** The icon styles, in the order the setting steps through them. */
 internal val ICON_STYLE_KEYS = listOf("mono", "colour", "banner", "bannermono")

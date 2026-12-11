@@ -35,6 +35,10 @@ import dev.plume.wallpaper.UploadServer
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import dev.plume.wallpaper.lanAddress
+import dev.plume.wallpaper.qrBitmap
+import dev.plume.wallpaper.glassActive
+import dev.plume.wallpaper.glassSurface
 
 internal fun MainActivity.fireHold(v: View) {
     holdFired = true

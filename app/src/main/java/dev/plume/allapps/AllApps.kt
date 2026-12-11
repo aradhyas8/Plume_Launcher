@@ -17,6 +17,7 @@ import dev.plume.home.appTile
 import dev.plume.home.homeFocusable
 import dev.plume.home.sortedApps
 import dev.plume.ui.dp
+import dev.plume.wallpaper.glassActive
 
 /**
  * All apps: the frame both overlay screens share (title, empty text, the header row), the grid of apps and the
