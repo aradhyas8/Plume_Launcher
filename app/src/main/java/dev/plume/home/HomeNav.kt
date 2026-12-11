@@ -36,7 +36,9 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         }
         v.parent === appRow -> when (key) {
             KeyEvent.KEYCODE_DPAD_UP -> top
-            KeyEvent.KEYCODE_DPAD_DOWN -> title ?: cards ?: v
+            KeyEvent.KEYCODE_DPAD_DOWN -> title ?: cards ?: run {
+                if (dev.plume.calendar.CalendarStore.enabled(prefs)) { calendarView.open(v); v } else v
+            }
             KeyEvent.KEYCODE_DPAD_LEFT -> if (appRow.indexOfChild(v) == 0) v else null
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (appRow.indexOfChild(v) == appRow.childCount - 1) appRow.getChildAt(0) else null
             else -> null
@@ -50,7 +52,10 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
             val i = watchRow.indexOfChild(v.parent as View)
             when (key) {
                 KeyEvent.KEYCODE_DPAD_UP -> title ?: apps ?: top
-                KeyEvent.KEYCODE_DPAD_DOWN -> v
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (dev.plume.calendar.CalendarStore.enabled(prefs)) calendarView.open(v)
+                    v
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (i == 0) v else null
                 KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == watchRow.childCount - 1) v else null
                 else -> null

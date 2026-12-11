@@ -17,7 +17,7 @@ import java.net.URL
 
 /** What an item is. A lower [rank] wins the pill; items of the same rank go newest first. */
 internal enum class CueKind(val rank: Int) {
-    CALL(0), TIMER_DONE(1), ALERT(2), MEDIA(4), SPORTS_LIVE(5),
+    CALL(0), TIMER_DONE(1), ALERT(2), CALENDAR(3), MEDIA(4), SPORTS_LIVE(5),
     TIMER(6), STOPWATCH(6), UPDATE(7), SPORTS(8), WEATHER(9), MEDIA_PAUSED(11),
 }
 

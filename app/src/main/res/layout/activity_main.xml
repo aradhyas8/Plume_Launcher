@@ -337,6 +337,15 @@
         </dev.plume.ui.SnapScrollView>
     </LinearLayout>
 
+    <!-- Calendar: 7-day Google Calendar page opened by pressing Down below Continue Watching. -->
+    <FrameLayout
+        android:id="@+id/calendarScreen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:visibility="gone" />
+
     <!-- All apps: hidden until the Apps tile is pressed; Back closes it. -->
     <ScrollView
         android:id="@+id/allApps"

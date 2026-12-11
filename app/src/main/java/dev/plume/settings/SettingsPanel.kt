@@ -40,6 +40,9 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.allapps.RecentPreviews
+import dev.plume.calendar.CalendarStore
+import dev.plume.calendar.calendarFromPhone
+import dev.plume.calendar.calendarReminderLabel
 import dev.plume.cue.CUE_ALERT_MS
 import dev.plume.cue.CUE_ALERT_TIMES
 import dev.plume.cue.CUE_IDLES
@@ -478,6 +481,52 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     rows[R.string.isl_games] = Triple(getString(R.string.isl_games), CueSports.pinned(this).size.let { if (it == 0) "›" else getString(R.string.isl_n_pinned, it) }) { pickGames() }
     rows[R.string.isl_wx_rain_row] = islRow(R.string.isl_wx_rain_row, "isl_wx_rain", def = false, after = wxAgain)
     rows[R.string.isl_update_row] = islRow(R.string.isl_update_row, "isl_update")
+    val calUrls = CalendarStore.urls(prefs)
+    val calOn = CalendarStore.enabled(prefs)
+    val calLayout = CalendarStore.layout(prefs)
+    val calRem = CalendarStore.reminderMinutes(prefs)
+    rows[R.string.cal_enabled] = page(getString(R.string.cal_enabled), getString(if (calOn) R.string.on else R.string.off)) {
+        prefs.edit().putBoolean(CalendarStore.PREF_ENABLED, !calOn).apply()
+        isl.show()
+        renderSettings(R.string.cal_enabled)
+    }
+    rows[R.string.cal_layout] = page(getString(R.string.cal_layout),
+        getString(if (calLayout == "columns") R.string.cal_view_columns else R.string.cal_view_agenda)) {
+        val next = if (calLayout == "columns") "agenda" else "columns"
+        prefs.edit().putString(CalendarStore.PREF_LAYOUT, next).apply()
+        renderSettings(R.string.cal_layout)
+    }
+    steps[R.string.cal_layout] = { rows[R.string.cal_layout]!!.third() }
+    rows[R.string.cal_reminders] = page(getString(R.string.cal_reminders), calendarReminderLabel(calRem)) {
+        val opts = CalendarStore.REMINDER_OPTIONS
+        val next = opts[(opts.indexOf(calRem).coerceAtLeast(0) + 1) % opts.size]
+        prefs.edit().putInt(CalendarStore.PREF_REMINDER_MIN, next).apply()
+        isl.show()
+        renderSettings(R.string.cal_reminders)
+    }
+    steps[R.string.cal_reminders] = { d ->
+        val opts = CalendarStore.REMINDER_OPTIONS
+        val next = opts.step(calRem, d)
+        prefs.edit().putInt(CalendarStore.PREF_REMINDER_MIN, next).apply()
+        isl.show()
+        renderSettings(R.string.cal_reminders)
+    }
+    rows[R.string.cal_connect] = page(getString(R.string.cal_connect),
+        if (calUrls.isEmpty()) getString(R.string.cal_not_connected) else getString(R.string.cal_connected_count, calUrls.size)) {
+        calendarFromPhone { renderSettings(R.string.cal_connect) }
+    }
+    rows[R.string.cal_refresh] = page(getString(R.string.cal_refresh),
+        if (CalendarStore.syncing) getString(R.string.cal_syncing)
+        else getString(R.string.cal_events_count, CalendarStore.events.size)) {
+        CalendarStore.refresh(this, prefs, force = true)
+        renderSettings(R.string.cal_refresh)
+    }
+    rows[R.string.cal_clear] = page(getString(R.string.cal_clear), "") {
+        prefs.edit().remove(CalendarStore.PREF_URLS).putBoolean(CalendarStore.PREF_ENABLED, false).apply()
+        CalendarStore.refresh(this, prefs, force = true)
+        toast(getString(R.string.cal_clear_done))
+        renderSettings(R.string.cal_connect)
+    }
     for (k in listOf(R.string.sort_apps, R.string.weather_units)) steps[k] = { rows[k]!!.third() }
     // Like the layout: behind the PIN. unlock() closes the panel after the PIN, so open it again.
     rows[R.string.section_keys] = page(getString(R.string.section_keys), "${keysSummary()}  ›") {
@@ -501,6 +550,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
             listOf(R.string.clock_style, R.string.clock_size, R.string.date_format, R.string.time_format,
                 R.string.weather, R.string.weather_units, R.string.weather_location)),
+        Triple(R.string.cal_section, if (!calOn) on(false) else if (calUrls.isEmpty()) getString(R.string.cal_not_connected) else "${rows[R.string.cal_layout]!!.second} · ${rows[R.string.cal_reminders]!!.second}",
+            listOfNotNull(R.string.cal_enabled, R.string.cal_connect, R.string.cal_layout, R.string.cal_reminders,
+                R.string.cal_refresh.takeIf { calUrls.isNotEmpty() }, R.string.cal_clear.takeIf { calUrls.isNotEmpty() })),
         Triple(R.string.isl_section, on(isl.on("isl_on")), if (!isl.on("isl_on")) listOf(R.string.isl_on, R.string.isl_timers)
             else listOfNotNull(R.string.isl_access, R.string.isl_overlay_access, R.string.isl_on, R.string.isl_timers,
                 R.string.isl_music, R.string.isl_idle.takeIf { isl.on("isl_music") },
@@ -551,6 +603,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             R.string.isl_privacy to CUE_PRIVACY_NAMES.map { getString(it) to null },
             R.string.clock_style to CLOCK_STYLES.values.map { getString(it) to null },
             R.string.clock_size to CLOCK_SIZES.values.map { getString(it) to null },
+            R.string.cal_layout to listOf(R.string.cal_view_agenda, R.string.cal_view_columns).map { getString(it) to null },
+            R.string.cal_reminders to CalendarStore.REMINDER_OPTIONS.map { calendarReminderLabel(it) to null },
         )
         val styles = keys.map { k ->
             val cost = k == R.string.smooth_volume && prefs.getBoolean("smooth_volume", false)
@@ -580,7 +634,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
             RowStyle(thumb = wall to dark, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = true)) +
         group(R.string.group_home_screen) +
-        listOf(R.string.section_style, R.string.section_app_row, R.string.bottom_row, R.string.section_clock_weather, R.string.isl_section, R.string.section_screensaver).map(sectionRow) +
+        listOf(R.string.section_style, R.string.section_app_row, R.string.bottom_row, R.string.section_clock_weather, R.string.cal_section, R.string.isl_section, R.string.section_screensaver).map(sectionRow) +
         group(R.string.group_tv) +
         sectionRow(R.string.section_remote_home) +
         Triple(R.string.lock_layout, rows[R.string.lock_layout]!!, RowStyle(R.drawable.ms_lock, help = getString(R.string.lock_note))) +

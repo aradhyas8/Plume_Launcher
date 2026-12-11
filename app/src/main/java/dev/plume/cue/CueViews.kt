@@ -30,10 +30,13 @@ private fun View.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
 /** Sizes and padding for [open] (the tile) or the pill at rest. [root] holds cue_body. */
 internal fun cueShape(root: ViewGroup, open: Boolean) = with(root) {
-    // The art is a cover: a soft square, a little rounder open.
+    // At rest (pill) the art is circular; open (tile) it is a rounded square cover.
     findViewById<View>(R.id.cueArt).apply {
         outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, dp(if (v.width < dp(40)) 8 else 12).toFloat())
+            override fun getOutline(v: View, o: Outline) {
+                if (!open) o.setOval(0, 0, v.width, v.height)
+                else o.setRoundRect(0, 0, v.width, v.height, dp(if (v.width < dp(40)) 8 else 12).toFloat())
+            }
         }
         clipToOutline = true
     }
