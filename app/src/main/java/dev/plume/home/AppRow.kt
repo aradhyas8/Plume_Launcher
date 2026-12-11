@@ -318,7 +318,7 @@ internal fun MainActivity.launch(a: App) {
     try {
         if (a.pkg.startsWith(HDMI)) {
             Remap.openInput(this, a.pkg.removePrefix(HDMI))
-            returnTo = focusKey(from)
+            returnKey = focusKey(from)
         } else startApp(a.launch, from)
     } catch (e: Exception) {
         (packageManager.getLeanbackLaunchIntentForPackage(a.pkg) ?: packageManager.getLaunchIntentForPackage(a.pkg))?.let { startApp(it, from) }
@@ -338,7 +338,7 @@ internal fun MainActivity.startApp(intent: Intent, from: View?) {
         return
     }
     openedFrom = source?.let { WeakReference(it) }
-    returnTo = focusKey(from)
+    returnKey = focusKey(from)
 }
 
 /**

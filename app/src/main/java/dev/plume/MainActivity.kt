@@ -428,7 +428,7 @@ class MainActivity : Activity() {
         val recentAppsRequested = intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false)
         val allAppsRequested = allAppsIntent(intent) || recentAppsRequested
         if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
-        returnTo = null // back by another way than Home: the next Home starts again at the first tile
+        returnKey = null // back by another way than Home: the next Home starts again at the first tile
         openedFrom?.get()?.let { tile -> ui.post { if (tile.isAttachedToWindow) settleRow(tile) } }
         openedFrom = null
         ensureHomeService()
@@ -589,8 +589,8 @@ class MainActivity : Activity() {
         // The service counts presses itself and sends Recent apps as an extra (handled above), so skip it when it is on.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && !prefs.getBoolean("return_dream", false) && HomeOverride.running == null &&
             recents.homePress.released(SystemClock.uptimeMillis())) return openAllApps(recent = true)
-        val back = returnTo // set when Plume started the app that Home leaves
-        returnTo = null
+        val back = returnKey // set when Plume started the app that Home leaves
+        returnKey = null
         if (editing) endEdit()
         endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
@@ -1107,7 +1107,7 @@ class MainActivity : Activity() {
     internal var openedFrom: WeakReference<View>? = null // the tile or card an app was opened from, until we come back
 
     /** What Home goes back to: the pressed tile's package or the pressed card's [cardKey], and null for an app that Plume did not start. */
-    internal var returnTo: String? = null
+    internal var returnKey: String? = null
 
     // ---------- all apps ----------
 

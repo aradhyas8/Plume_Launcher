@@ -81,8 +81,6 @@ class IconPacksCheck(private val runner: Instrumentation) {
             home = app
             val row = app.findViewById<ViewGroup>(R.id.appRow)
             await { row.childCount > 0 }
-            val refresh = MainActivity::class.java.getDeclaredMethod("refreshApps", String::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
-            val selected = MainActivity::class.java.getDeclaredField("iconPack").apply { isAccessible = true }
             fun click(text: String) = runOnMainSync {
                 val matches = ArrayList<View>()
                 app.findViewById<View>(R.id.settingsList).findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT)
@@ -94,19 +92,19 @@ class IconPacksCheck(private val runner: Instrumentation) {
             click(targetContext.getString(R.string.icon_pack))
             await { app.findViewById<ViewGroup>(R.id.settingsList).childCount > 1 }
             click("Test icon pack")
-            await { prefs.getString("icon_pack", null) == pack && selected.get(app) != null }
+            await { prefs.getString("icon_pack", null) == pack && app.iconPack != null }
             runOnMainSync {
                 val tile = row.findViewWithTag<ViewGroup>(pack)
                 check(tile != null) { "Test pack app missing from home row" }
                 check((tile.getChildAt(0) as ImageView).drawable is LayerDrawable) { "Home row did not use pack artwork" }
             }
             // A failed selection must leave the active selection intact.
-            runOnMainSync { refresh.invoke(app, "tv.nonexistent.pack", true) }
+            runOnMainSync { app.refreshApps("tv.nonexistent.pack", true) }
             SystemClock.sleep(1000)
             check(prefs.getString("icon_pack", null) == pack)
             // Only the newest request can publish its result.
-            runOnMainSync { refresh.invoke(app, pack, true); refresh.invoke(app, null, true) }
-            await { prefs.getString("icon_pack", null) == null && selected.get(app) == null }
+            runOnMainSync { app.refreshApps(pack, true); app.refreshApps(null, true) }
+            await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
         } finally {
             runOnMainSync { home?.finish() }
             prefs.edit().apply {

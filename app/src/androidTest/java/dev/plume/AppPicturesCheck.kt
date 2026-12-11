@@ -145,7 +145,6 @@ class AppPicturesCheck(private val runner: Instrumentation) {
             }
             val order = (0 until row.childCount).map { row.getChildAt(it).tag }
             val list = app.findViewById<ViewGroup>(R.id.settingsList)
-            val upload = MainActivity::class.java.getDeclaredField("upload").apply { isAccessible = true }
             runOnMainSync { tile().requestFocus(); app.appPictures(pkg, name) }
             await { app.findViewById<TextView>(R.id.settingsTitle).text.toString() == targetContext.getString(R.string.change_app_picture) }
             for (banner in listOf(false, true)) {
@@ -154,7 +153,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 file.writeBytes(png)
                 val before = file.readBytes()
                 runOnMainSync { list.getChildAt(if (banner) 1 else 0).performClick() }
-                val server = upload.get(app) as UploadServer
+                val server = app.upload!!
                 fun request(code: String) = Socket("127.0.0.1", server.port).use { socket ->
                     socket.soTimeout = 5_000
                     socket.getOutputStream().apply {
@@ -183,7 +182,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                     }
                 }
                 runOnMainSync { list.getChildAt(list.childCount - 1).performClick() }
-                check(upload.get(app) == null) { "Done left the server running" }
+                check(app.upload == null) { "Done left the server running" }
             }
             prefs.edit().putString("icon_style", "banner").commit()
             runOnMainSync { app.renderApps() }
@@ -195,13 +194,13 @@ class AppPicturesCheck(private val runner: Instrumentation) {
             prefs.edit().putString("lock_pin", hashPin("1234")).commit()
             runOnMainSync { app.appPictures(pkg, name); list.getChildAt(0).performClick() }
             check(app.findViewById<TextView>(R.id.settingsTitle).text.toString() == targetContext.getString(R.string.enter_pin))
-            check(upload.get(app) == null) { "Locked layout started an upload" }
+            check(app.upload == null) { "Locked layout started an upload" }
             prefs.edit().remove("lock_pin").commit()
             runOnMainSync { app.appPictures(pkg, name); list.getChildAt(0).performClick() }
-            check(upload.get(app) != null)
+            check(app.upload != null)
             runOnMainSync { app.finish() }
             await { app.isDestroyed }
-            check(upload.get(app) == null) { "Leaving the screen left the upload server running" }
+            check(app.upload == null) { "Leaving the screen left the upload server running" }
         } finally {
             runOnMainSync { home?.finish() }
             for ((file, bytes) in originals) if (bytes == null) file.delete() else file.writeBytes(bytes)

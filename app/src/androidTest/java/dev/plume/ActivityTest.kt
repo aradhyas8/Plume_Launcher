@@ -255,7 +255,6 @@ class ActivityTest : Instrumentation() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitForIdleSync()
-            val returnTo = MainActivity::class.java.getDeclaredField("returnTo").apply { isAccessible = true }
             var attempts = 0
             val monitor = object : ActivityMonitor() {
                 override fun onStartActivity(intent: Intent): ActivityResult? {
@@ -266,9 +265,9 @@ class ActivityTest : Instrumentation() {
             addMonitor(monitor)
             try {
                 runOnMainSync {
-                    returnTo.set(activity, "previous")
-                    (activity as MainActivity).startApp(Intent("dev.plume.test.PROTECTED"), null)
-                    check(returnTo.get(activity) == "previous") { "Failed launch changed return focus" }
+                    (activity as MainActivity).returnKey = "previous"
+                    activity.startApp(Intent("dev.plume.test.PROTECTED"), null)
+                    check(activity.returnKey == "previous") { "Failed launch changed return focus" }
                     check(targetContext.getString(R.string.cant_open_app) in texts(activity.window.decorView)) {
                         "Missing app launch error"
                     }
