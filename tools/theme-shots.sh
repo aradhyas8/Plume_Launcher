@@ -202,8 +202,10 @@ body1, body2 = raw1[12:12 + w * h * 4], raw2[12:12 + w * h * 4]
 assert body1 == body2, "%s: the two frames are not identical, the screen did not settle" % shot
 px = bytearray(body1)
 stride = w * 4
-ids = {"clock", "date", "weather", "featured", "cue", "cueTop", "cueArt", "cueText", "cueTitle",
-       "cueEq", "watchRow", "watchTitle", "watchScroll"}
+# The live parts only. The cards row is not masked as a whole: only the clock block and the Cue pill
+# change between frames, so a card text or card geometry regression must reach the hash, not hide
+# behind an over-wide mask.
+ids = {"clock", "date", "weather", "featured", "cue", "cueTop", "cueArt", "cueText", "cueTitle", "cueEq"}
 margin = int(os.environ.get("MASK_MARGIN", "4"))
 xml = open(os.path.join(shot, "ui.xml"), encoding="utf-8").read()
 rects = []
@@ -271,13 +273,33 @@ capture)
     ;;
 hash)
     : > "$dir/hashes.txt"
-    for d in "$dir"/*/; do
-        [ -f "$d/frame1.raw" ] || continue
-        hashes "${d%/}" | sed "s|^|$(basename "$d") |" >> "$dir/hashes.txt"
-    done
+    if [ -f "$dir/frame1.raw" ] && [ -f "$dir/ui.xml" ]; then
+        # one shot taken by tools/home-shots.sh, so the label is the same on both sides of a compare
+        hashes "$dir" | sed 's/^/shot /' >> "$dir/hashes.txt"
+    else
+        for d in "$dir"/*/; do
+            [ -f "$d/frame1.raw" ] || continue
+            hashes "${d%/}" | sed "s|^|$(basename "$d") |" >> "$dir/hashes.txt"
+        done
+    fi
     cat "$dir/hashes.txt"
     ;;
 compare)
+    for f in "$dir/hashes.txt" "$dir2/hashes.txt"; do
+        [ -f "$f" ] || die "$f is missing; run hash or capture first"
+        n=$(wc -l < "$f" | tr -d ' ')
+        [ "$n" -ge 5 ] || die "$f holds $n lines: no regions to compare, a pass here would mean nothing"
+        [ $((n % 5)) -eq 0 ] || die "$f holds $n lines, not whole shots of 5 regions"
+        cut -d' ' -f1 "$f" | sort -u > "$WORKW/$(basename "$(dirname "$f")").states"
+    done
+    cmp -s "$WORKW/$(basename "$dir").states" "$WORKW/$(basename "$dir2").states" ||
+        die "the two sets cover different states"
+    # When both captures recorded their theme, they must agree: two shots in different settings
+    # would otherwise be reported as a rendering regression.
+    if [ -f "$dir/state.txt" ] && [ -f "$dir2/state.txt" ]; then
+        s1=$(cat "$dir/state.txt"); s2=$(cat "$dir2/state.txt")
+        [ "$s1" = "$s2" ] || die "the captures are not in the same style: \"$s1\" against \"$s2\""
+    fi
     sort "$dir/hashes.txt" > "$WORKW/a.txt"
     sort "$dir2/hashes.txt" > "$WORKW/b.txt"
     if cmp -s "$WORKW/a.txt" "$WORKW/b.txt"; then
