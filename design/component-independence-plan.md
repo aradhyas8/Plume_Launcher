@@ -23,8 +23,8 @@ Out of scope: the "before the theme engine" items of S7 section 10. These are C2
 | **C1** | `AppRow` and `WatchRow` become classes that own their views and state. | S8b, S8c |
 | **C3** | The top bar becomes a class that owns its views and edit state. | S8d |
 | **N3** | Focus memory moves into each row: `lastApp`, `lastCard`, `lastTop`. | S8b, S8c, S8d |
-| **N4** | Each row finds its own view for a return key. `homeViewFor` asks the rows in turn. | S8b, S8e |
-| **N5** | Restore callers use one fallback: the preferred view if visible, else the first visible row. | S8e |
+| **N4** | Each row finds its own view for a return key. `homeViewFor` asks the rows in turn. The return key stays at Home level. | S8a, S8b, S8e |
+| **N5** | Restore callers use one fallback: the preferred view if attached, visible and focusable, else the first such row. Focus inside an open overlay does not move. | S8e |
 | **C4** | Only the calls that the row classes change: one `MainActivity.refreshHome()` replaces the rebuild sequence in the wallpaper code. | S8f |
 
 **N4 is a deliberate partial.** The audit asks for "row id + item key". The key format already tells the rows apart: a tile key is a package name, a card key starts with `card|` (`home/HomeNav.kt:69`). Each row resolves only its own keys, so S8 adds no row id. The navigation step (N1) can add one if a theme needs it.
@@ -51,7 +51,7 @@ These rules add to the refactor plan rules. They do not replace them.
 | `appsTitle`, `appScroll` | Lazy `findViewById` in `MainActivity.kt:225`, `:227`. Used by rows, `home/Ink.kt`, `home/Appearance.kt`, `settings/Rows.kt`. | **Keep.** They hold no state. |
 | `appsInk`, `watchInk`, `iconInk` | `MainActivity.kt:626-630`. Written by `home/Ink.kt` and `home/Appearance.kt`. | **Keep.** They are look values and move with L1/U1. |
 | `focusKey`, `cardKey` | `home/HomeNav.kt:69-71` | Keep. |
-| `returnTo` (name clash) | Property `MainActivity.kt:1110`. Extension `wallpaper/Pickers.kt:500`. | The property moves into `AppRow` in S8b as `returnKey`. The clash ends there. The extension keeps its name. |
+| `returnTo` (name clash), `openedFrom` | Property `MainActivity.kt:1110`, `:1107`. Extension `wallpaper/Pickers.kt:500`. | **Keep at Home level** in `MainActivity`. Tiles and cards both write them (`startApp`, HDMI inputs), and `onResume` and `onNewIntent` read them. S8a renames the property to `returnKey` to end the clash. The extension keeps its name. |
 | `label`, `fittingLabel`, `pill`, `secondary`, `toast` | `MainActivity.kt:661`, `:1126`, `:1239-1250` | Keep. They need `fg`, `dark` and `glassActive()`. Move with L1/U1. |
 | `ink`, `restInk`, `valueInk`, `focusInk`, `iconInk()`, `panelShadow` | `MainActivity.kt:849-858` | Keep. Move with L1/U1. |
 | `holdFired` | `MainActivity.kt:215`, used by `home/HoldMenus.kt` | Keep. All rows share the hold state. |
@@ -70,7 +70,9 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
   - `CueSettingsCheck.kt:165`: use the class name `dev.plume.cue.CueSports$Shown`.
   - Device tests: change reflection to direct calls where the member stays in `MainActivity`. Make the member `internal` if it is `private`. Sites: `IconPacksCheck.kt:84-85`, `:104`, `:108` (`refreshApps`, `iconPack`); `AppPicturesCheck.kt:148` (`upload`); `CueSettingsCheck.kt:102` (`cueAdbEndpoint`, `cueAdbSocket`, `cueAdbDialog`).
   - Keep reflection for private members of other classes: `CueSports` (`CueSettingsCheck.kt:103`, `:165`) and `HomePress.previous` (`ActivityTest.kt:293`).
-- **Files:** `app/src/androidTest/java/dev/plume/*.kt`, `MainActivity.kt`, `tools/focus-trace.sh`.
+  - Rename property `returnTo` to `returnKey` (`MainActivity.kt:1110`, `:431`, `:592-593`; `home/AppRow.kt:321`, `:341`). `ActivityTest.kt:258-271` reads `returnKey` directly.
+  - Find a device or emulator for device tests (see section 6). Run the affected device tests on `main` and record the result as the baseline.
+- **Files:** `app/src/androidTest/java/dev/plume/*.kt`, `MainActivity.kt`, `home/AppRow.kt`, `tools/focus-trace.sh`.
 - **Depends on:** nothing.
 - **Acceptance:**
   - Smoke 4, 5 and 6 pass on the TV with the `main` build.
@@ -81,12 +83,12 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 
 - **Findings:** C1 (apps), N3 (`lastApp`), N4 (part), T2.
 - **Changes:**
-  - `home/AppRow.kt`: `class AppRow(a: MainActivity)` owns `appRow`, `lastApp`, `editing`, `grabbed`, `moveOnce`, `openedFrom` and `returnKey` (was `returnTo`). The 33 extensions become methods.
+  - `home/AppRow.kt`: `class AppRow(a: MainActivity)` owns `appRow`, `lastApp`, `editing`, `grabbed` and `moveOnce`. `returnKey` and `openedFrom` stay in `MainActivity` (section 4). The 33 extensions become methods.
   - New methods: `viewFor(key): View?` (the tile lookup from `homeViewFor`) and `first(): View?`.
   - Callers change from `renderApps()` to `homeApps.render()`. This is about 70 call sites in `allapps/`, `home/HoldMenus.kt`, `home/Tiles.kt`, `home/TopBarEdit.kt`, `home/WatchRow.kt`, `remote/KeyPages.kt`, `settings/SettingsPanel.kt`, `wallpaper/` and `MainActivity.kt`.
   - `home/TopBarEdit.kt` reads `editing` and `moveOnce` through `homeApps` until S8d.
   - `settleRow` and `startApp` still read `a.watchRow` in this step. The step compiles, and S8c rewires them.
-  - Device tests: `ActivityTest.kt:258-271` reads `homeApps.returnKey` directly, with no reflection. `AppPicturesCheck.kt:180`, `:189` call `homeApps.render()`.
+  - Device tests: `AppPicturesCheck.kt:180`, `:189` call `homeApps.render()`.
 - **Depends on:** S8a.
 - **Acceptance:**
   - No `MainActivity` field holds apps-row state.
@@ -138,7 +140,8 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 - **Findings:** N4, N5.
 - **Changes:**
   - `homeViewFor(key)` = `homeApps.viewFor(key) ?: homeCards.viewFor(key)`. It no longer reads `appRow` or `watchList`. The key format does not change.
-  - New function `homeFallback(preferred: View?): View?` in `home/HomeNav.kt`. It returns the preferred view if it is attached and visible. Else it returns `homeApps.first()`, then `homeCards.first()`, then `homeTop.first()`.
+  - New function `homeFallback(preferred: View?): View?` in `home/HomeNav.kt`. It returns the preferred view if it is attached, shown (`isShown`) and focusable. Else it returns the first such view of `homeApps.first()`, `homeCards.first()` and `homeTop.first()`.
+  - Overlays keep their focus. A restore caller does nothing while an overlay is open (settings panel, All apps, PIN, a hold menu, a picker). Each caller keeps today's overlay check, and the review checks each one.
   - Only the restore callers use `homeFallback`. Each caller passes today's target as `preferred`, so the default layout keeps today's focus:
     - `MainActivity.kt:602` (Home key, first tile).
     - `MainActivity.kt:1144` (close All apps, `allAppsButton`).
@@ -150,6 +153,7 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 - **Acceptance:**
   - The golden focus trace is identical to the S8a trace.
   - Smoke 1, 2, 7 and 8 pass: return to a tile, return to a card, close All apps, close settings.
+  - Settings opened over All apps, closed with Back: focus stays in All apps.
 
 ### S8f: Cross-feature refreshes (C4, only where necessary)
 
@@ -185,6 +189,8 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 
 **Golden focus trace** at S8b, S8c, S8d and S8e. The `tools/focus-trace.sh` output is identical to S8a. Lines for apps installed or removed since S8a are the only exception.
 
+**Device tests:** compile is not enough, because reflection and view lookups fail only at run time. Run the affected device tests (`ActivityTest`, `AppPicturesCheck`, `IconPacksCheck`, `CueSettingsCheck`) on an emulator or a spare device at S8a, after S8d and at the final gate. Never install a debug build on the TV: it cannot install over the release-signed Plume without data loss. If no emulator or device is available, record that the device tests did not run.
+
 **Review:** a Sonnet review of the branch before merge. A Codex review when the PR is marked ready.
 
 ## 7. Risks
@@ -205,10 +211,13 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 - Rebuild without `recreate()` (N6). Cache keys (R1, R2).
 - Settings, wallpaper, PIN, setup and update state (C9).
 - `dp` copies (U2), the `SnapScrollView` bypass (U4).
+- Clock independence. The clock stays fixed in `activity_main.xml`, and Cue (`cue/CueView.kt:399`) and settings read `R.id.clock`. Deferred to S9.
 
 ## 9. Review result
 
-An independent Sonnet review checked about 30 references against the code. Verdict: ready with fixes. Applied:
+**External review (applied after approval):** `returnKey` and `openedFrom` stay at Home level. Focus restore checks attached, shown and focusable, and keeps overlay focus. Device tests run on an emulator or device, not compile only. Clock independence is deferred to S9.
+
+**Sonnet review:** an independent Sonnet review checked about 30 references against the code. Verdict: ready with fixes. Applied:
 
 - `posters` and `posterIo` stay in `MainActivity`. Cue (`cue/CueView.kt:437-443`) and Recent apps (`allapps/RecentWindows.kt:118`) use them. This also keeps `onTrimMemory` safe before `ready`.
 - Wrong Cue references removed from S8c (`cue/CueView.kt:46` is an import, `:468` a local).
