@@ -132,7 +132,7 @@ internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == Gla
  * Brings everything glass paints in line with [glassLook] and [glassPixels]. Call it whenever the style, the theme
  * or the shown wallpaper changes; it does nothing when neither did.
  */
-internal fun MainActivity.applyGlass() {
+internal fun MainActivity.applyGlass(refreshRows: Boolean = true) {
     val look = glassLook()
     val px = glassPixels
     val was = glassShown
@@ -153,7 +153,7 @@ internal fun MainActivity.applyGlass() {
         else shown?.let { Bitmap.createBitmap(glassBlur(it, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
-    if (was?.first != look) refreshHome() // the card tints and which tiles get frost follow the look
+    if (refreshRows && was?.first != look) refreshHome() // the card tints and which tiles get frost follow the look
     showPanelGlass()
 }
 
@@ -253,7 +253,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
             wpFrames = listOfNotNull(thumb)
             // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
             thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
-            if (wantDark() != dark && !wallpaperPickerOpen()) return@post recreate()
+            if (wantDark() != dark && !wallpaperPickerOpen()) rebuildHome()
             fitInk()
             val uhd = shown?.takeIf { allowUhd && it.width == UHD_WIDTH && it.height == UHD_HEIGHT }
             val oldSurfacePhoto = photoWallpaper.photo

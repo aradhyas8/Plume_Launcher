@@ -372,7 +372,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
             try {
                 if (app.pkg.startsWith(HDMI)) {
                     Remap.openInput(a, app.pkg.removePrefix(HDMI))
-                    returnKey = focusKey(from)
+                    returnKey = focusRef(from)
                 } else startApp(app.launch, from)
             } catch (e: Exception) {
                 (packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: packageManager.getLaunchIntentForPackage(app.pkg))?.let { startApp(it, from) }
@@ -394,7 +394,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
                 return
             }
             openedFrom = source?.let { WeakReference(it) }
-            returnKey = focusKey(from)
+            returnKey = focusRef(from)
         }
     }
 

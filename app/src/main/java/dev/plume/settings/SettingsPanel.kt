@@ -189,7 +189,8 @@ internal fun MainActivity.closeLauncherSettings() {
     val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)
     (if (allApps.visibility == View.VISIBLE) back else homeFallback(back, homeApps, homeCards, homeTop))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
-    if (updateTheme) recreate()
+    if (updateTheme) rebuildHome()
+    drainHomeRebuild()
 }
 
 /**
@@ -228,8 +229,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.icon_style)
         },
         R.string.theme to { d ->
-            prefs.edit().putString("theme", THEMES.step(theme, d)).putBoolean("reopen_settings", true).apply()
-            recreate() // colours are applied once per activity; reopen the panel after
+            prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
+            rebuildHome()
+            renderSettings(R.string.theme)
         },
         R.string.row_size to { d ->
             prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(homeApps.rowSize(), d)).apply()

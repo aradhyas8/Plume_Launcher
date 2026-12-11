@@ -54,7 +54,8 @@ internal fun MainActivity.transferSettings(load: Boolean) {
             result.onSuccess { path ->
                 if (load) {
                     prefs.edit().remove("reopen_settings").remove("return_settings").remove("return_dream").apply()
-                    recreate()
+                    rebuildHome()
+                    closeLauncherSettings()
                 } else showPage(getString(R.string.save_settings), listOf(
                     page(getString(R.string.done), "") { showBackup() },
                 ), top = label(getString(R.string.settings_saved, path), 14f, look).apply { maxLines = 12; ellipsize = null }) {
