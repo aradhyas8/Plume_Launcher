@@ -70,7 +70,7 @@ internal fun MainActivity.applyTheme() {
     cardRest = if (dark) DARK_CARD else if (glassy != null) IntArray(2) { look.tile(lit = false) } else intArrayOf(0xF0E2E5E9.toInt(), 0xF0D8DCE1.toInt())
     cardLit = if (dark) DARK_CARD_LIT else if (glassy != null) IntArray(2) { look.tile(lit = true) } else intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
     ground =if (dark) DARK_BG else 0xFFF3F5F7.toInt()
-    findViewById<View>(R.id.root).setBackgroundColor(ground)
+    layout.root?.setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
     allApps.setBackgroundColor(if (recents.isOpen || glassy != null) Color.TRANSPARENT else ground)
     layout.clock.applyType(clockSize(), clockFace())
