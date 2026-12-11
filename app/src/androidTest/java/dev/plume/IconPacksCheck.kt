@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.settings.openLauncherSettings
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
