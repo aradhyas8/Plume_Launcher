@@ -28,15 +28,17 @@ internal class NavGroups(private val a: MainActivity) {
         val bar = homeTop.bar
         val topFirst = homeTop.first()
         val appHost = homeApps.host
-        val appFirst = appHost?.getChildAt(0)
-        val appEntry = homeApps.lastApp?.takeIf { it.isAttachedToWindow && it.parent === appHost } ?: appFirst
+        val appFirst = homeApps.tileAt(0)
+        val appEntry = homeApps.lastApp?.takeIf { it.isAttachedToWindow && homeApps.indexOf(it) >= 0 } ?: appFirst
         val title = homeCards.title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
         val cardFirst = homeCards.firstCard()
         val cardEntry = homeCards.first()
         val stops = buildMap {
             if (bar != null && topFirst != null) put(NavOrder.TOP,
                 Group(NavOrder.TOP, topFirst, homeTop.last?.takeIf { it.isAttachedToWindow && it.parent === bar } ?: topFirst) { it.parent === bar })
-            if (appHost != null && appEntry != null) put(NavOrder.APPS, Group(NavOrder.APPS, appFirst, appEntry) { it.parent === appHost })
+            // The apps are one group whatever their axis: a tile's flat place in the row, the column or the grid is the
+            // same index HomeNav steps by, so a grid tile belongs even though its parent is a grid row, not the host.
+            if (appHost != null && appEntry != null) put(NavOrder.APPS, Group(NavOrder.APPS, appFirst, appEntry) { homeApps.indexOf(it) >= 0 })
             if (title != null) put(NavOrder.TITLE, Group(NavOrder.TITLE, title, title) { it === title })
             if (cardFirst != null && homeCards.cardsShown()) put(NavOrder.CARDS,
                 Group(NavOrder.CARDS, cardFirst, cardEntry) { it.getTag(R.id.watchRow) is Prog })
