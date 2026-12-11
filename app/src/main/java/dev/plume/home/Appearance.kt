@@ -54,15 +54,8 @@ internal fun MainActivity.clockPattern(format: ClockFormat) = prefs.getString(fo
 
 internal fun MainActivity.applyClockFormats() {
     val time = clockPattern(ClockFormat.TIME)
-    findViewById<TextClock>(R.id.clock).apply {
-        format12Hour = time ?: "h:mm"
-        format24Hour = time ?: "HH:mm"
-    }
     val date = clockPattern(ClockFormat.DATE) ?: "EEE d MMM"
-    findViewById<TextClock>(R.id.date).apply {
-        format12Hour = date
-        format24Hour = date
-    }
+    layout.clock.applyFormats(time ?: "h:mm", time ?: "HH:mm", date)
 }
 
 internal fun MainActivity.applyTheme() {
@@ -80,12 +73,9 @@ internal fun MainActivity.applyTheme() {
     findViewById<View>(R.id.root).setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
     allApps.setBackgroundColor(if (recents.isOpen || glassy != null) Color.TRANSPARENT else ground)
-    findViewById<TextView>(R.id.clock).typeface = clockFace()
-    findViewById<TextView>(R.id.clock).textSize = clockSize().toFloat()
+    layout.clock.applyType(clockSize(), clockFace())
     applyClockFormats()
-    for (id in intArrayOf(R.id.clock, R.id.date, R.id.appsTitle, R.id.watchTitle, R.id.allAppsTitle, R.id.rowLabel, R.id.weather, R.id.featured)) {
-        findViewById<TextView>(id).setTextColor(fg)
-    }
+    for (v in layout.clock.inkViews + listOfNotNull(layout.appsTitle, layout.watchTitle, layout.allAppsTitle, layout.rowLabel)) v.setTextColor(fg)
     iconInk = fg
     for (v in topIcons()) v.setColorFilter(if (v.isFocused) fg else iconInk)
     watchInk = fg

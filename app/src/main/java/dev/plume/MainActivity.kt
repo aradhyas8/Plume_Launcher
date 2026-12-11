@@ -20,6 +20,7 @@ import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
+import dev.plume.home.HomeLayout
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
@@ -159,6 +160,8 @@ import dev.plume.home.updateIconPackSetting
 class MainActivity : Activity() {
 
     internal val isl by lazy { CueView(this) }
+    /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
+    internal val layout by lazy { HomeLayout(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     internal val watchData by lazy { Watch(this, prefs) }
     internal val io = Executors.newSingleThreadExecutor()
@@ -191,10 +194,7 @@ class MainActivity : Activity() {
     internal lateinit var homeApps: AppRow
     internal lateinit var homeTop: TopRow
     internal lateinit var homeCards: WatchRow
-    internal val appsTitle by lazy { findViewById<TextView>(R.id.appsTitle) }
-    internal val appScroll by lazy { findViewById<View>(R.id.appScroll) }
     internal lateinit var allApps: View
-    internal lateinit var wifi: ImageView
     internal lateinit var glass: GlassLayer // paints the blurred wallpaper under glass tiles
     internal fun glassReady() = ::glass.isInitialized // false until the screen is built
     internal lateinit var videoWallpaper: VideoWallpaper
@@ -260,16 +260,15 @@ class MainActivity : Activity() {
         ready = true
         setContentView(R.layout.activity_main)
         glass = GlassLayer(this)
-        findViewById<ViewGroup>(R.id.root).addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
-            { findViewById<ImageView>(R.id.wallpaper).alpha = 0f },
-            { findViewById<ImageView>(R.id.wallpaper).alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
-        for (id in intArrayOf(R.id.appScroll, R.id.watchScroll, R.id.allApps)) findViewById<View>(id).setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
-        homeApps = AppRow(this)
-        homeCards = WatchRow(this)
-        homeTop = TopRow(this)
-        allApps = findViewById(R.id.allApps)
-        wifi = findViewById(R.id.wifi)
+            { layout.wallpaper?.alpha = 0f },
+            { layout.wallpaper?.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
+        for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
+        homeApps = AppRow(this, layout.appRow)
+        homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
+        homeTop = TopRow(this, layout.topBar, layout.topIcons)
+        allApps = layout.allApps ?: findViewById(R.id.allApps)
         // A new install starts with the light theme and Frosted glass.
         val info = packageManager.getPackageInfo(packageName, 0)
         if (info.firstInstallTime == info.lastUpdateTime && !prefs.contains("wp_light") && !prefs.contains("wp_dark"))
@@ -298,25 +297,25 @@ class MainActivity : Activity() {
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
-            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now === homeCards.watchTitle)
+            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now === homeCards.title)
             if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
         }
-        homeCards.watchScroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+        homeCards.scroll?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (top != oldTop || bottom != oldBottom) homeCards.placeRow(animate = false) // the drop is measured from the layout
         }
 
         // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
         for ((id, action) in listOf<Pair<Int, () -> Unit>>(
             R.id.wifi to { unlock { openSettings(Settings.ACTION_WIFI_SETTINGS) } },
-            R.id.sourcesButton to { homeTop.showSources(findViewById(R.id.sourcesButton)) },
+            R.id.sourcesButton to { layout.topIcons[R.id.sourcesButton]?.let { homeTop.showSources(it) } },
             R.id.allAppsButton to { openAllApps() },
             R.id.systemSettings to { unlock { openSettings(Settings.ACTION_SETTINGS) } },
             R.id.launcherSettings to { unlock { openLauncherSettings() } },
             R.id.powerButton to { homeTop.powerDialog() },
-            R.id.timerButton to { isl.menu(findViewById(R.id.timerButton)) },
+            R.id.timerButton to { layout.topIcons[R.id.timerButton]?.let { isl.menu(it) } },
             R.id.recentsButton to { openAllApps(recent = true) },
             R.id.screensaverButton to { startScreensaver() },
-        )) findViewById<ImageView>(id).apply {
+        )) layout.topIcons[id]?.apply {
             setColorFilter(fg)
             val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL }
             // Lit, the icon sits on its ring, so it takes the theme colour; otherwise it's on the wallpaper (see fitInk).
@@ -409,7 +408,7 @@ class MainActivity : Activity() {
             return
         }
         // Only rebuild what changed, so focus stays where it was when returning from an app.
-        if (appsDirty) refreshApps() else if (homeApps.appRow.childCount == 0) homeApps.renderApps()
+        if (appsDirty) refreshApps() else if (homeApps.host?.childCount == 0) homeApps.renderApps()
         checkIconPack()
         homeCards.refreshWatchNext()
         showWeather()
@@ -466,7 +465,7 @@ class MainActivity : Activity() {
             isl.stop()
             CueOverlay.home(false)
             videoWallpaper.pause()
-            findViewById<ImageView>(R.id.wallpaper).alpha = 1f
+            layout.wallpaper?.alpha = 1f
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
             ui.removeCallbacks(themeTick)
@@ -563,7 +562,7 @@ class MainActivity : Activity() {
         // or the tile or card is gone, Home starts again at the first tile.
         val target = back?.let { homeViewFor(it) }
         val focus = homeFallback(target ?: homeApps.first(), homeApps, homeCards, homeTop)
-        if (focus == null || focus !== target) homeCards.watchScroll.scrollTo(0, 0) // not back on the card: cards start at the left
+        if (focus == null || focus !== target) homeCards.scroll?.scrollTo(0, 0) // not back on the card: cards start at the left
         focus?.requestFocus()
     }
 
@@ -592,8 +591,7 @@ class MainActivity : Activity() {
     internal var iconInk = Color.BLACK
     internal var appsInk = Color.BLACK
 
-    internal fun topIcons() = TopRow.TOP_KEYS.keys.toList()
-        .map { findViewById<ImageView>(it) }
+    internal fun topIcons() = layout.topIcons.values.toList()
 
     /** The glass surfaces that are on screen, so that a wallpaper change (or a blur that arrives late) reaches them. */
     internal val glassSurfaces = ArrayList<java.lang.ref.WeakReference<GlassDrawable>>()
@@ -625,7 +623,7 @@ class MainActivity : Activity() {
      */
     internal fun toast(text: CharSequence, long: Boolean = false, system: Boolean = false) {
         if (system || !glassActive()) return Toast.makeText(this, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
-        val root = findViewById<FrameLayout>(R.id.root)
+        val root = layout.root ?: return
         noteHide?.let { ui.removeCallbacks(it) }
         noteView?.let { root.removeView(it) }
         val pill = glassSurface(dp(24).toFloat()).apply {
@@ -823,6 +821,7 @@ class MainActivity : Activity() {
     }
 
     private fun showNet(caps: NetworkCapabilities?) {
+        val wifi = layout.topIcons[R.id.wifi] ?: return
         val ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
         wifi.setImageResource(if (ethernet) R.drawable.ic_ethernet else R.drawable.ic_wifi)
         iconShadow(wifi) // the shadow takes the new picture's shape
@@ -1008,7 +1007,7 @@ class MainActivity : Activity() {
             return true
         }
         // By title, the title is a pill you select: Left and Right (or OK) show another source.
-        if (currentFocus === homeCards.watchTitle && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+        if (currentFocus === homeCards.title && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) homeCards.cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
             return true
         }
@@ -1093,7 +1092,7 @@ class MainActivity : Activity() {
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow }
-        homeFallback(again ?: findViewById(R.id.allAppsButton), homeApps, homeCards, homeTop)?.requestFocus() // back where it was opened from
+        homeFallback(again ?: layout.topIcons[R.id.allAppsButton], homeApps, homeCards, homeTop)?.requestFocus() // back where it was opened from
     }
 
     @Volatile internal var aerialDownload: String? = null // the scene file being fetched, one at a time
@@ -1139,7 +1138,7 @@ class MainActivity : Activity() {
     }
 
     internal fun showWeather() {
-        val view = findViewById<TextView>(R.id.weather)
+        val view = layout.clock.weather ?: return
         val unit = prefs.getString("weather", "off")
         if (unit == "off" || !prefs.contains("wx_temp")) {
             view.visibility = View.GONE

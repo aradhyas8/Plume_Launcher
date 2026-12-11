@@ -18,39 +18,40 @@ import dev.plume.home.tile
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     fun alive(x: View?) = x?.takeIf { it.isAttachedToWindow }
-    val apps = alive(homeApps.lastApp)?.takeIf { it.parent === homeApps.appRow } ?: homeApps.appRow.getChildAt(0)
+    val appRow = homeApps.host
+    val apps = alive(homeApps.lastApp)?.takeIf { it.parent === appRow } ?: appRow?.getChildAt(0)
     val cards = homeCards.first()
     val top = alive(homeTop.last) ?: homeTop.first()
-    val title = homeCards.watchTitle.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
+    val title = homeCards.title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
     val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
     return when {
         v === isl.cue -> isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
-        v.parent === wifi.parent -> when (key) { // top bar
+        v.parent === layout.topBar -> when (key) { // top bar
             KeyEvent.KEYCODE_DPAD_DOWN -> apps ?: cards ?: v // the apps row can be empty (all hidden)
             KeyEvent.KEYCODE_DPAD_UP -> v
             KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == homeTop.shownTop().last()) v else null
             else -> null
         }
-        v.parent === homeApps.appRow -> when (key) {
+        appRow != null && v.parent === appRow -> when (key) {
             KeyEvent.KEYCODE_DPAD_UP -> top
             KeyEvent.KEYCODE_DPAD_DOWN -> title ?: cards ?: v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (homeApps.appRow.indexOfChild(v) == 0) v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (homeApps.appRow.indexOfChild(v) == homeApps.appRow.childCount - 1) homeApps.appRow.getChildAt(0) else null
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (appRow.indexOfChild(v) == 0) v else null
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (appRow.indexOfChild(v) == appRow.childCount - 1) appRow.getChildAt(0) else null
             else -> null
         }
-        v === homeCards.watchTitle -> when (key) {
+        v === homeCards.title -> when (key) {
             KeyEvent.KEYCODE_DPAD_UP -> apps ?: top
             KeyEvent.KEYCODE_DPAD_DOWN -> cards ?: v
             else -> null
         }
         v.getTag(R.id.watchRow) is Prog -> {
-            val i = homeCards.watchRow.indexOfChild(v.parent as View)
+            val i = homeCards.host?.indexOfChild(v.parent as View) ?: 0
             when (key) {
                 KeyEvent.KEYCODE_DPAD_UP -> title ?: apps ?: top
                 KeyEvent.KEYCODE_DPAD_DOWN -> v
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (i == 0) v else null
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == homeCards.watchRow.childCount - 1) v else null
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == (homeCards.host?.childCount ?: 1) - 1) v else null
                 else -> null
             }
         }

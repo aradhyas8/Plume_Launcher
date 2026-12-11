@@ -44,7 +44,7 @@ internal fun MainActivity.clockFormatRow(title: Int, format: ClockFormat) = page
 internal fun MainActivity.saveClockFormat(title: Int, format: ClockFormat, pattern: String?) {
     prefs.edit().putString(format.key, pattern).apply()
     applyClockFormats()
-    findViewById<View>(R.id.clock).post { fitInk() }
+    layout.clock.time?.post { fitInk() }
     renderSettings(title)
 }
 
