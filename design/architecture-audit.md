@@ -215,3 +215,28 @@ Confirmed by the review: T1 (`ClassNotFoundException`, correct name `dev.plume.c
 - Section 5: the per-file `dp` counts were wrong (Pickers 53 → 104, Rows 40 → 61, WatchRow 23 → TopBarEdit 29). The colour count was 138; it is 134 by the stated pattern, and the top files are `MainActivity.kt` 25, `home/Tiles.kt` 18, `home/Ink.kt` 13.
 - Section 5: the XML count 140 reproduces exactly (`activity_main.xml` 111, `cue_body.xml` 29). The animation count 50 reproduces as 38 `setDuration(` plus 12 `duration =`.
 - Section 3: the extension counts per row file reproduce (AppRow 33, WatchRow 31, TopBarEdit 33).
+
+## 13. S8 result (2026-12-11)
+
+PR #357 (`refactor/s8-components`, rebased on `main` before merge, one commit per step).
+
+**Resolved:** C1 (rows own their views and state), C3 (top bar is `TopRow`), N3 (focus memory in the rows), N4 (partial, by design: each row resolves its own return keys), N5 (`homeFallback` for restore), T1 (device-test class name), T2 (device tests call members directly), C4 (the wallpaper path calls `MainActivity.refreshHome()` only).
+
+**Measured after S8:** `MainActivity.kt` 1,373 lines; 250 `internal fun MainActivity.x()` extensions in 17 files (before: 347 in 20); 123 `internal` members (before: 152). Release APK +1,508 B.
+
+**Still open before the theme engine**, checked on the rebased branch:
+
+- **C2:** the layout is fixed XML. `R.id.clock` is read in 12 places. The row binds have no null check.
+- **N1:** `home/HomeNav.kt:20-61` is one `when` on view identity.
+- **N2:** `routeKey` names the title pill and the cards row.
+- **N8:** the cards show/hide rule (`always` / `down` / `never`) is unchanged.
+- **L1, U1:** the ink helpers and `pill` are still on `MainActivity`; the palettes are split between the companion, `applyTheme` and `ui/Glass.kt`.
+- **N6:** `recreate()` at 7 sites (3 in `MainActivity`, 2 in `settings/SettingsPanel.kt`, 1 each in `settings/Backup.kt` and `wallpaper/WallpaperLoad.kt`).
+- **R1:** the `Baked` sheen key holds the radius only. **R2:** the rebuild check compares the glass look only.
+- **C5, C6:** row placement reads the other row's scroll view; the spotlight areas are fixed ids.
+
+**Test status:**
+
+- **T3:** partly open. Smoke 4 (reorder, hide, HDMI pin, restart) and smoke 6 (glass Off/Frosted/Clear × light/dark) ran on the S8 build and passed. Smoke 5 is partial: the title pill did not take focus in the current source mode, and no card had two channels.
+- **T4:** open. No test covers view code.
+- **Device tests:** compile, not run. No emulator exists and a debug build cannot replace the release-signed app.
