@@ -55,10 +55,10 @@ internal fun MainActivity.onHold(v: View) {
             homeApps.putInRow(tag, true)
             homeApps.saveOrder(listOf(tag) + homeApps.sortedApps().map { it.pkg }.filter { it != tag })
             closeAllApps()
-            homeApps.appRow.getChildAt(0)?.requestFocus() // show the app just pinned
+            homeApps.host?.getChildAt(0)?.requestFocus() // show the app just pinned
         }
-        v.parent === wifi.parent -> homeTop.topMenu(v)
-        v.parent === homeApps.appRow -> appMenu(v)
+        v.parent === layout.topBar -> homeTop.topMenu(v)
+        v.parent === homeApps.host -> appMenu(v)
         v.getTag(R.id.watchRow) is Prog -> watchMenu(v, v.getTag(R.id.watchRow) as Prog)
         v === isl.cue -> isl.hold()
     }
@@ -77,12 +77,12 @@ internal fun MainActivity.appMenu(v: View) {
             appPictures(pkg, v.contentDescription.toString())
         },
         getString(R.string.remove_from_row) to {
-            val i = homeApps.appRow.indexOfChild(v)
+            val i = homeApps.host?.indexOfChild(v) ?: -1
             // An input just unpins: it is in the Sources list anyway, so there is nothing to hide.
             if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", homeApps.pinnedInputs() - pkg).apply()
             else homeApps.putInRow(pkg, false)
             homeApps.renderApps()
-            homeApps.appRow.getChildAt(minOf(i, homeApps.appRow.childCount - 1))?.requestFocus()
+            homeApps.host?.let { row -> row.getChildAt(minOf(i, row.childCount - 1))?.requestFocus() }
             toast(getString(R.string.removed_from_row))
         },
         if (pkg.startsWith(HDMI)) null else getString(R.string.app_info) to {
@@ -115,7 +115,7 @@ internal fun MainActivity.appPictures(pkg: String, name: String) {
         },
     ), crumb = name) {
         closeLauncherSettings()
-        (0 until homeApps.appRow.childCount).map { homeApps.appRow.getChildAt(it) }.firstOrNull { it.tag == pkg }?.requestFocus()
+        homeApps.host?.let { row -> (0 until row.childCount).map { row.getChildAt(it) }.firstOrNull { it.tag == pkg }?.requestFocus() }
     }
 }
 

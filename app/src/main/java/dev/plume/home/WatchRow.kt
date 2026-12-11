@@ -70,11 +70,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-class WatchRow(private val a: MainActivity) {
-    internal val watchRow: LinearLayout = a.findViewById(R.id.watchRow)
-    internal val watchTitle: CrossfadeLabel = a.findViewById(R.id.watchTitle)
-    internal val watchScroll: View = a.findViewById(R.id.watchScroll)
-    internal val titleAlpha = watchTitle.alpha // the row title's own alpha from the layout, read before placeRow fades it
+class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, internal val title: CrossfadeLabel?, internal val scroll: View?) {
+    internal val titleAlpha = title?.alpha ?: 1f // the row title's own alpha from the layout, read before placeRow fades it
     internal var rowOut = false // "Show row: On Down": the bottom row has focus, so it's slid in
     internal var lastCard: View? = null
     internal var watchKey: String? = null
@@ -94,12 +91,16 @@ class WatchRow(private val a: MainActivity) {
         val at = with(a) { watchList.indexOfFirst { cardKey(it) == key } }
         if (at < 0) return null
         addCardsTo(at)
-        return (watchRow.getChildAt(at) as? ViewGroup)?.getChildAt(0)
+        return (host?.getChildAt(at) as? ViewGroup)?.getChildAt(0)
     }
 
     /** The card focus goes to from the other rows: the last one, else the first; null while the row is not shown. */
-    internal fun first(): View? = if (watchScroll.visibility != View.VISIBLE) null
-        else lastCard?.takeIf { it.isAttachedToWindow } ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
+    internal fun first(): View? {
+        val watchScroll = scroll ?: return null
+        val watchRow = host ?: return null
+        return if (watchScroll.visibility != View.VISIBLE) null
+            else lastCard?.takeIf { it.isAttachedToWindow } ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
+    }
 
     /** Draws the row again from the lists it has (a look change that the cards are built with, such as source icons). */
     internal fun redraw() {
@@ -189,6 +190,7 @@ class WatchRow(private val a: MainActivity) {
      * never moves, so the name sits on the grid edge, where the plain title sits, for every source.
      */
     internal fun setUpTitle() {
+        val watchTitle = title ?: return
         with(a) {
             watchTitle.isFocusable = false
             watchTitle.isSingleLine = true
@@ -204,6 +206,7 @@ class WatchRow(private val a: MainActivity) {
 
     /** Change the title without interrupting the row's visibility or focus animations. */
     internal fun showTitle(fade: Boolean = false) {
+        val watchTitle = title ?: return
         with(a) {
             val cycle = canCycle()
             watchTitle.isFocusable = cycle
@@ -270,6 +273,7 @@ class WatchRow(private val a: MainActivity) {
     internal fun cardsMode() = with(a) { watchData.cardsMode() }
 
     internal fun showWatchNext(cards: Cards) {
+        val watchRow = host ?: return
         with(a) {
             val list = cards.list
             val key = ShowRows.stamp(cards.sources.map { it.key to it.title }, cards.current?.key, list.map { "${it.title}/${it.sub}/${it.progress}/${it.image}" })
@@ -305,7 +309,7 @@ class WatchRow(private val a: MainActivity) {
             if (focusedAt >= 0) {
                 val at = watchList.indexOfFirst { cardKey(it) == focusedKey }.takeIf { it >= 0 } ?: focusedAt.coerceAtMost(watchList.size - 1)
                 addCardsTo(at) // the card may be past the first ones that are built
-                ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: homeApps.appRow.getChildAt(0))?.requestFocus()
+                ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: homeApps.host?.getChildAt(0))?.requestFocus()
             }
         }
     }
@@ -324,6 +328,9 @@ class WatchRow(private val a: MainActivity) {
      * slide (translationY on a layer), so the move costs no layout or redraw, even on a slow TV.
      */
     internal fun placeRow(animate: Boolean) {
+        val watchRow = host ?: return
+        val watchScroll = scroll ?: return
+        val watchTitle = title ?: return
         with(a) {
             val show = rowShow()
             val has = watchList.isNotEmpty()
@@ -339,7 +346,7 @@ class WatchRow(private val a: MainActivity) {
             if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
             val hidden = show == "down" && has && !rowOut
             // From where the app row sits above the bottom row to where it would sit without it.
-            val drop = (watchScroll.bottom - appScroll.bottom).toFloat().coerceAtLeast(0f)
+            val drop = (watchScroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
             val appY = if (hidden && rowDrops()) drop else 0f
             val rowY = if (!hidden) 0f else if (rowDrops()) drop else dp(24).toFloat()
             fun move(v: View, y: Float, alphaTo: Float) {
@@ -347,8 +354,8 @@ class WatchRow(private val a: MainActivity) {
                 if (animate) v.animate().translationY(y).alpha(alphaTo).setDuration(250).setInterpolator(DECELERATE).start()
                 else { v.animate().cancel(); v.translationY = y; v.alpha = alphaTo }
             }
-            move(appsTitle, appY, appsTitle.alpha)
-            move(appScroll, appY, 1f)
+            layout.appsTitle?.let { move(it, appY, it.alpha) }
+            layout.appScroll?.let { move(it, appY, 1f) }
             move(watchTitle, rowY, if (hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha)
             move(watchScroll, rowY, if (hidden) 0f else 1f)
             // The rows are layers: they move and fade without a layout, so the frost has to be told to follow them.
@@ -362,11 +369,18 @@ class WatchRow(private val a: MainActivity) {
      * TV, 8 about 2%), on screen or not, so the rest of the list waits until focus gets near.
      */
     internal fun addCardsTo(last: Int) {
+        val watchRow = host ?: return
         with(a) {
             while (watchRow.childCount <= minOf(last, watchList.size - 1)) {
                 watchRow.addView(watchCard(watchList[watchRow.childCount], watchRow.childCount > 0))
             }
         }
+    }
+
+    /** The cards' grid width: the scroller's inner width, or the screen formula before the first layout. */
+    private fun gridWidth() = with(a) {
+        scroll?.let { it.width - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
+            ?: (resources.displayMetrics.widthPixels - dp(96))
     }
 
     /**
@@ -376,7 +390,7 @@ class WatchRow(private val a: MainActivity) {
     internal fun watchCard(p: Prog, gapBefore: Boolean): View {
         with(a) {
             val gap = dp(GRID_GAP)
-            val w = (resources.displayMetrics.widthPixels - dp(96) - gap * 3) / 4
+            val w = (gridWidth() - gap * 3) / 4
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
@@ -407,7 +421,7 @@ class WatchRow(private val a: MainActivity) {
                 title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
                 if (focused) {
                     lastCard = frame
-                    addCardsTo(watchRow.indexOfChild(col) + CARDS_AHEAD)
+                    host?.let { addCardsTo(it.indexOfChild(col) + CARDS_AHEAD) }
                 }
             }
             frame.addView(img, MATCH_PARENT, MATCH_PARENT)
@@ -498,6 +512,8 @@ class WatchRow(private val a: MainActivity) {
      * ones the new source has more of fade in and the ones it has fewer of fade out. Nothing slides and the row keeps its place.
      */
     internal fun swapCards() {
+        val watchRow = host ?: return
+        val watchScroll = scroll ?: return
         with(a) {
             for (i in watchRow.childCount - 1 downTo 0) if (watchRow.getChildAt(i).tag == FADING) watchRow.removeViewAt(i)
             val kept = minOf(watchRow.childCount, watchList.size)
@@ -576,6 +592,7 @@ class WatchRow(private val a: MainActivity) {
 
     /** A poster is in the cache: each card that wants it shows it, whichever load fetched it. */
     internal fun posterArrived(uri: String) {
+        val watchRow = host ?: return
         with(a) {
             if (isDestroyed) return
             val bmp = posters.get(uri) ?: return
@@ -607,6 +624,7 @@ class WatchRow(private val a: MainActivity) {
 
     /** Cards whose poster never arrived (offline, server timeout) try again; loaded ones are left alone. */
     internal fun retryPosters() {
+        val watchRow = host ?: return
         with(a) {
             for (i in 0 until watchRow.childCount) {
                 val img = ((watchRow.getChildAt(i) as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.getChildAt(0) as? ImageView ?: continue

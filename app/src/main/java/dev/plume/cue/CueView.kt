@@ -393,7 +393,7 @@ internal class CueView(private val a: MainActivity) {
         val at = IntArray(2)
         bar.getLocationInWindow(at)
         val mid = at[0] + bar.width / 2
-        val column = findViewById<View>(R.id.clock).parent as ViewGroup
+        val column = layout.clock.column ?: return dp(400) // no clock to measure against: the widest the tile can be
         var left = 0
         for (i in 0 until column.childCount) column.getChildAt(i).takeIf { it.isShown }?.let { v ->
             // A wrap-content child's right edge is where its text ends; the date row's last child ends the weather.

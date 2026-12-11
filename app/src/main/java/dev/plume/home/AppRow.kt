@@ -45,8 +45,7 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import dev.plume.settings.renderSettings
 
-class AppRow(private val a: MainActivity) {
-    internal val appRow: LinearLayout = a.findViewById(R.id.appRow)
+class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     internal var lastApp: View? = null
     internal var editing = false
     internal var grabbed: View? = null
@@ -54,9 +53,12 @@ class AppRow(private val a: MainActivity) {
     internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
 
     /** The app tile whose tag is [key], or null. */
-    internal fun viewFor(key: String): View? = (0 until appRow.childCount).map { appRow.getChildAt(it) }.firstOrNull { it.tag == key }
+    internal fun viewFor(key: String): View? {
+        val appRow = host ?: return null
+        return (0 until appRow.childCount).map { appRow.getChildAt(it) }.firstOrNull { it.tag == key }
+    }
 
-    internal fun first(): View? = appRow.getChildAt(0)
+    internal fun first(): View? = host?.getChildAt(0)
 
     /** HDMI inputs pinned to the home row by hand (hold OK in the Sources list): shown with or without a signal. */
     internal fun pinnedInputs() = with(a) { prefs.getStringSet("inputs_pinned", emptySet())!! }
@@ -103,7 +105,7 @@ class AppRow(private val a: MainActivity) {
      */
     internal fun alignRow() {
         with(a) {
-            val content = appRow.parent as View
+            val content = host?.parent as? View ?: return
             (content.layoutParams as FrameLayout.LayoutParams).gravity =
                 if (appTileCount() > rowTiles()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
             content.requestLayout()
@@ -112,10 +114,11 @@ class AppRow(private val a: MainActivity) {
 
     internal fun renderApps() {
         with(a) {
+            val appRow = host ?: return
             val focusedTag = currentFocus?.tag
             // Rebuilds can happen in the background (an app or HDMI device added); only take focus if the row had it.
             // First fill after a cold start: Android already gave the default focus to the top bar's first icon.
-            val firstFill = appRow.childCount == 0 && currentFocus?.parent === wifi.parent
+            val firstFill = appRow.childCount == 0 && currentFocus?.parent === layout.topBar
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
             val gap = dp(GRID_GAP)
             val width = rowTileWidth()
@@ -123,7 +126,7 @@ class AppRow(private val a: MainActivity) {
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
             // centre stays where the card row's is, between the clock and Continue Watching. A taller row (Large,
             // Largest) grows upward only, or it would cover Continue Watching's title.
-            findViewById<View>(R.id.appScroll).apply {
+            layout.appScroll?.apply {
                 (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(-24) + maxOf(0, dp(76) - tileH) / 2
                 requestLayout()
             }
@@ -167,8 +170,17 @@ class AppRow(private val a: MainActivity) {
 
     internal fun rowTiles() = with(a) { ROW_SIZES.getValue(rowSize()).second }
 
-    /** Width of a home row tile: [across] of them fill the screen, eight at Standard size. */
-    internal fun rowTileWidth(across: Int = rowTiles()) = with(a) { (resources.displayMetrics.widthPixels - dp(96) - dp(GRID_GAP) * (across - 1)) / across }
+    /**
+     * The grid the tiles fill. The row wraps its tiles, so its own width is theirs: the scroller's inner width is the
+     * area they fill. Before the first layout neither is known and the screen formula is, as it always was.
+     */
+    internal fun gridWidth() = with(a) {
+        layout.appScroll?.let { it.width - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
+            ?: (resources.displayMetrics.widthPixels - dp(96))
+    }
+
+    /** Width of a home row tile: [across] of them fill the row, eight at Standard size. */
+    internal fun rowTileWidth(across: Int = rowTiles()) = (gridWidth() - a.dp(GRID_GAP) * (across - 1)) / across
 
     /** How much bigger the row's tiles are than at Standard size: their height and the space around the mark grow with it. */
     internal fun rowScale() = with(a) { rowTileWidth().toFloat() / rowTileWidth(ROW_TILES) }
@@ -188,13 +200,14 @@ class AppRow(private val a: MainActivity) {
     /** "App names: Always": a name under every tile, same width and gap as the tiles, so they line up. */
     internal fun showNames() {
         with(a) {
-            val row = findViewById<LinearLayout>(R.id.nameRow)
+            val row = layout.nameRow ?: return
             val names = rowNames()
             val always = names == "always"
             row.visibility = if (always) View.VISIBLE else View.GONE
-            findViewById<View>(R.id.rowLabel).visibility = if (names == "focus") View.VISIBLE else View.GONE
+            layout.rowLabel?.visibility = if (names == "focus") View.VISIBLE else View.GONE
             row.removeAllViews()
             if (!always) return
+            val appRow = host ?: return
             for (i in 0 until appRow.childCount) {
                 val t = appRow.getChildAt(i)
                 row.addView(fittingLabel(t.contentDescription.toString(), 13f).apply {
@@ -210,10 +223,10 @@ class AppRow(private val a: MainActivity) {
     /** Slides the shared name label under the focused row tile; fades it out once focus leaves the row. */
     internal fun showRowLabel(v: View, focused: Boolean) {
         with(a) {
-            val label = findViewById<FittingLabel>(R.id.rowLabel)
+            val label = layout.rowLabel as? FittingLabel ?: return
             if (rowNames() == "always") { // the names under every tile: only the selected tile's name scrolls, if it is too wide
-                val names = findViewById<LinearLayout>(R.id.nameRow)
-                val at = appRow.indexOfChild(v)
+                val names = layout.nameRow ?: return
+                val at = host?.indexOfChild(v) ?: return
                 for (i in 0 until names.childCount) (names.getChildAt(i) as? FittingLabel)?.setActive(focused && !editing && i == at)
             }
             if (focused && !editing && rowNames() == "focus") {
@@ -231,7 +244,7 @@ class AppRow(private val a: MainActivity) {
                 label.animate().alpha(if (dark) 0.85f else 1f).setDuration(160).start()
             } else {
                 ui.post {
-                    if (currentFocus?.parent !== appRow || editing) {
+                    if (currentFocus?.parent !== host || editing) {
                         label.animate().alpha(0f).setDuration(120).start()
                         label.setActive(false)
                     }
@@ -250,15 +263,15 @@ class AppRow(private val a: MainActivity) {
             }
         } }
 
-    internal fun appTileCount() = with(a) { appRow.childCount }
+    internal fun appTileCount() = with(a) { host?.childCount ?: 0 }
 
     internal fun startEdit(grab: View?, once: Boolean = false) {
         with(a) {
             editing = true
             moveOnce = once
-            appsTitle.text = if (once) getString(R.string.moving_hint) else getString(R.string.editing_hint)
-            appsTitle.visibility = View.VISIBLE
-            (grab ?: appRow.getChildAt(0)).requestFocus()
+            layout.appsTitle?.text = if (once) getString(R.string.moving_hint) else getString(R.string.editing_hint)
+            layout.appsTitle?.visibility = View.VISIBLE
+            (grab ?: host?.getChildAt(0))?.requestFocus()
             setGrabbed(grab)
         }
     }
@@ -276,10 +289,10 @@ class AppRow(private val a: MainActivity) {
             setGrabbed(null)
             editing = false
             moveOnce = false
-            appsTitle.visibility = View.GONE
-            val row = (0 until appTileCount()).map { appRow.getChildAt(it).tag as String }
+            layout.appsTitle?.visibility = View.GONE
+            val row = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it).tag as String } } ?: emptyList()
             saveOrder(row + sortedApps().map { it.pkg }.filter { it !in row })
-            currentFocus?.takeIf { it.parent === appRow }?.let { showRowLabel(it, true) } // the name was hidden while editing
+            currentFocus?.takeIf { it.parent === host }?.let { showRowLabel(it, true) } // the name was hidden while editing
         }
     }
 
@@ -291,7 +304,8 @@ class AppRow(private val a: MainActivity) {
                 return true
             }
             val v = currentFocus ?: return false
-            val i = appRow.indexOfChild(v)
+            val row = host ?: return false
+            val i = row.indexOfChild(v)
             if (confirm) {
                 if (e.action == KeyEvent.ACTION_UP && i in 0 until appTileCount()) {
                     if (moveOnce) endEdit() else setGrabbed(if (grabbed === v) null else v)
@@ -306,12 +320,12 @@ class AppRow(private val a: MainActivity) {
                     if (j !in 0 until appTileCount()) return true
                     if (grabbed === v) {
                         // Swap layout params too, so the first tile keeps no leading margin.
-                        val other = appRow.getChildAt(j)
+                        val other = row.getChildAt(j)
                         val lp = v.layoutParams
                         v.layoutParams = other.layoutParams
                         other.layoutParams = lp
-                        appRow.removeViewAt(i)
-                        appRow.addView(v, j)
+                        row.removeViewAt(i)
+                        row.addView(v, j)
                         showNames()
                         v.requestFocus()
                         return true
@@ -391,7 +405,7 @@ class AppRow(private val a: MainActivity) {
     internal fun settleRow(tile: View) {
         with(a) {
             // A Continue watching card sits in a column of its own: the row is the one that holds the columns.
-            val row = (if (tile.getTag(R.id.watchRow) is Prog) homeCards.watchRow else tile.parent) as? ViewGroup ?: return
+            val row = (if (tile.getTag(R.id.watchRow) is Prog) homeCards.host else tile.parent) as? ViewGroup ?: return
             row.animate().cancel()
             val at = Rect(0, 0, tile.width, tile.height)
             row.offsetDescendantRectToMyCoords(tile, at) // the tile's place in the row, whatever sits between them

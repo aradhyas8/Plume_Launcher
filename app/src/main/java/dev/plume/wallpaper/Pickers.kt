@@ -1033,7 +1033,7 @@ internal fun MainActivity.featuredTitle() = prefs.getString("wp_show_title", nul
 /** "Featured: …" under the weather: the show whose picture is the wallpaper. */
 internal fun MainActivity.updateFeatured() {
     val title = featuredTitle()
-    val v = findViewById<TextView>(R.id.featured)
+    val v = layout.clock.featured ?: return
     v.text = title?.let { getString(R.string.featured_now, it) }.orEmpty()
     v.visibility = if (title == null) View.GONE else View.VISIBLE
 }

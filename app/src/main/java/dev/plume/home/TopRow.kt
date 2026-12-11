@@ -31,7 +31,7 @@ import dev.plume.settings.plate
 import dev.plume.settings.settingsRow
 
 
-class TopRow(private val a: MainActivity) {
+class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, internal val icons: Map<Int, ImageView>) {
     /** The bar's icons in their default order, with the key each is saved under. */
     companion object {
         internal val TOP_KEYS = linkedMapOf(R.id.wifi to "wifi", R.id.sourcesButton to "sources", R.id.allAppsButton to "apps",
@@ -59,8 +59,8 @@ class TopRow(private val a: MainActivity) {
     internal val editing get() = topTray != null
 
     /** The first icon on the bar: Plume settings if it is shown, else the first one that is. */
-    internal fun first(): View? = a.findViewById<View>(R.id.launcherSettings)?.takeIf { it.visibility == View.VISIBLE }
-        ?: with(a) { shownTop().firstOrNull()?.let { findViewById<View>(it) } }
+    internal fun first(): View? = icons[R.id.launcherSettings]?.takeIf { it.visibility == View.VISIBLE }
+        ?: with(a) { shownTop().firstOrNull()?.let { icons[it] } }
 
     /** The icons the bar shows, in order: the saved list, or all of them. Plume settings is always on it. */
     internal fun topOrder(): List<Int> {
@@ -80,15 +80,15 @@ class TopRow(private val a: MainActivity) {
     /** Puts the icons in [order], hides the others, and gives the first one on screen no left margin. */
     internal fun applyTopBar(order: List<Int> = topOrder()) {
         with(a) {
-            val bar = wifi.parent as LinearLayout
-            // Found before they leave the bar: findViewById cannot see a view that has been removed.
-            val views = TOP_KEYS.keys.associateWith { findViewById<View>(it) }
-            val start = views.values.minOf { bar.indexOfChild(it) }
+            val bar = this@TopRow.bar ?: return
+            // Resolved once, in HomeLayout: findViewById cannot see a view that has been removed.
+            val views = icons
+            val start = views.values.minOfOrNull { bar.indexOfChild(it) } ?: return
             val focused = currentFocus?.takeIf { it.parent === bar }
             views.values.forEach { bar.removeView(it) }
             val shown = shownTop(order)
-            (order + (TOP_KEYS.keys - order.toSet())).forEachIndexed { i, id ->
-                val v = views.getValue(id)
+            (order + (views.keys - order.toSet())).forEachIndexed { i, id ->
+                val v = views[id] ?: return@forEachIndexed
                 val lp = v.layoutParams as LinearLayout.LayoutParams
                 lp.marginStart = if (id == shown.firstOrNull()) 0 else dp(8)
                 v.visibility = if (id in shown) View.VISIBLE else View.GONE
@@ -96,7 +96,7 @@ class TopRow(private val a: MainActivity) {
             }
             // Taking the focused icon out passed focus on, down to the empty app row's scroller on a cold start, and
             // then the first fill of the row did not take it. Give it back to the bar.
-            focused?.let { (if (it.visibility == View.VISIBLE) it else findViewById(shown.first())).requestFocus() }
+            focused?.let { (if (it.visibility == View.VISIBLE) it else views[shown.first()] ?: it).requestFocus() }
         }
     }
 
@@ -116,8 +116,10 @@ class TopRow(private val a: MainActivity) {
      */
     internal fun powerDialog() {
         with(a) {
-            val service = HomeOverride.running
-                ?: return holdMenu(findViewById(R.id.powerButton), listOf(getString(R.string.power_needs_home) to { turnOnHomeButton() }), below = true)
+            val service = HomeOverride.running ?: run {
+                icons[R.id.powerButton]?.let { holdMenu(it, listOf(getString(R.string.power_needs_home) to { turnOnHomeButton() }), below = true) }
+                return
+            }
             Remap.powerMenu(service)
         }
     }
@@ -164,8 +166,8 @@ class TopRow(private val a: MainActivity) {
             trayIcons = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(44) }
                 .also { panel.addView(it, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(6) }) }
             trayHint = small("").also { panel.addView(it, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(12) }) }
-            val bar = wifi.parent as View
-            val root = findViewById<FrameLayout>(R.id.root)
+            val bar = this@TopRow.bar ?: return
+            val root = layout.root ?: return
             // The header also holds the clock. Use the icon's bottom edge for the panel.
             val at = Rect(0, 0, bar.width, v.bottom)
             root.offsetDescendantRectToMyCoords(bar, at)
@@ -188,16 +190,16 @@ class TopRow(private val a: MainActivity) {
             if (swapIn != null) undoSwap()
             if (movingTop != null) undoTop()
             val back = barIcon()
-            findViewById<FrameLayout>(R.id.root).removeView(panel)
+            layout.root?.removeView(panel)
             topTray = null
             trayIcons = null
-            back.requestFocus()
+            back?.requestFocus()
         }
     }
 
-    /** The bar icon to come back to from the panel: the last one focused on the bar, or Plume settings. */
-    internal fun barIcon(): View = with(a) { last?.takeIf { it.parent === wifi.parent && it.visibility == View.VISIBLE }
-        ?: a.findViewById<View>(R.id.launcherSettings) }
+    /** The bar icon to return to from the panel: the last one focused on the bar, or Plume settings. */
+    internal fun barIcon(): View? = with(a) { last?.takeIf { it.parent === bar && it.visibility == View.VISIBLE }
+        ?: icons[R.id.launcherSettings] }
 
     /** The icons not on the bar. Sources only on a TV with an input: elsewhere it would not show once added. */
     internal fun trayList() = with(a) { TOP_KEYS.keys.filter { it !in topLive && (it != R.id.sourcesButton || hasSources()) } }
@@ -207,7 +209,7 @@ class TopRow(private val a: MainActivity) {
             val row = trayIcons ?: return
             row.removeAllViews()
             for (id in trayList()) {
-                val src = findViewById<ImageView>(id)
+                val src = icons[id] ?: continue
                 row.addView(ImageView(this).apply {
                     tag = id
                     setImageDrawable(src.drawable.constantState?.newDrawable(resources)?.mutate() ?: src.drawable)
@@ -233,10 +235,10 @@ class TopRow(private val a: MainActivity) {
     internal fun topSays(id: Int, inTray: Boolean = false) {
         with(a) {
             trayCount?.text = getString(R.string.top_count, shownTop(topLive).size, TopBar.MAX)
-            val name = findViewById<View>(id).contentDescription
+            val name = icons[id]?.contentDescription
             val out = swapOut
             trayName?.text = when {
-                out != null -> getString(R.string.top_replaces, name, findViewById<View>(out).contentDescription)
+                out != null -> getString(R.string.top_replaces, name, icons[out]?.contentDescription)
                 id == R.id.launcherSettings -> getString(R.string.top_always, name)
                 else -> name
             }
@@ -315,7 +317,7 @@ class TopRow(private val a: MainActivity) {
     internal fun addTop(id: Int) {
         with(a) {
             topBefore = topLive
-            val after = barIcon().id
+            val after = barIcon()?.id ?: return
             if (shownTop(topLive).size >= TopBar.MAX) {
                 swapIn = id
                 val targets = swapTargets()
@@ -323,7 +325,7 @@ class TopRow(private val a: MainActivity) {
             }
             topLive = keys(TopBar.addAfter(keyList(topLive), TOP_KEYS.getValue(id), TOP_KEYS.getValue(after)))
             applyTopBar(topLive)
-            val v = findViewById<View>(id)
+            val v = icons[id] ?: return
             v.requestFocus() // before the panel refills: its focused icon leaves it
             movingTop = v
             lift(v, true)
@@ -341,7 +343,7 @@ class TopRow(private val a: MainActivity) {
             swapOut = out
             topLive = keys(TopBar.swap(keyList(topBefore), TOP_KEYS.getValue(out), TOP_KEYS.getValue(id)))
             applyTopBar(topLive)
-            val v = findViewById<View>(id)
+            val v = icons[id] ?: return
             v.requestFocus()
             lift(v, true)
             topSays(id)
@@ -360,7 +362,7 @@ class TopRow(private val a: MainActivity) {
             val id = swapIn ?: return
             swapIn = null
             swapOut = null
-            val v = findViewById<View>(id)
+            val v = icons[id] ?: return
             lift(v, false)
             saveTopOrder(topLive)
             fillTray()
@@ -374,7 +376,7 @@ class TopRow(private val a: MainActivity) {
             val id = swapIn ?: return
             swapIn = null
             swapOut = null
-            lift(findViewById(id), false)
+            icons[id]?.let { lift(it, false) }
             topLive = topBefore
             applyTopBar(topLive)
             fillTray(focus = id)
@@ -391,7 +393,7 @@ class TopRow(private val a: MainActivity) {
                 return
             }
             val shown = shownTop(topLive)
-            shown.getOrNull(shown.indexOf(f.id) + dir)?.let { findViewById<View>(it).requestFocus(); topSays(it) }
+            shown.getOrNull(shown.indexOf(f.id) + dir)?.let { icons[it]?.requestFocus(); topSays(it) }
         }
     }
 
@@ -412,7 +414,7 @@ class TopRow(private val a: MainActivity) {
                         swapIn != null -> placeSwap()
                         movingTop != null -> placeTop()
                         inTray -> addTop(f!!.tag as Int)
-                        f != null && f.parent === wifi.parent -> liftTop(f)
+                        f != null && f.parent === bar -> liftTop(f)
                     }
                 }
                 e.keyCode == KeyEvent.KEYCODE_BACK -> if (!down) when {
@@ -433,7 +435,7 @@ class TopRow(private val a: MainActivity) {
                     movingTop != null -> removeTop()
                     !inTray -> trayIcons?.getChildAt(0)?.takeIf { it.isFocusable }?.requestFocus()
                 }
-                e.keyCode == KeyEvent.KEYCODE_DPAD_UP -> if (down && e.repeatCount == 0 && inTray) barIcon().let { it.requestFocus(); topSays(it.id) }
+                e.keyCode == KeyEvent.KEYCODE_DPAD_UP -> if (down && e.repeatCount == 0 && inTray) barIcon()?.let { it.requestFocus(); topSays(it.id) }
                 else -> return false
             }
             return true

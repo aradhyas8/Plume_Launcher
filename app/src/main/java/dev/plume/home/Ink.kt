@@ -43,23 +43,23 @@ internal const val DARK_TEXT = 0xFFF5F5F5.toInt()
 internal const val DARK_TEXT_2 = 0xFF7A7A7A.toInt() // values, unfocused rows, supporting text
 
 internal fun MainActivity.fitInk() {
-    val top = listOf(R.id.clock, R.id.date, R.id.weather, R.id.featured).map { findViewById<TextView>(it) }
+    val top = layout.clock.inkViews
     val topInk = inkBehind(top)
     for (v in top) ink(v, topInk, fade = true)
-    val icons = topIcons()
+    val icons = layout.topIcons.values.toList()
     iconInk = inkBehind(icons)
     for (v in icons) {
         if (!v.isFocused) v.setColorFilter(iconInk)
         iconShadow(v)
     }
-    val names = findViewById<LinearLayout>(R.id.nameRow).let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }
-    val apps = listOf(findViewById<TextView>(R.id.appsTitle)) + names
+    val names = layout.nameRow?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }.orEmpty()
+    val apps = listOfNotNull(layout.appsTitle) + names
     // Measured over the whole row, so the On focus name keeps one colour as it moves from tile to tile.
-    appsInk = inkBehind(apps + findViewById<View>(R.id.appScroll))
+    appsInk = inkBehind(apps + listOfNotNull(layout.appScroll))
     for (v in apps) ink(v, appsInk, fade = true)
-    ink(findViewById(R.id.rowLabel), appsInk, fade = true)
-    val cols = (0 until homeCards.watchRow.childCount).map { homeCards.watchRow.getChildAt(it) as ViewGroup }
-    val watch = listOf(homeCards.watchTitle) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
+    layout.rowLabel?.let { ink(it, appsInk, fade = true) }
+    val cols = homeCards.host?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()
+    val watch = listOfNotNull(homeCards.title) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
     watchInk = inkBehind(watch)
     for (v in watch) ink(v, watchInk, fade = true)
     // The progress bar and the source mark go with the card's text.
