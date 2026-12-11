@@ -5,55 +5,53 @@ import android.view.View
 import android.view.ViewGroup
 import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.home.Prog
-import dev.plume.home.tile
-
 
 
 /**
- * The home screen is three rows: top bar, apps, Continue Watching. Left/Right stay inside a row.
- * Right from the last app returns to the first; other row ends stop focus. Up/Down move between
- * rows and land where you last were, not on whatever happens to sit nearest on screen.
+ * The home screen's focus stops, in the order [NavGroups] reads them: top bar, apps, cards title, cards.
+ * Left/Right stay inside a stop, with each stop's own edge rule. Right from the last app returns to the first;
+ * other ends stop focus. Up/Down move between stops and land on the view most recently focused there, not on
+ * whatever happens to sit nearest on screen. The Cue pill stays outside the chain and keeps its own keys.
  * Returns the view to focus (itself = stay), or null to let Android handle the key.
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
-    fun alive(x: View?) = x?.takeIf { it.isAttachedToWindow }
-    val appRow = homeApps.host
-    val apps = alive(homeApps.lastApp)?.takeIf { it.parent === appRow } ?: appRow?.getChildAt(0)
-    val cards = homeCards.first()
-    val top = alive(homeTop.last) ?: homeTop.first()
-    val title = homeCards.title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
+    val groups = NavGroups(this).groups()
+    fun entryOf(id: String) = groups.firstOrNull { it.id == id }?.entry
+    val apps = entryOf(NavOrder.APPS)
+    val cards = entryOf(NavOrder.CARDS)
     val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
-    return when {
-        v === isl.cue -> isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
-        v.parent === layout.topBar -> when (key) { // top bar
-            KeyEvent.KEYCODE_DPAD_DOWN -> apps ?: cards ?: v // the apps row can be empty (all hidden)
-            KeyEvent.KEYCODE_DPAD_UP -> v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == homeTop.shownTop().last()) v else null
-            else -> null
+    if (v === isl.cue) return isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
+    val at = groups.indexOfFirst { it.owns(v) }
+    if (at < 0) return null
+    val group = groups[at]
+    return when (key) {
+        KeyEvent.KEYCODE_DPAD_UP -> if (at == 0) v else groups[at - 1].entry ?: v
+        KeyEvent.KEYCODE_DPAD_DOWN -> {
+            // The top bar's Down has always skipped the cards title: the apps row, else the cards row.
+            val next = if (group.id == NavOrder.TOP) groups.firstOrNull { it.id == NavOrder.APPS }
+                ?: groups.firstOrNull { it.id == NavOrder.CARDS } else groups.getOrNull(at + 1)
+            next?.entry ?: v
         }
-        appRow != null && v.parent === appRow -> when (key) {
-            KeyEvent.KEYCODE_DPAD_UP -> top
-            KeyEvent.KEYCODE_DPAD_DOWN -> title ?: cards ?: v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (appRow.indexOfChild(v) == 0) v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (appRow.indexOfChild(v) == appRow.childCount - 1) appRow.getChildAt(0) else null
-            else -> null
-        }
-        v === homeCards.title -> when (key) {
-            KeyEvent.KEYCODE_DPAD_UP -> apps ?: top
-            KeyEvent.KEYCODE_DPAD_DOWN -> cards ?: v
-            else -> null
-        }
-        v.getTag(R.id.watchRow) is Prog -> {
-            val i = homeCards.host?.indexOfChild(v.parent as View) ?: 0
-            when (key) {
-                KeyEvent.KEYCODE_DPAD_UP -> title ?: apps ?: top
-                KeyEvent.KEYCODE_DPAD_DOWN -> v
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (i == 0) v else null
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == (homeCards.host?.childCount ?: 1) - 1) v else null
-                else -> null
+        KeyEvent.KEYCODE_DPAD_LEFT -> when (group.id) {
+            NavOrder.TOP -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
+            NavOrder.APPS -> if (homeApps.host?.indexOfChild(v) == 0) v else null
+            NavOrder.CARDS -> {
+                val row = homeCards.host // no row to compare against: the card is its own edge
+                if (row == null || row.indexOfChild(v.parent as View) == 0) v else null
             }
+            else -> null
+        }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> when (group.id) {
+            NavOrder.TOP -> if (v.id == homeTop.shownTop().last()) v else null
+            NavOrder.APPS -> {
+                val row = homeApps.host
+                if (row != null && row.indexOfChild(v) == row.childCount - 1) row.getChildAt(0) else null
+            }
+            NavOrder.CARDS -> {
+                val row = homeCards.host
+                if (row == null || row.indexOfChild(v.parent as View) == row.childCount - 1) v else null
+            }
+            else -> null
         }
         else -> null
     }
@@ -77,5 +75,8 @@ internal fun MainActivity.homeViewFor(key: String): View? {
 /** Where a restore lands: [preferred] when it can take focus, else the first usable view of the apps row, the cards row, the top bar. */
 internal fun homeFallback(preferred: View?, apps: AppRow, cards: WatchRow, top: TopRow): View? {
     fun usable(v: View?) = v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable }
-    return usable(preferred) ?: usable(apps.first()) ?: usable(cards.first()) ?: usable(top.first())
+    // An empty cards row holds its space with a spacer, which is never a place to land.
+    return usable(preferred) ?: usable(apps.first())
+        ?: (if (cards.cardsShown()) usable(cards.first()) else null)
+        ?: usable(top.first())
 }
