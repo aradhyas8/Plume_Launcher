@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "engine": 1,
+  "id": "classic",
+  "name": "Plume Classic",
+  "options": ["rowSize", "rowAlign", "appNames", "rowShow", "cardsRows", "rowDrop",
+              "topBarOrder", "clockSize", "clockFace"],
+  "styles": {
+    "palette": {
+      "light": {
+        "ground": "#F3F5F7",
+        "text": "#111214",
+        "cardRest": ["#F0E2E5E9", "#F0D8DCE1"],
+        "cardLit": ["#FFFFFFFF", "#FFFFFFFF"],
+        "rimTop": "#17FFFFFF",
+        "rimTopLit": "#38FFFFFF",
+        "rimSide": "#0AFFFFFF",
+        "rimSideLit": "#17FFFFFF",
+        "sheenTop": "#40FFFFFF",
+        "sheenBottom": "#00FFFFFF",
+        "bannerDim": 0.3
+      },
+      "dark": {
+        "ground": "#000000",
+        "text": "#F5F5F5",
+        "cardRest": ["#E60B0B0B", "#E6040404"],
+        "cardLit": ["#F2141414", "#F2070707"],
+        "rimTop": "#17FFFFFF",
+        "rimTopLit": "#38FFFFFF",
+        "rimSide": "#0AFFFFFF",
+        "rimSideLit": "#17FFFFFF",
+        "sheenTop": "#40FFFFFF",
+        "sheenBottom": "#00FFFFFF",
+        "bannerDim": 0.3
+      }
+    },
+    "type": {
+      "clockSize": 48,
+      "clockFace": "light",
+      "dateSize": 15,
+      "weatherSize": 15,
+      "featuredSize": 15,
+      "appsTitleSize": 15,
+      "appsTitleFace": "medium",
+      "rowTitleSize": 14,
+      "tileLabelSize": 13
+    },
+    "space": { "gridGap": 16, "rowGap": 10 },
+    "shape": { "tileRadius": 8, "cardRadius": 8, "pillRadius": 24, "panelRadius": 22 },
+    "focus": { "lift": 1.08, "rise": 4, "duration": 160, "sheenAlpha": 0.25 },
+    "glass": {
+      "frosted": {
+        "tintRest": 56,
+        "tintLit": 107,
+        "dim": 0.35,
+        "scrim": 85,
+        "radius": 5,
+        "lens": 1.0,
+        "grain": true,
+        "edge": 51,
+        "shade": 26
+      },
+      "clear": {
+        "tintRest": 13,
+        "tintLit": 32,
+        "dim": 0.25,
+        "scrim": 64,
+        "radius": 2,
+        "lens": 1.1,
+        "grain": false,
+        "edge": 89,
+        "shade": 38
+      }
+    }
+  },
+  "layout": {
+    "type": "column",
+    "padding": [27, 48, 32, 48],
+    "children": [
+      {
+        "type": "dock",
+        "anchor": "top",
+        "size": "wrap",
+        "children": [
+          { "component": "clock", "gravity": "start" },
+          { "component": "topBar", "gravity": "end" },
+          { "component": "cue", "gravity": "top|center" }
+        ]
+      },
+      { "type": "spacer", "weight": 1 },
+      { "component": "apps", "items": "row", "perRow": "pref:row_size" },
+      { "component": "cards", "items": "row", "perRow": 4, "show": "pref:row_show", "title": true }
+    ]
+  }
+}

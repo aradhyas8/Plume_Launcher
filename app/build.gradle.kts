@@ -78,4 +78,6 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub on the JVM. The parser tests use the same org.json that Android ships.
+    testImplementation("org.json:json:20240303")
 }
