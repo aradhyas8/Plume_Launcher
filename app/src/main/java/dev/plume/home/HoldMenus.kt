@@ -23,6 +23,7 @@ import dev.plume.home.Prog
 import dev.plume.home.rimCard
 import dev.plume.home.tile
 import dev.plume.ui.dp
+import dev.plume.ui.label
 import dev.plume.wallpaper.UploadServer
 import java.io.File
 import java.io.IOException
@@ -123,7 +124,7 @@ internal fun MainActivity.uploadAppPicture(pkg: String, name: String, banner: Bo
     val ip = lanAddress() ?: return toast(getString(R.string.connect_network), long = true)
     if (settingsScrim.visibility != View.VISIBLE) showPanel()
     val active = AtomicBoolean(true)
-    val status = label(getString(R.string.waiting_app_picture), 14f).apply { gravity = Gravity.CENTER; maxLines = 2 }
+    val status = label(getString(R.string.waiting_app_picture), 14f, look).apply { gravity = Gravity.CENTER; maxLines = 2 }
     val server = try {
         UploadServer(File.createTempFile("app-picture-", ".tmp", cacheDir), imagesOnly = true) { file, _ ->
             if (!active.get()) return@UploadServer null
@@ -146,8 +147,8 @@ internal fun MainActivity.uploadAppPicture(pkg: String, name: String, banner: Bo
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         addView(ImageView(this@uploadAppPicture).apply { setImageBitmap(qrBitmap(url, dp(200))) })
-        addView(label(url, 14f).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) })
-        addView(label(getString(R.string.scan_hint), 12f).apply { gravity = Gravity.CENTER; maxLines = 3 })
+        addView(label(url, 14f, look).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) })
+                addView(label(getString(R.string.scan_hint), 12f, look).apply { gravity = Gravity.CENTER; maxLines = 3 })
         addView(status.apply { setPadding(0, dp(12), 0, 0) })
     }
     showPage(getString(if (banner) R.string.banner else R.string.app_picture_icon),

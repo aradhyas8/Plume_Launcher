@@ -15,6 +15,7 @@ import dev.plume.home.rimCard
 import dev.plume.settings.hashPin
 import dev.plume.settings.pinMatches
 import dev.plume.ui.dp
+import dev.plume.ui.label
 import dev.plume.MainActivity.Companion.PIN_TRIES
 import dev.plume.MainActivity.Companion.UNLOCKED_MS
 import dev.plume.MainActivity.Companion.PIN_KEYS
@@ -74,8 +75,8 @@ internal fun MainActivity.setLock(): Unit = pinPage(getString(R.string.choose_pi
 internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (String) -> String?) {
     val digits = arrayOfNulls<Int>(4)
     var at = 0
-    val boxes = List(4) { label("", 24f).apply { gravity = Gravity.CENTER } }
-    val status = label("", 13f).apply { gravity = Gravity.CENTER; alpha = 0.6f }
+    val boxes = List(4) { label("", 24f, look).apply { gravity = Gravity.CENTER } }
+        val status = label("", 13f, look).apply { gravity = Gravity.CENTER; alpha = 0.6f }
     val row = LinearLayout(this).apply {
         id = View.generateViewId()
         gravity = Gravity.CENTER
@@ -131,13 +132,13 @@ internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (Str
         setPadding(0, dp(16), 0, dp(8))
         addView(row)
         addView(status.apply { setPadding(0, dp(12), 0, 0) })
-        addView(label(getString(R.string.pin_hint), 12f).apply {
+        addView(label(getString(R.string.pin_hint), 12f, look).apply {
             maxLines = 2
             gravity = Gravity.CENTER
             alpha = 0.6f
             setPadding(0, dp(8), 0, 0)
         })
-        if (lockOn()) addView(label(getString(R.string.pin_forgot), 12f).apply {
+        if (lockOn()) addView(label(getString(R.string.pin_forgot), 12f, look).apply {
             gravity = Gravity.CENTER
             alpha = 0.6f
             maxLines = 3

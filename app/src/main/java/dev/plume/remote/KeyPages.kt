@@ -10,6 +10,7 @@ import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
 import dev.plume.ui.dp
+import dev.plume.ui.label
 
 // ---------- remote keys ----------
 // Settings > Remote keys: press a key on the remote to pick it, then choose what it does. The work is done by
@@ -28,7 +29,7 @@ internal fun MainActivity.pickKeys(focus: Int = 0) {
 /** Waits for the next key press (Back and the arrows are left alone so the page can always be left). */
 internal fun MainActivity.learnKey() {
     if (HomeOverride.running == null) return Toast.makeText(this, getString(R.string.home_on_hint), Toast.LENGTH_LONG).show()
-    val hint = label(getString(R.string.key_press_prompt), 15f).apply {
+    val hint = label(getString(R.string.key_press_prompt), 15f, look).apply {
         maxLines = 5
         setPadding(dp(14), dp(10), dp(14), dp(10))
     }

@@ -20,12 +20,13 @@ import dev.plume.cue.appLabel
 import dev.plume.cue.cueGrant
 import dev.plume.setup.LocalAdb
 import dev.plume.ui.dp
+import dev.plume.ui.label
 import dev.plume.wallpaper.lanAddress
 import dev.plume.wallpaper.returnTo
 import java.io.IOException
 import java.net.Socket
 import dev.plume.settings.renderSettings
-import dev.plume.MainActivity.Companion.DARK_BG
+import dev.plume.ui.DARK_BG
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.showPage
 import dev.plume.settings.page
@@ -124,7 +125,7 @@ internal fun MainActivity.cueAdbComputer() {
             setColor(if (dark) DARK_BG else 0xFFE9EBEF.toInt())
         }
         listOfNotNull(lanAddress()?.let { "adb connect $it:5555" }, "adb shell \"${cueGrant(packageName)}\"").forEach {
-            addView(label(it, 12f).apply { typeface = Typeface.MONOSPACE; maxLines = 3; ellipsize = null; setPadding(0, dp(2), 0, dp(2)) })
+            addView(label(it, 12f, look).apply { typeface = Typeface.MONOSPACE; maxLines = 3; ellipsize = null; setPadding(0, dp(2), 0, dp(2)) })
         }
     }
     val extra = FrameLayout(this).apply { setPadding(0, dp(12), 0, 0); addView(code) }

@@ -17,13 +17,16 @@ import android.widget.TextView
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.home.DARK_TEXT_2
+import dev.plume.ui.DARK_TEXT_2
 import dev.plume.home.TopBar
 import dev.plume.home.holdMenu
 import dev.plume.home.menuSurface
 import dev.plume.home.popupMenu
 import dev.plume.remote.Remap
 import dev.plume.ui.dp
+import dev.plume.ui.label
+import dev.plume.ui.panelShadow
+import dev.plume.ui.secondary
 import dev.plume.settings.locked
 import dev.plume.settings.unlock
 import dev.plume.settings.closeLauncherSettings
@@ -158,9 +161,9 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
             panel.orientation = LinearLayout.VERTICAL
             panel.setPadding(dp(20), dp(14), dp(20), dp(14))
             panel.minimumWidth = dp(360)
-            val small = { text: String -> label(text, 13f).apply { setTextColor(valueInk()); panelShadow() } }
+            val small = { text: String -> label(text, 13f, look).apply { setTextColor(look.valueInk()); panelShadow(look) } }
             trayCount = small("").also { panel.addView(it) }
-            trayName = label("", 17f).apply { setTextColor(focusInk()); panelShadow() }
+            trayName = label("", 17f, look).apply { setTextColor(look.focusInk()); panelShadow(look) }
                 .also { panel.addView(it, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(2) }) }
             panel.addView(small(getString(R.string.top_more)), LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(14) })
             trayIcons = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(44) }
@@ -214,17 +217,17 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
                     tag = id
                     setImageDrawable(src.drawable.constantState?.newDrawable(resources)?.mutate() ?: src.drawable)
                     contentDescription = src.contentDescription
-                    setColorFilter(restInk())
+                    setColorFilter(look.restInk())
                     setPadding(dp(9), dp(9), dp(9), dp(9))
                     isFocusable = true
                     setOnFocusChangeListener { v, focused ->
                         v.background = if (focused) plate(20) else null
-                        setColorFilter(if (focused) focusInk() else restInk())
+                        setColorFilter(if (focused) look.focusInk() else look.restInk())
                         if (focused) topSays(id, inTray = true)
                     }
                 }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { if (row.childCount > 0) marginStart = dp(8) })
             }
-            if (row.childCount == 0) row.addView(label(getString(R.string.top_all_on), 15f).apply { setTextColor(restInk()); panelShadow() })
+            if (row.childCount == 0) row.addView(label(getString(R.string.top_all_on), 15f, look).apply { setTextColor(look.restInk()); panelShadow(look) })
             focus?.let { id -> trayView(id)?.requestFocus() }
         }
     }
@@ -472,8 +475,8 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
                         row.setOnLongClickListener { dismiss(); unlock { homeApps.togglePin(src) }; true } // hold OK: in or out of the home row
                     }
                 }
-                val hint = if (hdmi.isEmpty()) null else label(getString(R.string.sources_hint), 12f).apply {
-                    secondary(0.6f)
+                val hint = if (hdmi.isEmpty()) null else label(getString(R.string.sources_hint), 12f, look).apply {
+                    secondary(0.6f, look)
                     setPadding(dp(14), dp(8), dp(14), dp(4))
                     isSingleLine = false // short, and it wraps rather than widen the list
                     maxWidth = dp(180)

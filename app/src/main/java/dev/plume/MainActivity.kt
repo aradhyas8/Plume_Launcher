@@ -70,7 +70,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.LruCache
 import android.view.Gravity
 import android.view.KeyEvent
@@ -84,7 +83,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
-import android.widget.TextView
 import android.widget.Toast
 import android.view.SurfaceView
 import dev.plume.allapps.AllApps
@@ -97,7 +95,6 @@ import dev.plume.home.IconPacks
 import dev.plume.home.ShowRows
 import dev.plume.remote.Remap
 import dev.plume.ui.CrossfadeLabel
-import dev.plume.ui.FittingLabel
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLayer
 import dev.plume.ui.GlassLook
@@ -126,6 +123,8 @@ import dev.plume.home.loadApps
 import dev.plume.home.CardSource
 import dev.plume.home.Prog
 import dev.plume.ui.dp
+import dev.plume.ui.label
+import dev.plume.ui.lookOf
 import dev.plume.wallpaper.PHOTOS
 import java.lang.ref.WeakReference
 import java.net.InetSocketAddress
@@ -149,7 +148,6 @@ import dev.plume.wallpaper.refreshShows
 import dev.plume.wallpaper.nextPhoto
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
-import dev.plume.wallpaper.text2
 import dev.plume.settings.unlock
 import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
@@ -190,11 +188,13 @@ class MainActivity : Activity() {
     internal var iconPack: IconPacks.Pack? = null
     private var iconPackStamp = ""
     internal var holdFired = false
-    internal var dark = false
-    internal var fg = Color.BLACK
-    internal var ground = Color.WHITE
-    internal var cardRest = intArrayOf(Color.WHITE, Color.WHITE)
-    internal var cardLit = cardRest
+    /** The applied style's values; every Home view reads them (see [Look], [lookOf]). Light with no glass until the first apply. */
+    internal var look = lookOf(false)
+    internal val dark get() = look.dark
+    internal val fg get() = look.fg
+    internal val ground get() = look.ground
+    internal val cardRest get() = look.cardRest
+    internal val cardLit get() = look.cardLit
 
     internal lateinit var homeApps: AppRow
     internal lateinit var homeTop: TopRow
@@ -336,7 +336,7 @@ class MainActivity : Activity() {
                 (background as LayerDrawable).getDrawable(0).alpha = if (focused) 0 else 255 // on its disc it needs none
                 // With glass a lit icon sits on a glass disc: the frost, its light and the wallpaper's tint.
                 val disc = glassActive()
-                ring.setColor(if (!focused) 0 else if (disc) glassLook().tile(lit = true) else if (dark) DARK_CARD_LIT[0] else Color.WHITE)
+                ring.setColor(if (!focused) 0 else if (disc) glassLook().tile(lit = true) else if (dark) look.cardLit[0] else Color.WHITE)
                 if (focused && disc) glass.add(v, v.width / 2f) else glass.remove(v)
                 if (disc) glass.kick(260) // the disc grows with the icon
                 setColorFilter(if (focused) fg else iconInk)
@@ -642,7 +642,7 @@ class MainActivity : Activity() {
             setPadding(dp(26), dp(13), dp(26), dp(13))
             alpha = 0f
             translationY = dp(14).toFloat()
-            addView(label(text.toString(), 15f).apply {
+            addView(label(text.toString(), 15f, look).apply {
                 maxLines = 3
                 ellipsize = null
                 maxWidth = dp(640)
@@ -817,18 +817,7 @@ class MainActivity : Activity() {
                            val art: String? = null, val ext: Boolean = false, val header: Boolean = false, val hero: Boolean = false,
                            val dim: String? = null, val logo: String? = null)
 
-    // Settings colours, one set for each surface (dark or light, solid or glass). Over glass the text is a little
-    // stronger and has a soft shadow, as the wallpaper's colour shows through the panel. Focus is always the brightest.
-    internal fun ink(a: Float) = (fg and 0xFFFFFF) or ((a * 255).toInt() shl 24)
-    internal fun restInk() = ink(if (dark) (if (glassActive()) .9f else .82f) else (if (glassActive()) .86f else .8f))
-    internal fun valueInk(focused: Boolean = false) =
-        if (focused) ink(if (dark) .85f else .8f) else ink(if (glassActive()) (if (dark) .68f else .64f) else .56f)
-    internal fun focusInk() = if (dark) Color.WHITE else fg
-    internal fun iconInk(focused: Boolean) = if (focused) focusInk() else ink(if (dark) (if (glassActive()) .8f else .7f) else .65f)
-
-    internal fun TextView.panelShadow() {
-        if (glassActive()) setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), if (dark) 0x73000000 else 0x59FFFFFF)
-    }
+    // Settings colours, one set for each surface (dark or light, solid or glass), live on [Look] (see [Look.ink]).
 
     private fun showNet(caps: NetworkCapabilities?) {
         val wifi = layout.topIcons[R.id.wifi] ?: return
@@ -1064,17 +1053,6 @@ class MainActivity : Activity() {
         allAppsScreen.open()
     }
 
-    /** A button in the home row's tile style (glass or rim card, rise on focus); [small] for the quiet ones. */
-    internal fun pill(text: String, small: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
-        id = View.generateViewId()
-        gravity = Gravity.CENTER
-        if (small) setPadding(dp(14), dp(6), dp(14), dp(6)) else setPadding(dp(18), dp(8), dp(18), dp(8))
-        addView(label(text, if (small) 13f else 15f))
-        style(this, dp(8), card = true)
-        elevation = 0f
-        setOnClickListener { onClick() }
-    }
-
     /** Rebuilds every Home row with the current look. Other features call this, so they never reach into the rows. */
     internal fun refreshHome() {
         applyTheme()
@@ -1179,26 +1157,6 @@ class MainActivity : Activity() {
     // ponytail: never evicted; only settled sizes are baked (see Baked.draw), so it holds a few per tile shape
     internal val baked = HashMap<String, Bitmap>()
 
-    /** Supporting text: the secondary grey in dark mode, [lightAlpha] of the main colour in light mode. */
-    internal fun TextView.secondary(lightAlpha: Float) = if (dark) setTextColor(text2()) else alpha = lightAlpha
-
-    /** A name that stays inside its box: it scrolls slowly while its tile is selected if it is too wide (see FittingLabel). */
-    internal fun fittingLabel(text: String, size: Float) = FittingLabel(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(fg)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-
-    internal fun label(text: String, size: Float) = TextView(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(fg)
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-
     internal companion object {
         val CUE_IDLE_NAMES = listOf(R.string.isl_idle_1, R.string.isl_idle_5, R.string.never)
         val CUE_PRIVACY = listOf("full", "app", "hidden")
@@ -1292,22 +1250,14 @@ class MainActivity : Activity() {
         const val BADGE = 0xFFFF453A.toInt()
         // Dark mode tokens, for AMOLED: true black, and near-black cards that read as cards because their edge
         // catches light (brightest along the top), the way light-mode cards use a soft shadow.
-        const val DARK_BG = 0xFF000000.toInt() // home ground, settings panel, inset boxes
         const val DARK_SURFACE = 0xFF0B0B0B.toInt() // placeholders behind images
         // Translucent (70% at rest, 80% selected), so the wallpaper shows through the tiles like frosted glass.
         /** Android's own Watch Next list, listed with the channels so it can be turned off too. */
         const val WATCH_NEXT = "watchnext"
-        val DARK_CARD = intArrayOf(0xE60B0B0B.toInt(), 0xE6040404.toInt())
-        val DARK_CARD_LIT = intArrayOf(0xF2141414.toInt(), 0xF2070707.toInt())
-        const val RIM_TOP = 0x17FFFFFF // white 9%
-        const val RIM_SIDE = 0x0AFFFFFF // white 4%
-        const val RIM_TOP_LIT = 0x38FFFFFF // white 22%
-        const val RIM_SIDE_LIT = 0x17FFFFFF
         const val PANEL_EDGE = 0x0FFFFFFF // white 6%, the settings panel's left edge
         const val HELP_URL = "https://plumelauncher.xyz/setup/#android-13"
         const val TOGGLE_ON = "\u0000on" // row values drawn as a switch instead of text
         const val TOGGLE_OFF = "\u0000off"
-        const val BANNER_DIM = 0.3f // black laid over a colour banner at rest, so the selected one stands out
         const val FETCH_OK = 0
         const val FETCH_DEAD = 1
         const val FETCH_NETWORK = 2
@@ -1344,7 +1294,6 @@ class MainActivity : Activity() {
         /** Glass setting -> its styles in cycling order; null is off. */
         val GLASS_STYLES: List<GlassStyle?> = listOf(null, GlassStyle.FROSTED, GlassStyle.CLEAR)
         val THEMES = listOf("light", "dark", "wallpaper", "auto")
-        const val GRID_GAP = 16 // dp; shared by the apps row and the cards so their columns line up
         const val INK_MARK = "ink mark" // tag on a card's detail line whose source mark takes the text colour
         /** Shown names for the wallpaper keys saved in prefs (the keys stay English). */
         val WALLPAPER_NAMES = mapOf(

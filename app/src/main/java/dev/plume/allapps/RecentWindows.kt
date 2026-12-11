@@ -18,10 +18,11 @@ import android.widget.LinearLayout
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.EASE
-import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.R
 import dev.plume.home.App
 import dev.plume.ui.decode
+import dev.plume.ui.label
+import dev.plume.ui.pill
 import dev.plume.home.style
 import dev.plume.ui.dp
 
@@ -170,7 +171,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
         val inset = a.dp(8)
         val bar = a.dp(44)
         val height = bar + (width - inset * 2) * 9 / 16 + inset
-        val gap = a.dp(GRID_GAP)
+        val gap = a.dp(a.look.space.gridGap)
         val edge = (screen.widthPixels - width) / 2
         row.setPadding(edge, a.dp(16), edge, a.dp(8))
         motion?.cancel()
@@ -187,7 +188,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
                         setImageDrawable(app.icon.constantState?.newDrawable(resources) ?: app.icon)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }, LinearLayout.LayoutParams(a.dp(24), a.dp(24)))
-                    addView(a.label(app.label, 15f).apply {
+                    addView(a.label(app.label, 15f, a.look).apply {
                         setPaddingRelative(a.dp(10), 0, 0, 0)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))

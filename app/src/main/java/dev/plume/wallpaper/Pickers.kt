@@ -41,7 +41,10 @@ import dev.plume.ui.openStream
 import dev.plume.home.tile
 import dev.plume.screensaver.aerialScenes
 import dev.plume.ui.Qr
+import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
+import dev.plume.ui.label
+import dev.plume.ui.panelShadow
 import dev.plume.wallpaper.Bing
 import dev.plume.wallpaper.PackPhoto
 import dev.plume.wallpaper.ShowsWall
@@ -66,7 +69,6 @@ import dev.plume.MainActivity.Companion.WALLPAPER_CARD
 import dev.plume.MainActivity.Companion.REPO
 import dev.plume.MainActivity.Companion.PACK_URL
 import dev.plume.MainActivity.Companion.DECELERATE
-import dev.plume.MainActivity.Companion.DARK_BG
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.MainActivity.Companion.WATCH_NEXT
 import dev.plume.MainActivity.Companion.TV_LISTINGS
@@ -100,11 +102,11 @@ internal fun MainActivity.pickWallpaper(forDark: Boolean, focusOn: String? = nul
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
-            addView(label(active, 12f).apply { setTextColor(valueInk()); panelShadow() })
-            addView(label(wallpaperName(current), 17f).apply {
-                setTextColor(focusInk())
+            addView(label(active, 12f, look).apply { setTextColor(look.valueInk()); panelShadow(look) })
+            addView(label(wallpaperName(current), 17f, look).apply {
+                setTextColor(look.focusInk())
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                panelShadow()
+                panelShadow(look)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -114,12 +116,12 @@ internal fun MainActivity.pickWallpaper(forDark: Boolean, focusOn: String? = nul
                 val detail = if (count > 0) {
                     resources.getQuantityString(R.plurals.photo_count, count, count) + " · " + interval
                 } else interval
-                addView(label(detail, 12f).apply { setTextColor(valueInk()); panelShadow() })
+                addView(label(detail, 12f, look).apply { setTextColor(look.valueInk()); panelShadow(look) })
             }
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(icon(R.drawable.ms_chevron_right, 20, iconInk(false)))
+        addView(icon(R.drawable.ms_chevron_right, 20, look.iconInk(false)))
         setOnClickListener { pickActiveWallpaper(forDark) }
-        val idle = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(ink(.06f)) }
+        val idle = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(look.ink(.06f)) }
         panelFocus(this, 12, null, AREA_ALL) { if (!it) background = idle }
         background = idle
     }
@@ -412,13 +414,13 @@ internal fun MainActivity.pickUploads(forDark: Boolean, focusOn: String? = null)
 /** One wallpaper in the grid: its picture (or an icon for an action), its name, and a check on the one in use. */
 internal fun MainActivity.wallpaperTile(tile: Tile, forDark: Boolean, chosen: Boolean, help: Int?, height: Int): View {
     val pic: View = if (tile.cover != null) ImageView(this).apply {
-        background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(ink(.08f)) }
+        background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(look.ink(.08f)) }
         clipToOutline = true
         scaleType = ImageView.ScaleType.CENTER_CROP
         setImageResource(tile.cover)
     } else if (tile.choice != null) wallpaperThumb(tile.choice, forDark, big = height > 62) else FrameLayout(this).apply {
-        background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(ink(.07f)); setStroke(1, ink(.14f)) }
-        addView(icon(tile.icon!!, 26, valueInk()), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+        background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(look.ink(.07f)); setStroke(1, look.ink(.14f)) }
+        addView(icon(tile.icon!!, 26, look.valueInk()), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
     }
     val frame = FrameLayout(this).apply {
         addView(pic, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -433,14 +435,14 @@ internal fun MainActivity.wallpaperTile(tile: Tile, forDark: Boolean, chosen: Bo
             setMargins(0, 0, dp(6), dp(6))
         })
     }
-    val name = label(tile.name, if (height > 70) 15f else 13f).apply {
+    val name = label(tile.name, if (height > 70) 15f else 13f, look).apply {
         maxLines = if (tile.captionIcon != null || tile.detail != null) 1 else 2
         ellipsize = TextUtils.TruncateAt.END
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(restInk())
-        panelShadow()
+        setTextColor(look.restInk())
+        panelShadow(look)
     }
-    val smallIcon = tile.captionIcon?.let { icon(it, 16, iconInk(false)) }
+    val smallIcon = tile.captionIcon?.let { icon(it, 16, look.iconInk(false)) }
     return LinearLayout(this).apply {
         id = View.generateViewId()
         orientation = LinearLayout.VERTICAL
@@ -457,18 +459,18 @@ internal fun MainActivity.wallpaperTile(tile: Tile, forDark: Boolean, chosen: Bo
                 }
                 addView(name, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 tile.detail?.let {
-                    addView(label(it, 12f).apply {
-                        setTextColor(valueInk())
+                    addView(label(it, 12f, look).apply {
+                        setTextColor(look.valueInk())
                         setPadding(dp(6), 0, 0, 0)
-                        panelShadow()
+                        panelShadow(look)
                     })
                 }
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(7) })
         }
         setOnClickListener { tile.action() }
         panelFocus(this, 12, help?.let { getString(it) }, AREA_ALL) { focused ->
-            name.setTextColor(if (focused) focusInk() else restInk())
-            smallIcon?.setColorFilter(iconInk(focused))
+            name.setTextColor(if (focused) look.focusInk() else look.restInk())
+            smallIcon?.setColorFilter(look.iconInk(focused))
             if (tile.hideLabel) {
                 background = null
                 frame.animate().cancel()
@@ -525,7 +527,7 @@ internal fun MainActivity.previewPhotoChoice(forDark: Boolean, choice: String, p
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     root.addView(layer, root.indexOfChild(findViewById<View>(R.id.content)), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-    val controls = label("", 15f).apply {
+    val controls = label("", 15f, look).apply {
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         background = GradientDrawable().apply { setColor(0xE6222026.toInt()); cornerRadius = dp(12).toFloat() }
@@ -643,7 +645,7 @@ internal fun MainActivity.pickVideoWallpaper(forDark: Boolean, focusOn: String? 
 
     val focus = rows.indexOfFirst { it.first == focusOn }.takeIf { it >= 0 } ?: initialIndex
     showPage(getString(R.string.video_wallpapers), rows, focus, styles = styles,
-        top = label(getString(R.string.video_sources_credit), 13f).apply { maxLines = 2; setPadding(dp(14), dp(4), dp(14), dp(12)) }) {
+        top = label(getString(R.string.video_sources_credit), 13f, look).apply { maxLines = 2; setPadding(dp(14), dp(4), dp(14), dp(12)) }) {
         pickWallpaper(forDark, getString(R.string.manage_videos))
     }
 }
@@ -667,7 +669,7 @@ internal fun MainActivity.pickVideoScenesList(forDark: Boolean, title: String, s
 
 internal fun MainActivity.downloadVideo(forDark: Boolean, item: VideoScene, file: File, onBack: () -> Unit) {
     val cancelled = AtomicBoolean(false)
-    val status = label(getString(R.string.video_downloading, 0), 16f).apply {
+    val status = label(getString(R.string.video_downloading, 0), 16f, look).apply {
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(0, dp(24), 0, dp(12))
     }
@@ -829,7 +831,7 @@ internal fun MainActivity.configureTmdb(receivedKey: String = "", back: () -> Un
     field.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     field.isSaveEnabled = false
     val top = (field.parent as LinearLayout).apply {
-        addView(label(getString(R.string.tmdb_help), 14f).apply {
+        addView(label(getString(R.string.tmdb_help), 14f, look).apply {
             maxLines = 4
             setPadding(dp(14), dp(8), dp(14), dp(8))
         }, 0)
@@ -837,7 +839,7 @@ internal fun MainActivity.configureTmdb(receivedKey: String = "", back: () -> Un
             setImageResource(R.drawable.tmdb_logo)
             contentDescription = getString(R.string.tmdb_name)
         }, LinearLayout.LayoutParams(dp(52), dp(38)).apply { marginStart = dp(14); topMargin = dp(10) })
-        addView(label(getString(R.string.tmdb_credit), 13f).apply {
+        addView(label(getString(R.string.tmdb_credit), 13f, look).apply {
             maxLines = 4
             setPadding(dp(14), dp(6), dp(14), dp(8))
         })
@@ -874,7 +876,7 @@ internal fun MainActivity.openTmdbKeyQr(field: EditText, back: () -> Unit) {
             setImageBitmap(qrBitmap(transfer.url, dp(190), rounded = true))
             contentDescription = getString(R.string.tmdb_from_phone)
         }, LinearLayout.LayoutParams(dp(190), dp(190)))
-        addView(label(getString(R.string.tmdb_scan), 14f).apply {
+        addView(label(getString(R.string.tmdb_scan), 14f, look).apply {
             maxLines = 4
             setPadding(dp(14), dp(10), dp(14), dp(6))
         })
@@ -1118,24 +1120,24 @@ internal fun MainActivity.showPhotoFolder(forDark: Boolean, choice: String, titl
     val selectLabel = getString(R.string.wall_select_photos)
     val wholeLabel = getString(R.string.wall_whole_folder)
     fun control(name: String, symbol: Int, primary: Boolean = false, action: () -> Unit): View {
-        val tint = if (primary) focusInk() else restInk()
-        val surface = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(ink(if (primary) .15f else .06f)) }
+        val tint = if (primary) look.focusInk() else look.restInk()
+        val surface = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(look.ink(if (primary) .15f else .06f)) }
         return LinearLayout(this).apply {
             id = View.generateViewId()
             gravity = if (primary) Gravity.CENTER else Gravity.CENTER_VERTICAL
             setPadding(dp(10), 0, dp(10), 0)
             addView(icon(symbol, 18, tint))
-            val title = label(name, if (primary) 15f else 13f).apply {
+            val title = label(name, if (primary) 15f else 13f, look).apply {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(tint)
-                panelShadow()
+                panelShadow(look)
                 setPadding(dp(7), 0, 0, 0)
             }
             addView(title)
             setOnClickListener { action() }
             panelFocus(this, 10, null, AREA_ALL) { focused ->
                 if (!focused) background = surface
-                title.setTextColor(if (focused) focusInk() else tint)
+                title.setTextColor(if (focused) look.focusInk() else tint)
             }
             background = surface
 
@@ -1146,10 +1148,10 @@ internal fun MainActivity.showPhotoFolder(forDark: Boolean, choice: String, titl
         }
     }
     val select = if (selecting) {
-        label(resources.getQuantityString(R.plurals.wall_selected_count, selected.size, selected.size), 14f).apply {
+        label(resources.getQuantityString(R.plurals.wall_selected_count, selected.size, selected.size), 14f, look).apply {
             gravity = Gravity.CENTER_VERTICAL
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(focusInk())
+            setTextColor(look.focusInk())
             setPadding(dp(6), 0, 0, 0)
         }
     } else control(selectLabel, R.drawable.ms_checklist) { redraw(focus = "photo:" + visible.first(), select = true) }
@@ -1251,7 +1253,7 @@ internal fun MainActivity.uploadWallpaper(forDark: Boolean, applyPhoto: Boolean 
     val ip = lanAddress() ?: return toast(getString(R.string.connect_network), long = true)
     val dir = wallpaperDir() ?: return
     val active = AtomicBoolean(true)
-    val status = label(getString(R.string.waiting_photo), 14f).apply { gravity = Gravity.CENTER; maxLines = 2 }
+    val status = label(getString(R.string.waiting_photo), 14f, look).apply { gravity = Gravity.CENTER; maxLines = 2 }
     val server = try {
         UploadServer(File.createTempFile("upload-", ".tmp", cacheDir)) { file, video ->
             if (!active.get()) return@UploadServer null
@@ -1278,8 +1280,8 @@ internal fun MainActivity.uploadWallpaper(forDark: Boolean, applyPhoto: Boolean 
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(0, dp(4), 0, dp(12))
         addView(ImageView(this@uploadWallpaper).apply { setImageBitmap(qrBitmap(url, dp(200))) })
-        addView(label(url, 14f).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) })
-        addView(label(getString(R.string.scan_hint), 12f).apply {
+        addView(label(url, 14f, look).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) })
+        addView(label(getString(R.string.scan_hint), 12f, look).apply {
             gravity = Gravity.CENTER
             alpha = 0.6f
             maxLines = 3

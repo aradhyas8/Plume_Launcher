@@ -24,7 +24,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
-import dev.plume.MainActivity.Companion.DARK_BG
 import dev.plume.MainActivity.Companion.HELP_URL
 import dev.plume.MainActivity.Companion.ROLE_REQUEST
 import dev.plume.MainActivity.Companion.WRITE_SECURE
@@ -38,7 +37,10 @@ import dev.plume.settings.renderSettings
 import dev.plume.settings.settingsRow
 import dev.plume.ui.Backdrop
 import dev.plume.ui.GlassStyle
+import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
+import dev.plume.ui.label
+import dev.plume.ui.secondary
 import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.currentWallpaper
 import dev.plume.wallpaper.frostedBlur
@@ -271,14 +273,14 @@ internal fun MainActivity.adbPopup() {
             setColor(if (dark) DARK_BG else 0xFFE9EBEF.toInt())
         }
         listOfNotNull(lanAddress()?.let { "adb connect $it:5555" }, "adb shell pm grant $packageName $WRITE_SECURE").forEach {
-            addView(label(it, 12f).apply { typeface = mono; maxLines = 2; ellipsize = null; setPadding(0, dp(2), 0, dp(2)) })
+            addView(label(it, 12f, look).apply { typeface = mono; maxLines = 2; ellipsize = null; setPadding(0, dp(2), 0, dp(2)) })
         }
     }
     val qr = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         addView(ImageView(context).apply { setImageBitmap(qrBitmap(HELP_URL, dp(108))) }, LinearLayout.LayoutParams(dp(108), dp(108)))
-        addView(label(getString(R.string.setup_scan_help), 11f).apply { alpha = 0.6f; setPadding(0, dp(6), 0, 0) })
+        addView(label(getString(R.string.setup_scan_help), 11f, look).apply { alpha = 0.6f; setPadding(0, dp(6), 0, 0) })
     }
     val extra = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -324,9 +326,9 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
         setPadding(dp(28), dp(24), dp(28), dp(20))
         // Google TV and Fire TV skip the role step, so their count starts at the service.
         val skip = if (fireTv() || googleTv()) 1 else 0
-        if (step > 0) addView(label(getString(R.string.setup_step, step - skip, 3 - skip), 12f).apply { secondary(0.6f) })
-        addView(label(title, 22f).apply { setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(4), 0, 0) })
-        body?.let { addView(label(it, 14f).apply { maxLines = 6; secondary(0.8f); setLineSpacing(0f, 1.15f); setPadding(0, dp(10), 0, 0) }) }
+        if (step > 0) addView(label(getString(R.string.setup_step, step - skip, 3 - skip), 12f, look).apply { secondary(0.6f, look) })
+        addView(label(title, 22f, look).apply { setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(4), 0, 0) })
+        body?.let { addView(label(it, 14f, look).apply { maxLines = 6; secondary(0.8f, look); setLineSpacing(0f, 1.15f); setPadding(0, dp(10), 0, 0) }) }
         extra?.let { addView(it) }
         buttons.forEachIndexed { i, (name, action) ->
             addView(settingsRow(name, "") { if (previewAt >= 0) previewHomeSetup(previewAt + 1) else action() },

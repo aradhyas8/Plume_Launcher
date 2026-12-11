@@ -26,6 +26,7 @@ import dev.plume.home.clockPattern
 import dev.plume.home.fitInk
 import dev.plume.home.manualCity
 import dev.plume.ui.dp
+import dev.plume.ui.label
 import java.net.URLEncoder
 import java.util.Calendar
 import dev.plume.settings.page
@@ -70,7 +71,7 @@ internal fun MainActivity.editClockFormat(title: Int, format: ClockFormat, patte
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         saveClockFormat(title, format, value)
     }
-    val preview = label("", 14f).apply { maxLines = 3; setPadding(dp(14), dp(8), dp(14), dp(8)) }
+    val preview = label("", 14f, look).apply { maxLines = 3; setPadding(dp(14), dp(8), dp(14), dp(8)) }
     val hint = getString(if (format == ClockFormat.DATE) R.string.date_format_hint else R.string.time_format_hint)
     lateinit var field: EditText
     field = textField(pattern, hint, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, EditorInfo.IME_ACTION_DONE) { save(it, field) }
@@ -87,7 +88,7 @@ internal fun MainActivity.editClockFormat(title: Int, format: ClockFormat, patte
     })
     val top = (field.parent as LinearLayout).apply {
         val help = if (format == ClockFormat.DATE) R.string.date_format_tokens else R.string.time_format_tokens
-        addView(label(getString(help), 12f).apply { maxLines = 3; setPadding(dp(14), dp(8), dp(14), 0) })
+        addView(label(getString(help), 12f, look).apply { maxLines = 3; setPadding(dp(14), dp(8), dp(14), 0) })
         addView(preview)
     }
     showPage(getString(R.string.clock_format_custom), listOf(page(getString(R.string.done)) { save(field.text.toString().trim(), field) }),
@@ -107,7 +108,7 @@ internal fun MainActivity.updateIconPackSetting() {
 
 internal fun MainActivity.pickIconPack() {
     var active = true
-    showPage(getString(R.string.icon_pack), emptyList(), top = label(getString(R.string.icon_pack_loading), 14f)) {
+    showPage(getString(R.string.icon_pack), emptyList(), top = label(getString(R.string.icon_pack_loading), 14f, look)) {
         renderSettings(R.string.icon_pack)
     }
     pageExit = { active = false }
@@ -123,7 +124,7 @@ internal fun MainActivity.pickIconPack() {
                     renderSettings(R.string.icon_pack)
                 }
             }, focus = choices.indexOfFirst { it.pkg == (chosen ?: "") }.coerceAtLeast(0),
-                top = label(getString(if (packs.isEmpty()) R.string.icon_pack_empty else R.string.help_icon_pack), 14f)
+                top = label(getString(if (packs.isEmpty()) R.string.icon_pack_empty else R.string.help_icon_pack), 14f, look)
                     .apply { maxLines = 6; ellipsize = null }) { renderSettings(R.string.icon_pack) }
         }
     }
@@ -138,7 +139,7 @@ internal class City(val name: String, val where: String, val lat: Float, val lon
 internal fun MainActivity.pickCity(query: String = "", found: List<City>? = null, status: String = "") {
     val field = textField(query, getString(R.string.city_hint), InputType.TYPE_TEXT_FLAG_CAP_WORDS, EditorInfo.IME_ACTION_SEARCH) { searchCity(it) }
     val top = (field.parent as LinearLayout).apply {
-        if (status.isNotEmpty()) addView(label(status, 12f).apply { alpha = 0.6f; setPadding(dp(14), dp(8), 0, 0) })
+        if (status.isNotEmpty()) addView(label(status, 12f, look).apply { alpha = 0.6f; setPadding(dp(14), dp(8), 0, 0) })
     }
     val rows = listOf(page(getString(R.string.automatic_ip), if (manualCity(prefs)) "" else CHOSEN) {
         prefs.edit().remove("geo_manual").remove("geo_time").remove("wx_time").apply()
@@ -256,7 +257,7 @@ internal fun MainActivity.pickCardsRows(focusAt: Int = CARDS_ROWS.keys.indexOf(h
     // Split by source with one source only, the row looks like Mixed: say so, or the choice seems to do nothing.
     val note = getString(R.string.cards_rows_note) + if (current != ShowRows.MIXED && homeCards.cardSources.size == 1) " " + getString(R.string.cards_rows_one) else ""
     showPage(getString(R.string.cards_rows), rows, focusAt, styles = CARDS_ROWS.keys.map { RowStyle(help = getString(help.getValue(it))) },
-        top = label(note, 15f).apply {
+        top = label(note, 15f, look).apply {
             maxLines = 5
             setPadding(dp(14), dp(4), dp(14), dp(10))
         }) {

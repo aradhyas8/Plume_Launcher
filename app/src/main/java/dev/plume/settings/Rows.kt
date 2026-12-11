@@ -24,7 +24,10 @@ import dev.plume.cue.CueView
 import dev.plume.home.ink
 import dev.plume.home.style
 import dev.plume.ui.OptionArt
+import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
+import dev.plume.ui.label
+import dev.plume.ui.panelShadow
 import dev.plume.wallpaper.Bing
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.currentWallpaper
@@ -47,7 +50,6 @@ import dev.plume.MainActivity.RowStyle
 import dev.plume.MainActivity.Companion.TOGGLE_ON
 import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
-import dev.plume.MainActivity.Companion.DARK_BG
 
 /** Where [area] sits on the screen, with some room around it; null when it has no part on screen. */
 internal fun MainActivity.areaBounds(area: Int?): RectF? {
@@ -87,10 +89,10 @@ internal fun MainActivity.icon(res: Int, size: Int, color: Int) = ImageView(this
 }
 
 /** A settings group's title, like "Home screen". Not focusable. */
-internal fun MainActivity.groupTitle(text: String) = label(text, 13f).apply {
+internal fun MainActivity.groupTitle(text: String) = label(text, 13f, look).apply {
     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    setTextColor(valueInk())
-    panelShadow()
+    setTextColor(look.valueInk())
+    panelShadow(look)
     setPadding(dp(16), dp(18), dp(16), dp(4))
 }
 
@@ -127,10 +129,10 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
     // Choices that would squeeze the title go under it, across the row.
     val stacked = style?.art != null || options != null && (options.size > 2 || title.length + options.sumOf { it.first.length } > 26)
     val restyle = mutableListOf<(Boolean) -> Unit>()
-    val name = label(title, 16f).apply { setTextColor(restInk()); panelShadow() }
-    val sub = style?.sub?.let { label(it, 13f).apply { setTextColor(valueInk()); panelShadow() } }
+    val name = label(title, 16f, look).apply { setTextColor(look.restInk()); panelShadow(look) }
+    val sub = style?.sub?.let { label(it, 13f, look).apply { setTextColor(look.valueInk()); panelShadow(look) } }
     // A team's or an event's logo, fetched once and kept (see CueView.logo); else the row's icon.
-    val iconView = style?.logo?.let { url -> ImageView(this).apply { isl.logo(url, this) } } ?: style?.icon?.let { icon(it, 24, iconInk(false)) }
+    val iconView = style?.logo?.let { url -> ImageView(this).apply { isl.logo(url, this) } } ?: style?.icon?.let { icon(it, 24, look.iconInk(false)) }
     val line = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -142,9 +144,9 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
         }, LinearLayout.LayoutParams(0, wrap, 1f))
     }
     val end = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-    fun endIcon(res: Int, size: Int) = icon(res, size, valueInk()).also { v ->
+    fun endIcon(res: Int, size: Int) = icon(res, size, look.valueInk()).also { v ->
         end.addView(v, LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginStart = dp(6) })
-        restyle += { f -> v.setColorFilter(valueInk(f)) }
+        restyle += { f -> v.setColorFilter(look.valueInk(f)) }
     }
     style?.thumb?.let { (choice, forDark) ->
         end.addView(wallpaperThumb(choice, forDark), LinearLayout.LayoutParams(dp(80), dp(45)))
@@ -166,13 +168,13 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
             val opens = value.endsWith("›") // a row that opens a page ends in a chevron, not the "›" character
             val text = value.removeSuffix("›").trim()
             if (text.isNotEmpty()) {
-                val shown = label(text, 15f).apply { setTextColor(valueInk()); panelShadow() }
+                val shown = label(text, 15f, look).apply { setTextColor(look.valueInk()); panelShadow(look) }
                 end.addView(shown, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(16) })
                 restyle += { f ->
-                    shown.setTextColor(valueInk(f))
+                    shown.setTextColor(look.valueInk(f))
                     // A row stepped with Left and Right shows its arrows while focused.
-                    if (step != null) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, valueInk(f)) else null, null,
-                        if (f) arrow(R.drawable.ms_chevron_right, valueInk(f)) else null, null)
+                    if (step != null) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, look.valueInk(f)) else null, null,
+                        if (f) arrow(R.drawable.ms_chevron_right, look.valueInk(f)) else null, null)
                 }
             }
             if (opens) endIcon(R.drawable.ms_chevron_right, 22)
@@ -191,13 +193,13 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
         setOnClickListener { action() }
         panelFocus(this, 12, style?.help, style?.area) { focused ->
             // The title glides to bright rather than snapping, so moving through the list feels smooth.
-            ValueAnimator.ofArgb(name.currentTextColor, if (focused) focusInk() else restInk()).apply {
+            ValueAnimator.ofArgb(name.currentTextColor, if (focused) look.focusInk() else look.restInk()).apply {
                 duration = 160
                 interpolator = DECELERATE
                 addUpdateListener { a -> name.setTextColor(a.animatedValue as Int) }
             }.start()
-            if (style?.logo == null) iconView?.let { v -> style?.icon?.let { v.setImageResource(if (focused) filled(it) else it) }; v.setColorFilter(iconInk(focused)) }
-            sub?.setTextColor(valueInk(focused))
+            if (style?.logo == null) iconView?.let { v -> style?.icon?.let { v.setImageResource(if (focused) filled(it) else it) }; v.setColorFilter(look.iconInk(focused)) }
+            sub?.setTextColor(look.valueInk(focused))
             restyle.forEach { it(focused) }
         }
         tag = step // dispatchKeyEvent calls it for Left (-1) and Right (+1)
@@ -209,9 +211,9 @@ internal fun MainActivity.arrow(res: Int, color: Int) = getDrawable(res)!!.mutat
 /** The wallpaper as a big picture at the top of the main list, its name under it: what people change most. */
 internal fun MainActivity.heroRow(title: String, name: String, style: RowStyle, action: () -> Unit): View {
     val (choice, forDark) = style.thumb!!
-    val t = label(title, 16f).apply { setTextColor(restInk()); panelShadow() }
-    val n = label(name, 13f).apply { setTextColor(valueInk()); panelShadow() }
-    val chevron = icon(R.drawable.ms_chevron_right, 22, valueInk())
+    val t = label(title, 16f, look).apply { setTextColor(look.restInk()); panelShadow(look) }
+    val n = label(name, 13f, look).apply { setTextColor(look.valueInk()); panelShadow(look) }
+    val chevron = icon(R.drawable.ms_chevron_right, 22, look.valueInk())
     return LinearLayout(this).apply {
         id = View.generateViewId()
         orientation = LinearLayout.VERTICAL
@@ -229,9 +231,9 @@ internal fun MainActivity.heroRow(title: String, name: String, style: RowStyle, 
         }, LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         setOnClickListener { action() }
         panelFocus(this, 18, style.help, style.area) { f ->
-            t.setTextColor(if (f) focusInk() else restInk())
-            n.setTextColor(valueInk(f))
-            chevron.setColorFilter(valueInk(f))
+            t.setTextColor(if (f) look.focusInk() else look.restInk())
+            n.setTextColor(look.valueInk(f))
+            chevron.setColorFilter(look.valueInk(f))
         }
     }
 }
@@ -242,12 +244,12 @@ internal fun MainActivity.heroRow(title: String, name: String, style: RowStyle, 
  */
 internal fun MainActivity.choices(options: List<Pair<String, Int?>>, picked: String, stacked: Boolean = false, dim: String? = null): Pair<View, (Boolean) -> Unit> {
     val pills = options.map { (text, iconRes) ->
-        label(text, 14f).apply {
+        label(text, 14f, look).apply {
             if (text == dim) alpha = .35f // there but not available here (Clear on a video)
             gravity = Gravity.CENTER
             // Under the title the choices share the row's width, icon above name, so four of them still fit.
             if (stacked) { maxLines = 2; setPadding(dp(4), dp(6), dp(4), dp(6)) } else setPadding(dp(10), dp(5), dp(10), dp(5))
-            panelShadow()
+            panelShadow(look)
             if (text == picked) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             iconRes?.let { res ->
                 val d = getDrawable(if (text == picked) filled(res) else res)!!.mutate().apply { setBounds(0, 0, dp(if (stacked) 20 else 16), dp(if (stacked) 20 else 16)) }
@@ -267,14 +269,14 @@ internal fun MainActivity.choices(options: List<Pair<String, Int?>>, picked: Str
     val paint = { focused: Boolean ->
         pills.forEachIndexed { i, p ->
             val on = options[i].first == picked
-            val c = if (on) (if (focused) focusInk() else restInk()) else valueInk(focused)
+            val c = if (on) (if (focused) look.focusInk() else look.restInk()) else look.valueInk(focused)
             p.setTextColor(c)
             p.compoundDrawablesRelative.filterNotNull().forEach { it.setTint(c) }
             val accent = glassLook().accent()
             p.background = if (!on) null else GradientDrawable().apply {
                 cornerRadius = dp(9).toFloat()
-                setColor(accent?.let { it and 0xFFFFFF or ((if (focused) 0x4D else 0x33) shl 24) } ?: ink(if (focused) .16f else .09f))
-                setStroke(line, accent ?: ink(if (focused) .85f else .45f))
+                setColor(accent?.let { it and 0xFFFFFF or ((if (focused) 0x4D else 0x33) shl 24) } ?: look.ink(if (focused) .16f else .09f))
+                setStroke(line, accent ?: look.ink(if (focused) .85f else .45f))
             }
         }
     }
@@ -285,7 +287,7 @@ internal fun MainActivity.choices(options: List<Pair<String, Int?>>, picked: Str
 /** Choices drawn as small pictures of what they do ([OptionArt]), each with its name under it. */
 internal fun MainActivity.artChoices(kind: String, options: List<Pair<String, Int?>>, picked: String): Pair<View, (Boolean) -> Unit> {
     val cells = options.mapIndexed { i, (text, _) ->
-        Triple(OptionArt(kind, i, resources.displayMetrics.density), label(text, 13f).apply { gravity = Gravity.CENTER; panelShadow() }, text == picked)
+        Triple(OptionArt(kind, i, resources.displayMetrics.density), label(text, 13f, look).apply { gravity = Gravity.CENTER; panelShadow(look) }, text == picked)
     }
     val box = LinearLayout(this).apply {
         for ((art, name, _) in cells) addView(LinearLayout(context).apply {
@@ -301,7 +303,7 @@ internal fun MainActivity.artChoices(kind: String, options: List<Pair<String, In
             art.on = on
             art.focused = focused
             art.invalidateSelf()
-            name.setTextColor(if (on) (if (focused) focusInk() else restInk()) else valueInk(focused))
+            name.setTextColor(if (on) (if (focused) look.focusInk() else look.restInk()) else look.valueInk(focused))
             name.typeface = Typeface.create(if (on) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
         }
     }
@@ -313,8 +315,8 @@ internal fun MainActivity.artChoices(kind: String, options: List<Pair<String, In
 internal fun MainActivity.wallpaperThumb(choice: String, forDark: Boolean, big: Boolean = false) = ImageView(this).apply {
     background = GradientDrawable().apply {
         cornerRadius = dp(if (big) 14 else 8).toFloat()
-        setColor(if (choice.startsWith("plain:")) (if (forDark) DARK_BG else 0xFFF3F5F7.toInt()) else ink(.08f))
-        setStroke(1, ink(.16f))
+        setColor(if (choice.startsWith("plain:")) (if (forDark) DARK_BG else 0xFFF3F5F7.toInt()) else look.ink(.08f))
+        setStroke(1, look.ink(.16f))
     }
     clipToOutline = true
     if (!choice.startsWith("plain:")) {
@@ -322,7 +324,7 @@ internal fun MainActivity.wallpaperThumb(choice: String, forDark: Boolean, big: 
         scaleType = ImageView.ScaleType.CENTER_INSIDE
         setPadding(dp(10), dp(6), dp(10), dp(6))
         setImageResource(R.drawable.ms_wallpaper)
-        setColorFilter(ink(.4f))
+        setColorFilter(look.ink(.4f))
     }
     // Fixed pictures keep their small copy, so a grid opened again shows them at once; Bing, shows and folders change.
     val key = "$choice|$big".takeIf { listOf("pack:", "file:", "video:", "photo:").any { choice.startsWith(it) } }
@@ -386,7 +388,7 @@ internal fun MainActivity.switch(on: Boolean): Pair<View, (Boolean) -> Unit> {
         })
     }
     val paint = { focused: Boolean ->
-        val c = if (on) (if (focused) focusInk() else restInk()) else valueInk(focused)
+        val c = if (on) (if (focused) look.focusInk() else look.restInk()) else look.valueInk(focused)
         track.background = GradientDrawable().apply {
             cornerRadius = dp(12).toFloat()
             if (on) setColor(glassLook().accent() ?: c) else setStroke(dp(2), c)

@@ -27,6 +27,7 @@ import dev.plume.settings.showPage
 import dev.plume.settings.unlock
 import dev.plume.setup.homePopup
 import dev.plume.ui.dp
+import dev.plume.ui.label
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -44,7 +45,7 @@ internal fun MainActivity.whatsNewCard() {
         getString(R.string.whats_new).split('\n').filter { !it.startsWith("#") }.take(6).forEach {
             val head = it.indexOf("**", 2)
             val cut = if (head < 0) -1 else it.indexOf(". ", head + 2)
-            addView(label("", 15f).apply {
+            addView(label("", 15f, look).apply {
                 text = noteText(if (cut < 0) it else it.substring(0, cut + 1))
                 maxLines = Int.MAX_VALUE
                 ellipsize = null
@@ -106,13 +107,13 @@ internal fun MainActivity.showUpdates() {
     // Focusable, lit on focus, so Down walks through notes longer than the panel and it scrolls along.
     getString(R.string.whats_new).split('\n').forEach {
         if (it.startsWith("#")) {
-            settingsList.addView(label(it.substring(1), 13f).apply {
+            settingsList.addView(label(it.substring(1), 13f, look).apply {
                 setTypeface(typeface, Typeface.BOLD)
                 setPadding(dp(14), dp(18), dp(14), dp(2))
             })
             return@forEach
         }
-        settingsList.addView(label("", 13f).apply {
+        settingsList.addView(label("", 13f, look).apply {
             text = noteText(it)
             maxLines = Int.MAX_VALUE
             ellipsize = null

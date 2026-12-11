@@ -12,7 +12,6 @@ import android.provider.Settings
 import android.widget.ImageView
 import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.home.DARK_TEXT_2
 import dev.plume.ui.decode
 import dev.plume.home.fitInk
 import dev.plume.home.style
@@ -159,7 +158,6 @@ internal fun MainActivity.applyGlass() {
 }
 
 /** Supporting text in dark mode: dim grey on black, lighter on glass, where it sits over a photo. */
-internal fun MainActivity.text2() = if (glassActive()) 0xFFCCCCCC.toInt() else DARK_TEXT_2
 
 internal fun MainActivity.wallpaperName(choice: String) = when {
     choice == Bing.CHOICE -> getString(R.string.bing_daily)

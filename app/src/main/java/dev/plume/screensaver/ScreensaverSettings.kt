@@ -15,6 +15,7 @@ import dev.plume.PAINTINGS_URL
 import dev.plume.PAINTING_FILES
 import dev.plume.R
 import dev.plume.ui.openStream
+import dev.plume.ui.label
 import dev.plume.paintingsDir
 import dev.plume.paintingsReady
 import dev.plume.settings.page
@@ -186,7 +187,7 @@ internal fun MainActivity.screensaverDelayName(): String {
 
 internal fun MainActivity.pickScreensaverDelay() {
     if (checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED) {
-        val hint = label(getString(R.string.screensaver_delay_permission) + "\n\nadb shell pm grant $packageName $WRITE_SECURE", 14f)
+        val hint = label(getString(R.string.screensaver_delay_permission) + "\n\nadb shell pm grant $packageName $WRITE_SECURE", 14f, look)
             .apply { maxLines = 8; ellipsize = null }
         return showPage(getString(R.string.screensaver_timing),
             listOf(page(getString(R.string.act_settings), "") { openScreensaverSettings() }), top = hint) {
