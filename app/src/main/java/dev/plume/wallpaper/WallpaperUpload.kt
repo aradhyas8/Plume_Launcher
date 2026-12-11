@@ -61,6 +61,22 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
         }
     }
 
+    /** Reads and drops a body we are not going to use: an unread body makes Windows reset the connection,
+     *  and the phone then reads a network error instead of our message. */
+    private fun drain(input: InputStream, headers: Map<String, String>) {
+        var left = headers["content-length"]?.toLongOrNull() ?: return
+        val buf = ByteArray(16 * 1024)
+        while (left > 0) {
+            val n = try {
+                input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+            } catch (e: IOException) {
+                return
+            }
+            if (n < 0) return
+            left -= n
+        }
+    }
+
     private fun handle(s: Socket) {
         s.soTimeout = 30_000
         val input = BufferedInputStream(s.getInputStream())
@@ -74,14 +90,23 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
         val method = request.substringBefore(' ')
         val path = request.substringAfter(' ').substringBefore(' ')
         when {
-            path != "/$code" -> reply(out, 404, "text/plain", "Not found. Scan the code on the TV again.")
+            path != "/$code" -> {
+                drain(input, headers)
+                reply(out, 404, "text/plain", "Not found. Scan the code on the TV again.")
+            }
             method == "GET" -> reply(out, 200, "text/html; charset=utf-8", page(imagesOnly))
             method == "POST" -> {
                 val length = headers["content-length"]?.toLongOrNull() ?: -1
                 val video = headers["content-type"].orEmpty().startsWith("video/") // the browser sends the file's own type
-                if (imagesOnly && video) return reply(out, 415, "text/plain", "Choose a picture, not a video.")
+                if (imagesOnly && video) {
+                    drain(input, headers)
+                    return reply(out, 415, "text/plain", "Choose a picture, not a video.")
+                }
                 val max = if (imagesOnly) 5L * 1024 * 1024 else if (video) VIDEO_LIMIT else MAX_BYTES
-                if (length !in 1..max) return reply(out, 413, "text/plain", "That file is too big (${max / 1024 / 1024} MB at most).")
+                if (length !in 1..max) {
+                    drain(input, headers)
+                    return reply(out, 413, "text/plain", "That file is too big (${max / 1024 / 1024} MB at most).")
+                }
                 temp.outputStream().use { file ->
                     val buf = ByteArray(64 * 1024)
                     var left = length
