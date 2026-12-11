@@ -202,6 +202,7 @@ Measured on `main` at `3d702abb`, 2026-12-10.
 |---|---|---|---|
 | S0 | `docs/refactor-plan` / #346 | see this PR | build numbers recorded; TV numbers and trace recorded on the TV, 2026-12-10 |
 | S1 | `refactor/s1-folders` / #347, merged | 3e5bce5c, squashed to 35f69023 on `main` | 311 tests pass; lint 0 errors; release APK 576,794 B (+40 B); `pr-rules.sh` pass. TV: focus trace identical to S0; jank 0.19 % ×3; PSS 69.7, 61.6, 61.6 MB. Smoke (guarded OK): 1 trace pass; 2 tile → app → Home returns to the same tile (same on S0); 3 hold menus on tile and card pass; 7 All apps pass; 9 Cue music pill shows (weather off on this TV, same on S0); no crash in logcat. Not run (time): 4, 5, 6, 8, 10. Codex review: no findings. Merged 2026-12-10. |
+| S2 | `refactor/s2-helpers` / #348, draft | e1e17846 | 311 tests pass; lint 0 errors; release APK 576,594 B (−160 B against S0); `pr-rules.sh` pass; `MainActivity.kt` 8,377 → 8,201 lines. Fresh review: no findings. TV: not run (no perf gate; the request was existing tests and CI). Awaiting review. |
 
 Rulings made during execution:
 
@@ -211,3 +212,8 @@ Rulings made during execution:
 - S1: tests whose subject stays in `MainActivity.kt` (for example `InkTest`, `PinTest`) stay in `dev.plume` until their subject moves.
 - The golden trace stays out of git: it lists personal app names and watch titles. Each step compares against the local S0 file.
 - The progress record lives in this file (the user asked for the plan to be the single source of truth), not in a separate ledger.
+- S2: `toast` stays in `MainActivity`. It uses Activity state (`glassActive`, `glassSurface`, `noteView`, `ui`), so a `Context` extension would change behaviour. `ui/Ui.kt` holds only `dp` for now. Cost if wrong: one more small move later.
+- S2: no constants move. Only `BRAND_COLOURS`, `DARK_TEXT` and `LOGOS` are used outside `MainActivity`; they belong to tiles and move in S4a.
+- S2: the private `dp` copies in `cue/CueOverlay.kt` and `cue/CueViews.kt` stay, to keep the diff a pure move.
+- S2: `dropSessions` gets no JVM test. It needs a real `PackageInstaller`. It moved unchanged to `update/Updater.kt`.
+- S2: `RebootSetupAndWallpaperTest` stays in `dev.plume` with imports, because it covers two features (`setup/` and `wallpaper/`).
