@@ -57,7 +57,7 @@ internal fun MainActivity.onHold(v: View) {
             closeAllApps()
             homeApps.appRow.getChildAt(0)?.requestFocus() // show the app just pinned
         }
-        v.parent === wifi.parent -> topMenu(v)
+        v.parent === wifi.parent -> homeTop.topMenu(v)
         v.parent === homeApps.appRow -> appMenu(v)
         v.getTag(R.id.watchRow) is Prog -> watchMenu(v, v.getTag(R.id.watchRow) as Prog)
         v === isl.cue -> isl.hold()

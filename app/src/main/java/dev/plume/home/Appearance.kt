@@ -15,7 +15,6 @@ import dev.plume.R
 import dev.plume.home.ClockFormat
 import dev.plume.home.DARK_TEXT
 import dev.plume.home.Sun
-import dev.plume.home.keys
 import dev.plume.home.prefersDark
 import dev.plume.home.rimCard
 import dev.plume.home.sunPlace

@@ -24,7 +24,6 @@ import dev.plume.home.channelKey
 import dev.plume.home.channelOn
 import dev.plume.home.clockPattern
 import dev.plume.home.fitInk
-import dev.plume.home.keys
 import dev.plume.home.manualCity
 import dev.plume.ui.dp
 import java.net.URLEncoder

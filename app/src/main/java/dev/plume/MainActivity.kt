@@ -20,16 +20,10 @@ import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
+import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
 import dev.plume.home.wantDark
-import dev.plume.home.applyTopBar
-import dev.plume.home.endTopEdit
-import dev.plume.home.keys
-import dev.plume.home.openCvteSources
-import dev.plume.home.powerDialog
-import dev.plume.home.showSources
-import dev.plume.home.topEditKey
 import dev.plume.home.fireHold
 import dev.plume.home.cardKey
 import dev.plume.home.homeFocusable
@@ -186,7 +180,6 @@ class MainActivity : Activity() {
     private var appGeneration = 0
     internal var iconPack: IconPacks.Pack? = null
     private var iconPackStamp = ""
-    internal var lastTop: View? = null // last focused view in each home row, so Up/Down return to it
     internal var holdFired = false
     internal var dark = false
     internal var fg = Color.BLACK
@@ -195,6 +188,7 @@ class MainActivity : Activity() {
     internal var cardLit = cardRest
 
     internal lateinit var homeApps: AppRow
+    internal lateinit var homeTop: TopRow
     internal lateinit var homeCards: WatchRow
     internal val appsTitle by lazy { findViewById<TextView>(R.id.appsTitle) }
     internal val appScroll by lazy { findViewById<View>(R.id.appScroll) }
@@ -272,6 +266,7 @@ class MainActivity : Activity() {
         for (id in intArrayOf(R.id.appScroll, R.id.watchScroll, R.id.allApps)) findViewById<View>(id).setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
         homeApps = AppRow(this)
         homeCards = WatchRow(this)
+        homeTop = TopRow(this)
         allApps = findViewById(R.id.allApps)
         wifi = findViewById(R.id.wifi)
         // A new install starts with the light theme and Frosted glass.
@@ -295,7 +290,7 @@ class MainActivity : Activity() {
                 .putLong("wp_photo_light", photo).putLong("wp_photo_at_light", at)
                 .putBoolean("wp_shared", true).apply()
         }
-        applyTopBar()
+        homeTop.applyTopBar()
         applyTheme()
         homeCards.setUpTitle() // after the theme: the pill is styled with the theme's card colours
         glassShown = glassLook() to null // the tiles are built for this look; only the blur is still to come
@@ -312,11 +307,11 @@ class MainActivity : Activity() {
         // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
         for ((id, action) in listOf<Pair<Int, () -> Unit>>(
             R.id.wifi to { unlock { openSettings(Settings.ACTION_WIFI_SETTINGS) } },
-            R.id.sourcesButton to { showSources(findViewById(R.id.sourcesButton)) },
+            R.id.sourcesButton to { homeTop.showSources(findViewById(R.id.sourcesButton)) },
             R.id.allAppsButton to { openAllApps() },
             R.id.systemSettings to { unlock { openSettings(Settings.ACTION_SETTINGS) } },
             R.id.launcherSettings to { unlock { openLauncherSettings() } },
-            R.id.powerButton to { powerDialog() },
+            R.id.powerButton to { homeTop.powerDialog() },
             R.id.timerButton to { isl.menu(findViewById(R.id.timerButton)) },
             R.id.recentsButton to { openAllApps(recent = true) },
             R.id.screensaverButton to { startScreensaver() },
@@ -327,7 +322,7 @@ class MainActivity : Activity() {
             // Under the ring, the icon's shadow (see iconShadow); empty until fitInk.
             background = LayerDrawable(arrayOf(ColorDrawable(Color.TRANSPARENT), ring))
             setOnFocusChangeListener { v, focused ->
-                if (focused) lastTop = v
+                if (focused) homeTop.last = v
                 (background as LayerDrawable).getDrawable(0).alpha = if (focused) 0 else 255 // on its disc it needs none
                 // With glass a lit icon sits on a glass disc: the frost, its light and the wallpaper's tint.
                 val disc = glassActive()
@@ -435,7 +430,7 @@ class MainActivity : Activity() {
             intent.removeExtra(Remap.OPEN_RECENT_APPS)
             prefs.edit().remove("return_settings").remove("return_dream").remove("reopen_settings").apply()
             if (homeApps.editing) homeApps.endEdit()
-            endTopEdit()
+            homeTop.endTopEdit()
             if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
             if (recentAppsRequested || allApps.visibility != View.VISIBLE || recents.isOpen) openAllApps(recentAppsRequested)
         }
@@ -476,7 +471,7 @@ class MainActivity : Activity() {
             ui.removeCallbacks(themeTick)
             ui.removeCallbacks(wallpaperTick)
             if (homeApps.editing) homeApps.endEdit()
-            endTopEdit() // Home or an app opened in the middle of an edit: a lifted icon goes back
+            homeTop.endTopEdit() // Home or an app opened in the middle of an edit: a lifted icon goes back
         }
         super.onPause()
     }
@@ -560,7 +555,7 @@ class MainActivity : Activity() {
         val back = returnKey // set when Plume started the app that Home leaves
         returnKey = null
         if (homeApps.editing) homeApps.endEdit()
-        endTopEdit()
+        homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
         if (allApps.visibility == View.VISIBLE) closeAllApps()
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
@@ -595,7 +590,7 @@ class MainActivity : Activity() {
     internal var iconInk = Color.BLACK
     internal var appsInk = Color.BLACK
 
-    internal fun topIcons() = TOP_KEYS.keys.toList()
+    internal fun topIcons() = TopRow.TOP_KEYS.keys.toList()
         .map { findViewById<ImageView>(it) }
 
     /** The glass surfaces that are on screen, so that a wallpaper change (or a blur that arrives late) reaches them. */
@@ -890,7 +885,7 @@ class MainActivity : Activity() {
                 SOURCES = inputs
                 cvteSourcePanel = panel
                 CVTE_SOURCE_PANEL = panel
-                if (!topEditing) applyTopBar()
+                if (!homeTop.editing) homeTop.applyTopBar()
                 homeApps.renderApps()
                 if (allApps.visibility == View.VISIBLE) {
                     val selected = currentFocus?.tag
@@ -978,15 +973,15 @@ class MainActivity : Activity() {
             return true
         }
         val panel = cvteSourcePanel
-        if (panel != null && !homeApps.editing && !topEditing &&
+        if (panel != null && !homeApps.editing && !homeTop.editing &&
             settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE &&
             Remap.cvteSourceKey(e.keyCode, e.scanCode, Remap.all(this))) {
-            if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) openCvteSources(panel)
+            if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) homeTop.openCvteSources(panel)
             return true
         }
         val confirm = e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER ||
             e.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-        if (topEditing && topEditKey(e, confirm)) return true
+        if (homeTop.editing && homeTop.topEditKey(e, confirm)) return true
         if (confirm) {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) holdFired = false
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount > 0) {
@@ -1033,29 +1028,7 @@ class MainActivity : Activity() {
 
     // ---------- the top bar ----------
 
-    /** The bar's icons in their default order, with the key each is saved under. */
-    internal val TOP_KEYS = linkedMapOf(R.id.wifi to "wifi", R.id.sourcesButton to "sources", R.id.allAppsButton to "apps",
-        R.id.systemSettings to "system", R.id.launcherSettings to "plume", R.id.timerButton to "timer", R.id.powerButton to "power",
-        R.id.recentsButton to "recents", R.id.screensaverButton to "screensaver")
 
-    // ---------- editing the top bar, right on the bar ----------
-    // Hold OK on any icon: the bar goes into edit mode and a panel under it shows the icons that are not on it.
-    // Everything is a key press on the bar itself: OK lifts an icon, Left and Right move it, OK places it, Down
-    // takes it off. OK on an icon in the panel puts it on the bar; on a full bar it takes the place of one icon.
-    // Every change is saved when it is placed, so Back only puts back a lifted icon, then ends editing.
-
-    internal var topTray: LinearLayout? = null // the panel under the bar; null when the bar is not being edited
-    internal var trayIcons: LinearLayout? = null
-    internal var trayCount: TextView? = null
-    internal var trayName: TextView? = null
-    internal var trayHint: TextView? = null
-    internal var movingTop: View? = null // the lifted icon: Left and Right move it, OK places it
-    internal var topLive: List<Int> = emptyList() // the order on screen while editing
-    internal var topBefore: List<Int> = emptyList() // the order when the icon was lifted, for Back
-    internal var swapIn: Int? = null // a full bar: the icon being added
-    internal var swapOut: Int? = null // and the one it takes the place of
-
-    internal val topEditing get() = topTray != null
 
 
     /** A page of on/off rows saved as the set of keys that are off; [done] runs on Back. */

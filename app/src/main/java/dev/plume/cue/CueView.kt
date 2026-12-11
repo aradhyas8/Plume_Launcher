@@ -45,7 +45,6 @@ import dev.plume.home.BRAND_COLOURS
 import dev.plume.home.LOGOS
 import dev.plume.ui.decode
 import dev.plume.home.holdMenu
-import dev.plume.home.shownTop
 import dev.plume.home.ink
 import dev.plume.home.style
 import dev.plume.ui.dp
@@ -150,7 +149,7 @@ internal class CueView(private val a: MainActivity) {
             // An alert selected stays while Cue is selected, then goes if its time is over.
             CueAlerts.held = if (focused) cueItem?.key else null
             if (focused) {
-                lastTop = cue
+                homeTop.last = cue
                 peekKey?.let { peeksShown += it } // selected while it peeked: it has been seen
                 cuePick = null
                 cueRowAt = Int.MAX_VALUE // showCue puts the cursor on the buttons
@@ -302,8 +301,8 @@ internal class CueView(private val a: MainActivity) {
         cueList = cueAll(now)
         ui.removeCallbacks(cueTick)
         if (cueList.isEmpty()) {
-            if (cue.isFocused) findViewById<View?>(shownTop().first())?.requestFocus()
-            if (lastTop === cue) lastTop = null
+            if (cue.isFocused) findViewById<View?>(homeTop.shownTop().first())?.requestFocus()
+            if (homeTop.last === cue) homeTop.last = null
             cue.visibility = View.GONE
             cueOpen = false
             cueWant = null
@@ -403,7 +402,7 @@ internal class CueView(private val a: MainActivity) {
             left = maxOf(left, at[0] + end.width)
         }
         var right = Int.MAX_VALUE
-        for (id in shownTop()) findViewById<View?>(id)?.takeIf { it.isShown && it.width > 0 }?.let { v ->
+        for (id in homeTop.shownTop()) findViewById<View?>(id)?.takeIf { it.isShown && it.width > 0 }?.let { v ->
             v.getLocationInWindow(at)
             right = minOf(right, at[0])
         }
@@ -599,7 +598,7 @@ internal class CueView(private val a: MainActivity) {
             KeyEvent.KEYCODE_DPAD_RIGHT -> when {
                 row == CueRow.BAR -> seekBy(1)
                 cueCol < size - 1 -> { cueCol++; cueMoved(row) }
-                else -> return findViewById<View>(shownTop().first())
+                else -> return findViewById<View>(homeTop.shownTop().first())
             }
             else -> return null
         }
@@ -723,7 +722,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.askCueAccess() {
         if (!on("isl_on") || !homeSetUp() || setupDialog?.isShowing == true) return
         // A bar set up before Cue has no Timers icon: say once where to find it.
-        if (R.id.timerButton !in shownTop() && !prefs.getBoolean("isl_tip", false) && (prefs.getBoolean("isl_access_asked", false) || listenerOn())) {
+        if (R.id.timerButton !in homeTop.shownTop() && !prefs.getBoolean("isl_tip", false) && (prefs.getBoolean("isl_access_asked", false) || listenerOn())) {
             prefs.edit().putBoolean("isl_tip", true).apply()
             return toast(getString(R.string.isl_tip), long = true)
         }

@@ -6,7 +6,6 @@ import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.MainActivity.Companion.HDMI
 import dev.plume.R
-import dev.plume.home.keys
 import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
