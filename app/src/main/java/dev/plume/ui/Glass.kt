@@ -100,7 +100,7 @@ internal fun glassHue(hue: Int, dark: Boolean, alpha: Int): Int {
     return (alpha shl 24) or (c[0] shl 16) or (c[1] shl 8) or c[2]
 }
 
-/** How much brighter a focused tile's rim is than its rim at rest ([GlassStyle.edge]). */
+/** How much brighter a focused tile's rim is than its rim at rest ([GlassSpec.edge]). */
 internal const val EDGE_LIT = 0x40
 
 /**
@@ -115,14 +115,13 @@ internal const val GLINT_PEAK = 0x33
 internal fun glintAt(ms: Long): Float? = ((ms - GLINT_WAIT).toFloat() / GLINT_MS).takeIf { it in 0f..1f }
 
 /**
- * The look of glass. [FROSTED]: a heavy blur that keeps the wallpaper's colours, a tint and a fine grain. [CLEAR]: the
- * wallpaper nearly sharp, magnified a little ([lens]), almost no tint. [tintRest] and [tintLit] are the tiles' tint
- * alphas ([glassHue]); [dim] and [scrim] are the settings overlays; [radius] is the blur's. [edge] is the light on
- * the top rim at rest, [EDGE_LIT] more on focus: stronger on Clear, whose rim is most of what shows it is glass.
- * [shade] is the bottom rim's shadow, the same lit or not: with the light from above, the pane looks thick.
+ * The numbers a glass pane paints with. [tintRest] and [tintLit] are the tiles' tint alphas ([glassHue]); [dim] and
+ * [scrim] are the settings overlays; [radius] is the blur's; [lens] magnifies a still picture; [grain] is the fine
+ * frost texture. [edge] is the light on the top rim at rest, [EDGE_LIT] more on focus: stronger on Clear, whose rim is
+ * most of what shows it is glass. [shade] is the bottom rim's shadow, the same lit or not: with the light from above,
+ * the pane looks thick.
  */
-internal enum class GlassStyle(
-    val key: String,
+internal data class GlassSpec(
     val tintRest: Int,
     val tintLit: Int,
     val dim: Float,
@@ -132,18 +131,27 @@ internal enum class GlassStyle(
     val grain: Boolean,
     val edge: Int,
     val shade: Int,
-) {
-    FROSTED("frosted", 0x38, 0x6B, 0.35f, 0x55, 5, 1f, true, 0x33, 0x1A),
-    CLEAR("clear", 0x0D, 0x20, 0.25f, 0x40, 2, 1.1f, false, 0x59, 0x26);
+)
 
-    companion object {
-        /** The style a stored choice means; null is off. Before the choice, Glass was a switch ([oldOn]). */
-        fun of(stored: String?, oldOn: Boolean): GlassStyle? = when (stored) {
-            null -> if (oldOn) FROSTED else null
-            "off" -> null
-            else -> entries.firstOrNull { it.key == stored } ?: FROSTED
-        }
-    }
+/** A heavy blur that keeps the wallpaper's colours, a tint and a fine grain. */
+internal val FROSTED = GlassSpec(0x38, 0x6B, 0.35f, 0x55, 5, 1f, true, 0x33, 0x1A)
+
+/** The wallpaper nearly sharp, magnified a little, almost no tint. */
+internal val CLEAR = GlassSpec(0x0D, 0x20, 0.25f, 0x40, 2, 1.1f, false, 0x59, 0x26)
+
+/** The spec a stored choice means; null is off. Before the choice, Glass was a switch ([oldOn]). */
+internal fun glassSpecOf(stored: String?, oldOn: Boolean): GlassSpec? = when (stored) {
+    null -> if (oldOn) FROSTED else null
+    "off" -> null
+    "clear" -> CLEAR
+    else -> FROSTED
+}
+
+/** The stored value of [spec]; null is "off". */
+internal fun glassKey(spec: GlassSpec?) = when (spec) {
+    null -> "off"
+    CLEAR -> "clear"
+    else -> "frosted"
 }
 
 /** What is behind the home screen, as far as glass cares: a plain colour, a picture, or a video (blurred from its first frame). */
@@ -172,19 +180,20 @@ internal fun vivid(hue: Int, dark: Boolean): Int {
 }
 
 /**
- * Everything glass paints follows from these, so two equal looks need no redraw. [style] is the stored choice (null
- * for off); [hue] is the wallpaper's mean colour, which tints the glass. [coloured] (the Wallpaper theme): the panels
- * and the settings' accents take that colour, [vivid]; tiles keep the thin tint.
+ * Everything glass paints follows from these, so two equal looks need no redraw. [style] is the selected spec (null
+ * for off) and carries every number the pane paints with; [hue] is the wallpaper's mean colour, which tints the glass.
+ * [coloured] (the Wallpaper theme): the panels and the settings' accents take that colour, [vivid]; tiles keep the
+ * thin tint.
  */
-internal data class GlassLook(val style: GlassStyle?, val dark: Boolean, val backdrop: Backdrop, val hue: Int = GLASS_GREY, val coloured: Boolean = false) {
+internal data class GlassLook(val style: GlassSpec?, val dark: Boolean, val backdrop: Backdrop, val hue: Int = GLASS_GREY, val coloured: Boolean = false) {
     /**
      * The style that shows: none on a plain background, which has nothing behind it. Clear needs a still picture: a
      * video moves, so the sharp still under a tile would not match it; there it is Frosted, whose heavy blur of the
      * video's first frame is soft enough not to show that it does not move.
      */
-    val active: GlassStyle? get() = when {
+    val active: GlassSpec? get() = when {
         backdrop == Backdrop.PLAIN -> null
-        backdrop == Backdrop.VIDEO && style == GlassStyle.CLEAR -> GlassStyle.FROSTED
+        backdrop == Backdrop.VIDEO && style == CLEAR -> FROSTED
         else -> style
     }
 
@@ -194,7 +203,7 @@ internal data class GlassLook(val style: GlassStyle?, val dark: Boolean, val bac
     fun tile(lit: Boolean): Int = active?.let {
         // Dark tint makes a focused tile darker, not brighter: on Clear and in the Wallpaper theme focus keeps the rest
         // tint and shows by its light (sheen, rim, glint) and lift instead.
-        val more = lit && !(dark && (coloured || it == GlassStyle.CLEAR))
+        val more = lit && !(dark && (coloured || it == CLEAR))
         // Tiles keep the thin tint in the Wallpaper theme too: one vivid colour over every tile hid the colour of the
         // picture under each one, so a busy photo turned the whole row one flat colour.
         glassHue(hue, dark, (if (more) it.tintLit else it.tintRest) * (if (dark) 9 else 8) / 8)
@@ -367,7 +376,7 @@ internal class GlassLayer(context: Context) : View(context) {
     private var shader: BitmapShader? = null
     var blur: Bitmap? = null // the blurred wallpaper, for the surfaces that paint it themselves (GlassBox)
         private set
-    var lens = 1f // see GlassStyle.lens
+    var lens = 1f // see GlassSpec.lens
         set(v) {
             if (field != v) invalidate()
             field = v
@@ -484,13 +493,13 @@ internal class GlassLayer(context: Context) : View(context) {
         }
     }
 
-    var edge = 0 // see GlassStyle.edge; 0 draws no rims
+    var edge = 0 // see GlassSpec.edge; 0 draws no rims
         set(v) {
             if (field != v) invalidate()
             field = v
         }
-    var shade = 0 // see GlassStyle.shade
-    var grain = false // see GlassStyle.grain
+    var shade = 0 // see GlassSpec.shade
+    var grain = false // see GlassSpec.grain
         set(v) {
             if (field != v) invalidate()
             field = v
@@ -799,8 +808,8 @@ internal class GlassDrawable(private val host: View) : android.graphics.drawable
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val grainPaint = Paint().apply { shader = grainShader() }
-    private val edgePaint = edgePaint(host.resources.displayMetrics.density, top = true).apply { alpha = GlassStyle.FROSTED.edge }
-    private val shadePaint = edgePaint(host.resources.displayMetrics.density, top = false).apply { alpha = GlassStyle.FROSTED.shade }
+    private val edgePaint = edgePaint(host.resources.displayMetrics.density, top = true).apply { alpha = FROSTED.edge }
+    private val shadePaint = edgePaint(host.resources.displayMetrics.density, top = false).apply { alpha = FROSTED.shade }
     private val edgeMatrix = Matrix()
     private val matrix = Matrix()
     private val rect = RectF()

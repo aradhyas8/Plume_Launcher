@@ -62,17 +62,17 @@ class GlassTest {
 
     @Test fun tilesAndPanelsTakeTheWallpapersColour() {
         val hue = px(40, 160, 60)
-        val look = GlassLook(GlassStyle.FROSTED, dark = true, backdrop = Backdrop.PICTURE, hue = hue)
-        assertEquals("dark tiles are a little stronger", glassHue(hue, true, GlassStyle.FROSTED.tintRest * 9 / 8), look.tile(lit = false))
-        assertEquals(glassHue(hue, false, GlassStyle.FROSTED.tintLit), look.copy(dark = false).tile(lit = true))
-        assertEquals("panels are as strong in both styles", look.wash(), look.copy(style = GlassStyle.CLEAR).wash())
+        val look = GlassLook(FROSTED, dark = true, backdrop = Backdrop.PICTURE, hue = hue)
+        assertEquals("dark tiles are a little stronger", glassHue(hue, true, FROSTED.tintRest * 9 / 8), look.tile(lit = false))
+        assertEquals(glassHue(hue, false, FROSTED.tintLit), look.copy(dark = false).tile(lit = true))
+        assertEquals("panels are as strong in both styles", look.wash(), look.copy(style = CLEAR).wash())
         assertEquals("off: no tint", 0, look.copy(style = null).tile(lit = true))
     }
 
 
     @Test fun theWallpaperThemeIsColoured() {
         val sunset = px(120, 100, 105)
-        val look = GlassLook(GlassStyle.FROSTED, dark = true, backdrop = Backdrop.PICTURE, hue = sunset, coloured = true)
+        val look = GlassLook(FROSTED, dark = true, backdrop = Backdrop.PICTURE, hue = sunset, coloured = true)
         val wash = look.wash()
         assertTrue("redder than the grey of Dark", (wash shr 16 and 0xFF) - (wash and 0xFF) > 10)
         assertEquals("as strong as Dark", look.copy(coloured = false).wash() ushr 24, wash ushr 24)
@@ -120,8 +120,8 @@ class GlassTest {
     }
 
     @Test fun clearGlassLetsMoreOfTheWallpaperThrough() {
-        val frosted = GlassStyle.FROSTED
-        val clear = GlassStyle.CLEAR
+        val frosted = FROSTED
+        val clear = CLEAR
         assertTrue("tiles let more through", clear.tintRest < frosted.tintRest)
         assertTrue("a lit tile lets more through", clear.tintLit < frosted.tintLit)
         assertTrue("less blur", clear.radius < frosted.radius)
@@ -130,9 +130,9 @@ class GlassTest {
     }
 
     @Test fun onlyAPictureGetsALens() {
-        assertEquals(GlassStyle.CLEAR.lens, GlassLook(GlassStyle.CLEAR, dark = true, Backdrop.PICTURE).lens, 0f)
-        assertEquals(1f, GlassLook(GlassStyle.CLEAR, dark = true, Backdrop.VIDEO).lens, 0f)
-        assertEquals(1f, GlassLook(GlassStyle.CLEAR, dark = true, Backdrop.PLAIN).lens, 0f)
+        assertEquals(CLEAR.lens, GlassLook(CLEAR, dark = true, Backdrop.PICTURE).lens, 0f)
+        assertEquals(1f, GlassLook(CLEAR, dark = true, Backdrop.VIDEO).lens, 0f)
+        assertEquals(1f, GlassLook(CLEAR, dark = true, Backdrop.PLAIN).lens, 0f)
     }
 
     @Test fun clearRefractionKeepsCentreSharpAndBendsTheRimOutward() {
@@ -205,10 +205,10 @@ class GlassTest {
     }
 
     @Test fun theOldGlassSwitchStillMeansSomething() {
-        assertEquals(GlassStyle.FROSTED, GlassStyle.of(null, oldOn = true))
-        assertTrue(GlassStyle.of(null, oldOn = false) == null)
-        assertEquals(GlassStyle.CLEAR, GlassStyle.of("clear", oldOn = true))
-        assertTrue(GlassStyle.of("off", oldOn = true) == null)
+        assertEquals(FROSTED, glassSpecOf(null, oldOn = true))
+        assertTrue(glassSpecOf(null, oldOn = false) == null)
+        assertEquals(CLEAR, glassSpecOf("clear", oldOn = true))
+        assertTrue(glassSpecOf("off", oldOn = true) == null)
     }
 
     @Test fun theWallpaperChoiceNamesItsBackdrop() {
@@ -220,11 +220,11 @@ class GlassTest {
 
     /** Every style, theme and backdrop: nothing over a plain colour, and Clear over a video is Frosted. */
     @Test fun eachLookShowsOneStyle() {
-        for (style in listOf(null, GlassStyle.FROSTED, GlassStyle.CLEAR)) for (dark in listOf(false, true)) for (b in Backdrop.entries) {
+        for (style in listOf(null, FROSTED, CLEAR)) for (dark in listOf(false, true)) for (b in Backdrop.entries) {
             val look = GlassLook(style, dark, b)
             val expected = when {
                 style == null || b == Backdrop.PLAIN -> null
-                b == Backdrop.VIDEO -> GlassStyle.FROSTED
+                b == Backdrop.VIDEO -> FROSTED
                 else -> style
             }
             assertEquals("$look active", expected, look.active)

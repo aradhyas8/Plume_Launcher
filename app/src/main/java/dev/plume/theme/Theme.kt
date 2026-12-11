@@ -79,7 +79,7 @@ internal data class Shape(val tileRadius: Int, val cardRadius: Int, val pillRadi
 
 internal data class Focus(val lift: Float, val rise: Int, val duration: Int, val sheenAlpha: Float)
 
-/** The numbers a glass pane needs. They replace the GlassStyle enum's per-entry constants. */
+/** The numbers a glass pane needs, as the theme document states them (see the home screen's glass spec). */
 internal data class GlassSpec(
     val tintRest: Int,
     val tintLit: Int,

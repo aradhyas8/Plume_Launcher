@@ -17,17 +17,20 @@ import dev.plume.home.fitInk
 import dev.plume.home.style
 import dev.plume.home.wantDark
 import dev.plume.ui.Backdrop
+import dev.plume.ui.CLEAR
+import dev.plume.ui.FROSTED
 import dev.plume.ui.GLASS_GREY
 import dev.plume.ui.GLASS_H
 import dev.plume.ui.GLASS_W
 import dev.plume.ui.GlassBox
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLook
-import dev.plume.ui.GlassStyle
 import dev.plume.ui.dp
 import dev.plume.ui.glassBlur
 import dev.plume.ui.glassScreen
 import dev.plume.ui.glassSharp
+import dev.plume.ui.glassSpecOf
+import dev.plume.ui.lookOf
 import dev.plume.ui.meanColour
 import dev.plume.wallpaper.Bing
 import dev.plume.wallpaper.PHOTOS
@@ -92,22 +95,22 @@ internal fun MainActivity.movedWallpaper(choice: String): String {
  * Glass: the tiles are see-through over a blur of the wallpaper (a setting, on by default since 1.6).
  * The stored style is Frosted or Clear; the old on/off switch is read until a style is picked.
  */
-internal fun MainActivity.glassStyle() = GlassStyle.of(prefs.getString("glass_style", null), prefs.getBoolean("glass", true))
+internal fun MainActivity.glassSpec() = glassSpecOf(prefs.getString("glass_style", null), prefs.getBoolean("glass", true))
 
 /**
  * The style, the theme and what is behind the home screen: all that glass depends on. A video is never captured
  * to blur (that fails on TVs that play video on a hardware overlay, and redrawing costs frames): it gets a tint.
  */
-internal fun MainActivity.glassLook() = GlassLook(glassStyle(), dark, Backdrop.of(currentWallpaper()), prefs.getInt("glass_hue", GLASS_GREY),
+internal fun MainActivity.glassLook() = GlassLook(glassSpec(), dark, Backdrop.of(currentWallpaper()), prefs.getInt("glass_hue", GLASS_GREY),
     coloured = prefs.getString("theme", null) == "wallpaper")
 
 /** Glass needs something behind it: with a plain background the tiles stay as they are. */
 internal fun MainActivity.glassActive() = glassLook().active != null
 
 /** The name of the current style, for the settings row. */
-internal fun MainActivity.glassName() = when (glassStyle()) {
+internal fun MainActivity.glassName() = when (glassSpec()) {
     null -> R.string.off
-    GlassStyle.CLEAR -> R.string.glass_clear
+    CLEAR -> R.string.glass_clear
     else -> R.string.glass_frosted
 }
 
@@ -125,35 +128,35 @@ internal fun MainActivity.styleGlass(g: GlassDrawable, round: Float, flatRight: 
     if (glassSurfaces.none { it.get() === g }) glassSurfaces.add(java.lang.ref.WeakReference(g)) // the panel is styled again and again
 }
 
-internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == GlassStyle.FROSTED) surfaceBlur
-    else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, GlassStyle.FROSTED.radius, dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
+internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == FROSTED) surfaceBlur
+    else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, FROSTED.radius, dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
 
 /**
  * Brings everything glass paints in line with [glassLook] and [glassPixels]. Call it whenever the style, the theme
  * or the shown wallpaper changes; it does nothing when neither did.
  */
 internal fun MainActivity.applyGlass(refreshRows: Boolean = true) {
-    val look = glassLook()
-    val px = glassPixels
     val was = glassShown
+    val look = lookOf(wantDark(), glassLook())
+    val px = glassPixels
     // The layer's own values first: cheap, and a new screen (a theme change) has none yet even when the look
     // matches what its tiles were built for.
-    glass.lens = look.lens
-    glass.grain = look.active?.grain == true
-    glass.edge = look.active?.edge ?: 0
-    glass.shade = look.active?.shade ?: 0
-    if (look.active != GlassStyle.CLEAR) sharpPixels = null // 2 MB, kept only for Clear
+    glass.lens = look.glass.lens
+    glass.grain = look.glass.active?.grain == true
+    glass.edge = look.glass.active?.edge ?: 0
+    glass.shade = look.glass.active?.shade ?: 0
+    if (look.glass.active != CLEAR) sharpPixels = null // 2 MB, kept only for Clear
     if (was != null && was.first == look && was.second === px) return
     glassShown = look to px
-    val shown = px?.takeIf { look.active != null }
-    glass.setSharp(sharpPixels?.takeIf { look.active == GlassStyle.CLEAR }, io)
-    glass.setBlur(shown?.let { glassBlur(it, look.active!!.radius, look.dark) })
-    val frost = if (look.active == GlassStyle.CLEAR) 4 else GlassStyle.FROSTED.radius
-    surfaceBlur = if (look.active?.radius == frost) glass.blur
+    val shown = px?.takeIf { look.glass.active != null }
+    glass.setSharp(sharpPixels?.takeIf { look.glass.active == CLEAR }, io)
+    glass.setBlur(shown?.let { glassBlur(it, look.glass.active!!.radius, look.dark) })
+    val frost = if (look.glass.active == CLEAR) 4 else FROSTED.radius
+    surfaceBlur = if (look.glass.active?.radius == frost) glass.blur
         else shown?.let { Bitmap.createBitmap(glassBlur(it, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
-    if (refreshRows && was?.first != look) refreshHome() // the card tints and which tiles get frost follow the look
+    if (refreshRows && was?.first != look) refreshHome() // the card tints and which tiles get frost follow the whole look
     showPanelGlass()
 }
 
@@ -232,7 +235,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         }
         // Kept even with glass off, so turning it on needs no second decode.
         val screen = bmp?.let { glassScreen(it, ground) }
-        val sharp = if (bmp != null && !video && glassStyle() == GlassStyle.CLEAR) glassSharp(bmp, ground) else null
+        val sharp = if (bmp != null && !video && glassSpec() == CLEAR) glassSharp(bmp, ground) else null
         val thumb = bmp?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
         // Nothing reads the pixels from here on: keep the picture in graphics memory only, not once more in the process.
         val shown = bmp?.let { b ->

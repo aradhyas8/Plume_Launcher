@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LookTest {
-    private val frosted = GlassLook(GlassStyle.FROSTED, false, Backdrop.PICTURE)
+    private val frosted = GlassLook(FROSTED, false, Backdrop.PICTURE)
 
     @Test fun twoStylesDiffer() {
         val light = lookOf(false, frosted)

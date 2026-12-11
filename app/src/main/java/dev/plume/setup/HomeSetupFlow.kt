@@ -36,7 +36,7 @@ import dev.plume.home.rimCard
 import dev.plume.settings.renderSettings
 import dev.plume.settings.settingsRow
 import dev.plume.ui.Backdrop
-import dev.plume.ui.GlassStyle
+import dev.plume.ui.FROSTED
 import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
 import dev.plume.ui.label
@@ -345,7 +345,7 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
     dialog.window?.run {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         setLayout(dp(if (extra != null) 600 else 480), ViewGroup.LayoutParams.WRAP_CONTENT)
-        setDimAmount((if (frost) GlassStyle.FROSTED else glassLook().active)?.dim ?: 0.6f) // glass shows what is behind, so it needs less dimming
+        setDimAmount((if (frost) FROSTED else glassLook().active)?.dim ?: 0.6f) // glass shows what is behind, so it needs less dimming
     }
     dialog.setOnDismissListener {
         if (cueAdbDialog === dialog) cancelCueAdb()
