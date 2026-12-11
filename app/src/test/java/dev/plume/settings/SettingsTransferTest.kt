@@ -20,6 +20,16 @@ class SettingsTransferTest {
         assertEquals(setOf("com.spotify.tv.android"), result["row_hidden"])
     }
 
+    @Test fun themePackSurvivesTheTransferWhitelistRoundTrip() {
+        val backup = SettingsTransfer.decode(SettingsTransfer.encode(mapOf("theme_pack" to "classic")))
+        assertEquals(mapOf("theme_pack" to "classic"), backup)
+    }
+
+    @Test fun importingAnUnknownThemePackResolvesToClassic() {
+        val stored = restoreRow(mapOf("theme_pack" to "unknown"), emptySet(), setOf("classic"))
+        assertEquals("classic", stored["theme_pack"])
+    }
+
     @Test fun validatesNumbersAndConvertsToPreferenceTypes() {
         val result = SettingsTransfer.validate(mapOf("wp_every" to 30L, "geo_manual" to true,
             "geo_city" to "London", "geo_lat" to 51.5, "geo_lon" to -0.1))
@@ -103,7 +113,7 @@ class SettingsTransferTest {
         assertFalse(inRow("com.maker.new", stored["row_hidden"] as Set<String>, extra = true))
     }
 
-    private fun restoreRow(values: Map<String, *>, extras: Set<String>): Map<String, Any?> {
+    private fun restoreRow(values: Map<String, *>, extras: Set<String>, themePacks: Set<String> = setOf("classic")): Map<String, Any?> {
         val prefs = mutableMapOf<String, Any?>("extras_moved" to true, "row_hidden" to setOf("com.maker.phone"))
         val fake = Proxy.newProxyInstance(SharedPreferences::class.java.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, _ ->
             when (method.name) {
@@ -118,7 +128,7 @@ class SettingsTransferTest {
                 else -> error("Unexpected preference call")
             }
         } as SharedPreferences
-        SettingsTransfer.restore(fake, values, extras)
+        SettingsTransfer.restore(fake, values, extras, themePacks)
         return prefs
     }
 }

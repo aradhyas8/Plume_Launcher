@@ -71,6 +71,11 @@ import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
 import dev.plume.ui.glassKey
 import dev.plume.ui.panelShadow
+import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.setThemePack
+import dev.plume.theme.selectableThemePack
+import dev.plume.theme.themePack
+import dev.plume.theme.themePacks
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.currentWallpaper
@@ -202,6 +207,12 @@ internal fun MainActivity.closeLauncherSettings() {
  */
 internal fun MainActivity.renderSettings(at: Int = 0) {
     val theme = prefs.getString("theme", "light")!!
+    val packs = themePacks(assets.list("themes")?.toList().orEmpty()) { id ->
+        assets.open("themes/$id/theme.json").use { it.readBytes() }
+    }
+    val themePack = themePack { prefs.getString(it, null) }
+    val classicPack = packs.firstOrNull { it.id == CLASSIC_PACK }
+    val themePackValue = selectableThemePack(themePack, packs)?.name ?: classicPack?.name.orEmpty()
     val sort = prefs.getString("sort", "manual")!!
     val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size
     val weather = prefs.getString("weather", "off")!!
@@ -234,6 +245,16 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
             rebuildHome()
             renderSettings(R.string.theme)
+        },
+        R.string.theme_pack to { d ->
+            val choices = packs.filter { it.valid }
+            if (choices.isNotEmpty()) {
+                val current = themePack.takeIf { selectableThemePack(it, choices) != null } ?: CLASSIC_PACK
+                val pack = selectableThemePack(choices.map { it.id }.step(current, d), choices)!!
+                setThemePack({ prefs.edit().putString("theme_pack", it).apply() }, pack.id)
+                rebuildHome()
+                renderSettings(R.string.theme_pack)
+            }
         },
         R.string.row_size to { d ->
             prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(homeApps.rowSize(), d)).apply()
@@ -292,6 +313,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.edit_apps_row to Triple(getString(R.string.edit_apps_row), "") { closeLauncherSettings(); homeApps.startEdit(grab = null) },
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
+        },
+        R.string.theme_pack to Triple(getString(R.string.theme_pack), themePackValue) {
+            steps[R.string.theme_pack]!!(1)
         },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
@@ -478,7 +502,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // In the order things sit on the home screen, top to bottom, then the TV itself.
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · ${getString(glassName())}",
-            listOf(R.string.theme, R.string.glass, R.string.app_animations)),
+            listOf(R.string.theme, R.string.theme_pack, R.string.glass, R.string.app_animations)),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
         // "When hidden" only means something once the row can hide.
@@ -523,6 +547,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         val choices = mapOf(
             R.string.theme to listOf(R.string.theme_light to R.drawable.ms_light_mode, R.string.theme_dark to R.drawable.ms_dark_mode,
                 R.string.theme_wallpaper to R.drawable.ms_wallpaper, R.string.theme_auto to R.drawable.ms_routine).map { (s, i) -> getString(s) to i },
+            R.string.theme_pack to packs.map { pack -> "${pack.name}${if (pack.valid) "" else " · ${getString(R.string.theme_pack_invalid)}"}" to null },
             R.string.glass to listOf(R.string.off, R.string.glass_frosted, R.string.glass_clear).map { getString(it) to null },
             R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
             R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },

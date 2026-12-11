@@ -1091,6 +1091,9 @@ class MainActivity : Activity() {
         val target = ref ?: focusRef(currentFocus)
         val appX = layout.appScroll?.scrollX ?: 0
         val cardX = layout.watchScroll?.scrollX ?: 0
+        themeLoad = loadThemePack(prefs.getString(THEME_PACK, null)) { id ->
+            assets.open("themes/$id/theme.json").use { it.readBytes() }
+        }
         applyTheme()
         baked.clear()
         glass.clearTiles()

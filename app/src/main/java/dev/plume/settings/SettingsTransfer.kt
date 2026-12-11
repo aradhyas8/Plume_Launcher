@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.AtomicFile
 import dev.plume.home.ClockFormat
+import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.ThemeRules
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -31,7 +33,7 @@ internal object SettingsTransfer {
     private val switches = setOf("glass", "colour_icons", "app_anim", "row_drop", "cw_colour", "geo_manual", "extras_moved", "all_apps_mobile")
     private val clockFormats = ClockFormat.entries.associateBy { it.key }
     private val keys = choices.keys + switches + clockFormats.keys + setOf("order", "row_hidden", "row_extras", "row_apps", "cw_off", "row_name", "top_bar",
-        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack")
+        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack", "theme_pack")
     private val pkg = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
 
     @Suppress("DEPRECATION")
@@ -58,6 +60,7 @@ internal object SettingsTransfer {
                 }
                 key in switches -> { require(value is Boolean) { "Invalid $key" }; value }
                 key == "icon_pack" -> { require(value is String && value.length <= 255 && pkg.matches(value)) { "Invalid $key" }; value }
+                key == "theme_pack" -> { require(value is String && ThemeRules.ID.matches(value)) { "Invalid $key" }; value }
                 key in clockFormats -> {
                     require(value is String && clockFormats.getValue(key).accepts(value)) { "Invalid $key" }
                     value
@@ -148,8 +151,9 @@ internal object SettingsTransfer {
         decode(bytes.copyOf(size))
     }
 
-    fun restore(prefs: SharedPreferences, values: Map<String, *>, extras: Set<String> = emptySet()) {
+    fun restore(prefs: SharedPreferences, values: Map<String, *>, extras: Set<String> = emptySet(), themePacks: Set<String> = setOf(CLASSIC_PACK)) {
         val valid = validate(values).toMutableMap()
+        if ("theme_pack" in valid && valid["theme_pack"] !in themePacks) valid["theme_pack"] = CLASSIC_PACK
         val hidden = (valid["row_hidden"] as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
         val sourceExtras = (valid.remove("row_extras") as? Set<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet()
         val sourceApps = (valid.remove("row_apps") as? Set<*>)?.filterIsInstance<String>()?.toSet()

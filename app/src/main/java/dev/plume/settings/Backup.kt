@@ -6,6 +6,7 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.ui.label
 import dev.plume.home.loadApps
+import dev.plume.theme.themePacks
 
 internal fun MainActivity.showBackup() {
     showPage(getString(R.string.backup), listOf(
@@ -44,7 +45,10 @@ internal fun MainActivity.transferSettings(load: Boolean) {
             val file = SettingsTransfer.file(this)
             val list = loadApps(packageManager, packageName)
             val extras = list.filter { it.extra }.map { it.pkg }.toSet()
-            if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras)
+            val packs = themePacks(assets.list("themes")?.toList().orEmpty()) { id ->
+                assets.open("themes/$id/theme.json").use { it.readBytes() }
+            }.filter { it.valid }.map { it.id }.toSet()
+            if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras, packs)
             else SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
             file.path
         }
