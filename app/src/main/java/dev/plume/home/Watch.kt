@@ -1,5 +1,16 @@
 package dev.plume.home
 
+internal const val PER_APP = 3 // Continue Watching items per app ahead of the rest
+internal const val ROW_CARDS = 20 // the most cards a row holds
+
+/** [group]: what shares the front places in Continue Watching, the app or, for an app channel, that channel. */
+internal class Prog(val title: String, val sub: String, val progress: Int, val image: String?, val intent: String?, val pkg: String?,
+                    val group: String? = pkg, val wallpaperArt: List<String> = emptyList(), val tmdbType: String? = null)
+/** One row of cards you can switch to: Watch Next, or one app channel that is on. */
+internal class CardSource(val key: String, val title: String)
+/** What the shows row holds: the [sources] it is split in (none when mixed), the one on show and its cards. */
+internal class Cards(val sources: List<CardSource>, val current: CardSource?, val list: List<Prog>, val ahead: List<String> = emptyList())
+
 /**
  * Sort key of a Watch Next row: what you started comes before suggestions (types other than 0, "continue"), then
  * newest first. Some apps write the time in seconds, not milliseconds (Wholphin does, for what is playing): a number
@@ -52,3 +63,22 @@ internal fun <T> sourceCards(items: List<Pair<Long, T>>, perApp: Int, limit: Int
  */
 internal fun channelOn(name: String, key: String, flipped: Set<String>) =
     name.equals("Continue Watching", ignoreCase = true) != (key in flipped)
+
+/**
+ * By title and Per channel: a list of cards for Watch Next and one for each channel that is on, each in its own order
+ * (the same rules as the mixed row: hidden shows and turned-off apps left out, no repeats, at most [ROW_CARDS]).
+ * A source with nothing in it is left out. [ShowRows.ordered] puts Watch Next first, then the Continue Watching channels.
+ * [sources]: Watch Next, then each channel, with their rows; [picked]: the source last on show.
+ */
+internal fun splitCards(sources: List<Pair<ShowRows.Source, List<Pair<Long, Prog>>>>, off: Set<String>, picked: String?): Cards {
+    val found = sources.mapNotNull { (source, items) ->
+        sourceCards(items, PER_APP, ROW_CARDS, { it.group }, { it.pkg in off }) { it.intent ?: it.title }.takeIf { it.isNotEmpty() }?.let { source to it }
+    }
+    val rows = ShowRows.ordered(found.map { it.first }).map { s -> found.first { it.first === s } }
+    val at = ShowRows.current(rows.map { it.first.key }, picked)
+    val current = rows.firstOrNull { it.first.key == at }
+    // The first posters of the other sources load in the background, so a switch finds them ready.
+    val ahead = rows.filter { it !== current }.flatMap { r -> r.second.take(4).mapNotNull { it.image } }
+        .take(8) // ponytail: the 6 MB poster cache holds ~18; more ahead would push out the row on show
+    return Cards(rows.map { CardSource(it.first.key, it.first.title) }, current?.let { CardSource(it.first.key, it.first.title) }, current?.second ?: emptyList(), ahead)
+}

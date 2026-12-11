@@ -1,5 +1,8 @@
 package dev.plume.home
 
+import android.content.SharedPreferences
+import dev.plume.MainActivity.Companion.HDMI
+
 private val SET_TOP_WORDS = listOf("sky", "tivo", "xfinity", "comcast", "directv", "dish", "stb", "set-top", "settop", "cable", "satellite", "freesat", "freeview")
 private val AUDIO_WORDS = listOf("soundbar", "sound bar", "sonos", "avr", "receiver", "home theater", "home theatre", "bose", "denon", "marantz", "onkyo", "yamaha", "harman", "jbl")
 
@@ -43,3 +46,27 @@ internal fun pinsAfterSourcesUpdate(inputs: List<Pair<String, Boolean>>, hidden:
     pinned + inputs.filter { (pkg, offline) -> pkg !in hidden && (!offline || pkg in pinned) }.map { it.first }
 
 internal fun <T> preferTvApps(tv: List<T>, other: List<T>, pkg: (T) -> String) = (tv + other).distinctBy(pkg)
+
+internal val DEFAULT_ORDER = listOf(
+    "com.netflix.ninja",
+    "com.stremio.one",
+    "io.gh.reisxd.tizentube.cobalt",
+    "com.google.android.youtube.tv",
+    "com.amazon.amazonvideo.livingroom",
+    "com.spotify.tv.android",
+)
+
+/** The row's order. [pkg] and [label] read an entry, so the order can be tested without an App. */
+internal fun <T> sortApps(listed: List<T>, prefs: SharedPreferences, pkg: (T) -> String, label: (T) -> String): List<T> {
+    // Streaming apps first by default, then alphabetical; manual order or usage overrides.
+    val byDefault = compareBy<T> { DEFAULT_ORDER.indexOf(pkg(it)).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+        .thenBy { label(it).lowercase() }
+    if (prefs.getString("sort", "manual") == "usage") {
+        return listed.sortedWith(compareByDescending<T> { prefs.getInt("n_" + pkg(it), 0) }.then(byDefault))
+    }
+    val order = prefs.getString("order", "")!!.split(',')
+    // An input just pinned goes first, so it's visible without scrolling.
+    return listed.sortedWith(compareBy<T> {
+        order.indexOf(pkg(it)).let { i -> if (i >= 0) i else if (pkg(it).startsWith(HDMI)) -1 else Int.MAX_VALUE }
+    }.then(byDefault))
+}

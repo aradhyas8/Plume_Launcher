@@ -188,7 +188,13 @@ import dev.plume.home.newestPerApp
 import dev.plume.home.pinsAfterSourcesUpdate
 import dev.plume.home.preferTvApps
 import dev.plume.home.prefersDark
-import dev.plume.home.sourceCards
+import dev.plume.home.CardSource
+import dev.plume.home.Cards
+import dev.plume.home.PER_APP
+import dev.plume.home.Prog
+import dev.plume.home.ROW_CARDS
+import dev.plume.home.sortApps
+import dev.plume.home.splitCards
 import dev.plume.home.sunPlace
 import dev.plume.home.watchSortKey
 import dev.plume.settings.hashPin
@@ -229,13 +235,6 @@ class MainActivity : Activity() {
         private var weak = java.lang.ref.WeakReference(icon)
         val icon: Drawable get() = strong ?: weak.get() ?: load!!().also { weak = java.lang.ref.WeakReference(it) }
     }
-    /** [group]: what shares the front places in Continue Watching, the app or, for an app channel, that channel. */
-    private class Prog(val title: String, val sub: String, val progress: Int, val image: String?, val intent: String?, val pkg: String?,
-                       val group: String? = pkg, val wallpaperArt: List<String> = emptyList(), val tmdbType: String? = null)
-    /** One row of cards you can switch to: Watch Next, or one app channel that is on. */
-    private class CardSource(val key: String, val title: String)
-    /** What the shows row holds: the [sources] it is split in (none when mixed), the one on show and its cards. */
-    private class Cards(val sources: List<CardSource>, val current: CardSource?, val list: List<Prog>, val ahead: List<String> = emptyList())
 
     internal val isl by lazy { CueView(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
@@ -4696,19 +4695,7 @@ class MainActivity : Activity() {
         Toast.makeText(this, getString(if (on) R.string.input_added else R.string.input_removed), Toast.LENGTH_SHORT).show()
     }
 
-    private fun sortedApps(): List<App> {
-        // Streaming apps first by default, then alphabetical; manual order or usage overrides.
-        val byDefault = compareBy<App> { DEFAULT_ORDER.indexOf(it.pkg).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-            .thenBy { it.label.lowercase() }
-        if (prefs.getString("sort", "manual") == "usage") {
-            return listed().sortedWith(compareByDescending<App> { prefs.getInt("n_" + it.pkg, 0) }.then(byDefault))
-        }
-        val order = prefs.getString("order", "")!!.split(',')
-        // An input just pinned goes first, so it's visible without scrolling.
-        return listed().sortedWith(compareBy<App> {
-            order.indexOf(it.pkg).let { i -> if (i >= 0) i else if (it.pkg.startsWith(HDMI)) -1 else Int.MAX_VALUE }
-        }.then(byDefault))
-    }
+    private fun sortedApps(): List<App> = sortApps(listed(), prefs, { it.pkg }, { it.label })
 
     /**
      * Every app, logo only, on the same 8-column grid as the Continue Watching cards (one card = two
@@ -7148,36 +7135,18 @@ class MainActivity : Activity() {
             .take(ROW_CARDS))
     }
 
-    /**
-     * By title and Per channel: a list of cards for Watch Next and one for each channel that is on, each in its own order
-     * (the same rules as the mixed row: hidden shows and turned-off apps left out, no repeats, at most [ROW_CARDS]).
-     * A source with nothing in it is left out. [ShowRows.ordered] puts Watch Next first, then the Continue Watching channels.
-     */
     private fun splitCards(watchNext: List<Pair<Long, Prog>>, on: List<Triple<Long, String, String>>, hidden: Set<String>, off: Set<String>): Cards {
         val label = apps.associate { it.pkg to it.label }
-        val found = ArrayList<Pair<ShowRows.Source, List<Prog>>>()
-        val seen = HashSet<String>()
-        fun add(key: String, title: String, kind: ShowRows.Kind, items: List<Pair<Long, Prog>>) {
-            seen += items.mapNotNull { it.second.pkg }
-            val shown = sourceCards(items, PER_APP, ROW_CARDS, { it.group }, { it.pkg in off }) { it.intent ?: it.title }
-            if (shown.isNotEmpty()) found += ShowRows.Source(key, title, kind) to shown
-        }
-        add(WATCH_NEXT, getString(R.string.watch_next_tab), ShowRows.Kind.WATCH_NEXT, watchNext)
-        for ((id, p, n) in on.distinctBy { (_, p, n) -> channelKey(p, n) }) {
-            val kind = if (n.equals("Continue Watching", ignoreCase = true)) ShowRows.Kind.CONTINUE else ShowRows.Kind.OTHER
-            // The app list can still be empty on the first read after a start: ask the package manager, or the name loses its app.
-            val app = appName(label, p)
-            add(channelKey(p, n), if (n == app || app.isNullOrBlank()) n else "$app · $n", kind,
-                readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "ch$id"))
-        }
-        publishingPkgs = seen
-        val rows = ShowRows.ordered(found.map { it.first }).map { s -> found.first { it.first === s } }
-        val at = ShowRows.current(rows.map { it.first.key }, prefs.getString("cards_src", null))
-        val current = rows.firstOrNull { it.first.key == at }
-        // The first posters of the other sources load in the background, so a switch finds them ready.
-        val ahead = rows.filter { it !== current }.flatMap { r -> r.second.take(4).mapNotNull { it.image } }
-            .take(8) // ponytail: the 6 MB poster cache holds ~18; more ahead would push out the row on show
-        return Cards(rows.map { CardSource(it.first.key, it.first.title) }, current?.let { CardSource(it.first.key, it.first.title) }, current?.second ?: emptyList(), ahead)
+        val sources = listOf(ShowRows.Source(WATCH_NEXT, getString(R.string.watch_next_tab), ShowRows.Kind.WATCH_NEXT) to watchNext) +
+            on.distinctBy { (_, p, n) -> channelKey(p, n) }.map { (id, p, n) ->
+                val kind = if (n.equals("Continue Watching", ignoreCase = true)) ShowRows.Kind.CONTINUE else ShowRows.Kind.OTHER
+                // The app list can still be empty on the first read after a start: ask the package manager, or the name loses its app.
+                val app = appName(label, p)
+                ShowRows.Source(channelKey(p, n), if (n == app || app.isNullOrBlank()) n else "$app · $n", kind) to
+                    readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "ch$id")
+            }
+        publishingPkgs = sources.flatMap { (_, items) -> items.mapNotNull { it.second.pkg } }.toSet()
+        return splitCards(sources, off, prefs.getString("cards_src", null))
     }
 
     /** Apps last seen publishing, so the settings list includes them even without the permission check. */
@@ -8081,8 +8050,6 @@ class MainActivity : Activity() {
         const val PIN_TRIES = 5 // wrong PINs before a 30 s wait
         const val UNLOCKED_MS = 5 * 60_000L
         const val MEDIA_REQUEST = 3
-        const val PER_APP = 3 // Continue Watching items per app ahead of the rest
-        const val ROW_CARDS = 20 // the most cards a row holds
         const val SWAP_OUT_MS = 90L // another source with fewer shows: the extra cards fade out
         const val POSTER_FADE_MS = 220L // a poster that lands late fades in on its card
         const val TITLE_SLIDE_MS = 260L // a source change: the title slides first ...
@@ -8157,15 +8124,6 @@ class MainActivity : Activity() {
             "com.spotify.tv.android" to 0xFF1DB954.toInt(),
             "org.videolan.vlc" to 0xFFFF8800.toInt(),
             "com.android.vending" to 0xFF01875F.toInt(),
-        )
-
-        val DEFAULT_ORDER = listOf(
-            "com.netflix.ninja",
-            "com.stremio.one",
-            "io.gh.reisxd.tizentube.cobalt",
-            "com.google.android.youtube.tv",
-            "com.amazon.amazonvideo.livingroom",
-            "com.spotify.tv.android",
         )
 
         /** HDMI tile icons by hdmiIcon key: brand marks (Simple Icons, CC0), the rest from Material Symbols (Apache 2.0). */
