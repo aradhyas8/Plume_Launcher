@@ -40,6 +40,25 @@ internal object ShowRows {
     /** On Down, the row is in while focus is on one of its cards or on its title (By title makes the title selectable). */
     fun slidesIn(show: String, onCard: Boolean, onTitle: Boolean) = show == "down" && (onCard || onTitle)
 
+    /** How the row stands right now: whether a spacer holds its space, how the scroll and title show, and whether the row is slid out. */
+    enum class Vis { SHOWN, HELD, GONE }
+
+    class Placement(val spacer: Boolean, val vis: Vis, val hidden: Boolean)
+
+    /**
+     * What the cards row does for these settings and this content. "Stays put" (a show other than "always" with no drop) keeps
+     * the row's space even with no shows; the spacer that holds it is measured from a card, not a blank card of its own.
+     */
+    fun placement(show: String, has: Boolean, drops: Boolean, out: Boolean): Placement {
+        val keep = show != "always" && !drops
+        val vis = when {
+            !has -> if (keep) Vis.HELD else Vis.GONE
+            show == "never" -> if (drops) Vis.GONE else Vis.HELD // invisible keeps its space
+            else -> Vis.SHOWN
+        }
+        return Placement(spacer = !has && keep, vis = vis, hidden = show == "down" && has && !out)
+    }
+
     /**
      * What a refresh is compared on to know the row changed: the sources (key and name, in order), the one on show and its cards.
      * One source replacing another leaves their number and the cards on show as they were, but it changes what the row can switch to.

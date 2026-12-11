@@ -39,6 +39,7 @@ import android.text.SpannableStringBuilder
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -81,6 +82,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal var switching = false // the next list is another source of the same row: its cards are swapped in place
     internal val loading = java.util.Collections.synchronizedSet(HashSet<String>())
     internal var cardsPage = false
+    internal var spacer: View? = null // holds the row's height with no shows and "Stays put" (see spaceHolder)
+    private var spacerSize: Pair<Int, Int>? = null // the spacer's width and height, measured once from a card
 
     /** Where the new content of a source change comes from: +1 right or below, -1 left or above (the key's direction). */
     internal var switchX = 0
@@ -94,13 +97,17 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         return (host?.getChildAt(at) as? ViewGroup)?.getChildAt(0)
     }
 
-    /** The card focus goes to from the other rows: the last one, else the first; null while the row is not shown. */
+    /** The card focus goes to from the other rows: the last one, else the first; null while the group is not in the nav. */
     internal fun first(): View? {
-        val watchScroll = scroll ?: return null
-        val watchRow = host ?: return null
-        return if (watchScroll.visibility != View.VISIBLE) null
-            else lastCard?.takeIf { it.isAttachedToWindow } ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
+        if (!cardsShown()) return null
+        return lastCard?.takeIf { it.isAttachedToWindow } ?: firstCard()
     }
+
+    /** True when the cards row is a stop on Home: it is on screen and has shows. A spacer is neither a card nor focusable. */
+    internal fun cardsShown() = watchList.isNotEmpty() && scroll?.visibility == View.VISIBLE
+
+    /** The first card, however many are built; null while a spacer holds the row's space. */
+    internal fun firstCard(): View? = (host?.getChildAt(0) as? ViewGroup)?.getChildAt(0)
 
     /** Draws the row again from the lists it has (a look change that the cards are built with, such as source icons). */
     internal fun redraw() {
@@ -163,6 +170,28 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             switchTo(ShowRows.beside(cardSources.map { it.key }, cardCurrent?.key, d) ?: return false)
             return true
         }
+    }
+
+    /**
+     * The row's own keys, so `routeKey` names no view of it: the title pill (By title: Left/Right or OK shows another
+     * source) and channel paging (Per channel: Down/Up on a card shows the next or previous source). True when the row
+     * took the key; Home navigation never sees it.
+     */
+    internal fun key(e: KeyEvent, confirm: Boolean): Boolean {
+        with(a) {
+            val f = currentFocus
+            if (f === title && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                return true
+            }
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && cardsMode() == ShowRows.PER_CHANNEL &&
+                settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE &&
+                f?.getTag(R.id.watchRow) is Prog &&
+                (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
+                pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
+            ) return true
+        }
+        return false
     }
 
     internal fun switchTo(key: String) {
@@ -282,7 +311,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 return
             }
             // Another source of the same row: the title and the cards stay where they are and change their content.
-            val inPlace = switching && watchRow.childCount > 0 && list.isNotEmpty() && cardCurrent != null
+            val inPlace = switching && spacer == null && watchRow.childCount > 0 && list.isNotEmpty() && cardCurrent != null
             switching = false
             watchKey = key
             watchList = list
@@ -301,6 +330,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             val focusedAt = watchRow.indexOfChild(currentFocus?.parent as? View)
             val focusedKey = (currentFocus?.getTag(R.id.watchRow) as? Prog)?.let { cardKey(it) } // the same show, whatever place it has now
             watchRow.removeAllViews()
+            spacer = null // it went with the rest; cards take the row from here
             placeRow(animate = false)
             // ~16 ms per card here and only four show at once: the first four now, the next four on the next frame.
             addCardsTo(3)
@@ -334,17 +364,22 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val show = rowShow()
             val has = watchList.isNotEmpty()
-            val keepSpace = show != "always" && !rowDrops() // "Stays put": the apps keep their place, even with no shows
-            // With no shows, an invisible stand-in card holds the row's height, so the apps don't fall to the bottom.
-            if (!has && keepSpace && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), false))
-            else if (!has && !keepSpace && watchRow.childCount > 0) watchRow.removeAllViews()
-            val vis = when {
-                !has -> if (keepSpace) View.INVISIBLE else View.GONE
-                show == "never" -> if (rowDrops()) View.GONE else View.INVISIBLE // invisible keeps its space
-                else -> View.VISIBLE
+            val place = ShowRows.placement(show, has, rowDrops(), rowOut)
+            // With no shows and "Stays put", a spacer measured from a card holds the row's height, so the apps don't fall to the bottom.
+            if (place.spacer) {
+                if (watchRow.childCount == 0) watchRow.addView(spaceHolder())
+            } else {
+                spacer?.let { watchRow.removeView(it) }
+                spacer = null
+                if (!has && watchRow.childCount > 0) watchRow.removeAllViews()
+            }
+            val vis = when (place.vis) {
+                ShowRows.Vis.SHOWN -> View.VISIBLE
+                ShowRows.Vis.HELD -> View.INVISIBLE // invisible keeps its space
+                ShowRows.Vis.GONE -> View.GONE
             }
             if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
-            val hidden = show == "down" && has && !rowOut
+            val hidden = place.hidden
             // From where the app row sits above the bottom row to where it would sit without it.
             val drop = (watchScroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
             val appY = if (hidden && rowDrops()) drop else 0f
@@ -381,6 +416,22 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     private fun gridWidth() = with(a) {
         scroll?.let { it.width - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
             ?: (resources.displayMetrics.widthPixels - dp(96))
+    }
+
+    /**
+     * A plain view the size of one card, measured once from a card with blank content. It holds the row's height while
+     * there are no shows and "Stays put", and unlike the old stand-in card it is not focusable, so [cardsShown] can
+     * tell an empty row from one with a card.
+     */
+    private fun spaceHolder(): View {
+        val (w, h) = spacerSize ?: run {
+            val probe = watchCard(Prog(" ", " ", 0, null, null, null), false)
+            val width = gridWidth()
+            probe.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            (width to probe.measuredHeight).also { spacerSize = it }
+        }
+        return spacer ?: View(a).apply { layoutParams = LinearLayout.LayoutParams(w, h) }.also { spacer = it }
     }
 
     /**
@@ -514,6 +565,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal fun swapCards() {
         val watchRow = host ?: return
         val watchScroll = scroll ?: return
+        spacer?.let { watchRow.removeView(it) }
+        spacer = null
         with(a) {
             for (i in watchRow.childCount - 1 downTo 0) if (watchRow.getChildAt(i).tag == FADING) watchRow.removeViewAt(i)
             val kept = minOf(watchRow.childCount, watchList.size)

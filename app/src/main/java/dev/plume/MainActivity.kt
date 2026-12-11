@@ -1016,18 +1016,9 @@ class MainActivity : Activity() {
             }
             return true
         }
-        // By title, the title is a pill you select: Left and Right (or OK) show another source.
-        if (currentFocus === homeCards.title && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) homeCards.cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
-            return true
-        }
         if (homeApps.editing && homeApps.editKey(e, confirm)) return true
-        // Per channel: Down on a card shows the next row, Up the one before (Up on the first goes to the apps).
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && homeCards.cardsMode() == ShowRows.PER_CHANNEL && settingsScrim.visibility != View.VISIBLE &&
-            allApps.visibility != View.VISIBLE && currentFocus?.getTag(R.id.watchRow) is Prog &&
-            (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
-            homeCards.pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
-        ) return true
+        // The cards row's own keys: the title pill (By title) and paging between channels (Per channel).
+        if (homeCards.key(e, confirm)) return true
         if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE) {
             isl.cueRepeat = e.repeatCount
             currentFocus?.let { homeNav(it, e.keyCode) }?.let { it.requestFocus(); return true }

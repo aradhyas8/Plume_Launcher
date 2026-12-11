@@ -154,14 +154,32 @@ wait_home() { # the panel closed and the app row on screen, or die
 set_state() { # $1 light|dark, $2 off|frosted|clear
     case $1 in light) opt_theme=Light ;; dark) opt_theme=Dark ;; *) die "bad theme $1" ;; esac
     case $2 in off) opt_glass=Off ;; frosted) opt_glass=Frosted ;; clear) opt_glass=Clear ;; *) die "bad glass $2" ;; esac
-    to_style
-    tap_text "$opt_theme"
-    sleep 6 # the theme step calls recreate() and reopens the panel
-    to_style
-    tap_text "$opt_glass"
-    sleep 2
-    to_overview
-    got=$(summary)
+    # A tap can land on a neighbouring pill: the row re-renders and shifts after each selection,
+    # so tapping theme and glass blind cannot converge. Change one thing per round and read the
+    # panel's own summary again before the next tap.
+    i=0
+    got=
+    while [ $i -lt 8 ]; do
+        to_overview
+        got=$(summary)
+        [ "$got" = "$opt_theme · $opt_glass" ] && break
+        cur_theme=${got%% · *}
+        cur_glass=${got##* · }
+        if [ "$cur_theme" != "$opt_theme" ]; then
+            to_style
+            sleep 1
+            tap_text "$opt_theme"
+            sleep 6 # the theme step calls recreate() and reopens the panel
+        elif [ "$cur_glass" != "$opt_glass" ]; then
+            to_style
+            sleep 1
+            tap_text "$opt_glass"
+            sleep 2
+        else
+            die "the panel summary \"$got\" names no state to change"
+        fi
+        i=$((i + 1))
+    done
     [ "$got" = "$opt_theme · $opt_glass" ] || die "asked for $opt_theme · $opt_glass, the panel says \"$got\""
     $adb shell input keyevent KEYCODE_BACK
     sleep 1
@@ -236,10 +254,11 @@ for name, box in (("q1", (0, 0, mx, my)), ("q2", (mx, 0, w, my)), ("q3", (0, my,
 PY
 }
 
-[ $# -ge 1 ] || die "usage: theme-shots.sh capture|hash|compare DIR [DIR]"
+[ $# -ge 1 ] || die "usage: theme-shots.sh capture|set|hash|compare DIR [DIR]"
 cmd=$1
 dir=$2
 case $cmd in
+set) [ -n "${3:-}" ] || die "set needs a theme and a glass: light|dark off|frosted|clear" ;;
 capture|hash) [ -n "$dir" ] || die "$cmd needs a directory"; mkdir -p "$dir"
     dir=$(cd "$dir" && pwd -W 2>/dev/null || echo "$dir") ;;
 compare) [ -n "${3:-}" ] || die "compare needs two directories"
@@ -249,6 +268,13 @@ compare) [ -n "${3:-}" ] || die "compare needs two directories"
 esac
 
 case $cmd in
+set) # set and verify one state, without taking a shot: proves the driver in about a minute
+    $adb get-state >/dev/null 2>&1 || die "no device"
+    on_home
+    set_state "$2" "$3"
+    say "now in $(to_overview && summary)"
+    $adb shell input keyevent KEYCODE_BACK
+    ;;
 capture)
     $adb get-state >/dev/null 2>&1 || die "no device"
     anim=$($adb shell settings get global animator_duration_scale | tr -d '\r')
