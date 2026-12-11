@@ -19,6 +19,7 @@ import dev.plume.setup.afterHomeRole
 import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
+import dev.plume.home.AppRow
 import dev.plume.home.applyTheme
 import dev.plume.home.wantDark
 import dev.plume.home.applyTopBar
@@ -43,15 +44,6 @@ import dev.plume.home.refreshWatchNext
 import dev.plume.home.retryPosters
 import dev.plume.home.rowShow
 import dev.plume.home.setUpTitle
-import dev.plume.home.animationsOn
-import dev.plume.home.editKey
-import dev.plume.home.endEdit
-import dev.plume.home.launch
-import dev.plume.home.listed
-import dev.plume.home.moveInputsToSources
-import dev.plume.home.renderApps
-import dev.plume.home.rowHiddenSet
-import dev.plume.home.settleRow
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
@@ -208,10 +200,7 @@ class MainActivity : Activity() {
     internal var cardCurrent: CardSource? = null
     internal var switching = false // the next list is another source of the same row: its cards are swapped in place
     internal var lastTop: View? = null // last focused view in each home row, so Up/Down return to it
-    internal var lastApp: View? = null
     internal var lastCard: View? = null
-    internal var editing = false
-    internal var grabbed: View? = null
     internal var holdFired = false
     internal var dark = false
     internal var fg = Color.BLACK
@@ -219,7 +208,7 @@ class MainActivity : Activity() {
     internal var cardRest = intArrayOf(Color.WHITE, Color.WHITE)
     internal var cardLit = cardRest
 
-    internal lateinit var appRow: LinearLayout
+    internal lateinit var homeApps: AppRow
     internal lateinit var watchRow: LinearLayout
     internal lateinit var watchTitle: CrossfadeLabel
     internal val appsTitle by lazy { findViewById<TextView>(R.id.appsTitle) }
@@ -239,7 +228,7 @@ class MainActivity : Activity() {
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = rebuildWhenUnlocked()
     }
-    private val refreshIfDirty = Runnable { if (appsDirty && !editing) refreshApps() } // not while a tile is being moved: onResume catches up
+    private val refreshIfDirty = Runnable { if (appsDirty && !homeApps.editing) refreshApps() } // not while a tile is being moved: onResume catches up
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -299,7 +288,7 @@ class MainActivity : Activity() {
             { findViewById<ImageView>(R.id.wallpaper).alpha = 0f },
             { findViewById<ImageView>(R.id.wallpaper).alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
         for (id in intArrayOf(R.id.appScroll, R.id.watchScroll, R.id.allApps)) findViewById<View>(id).setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
-        appRow = findViewById(R.id.appRow)
+        homeApps = AppRow(this)
         watchRow = findViewById(R.id.watchRow)
         watchTitle = findViewById(R.id.watchTitle)
         titleAlpha = watchTitle.alpha
@@ -429,7 +418,7 @@ class MainActivity : Activity() {
         val allAppsRequested = allAppsIntent(intent) || recentAppsRequested
         if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
         returnKey = null // back by another way than Home: the next Home starts again at the first tile
-        openedFrom?.get()?.let { tile -> ui.post { if (tile.isAttachedToWindow) settleRow(tile) } }
+        openedFrom?.get()?.let { tile -> ui.post { if (tile.isAttachedToWindow) homeApps.settleRow(tile) } }
         openedFrom = null
         ensureHomeService()
         if (!recentAppsRequested) homeSetupResumed()
@@ -445,7 +434,7 @@ class MainActivity : Activity() {
             return
         }
         // Only rebuild what changed, so focus stays where it was when returning from an app.
-        if (appsDirty) refreshApps() else if (appRow.childCount == 0) renderApps()
+        if (appsDirty) refreshApps() else if (homeApps.appRow.childCount == 0) homeApps.renderApps()
         checkIconPack()
         refreshWatchNext()
         showWeather()
@@ -466,7 +455,7 @@ class MainActivity : Activity() {
             intent.removeExtra(Remap.OPEN_ALL_APPS) // consume only after initialization and any theme recreation
             intent.removeExtra(Remap.OPEN_RECENT_APPS)
             prefs.edit().remove("return_settings").remove("return_dream").remove("reopen_settings").apply()
-            if (editing) endEdit()
+            if (homeApps.editing) homeApps.endEdit()
             endTopEdit()
             if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
             if (recentAppsRequested || allApps.visibility != View.VISIBLE || recents.isOpen) openAllApps(recentAppsRequested)
@@ -507,7 +496,7 @@ class MainActivity : Activity() {
             ui.removeCallbacks(weatherTick)
             ui.removeCallbacks(themeTick)
             ui.removeCallbacks(wallpaperTick)
-            if (editing) endEdit()
+            if (homeApps.editing) homeApps.endEdit()
             endTopEdit() // Home or an app opened in the middle of an edit: a lifted icon goes back
         }
         super.onPause()
@@ -591,7 +580,7 @@ class MainActivity : Activity() {
             recents.homePress.released(SystemClock.uptimeMillis())) return openAllApps(recent = true)
         val back = returnKey // set when Plume started the app that Home leaves
         returnKey = null
-        if (editing) endEdit()
+        if (homeApps.editing) homeApps.endEdit()
         endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
         if (allApps.visibility == View.VISIBLE) closeAllApps()
@@ -599,7 +588,7 @@ class MainActivity : Activity() {
         // or the tile or card is gone, Home starts again at the first tile.
         if (back?.let { homeViewFor(it) }?.requestFocus() == true) return
         watchScroll.scrollTo(0, 0)
-        appRow.getChildAt(0)?.requestFocus()
+        homeApps.appRow.getChildAt(0)?.requestFocus()
     }
 
     @Deprecated("Home screen: Back only closes overlays")
@@ -608,7 +597,7 @@ class MainActivity : Activity() {
         when {
             photoPreview != null -> finishPhotoPreview(false)
             settingsScrim.visibility == View.VISIBLE -> pageBack?.invoke() ?: closeLauncherSettings()
-            allApps.visibility == View.VISIBLE && recents.isOpen && animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
+            allApps.visibility == View.VISIBLE && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
                 recentWindows.leave { if (recents.isOpen) closeAllApps() }
             allApps.visibility == View.VISIBLE -> closeAllApps()
         }
@@ -912,10 +901,10 @@ class MainActivity : Activity() {
                 if (selectPack) prefs.edit().putString("icon_pack", pack).apply()
                 iconPack = artwork
                 iconPackStamp = stamp
-                if (inputs.isNotEmpty() && !prefs.getBoolean("inputs_moved", false)) moveInputsToSources(inputs)
+                if (inputs.isNotEmpty() && !prefs.getBoolean("inputs_moved", false)) homeApps.moveInputsToSources(inputs)
                 // Once: extra apps leave the home row. row_hidden lists the extras put back in from now on.
                 if (!prefs.getBoolean("extras_moved", false)) prefs.edit().putBoolean("extras_moved", true)
-                    .putStringSet("row_hidden", rowHiddenSet() - list.filter { it.extra }.map { it.pkg }.toSet()).apply()
+                    .putStringSet("row_hidden", homeApps.rowHiddenSet() - list.filter { it.extra }.map { it.pkg }.toSet()).apply()
                 apps = list
                 APPS = list
                 sources = inputs
@@ -923,7 +912,7 @@ class MainActivity : Activity() {
                 cvteSourcePanel = panel
                 CVTE_SOURCE_PANEL = panel
                 if (!topEditing) applyTopBar()
-                renderApps()
+                homeApps.renderApps()
                 if (allApps.visibility == View.VISIBLE) {
                     val selected = currentFocus?.tag
                     openAllApps(recents.isOpen)
@@ -1010,7 +999,7 @@ class MainActivity : Activity() {
             return true
         }
         val panel = cvteSourcePanel
-        if (panel != null && !editing && !topEditing &&
+        if (panel != null && !homeApps.editing && !topEditing &&
             settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE &&
             Remap.cvteSourceKey(e.keyCode, e.scanCode, Remap.all(this))) {
             if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) openCvteSources(panel)
@@ -1047,7 +1036,7 @@ class MainActivity : Activity() {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
             return true
         }
-        if (editing && editKey(e, confirm)) return true
+        if (homeApps.editing && homeApps.editKey(e, confirm)) return true
         // Per channel: Down on a card shows the next row, Up the one before (Up on the first goes to the apps).
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && cardsMode() == ShowRows.PER_CHANNEL && settingsScrim.visibility != View.VISIBLE &&
             allApps.visibility != View.VISIBLE && currentFocus?.getTag(R.id.watchRow) is Prog &&
@@ -1089,7 +1078,6 @@ class MainActivity : Activity() {
 
     internal val topEditing get() = topTray != null
 
-    internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
 
     /** A page of on/off rows saved as the set of keys that are off; [done] runs on Back. */
     /** [pref] holds the keys switched from where they start: on, or off for the keys in [startsOff]. */
@@ -1138,7 +1126,7 @@ class MainActivity : Activity() {
         val back = recents.close()
         findViewById<View>(R.id.content).visibility = View.VISIBLE
         homeFocusable(true)
-        renderApps()
+        homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow }
         (again ?: findViewById(R.id.allAppsButton)).requestFocus() // back where it was opened from

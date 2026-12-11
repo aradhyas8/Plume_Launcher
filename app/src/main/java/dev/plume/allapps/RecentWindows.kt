@@ -21,10 +21,7 @@ import dev.plume.MainActivity.Companion.EASE
 import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.R
 import dev.plume.home.App
-import dev.plume.home.animationsOn
-import dev.plume.home.appBanner
 import dev.plume.home.decode
-import dev.plume.home.launch
 import dev.plume.home.style
 import dev.plume.ui.dp
 
@@ -76,7 +73,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
         strip.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
         build(list, focus, clear, onRemove)
         if (opening) strip.apply {
-            val animate = a.animationsOn() && ValueAnimator.areAnimatorsEnabled()
+            val animate = a.homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()
             alpha = if (animate) 0f else 1f
             scaleX = if (animate) 0.94f else 1f
             scaleY = scaleX
@@ -100,7 +97,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
         clipToOutline = true
         val image = ImageView(a).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         if (picture == null && uri == null) {
-            val banner = a.appBanner(app)?.takeIf { it.intrinsicWidth >= a.dp(120) }
+            val banner = a.homeApps.appBanner(app)?.takeIf { it.intrinsicWidth >= a.dp(120) }
             image.setImageDrawable(banner ?: app.icon)
             image.scaleType = ImageView.ScaleType.FIT_CENTER
             val w = banner?.let { minOf(it.intrinsicWidth, wide / 2) } ?: a.dp(88)
@@ -151,7 +148,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
         motion?.cancel()
         val from = at
         if (from == to.toFloat()) return place(from, width, gap)
-        if (!a.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return place(to.toFloat(), width, gap)
+        if (!a.homeApps.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return place(to.toFloat(), width, gap)
         a.glass.kick(400) // the frost follows the windows while they move
         motion = ValueAnimator.ofFloat(from, to.toFloat()).apply {
             duration = 300
@@ -199,7 +196,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
                     setMargins(inset, 0, inset, inset)
                 })
                 a.style(this, a.dp(14), card = true)
-                setOnClickListener { a.launch(app) }
+                setOnClickListener { a.homeApps.launch(app) }
             }
             window.id = View.generateViewId()
             window.tag = app.pkg

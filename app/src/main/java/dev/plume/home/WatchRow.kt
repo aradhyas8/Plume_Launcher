@@ -61,7 +61,6 @@ import dev.plume.home.Watch
 import dev.plume.home.fitInk
 import dev.plume.home.hideKey
 import dev.plume.home.ink
-import dev.plume.home.startApp
 import dev.plume.home.style
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.dp
@@ -247,7 +246,7 @@ internal fun MainActivity.showWatchNext(cards: Cards) {
     if (focusedAt >= 0) {
         val at = watchList.indexOfFirst { cardKey(it) == focusedKey }.takeIf { it >= 0 } ?: focusedAt.coerceAtMost(watchList.size - 1)
         addCardsTo(at) // the card may be past the first ones that are built
-        ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: appRow.getChildAt(0))?.requestFocus()
+        ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: homeApps.appRow.getChildAt(0))?.requestFocus()
     }
 }
 
@@ -467,9 +466,9 @@ internal fun MainActivity.open(p: Prog) {
     prefs.edit().putLong("t_${p.pkg}", System.currentTimeMillis()).apply()
     val from = currentFocus?.takeIf { it.getTag(R.id.watchRow) is Prog }
     try {
-        startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
+        homeApps.startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
     } catch (e: Exception) {
-        p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { startApp(it, from) }
+        p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { homeApps.startApp(it, from) }
     }
 }
 

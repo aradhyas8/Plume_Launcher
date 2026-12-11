@@ -10,12 +10,9 @@ import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.EASE
 import dev.plume.MainActivity.Companion.HDMI
 import dev.plume.R
-import dev.plume.home.animationsOn
 import dev.plume.home.holdMenu
 import dev.plume.home.ink
 import dev.plume.home.inkBehind
-import dev.plume.home.launch
-import dev.plume.home.sortedApps
 import dev.plume.ui.dp
 import java.lang.ref.WeakReference
 
@@ -78,7 +75,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         if (!isOpen) back = a.currentFocus?.let { WeakReference(it) to (it.tag as? String) }
         val opening = !isOpen
         isOpen = true
-        val list = recentApps(a.sortedApps().filter { !it.pkg.startsWith(HDMI) },
+        val list = recentApps(a.homeApps.sortedApps().filter { !it.pkg.startsWith(HDMI) },
             removed = { a.prefs.getLong("r_${it.pkg}", 0) }) { a.prefs.getLong("t_${it.pkg}", 0) }
         clear.visibility = if (list.isNotEmpty()) View.VISIBLE else View.GONE
         frame.frame(recent = true, empty = list.isEmpty())
@@ -121,7 +118,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     private fun remove(card: View, pkg: String, index: Int) {
         forget(pkg)
         val done = { open(at = index) }
-        if (!a.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return done()
+        if (!a.homeApps.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return done()
         card.animate().alpha(0f).scaleX(SIDE_WINDOW).scaleY(SIDE_WINDOW).setDuration(180).setInterpolator(EASE)
             .withEndAction { if (isOpen) done() }.start()
     }
@@ -131,10 +128,10 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
      * app stop another, and on a Google TV with Android 12 killBackgroundProcesses was refused ("Invalid packageName").
      */
     fun menu(v: View, pkg: String) {
-        val app = a.sortedApps().firstOrNull { it.pkg == pkg } ?: return
+        val app = a.homeApps.sortedApps().firstOrNull { it.pkg == pkg } ?: return
         val at = windows.indexOf(v)
         a.holdMenu(v, listOf(
-            a.getString(R.string.recent_open) to { a.launch(app) },
+            a.getString(R.string.recent_open) to { a.homeApps.launch(app) },
             a.getString(R.string.recent_remove) to { forget(pkg); open(at = at) },
         ))
     }

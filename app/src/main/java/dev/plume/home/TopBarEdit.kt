@@ -19,12 +19,9 @@ import dev.plume.R
 import dev.plume.home.DARK_TEXT_2
 import dev.plume.home.TopBar
 import dev.plume.home.holdMenu
-import dev.plume.home.launch
 import dev.plume.home.menuSurface
 import dev.plume.home.open
-import dev.plume.home.pinnedInputs
 import dev.plume.home.popupMenu
-import dev.plume.home.togglePin
 import dev.plume.remote.Remap
 import dev.plume.ui.dp
 import dev.plume.settings.locked
@@ -381,7 +378,7 @@ internal fun MainActivity.openCvteSources(panel: Intent) {
 internal fun MainActivity.showSources(anchor: View) {
     if (!hasSources()) return
     popupMenu(anchor, below = true) { dismiss ->
-        val pinned = pinnedInputs()
+        val pinned = homeApps.pinnedInputs()
         val native = cvteSourcePanel?.let { panel ->
             settingsRow(getString(R.string.tv_sources), "") { dismiss(); openCvteSources(panel) }
         }
@@ -390,8 +387,8 @@ internal fun MainActivity.showSources(anchor: View) {
                 if (src.offline) getString(R.string.no_signal) else null,
                 if (src.pkg in pinned) getString(R.string.in_row) else null,
             ).joinToString(" · ")
-            rowIcon(settingsRow(src.label, state) { dismiss(); launch(src) }, src.icon).also { row ->
-                row.setOnLongClickListener { dismiss(); unlock { togglePin(src) }; true } // hold OK: in or out of the home row
+            rowIcon(settingsRow(src.label, state) { dismiss(); homeApps.launch(src) }, src.icon).also { row ->
+                row.setOnLongClickListener { dismiss(); unlock { homeApps.togglePin(src) }; true } // hold OK: in or out of the home row
             }
         }
         val hint = if (hdmi.isEmpty()) null else label(getString(R.string.sources_hint), 12f).apply {

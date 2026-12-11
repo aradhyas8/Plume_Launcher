@@ -19,7 +19,7 @@ import dev.plume.home.tile
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     fun alive(x: View?) = x?.takeIf { it.isAttachedToWindow }
-    val apps = alive(lastApp)?.takeIf { it.parent === appRow } ?: appRow.getChildAt(0)
+    val apps = alive(homeApps.lastApp)?.takeIf { it.parent === homeApps.appRow } ?: homeApps.appRow.getChildAt(0)
     val cards = if (watchScroll.visibility != View.VISIBLE) null
         else alive(lastCard) ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
     val top = alive(lastTop) ?: findViewById(R.id.launcherSettings)
@@ -34,11 +34,11 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == shownTop().last()) v else null
             else -> null
         }
-        v.parent === appRow -> when (key) {
+        v.parent === homeApps.appRow -> when (key) {
             KeyEvent.KEYCODE_DPAD_UP -> top
             KeyEvent.KEYCODE_DPAD_DOWN -> title ?: cards ?: v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (appRow.indexOfChild(v) == 0) v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (appRow.indexOfChild(v) == appRow.childCount - 1) appRow.getChildAt(0) else null
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (homeApps.appRow.indexOfChild(v) == 0) v else null
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (homeApps.appRow.indexOfChild(v) == homeApps.appRow.childCount - 1) homeApps.appRow.getChildAt(0) else null
             else -> null
         }
         v === watchTitle -> when (key) {
@@ -72,7 +72,7 @@ internal fun MainActivity.focusKey(v: View?): String? = (v?.getTag(R.id.watchRow
 
 /** The tile or card that [key] names, with the cards built up to it; null when it left the rows (uninstalled, hidden, off the list). */
 internal fun MainActivity.homeViewFor(key: String): View? {
-    (0 until appRow.childCount).map { appRow.getChildAt(it) }.firstOrNull { it.tag == key }?.let { return it }
+    homeApps.viewFor(key)?.let { return it }
     val at = watchList.indexOfFirst { cardKey(it) == key }
     if (at < 0) return null
     addCardsTo(at)

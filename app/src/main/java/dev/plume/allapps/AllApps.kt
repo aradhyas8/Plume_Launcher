@@ -15,7 +15,6 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.appTile
 import dev.plume.home.homeFocusable
-import dev.plume.home.sortedApps
 import dev.plume.ui.dp
 import dev.plume.wallpaper.glassActive
 
@@ -65,7 +64,7 @@ internal class AllApps(private val a: MainActivity) {
 
     /** The grid of apps. Recent apps must be hidden first (see MainActivity.openAllApps). */
     fun open() {
-        val list = a.sortedApps().let { all -> if (showMobileApps()) all else all.filter { !it.extra } }
+        val list = a.homeApps.sortedApps().let { all -> if (showMobileApps()) all else all.filter { !it.extra } }
         frame(recent = false, empty = list.isEmpty())
         val gap = a.dp(10)
         val width = (a.resources.displayMetrics.widthPixels - a.dp(96) - gap * 5) / 6

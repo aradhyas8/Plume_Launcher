@@ -33,7 +33,6 @@ import dev.plume.MainActivity.Companion.fakeSdk
 import dev.plume.R
 import dev.plume.cue.cancelCueAdb
 import dev.plume.home.App
-import dev.plume.home.launch
 import dev.plume.home.rimCard
 import dev.plume.settings.renderSettings
 import dev.plume.settings.settingsRow
