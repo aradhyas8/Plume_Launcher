@@ -15,12 +15,12 @@
     <issue
         id="GestureBackNavigation"
         message="If intercepting back events, this should be handled through the registration of callbacks; see https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture"
-        errorLine1="        if (e.keyCode == KeyEvent.KEYCODE_BACK) {"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="    if (e.keyCode == KeyEvent.KEYCODE_BACK) {"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="2823"
-            column="26"/>
+            file="src/main/java/dev/plume/home/AppRow.kt"
+            line="257"
+            column="22"/>
     </issue>
 
     <issue
@@ -38,12 +38,12 @@
     <issue
         id="ApplySharedPref"
         message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
-        errorLine1="                prefs.edit().putBoolean(&quot;smooth_volume&quot;, !prefs.getBoolean(&quot;smooth_volume&quot;, false)).commit()"
-        errorLine2="                                                                                                    ~~~~~~~~">
+        errorLine1="            prefs.edit().putBoolean(&quot;smooth_volume&quot;, !prefs.getBoolean(&quot;smooth_volume&quot;, false)).commit()"
+        errorLine2="                                                                                                ~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="1567"
-            column="101"/>
+            file="src/main/java/dev/plume/settings/SettingsPanel.kt"
+            line="394"
+            column="97"/>
     </issue>
 
     <issue
@@ -71,100 +71,100 @@
     <issue
         id="InlinedApi"
         message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_HOME`"
-        errorLine1="            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
-        errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="        startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
+        errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="544"
-            column="66"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="150"
+            column="62"/>
     </issue>
 
     <issue
         id="InlinedApi"
         message="Field requires API level 29 (current min is 26): `android.app.role.RoleManager#ROLE_HOME`"
-        errorLine1="            startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
-        errorLine2="                                                                                                     ~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="        startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
+        errorLine2="                                                                                                 ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="631"
-            column="102"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="225"
+            column="98"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleAvailable`"
-        errorLine1="        if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) {"
-        errorLine2="                                   ~~~~~~~~~~~~~~~">
+        errorLine1="    if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) {"
+        errorLine2="                               ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="542"
-            column="36"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="148"
+            column="32"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleHeld`"
-        errorLine1="        if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) {"
-        errorLine2="                                                                                    ~~~~~~~~~~">
+        errorLine1="    if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) {"
+        errorLine2="                                                                                ~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="542"
-            column="85"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="148"
+            column="81"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#createRequestRoleIntent`"
-        errorLine1="            startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
-        errorLine2="                                         ~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="        startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
+        errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="544"
-            column="42"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="150"
+            column="38"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleAvailable`"
-        errorLine1="        if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) rolePopup()"
-        errorLine2="                                   ~~~~~~~~~~~~~~~">
+        errorLine1="    if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) rolePopup()"
+        errorLine2="                               ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="597"
-            column="36"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="191"
+            column="32"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#isRoleHeld`"
-        errorLine1="        if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) rolePopup()"
-        errorLine2="                                                                                    ~~~~~~~~~~">
+        errorLine1="    if (roles != null &amp;&amp; roles.isRoleAvailable(RoleManager.ROLE_HOME) &amp;&amp; !roles.isRoleHeld(RoleManager.ROLE_HOME)) rolePopup()"
+        errorLine2="                                                                                ~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="597"
-            column="85"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="191"
+            column="81"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Call requires API level 29 (current min is 26): `android.app.role.RoleManager#createRequestRoleIntent`"
-        errorLine1="            startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
-        errorLine2="                                                                             ~~~~~~~~~~~~~~~~~~~~~~~">
+        errorLine1="        startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
+        errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="631"
-            column="78"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="225"
+            column="74"/>
     </issue>
 
     <issue
         id="NewApi"
         message="Class requires API level 29 (current min is 26): `android.app.role.RoleManager`"
-        errorLine1="            startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
-        errorLine2="                                                    ~~~~~~~~~~~">
+        errorLine1="        startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)"
+        errorLine2="                                                ~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="631"
-            column="53"/>
+            file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
+            line="225"
+            column="49"/>
     </issue>
 
     <issue
@@ -283,13 +283,13 @@
         errorLine1="            intent.getParcelableExtra&lt;Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it) }"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="3196"
+            file="src/main/java/dev/plume/update/UpdateFlow.kt"
+            line="240"
             column="13"/>
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
+            file="src/main/java/dev/plume/update/UpdateFlow.kt"
             line="3196"
-            column="75"
+            column="13"
             message="The unsafe intent is launched here."/>
     </issue>
 
