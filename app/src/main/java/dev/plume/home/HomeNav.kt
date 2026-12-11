@@ -20,7 +20,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     fun alive(x: View?) = x?.takeIf { it.isAttachedToWindow }
     val apps = alive(homeApps.lastApp)?.takeIf { it.parent === homeApps.appRow } ?: homeApps.appRow.getChildAt(0)
     val cards = homeCards.first()
-    val top = alive(lastTop) ?: findViewById(R.id.launcherSettings)
+    val top = alive(homeTop.last) ?: homeTop.first()
     val title = homeCards.watchTitle.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
     val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
     return when {
@@ -28,8 +28,8 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         v.parent === wifi.parent -> when (key) { // top bar
             KeyEvent.KEYCODE_DPAD_DOWN -> apps ?: cards ?: v // the apps row can be empty (all hidden)
             KeyEvent.KEYCODE_DPAD_UP -> v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == shownTop().first()) isle ?: v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == shownTop().last()) v else null
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == homeTop.shownTop().last()) v else null
             else -> null
         }
         v.parent === homeApps.appRow -> when (key) {

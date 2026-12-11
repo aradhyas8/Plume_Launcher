@@ -37,7 +37,6 @@ import dev.plume.home.Watch
 import dev.plume.home.appName
 import dev.plume.home.channelKey
 import dev.plume.home.ink
-import dev.plume.home.keys
 import dev.plume.ui.openStream
 import dev.plume.home.tile
 import dev.plume.screensaver.aerialScenes
