@@ -51,7 +51,6 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.media.tv.TvContract
-import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -173,24 +172,28 @@ import dev.plume.wallpaper.validVideo
 import dev.plume.wallpaper.videoScenes
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import dev.plume.home.ICON_STYLE_KEYS
-import dev.plume.home.byWeight
 import dev.plume.home.channelOn
-import dev.plume.home.channelSortKey
-import dev.plume.home.displayNumber
 import dev.plume.home.hdmiIcon
 import dev.plume.home.iconStyleOf
 import dev.plume.home.inRow
 import dev.plume.home.inkFor
-import dev.plume.home.isAudioDevice
 import dev.plume.home.isBannerStyle
-import dev.plume.home.isExtraApp
-import dev.plume.home.newestPerApp
 import dev.plume.home.pinsAfterSourcesUpdate
-import dev.plume.home.preferTvApps
 import dev.plume.home.prefersDark
-import dev.plume.home.sourceCards
+import dev.plume.home.App
+import dev.plume.home.Watch
+import dev.plume.home.appName
+import dev.plume.home.channelKey
+import dev.plume.home.fetchWeather
+import dev.plume.home.hdmiInputs
+import dev.plume.home.hideKey
+import dev.plume.home.loadApps
+import dev.plume.home.manualCity
+import dev.plume.home.CardSource
+import dev.plume.home.Cards
+import dev.plume.home.Prog
+import dev.plume.home.sortApps
 import dev.plume.home.sunPlace
-import dev.plume.home.watchSortKey
 import dev.plume.settings.hashPin
 import dev.plume.settings.pinMatches
 import dev.plume.setup.isGoogleTvLauncher
@@ -217,28 +220,10 @@ import org.json.JSONObject
 
 class MainActivity : Activity() {
 
-    /**
-     * An app's icon is loaded once, but not held: the mono mark and the accent colour are made from it and kept, and a
-     * tile that shows the icon holds its own copy, so ~20 launcher icons (up to a megabyte each) need not stay in memory.
-     * If the garbage collector took it before it was needed, [load] brings it back.
-     * [offline]: an HDMI port with no signal right now (the Sources list says so).
-     */
-    private class App(val pkg: String, val label: String, val launch: Intent, icon: Drawable, val offline: Boolean = false,
-                      private val load: (() -> Drawable)? = null, val extra: Boolean = false) {
-        private val strong = if (load == null) icon else null // our own drawables (HDMI marks) are tiny and have no loader
-        private var weak = java.lang.ref.WeakReference(icon)
-        val icon: Drawable get() = strong ?: weak.get() ?: load!!().also { weak = java.lang.ref.WeakReference(it) }
-    }
-    /** [group]: what shares the front places in Continue Watching, the app or, for an app channel, that channel. */
-    private class Prog(val title: String, val sub: String, val progress: Int, val image: String?, val intent: String?, val pkg: String?,
-                       val group: String? = pkg, val wallpaperArt: List<String> = emptyList(), val tmdbType: String? = null)
-    /** One row of cards you can switch to: Watch Next, or one app channel that is on. */
-    private class CardSource(val key: String, val title: String)
-    /** What the shows row holds: the [sources] it is split in (none when mixed), the one on show and its cards. */
-    private class Cards(val sources: List<CardSource>, val current: CardSource?, val list: List<Prog>, val ahead: List<String> = emptyList())
 
     internal val isl by lazy { CueView(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
+    private val watchData by lazy { Watch(this, prefs) }
     private val io = Executors.newSingleThreadExecutor()
     /** Small wallpaper pictures for the settings grids, by choice and size; 8 MB holds every built-in twice over. */
     private val thumbCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
@@ -2460,17 +2445,12 @@ class MainActivity : Activity() {
 
     private fun showKey(p: Prog) = "${p.pkg}/${p.title}/${p.image}"
 
-    /** An app's name: from the app list when it is loaded, else from the package manager (null when the app is not there). */
-    private fun appName(label: Map<String, String>, p: String): String? = label[p] ?: try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString()
-    } catch (e: PackageManager.NameNotFoundException) { null }
-
     /** Watch Next, then every channel an app publishes: (key, channel id or null for Watch Next, name shown). */
     private fun wpSourceList(): List<Triple<String, Long?, String>> {
         val label = apps.associate { it.pkg to it.label }
-        fun app(p: String) = appName(label, p) ?: p
+        fun app(p: String) = appName(packageManager, label, p) ?: p
         return listOf(Triple(WATCH_NEXT, null as Long?, getString(R.string.watch_next))) +
-            appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }
+            watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }
                 .map { (id, p, n) -> Triple(channelKey(p, n), id as Long?, if (n == app(p) || app(p).isBlank()) n else "${app(p)} · $n") }.sortedBy { it.third.lowercase() }
     }
 
@@ -2479,8 +2459,8 @@ class MainActivity : Activity() {
 
     private fun programsFor(s: Triple<String, Long?, String>): List<Prog> {
         val hidden = prefs.getStringSet("hidden_watch", emptySet())!!
-        val id = s.second ?: return readPrograms(TvContract.WatchNextPrograms.CONTENT_URI, hidden).map { it.second }
-        return readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "wp$id").map { it.second }
+        val id = s.second ?: return watchData.readPrograms(TvContract.WatchNextPrograms.CONTENT_URI, hidden).map { it.second }
+        return watchData.readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "wp$id").map { it.second }
     }
 
     private fun pickWpSources(focus: Int = 0, back: () -> Unit = { pickWallpaper(dark, getString(R.string.wp_sources)) }) {
@@ -3134,7 +3114,7 @@ class MainActivity : Activity() {
         val cwOff = prefs.getStringSet("cw_off", emptySet())!!.count { pkg -> apps.any { it.pkg == pkg } } // uninstalled ones don't count
         val rowHidden = rowHiddenSet().let { set -> apps.count { !inRow(it.pkg, set, it.extra) } }
         val chFlip = prefs.getStringSet("ch_flip", emptySet())!!
-        val channelsOn = (if (WATCH_NEXT in chFlip) 0 else 1) + appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
+        val channelsOn = (if (WATCH_NEXT in chFlip) 0 else 1) + watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
         val names = rowNames()
         // Rows with more than two values also step back with Left; two-value rows flip either way.
         val steps = mutableMapOf<Int, (Int) -> Unit>(
@@ -3290,7 +3270,7 @@ class MainActivity : Activity() {
                 showWeather()
                 renderSettings(R.string.weather_units)
             },
-            R.string.weather_location to Triple(getString(R.string.weather_location), if (manualCity()) prefs.getString("geo_city", null) ?: "" else "Automatic") { pickCity() },
+            R.string.weather_location to Triple(getString(R.string.weather_location), if (manualCity(prefs)) prefs.getString("geo_city", null) ?: "" else "Automatic") { pickCity() },
             R.string.screensaver to Triple(getString(R.string.screensaver), when {
                 downloading -> getString(R.string.downloading_gallery)
                 !galleryOn() -> screensaverName()
@@ -4522,7 +4502,7 @@ class MainActivity : Activity() {
         val generation = ++appGeneration
         io.execute {
             val list = try {
-                loadApps()
+                loadApps(packageManager, packageName)
             } catch (e: Exception) {
                 ui.post { if (generation == appGeneration) {
                     appsDirty = true
@@ -4544,7 +4524,7 @@ class MainActivity : Activity() {
                 } }
                 return@execute
             }
-            val inputs = hdmiInputs()
+            val inputs = hdmiInputs(this)
             val panel = Intent("com.cvte.intent.SHOW_INPUT").setPackage("com.cvte.tv.setting").takeIf {
                 it.resolveActivityInfo(packageManager, PackageManager.MATCH_DEFAULT_ONLY)?.exported == true
             }
@@ -4617,52 +4597,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadApps(): List<App> {
-        val pm = packageManager
-        fun query(category: String) = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
-            .map { it.activityInfo to category }
-        return preferTvApps(query(Intent.CATEGORY_LEANBACK_LAUNCHER), query(Intent.CATEGORY_LAUNCHER)) { it.first.packageName }
-            .filter { (a, _) -> a.packageName != packageName && a.packageName != TV_SETTINGS }
-            .map { (a, category) ->
-                App(
-                    a.packageName,
-                    a.loadLabel(pm).toString(),
-                    Intent(Intent.ACTION_MAIN).addCategory(category)
-                        .setComponent(ComponentName(a.packageName, a.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    a.loadIcon(pm),
-                    load = { a.loadIcon(pm) },
-                    extra = isExtraApp(category == Intent.CATEGORY_LEANBACK_LAUNCHER, a.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0),
-                )
-            }
-    }
-
-    /**
-     * One entry per HDMI port, keyed by the port's input id. A device that names itself over CEC (the PS5 shows up
-     * as "PlayStation 5") takes over its port's entry; it's listed while asleep too, and opening it wakes it.
-     * A port without one is named as in TV settings ("HDMI 2") and says so when it has no signal.
-     */
-    private fun hdmiInputs(): List<App> = try {
-        val tv = getSystemService(TvInputManager::class.java)
-        val inputs = tv.tvInputList.filter { it.type == TvInputInfo.TYPE_HDMI && !it.isHidden(this) }
-        val devices = inputs.filter { it.parentId != null }
-        val audio = devices.filter { isAudioDevice(it.loadLabel(this).toString()) }.map { it.parentId }.toSet()
-        // Devices first, so distinctBy keeps the device over its port.
-        (devices + inputs.filter { it.parentId == null }).filter { (it.parentId ?: it.id) !in audio }.map { input ->
-            val port = input.parentId ?: input.id
-            val named = input.parentId != null
-            val label = (if (named) input.loadLabel(this) else input.loadCustomLabel(this) ?: input.loadLabel(this)).toString()
-            App(
-                HDMI + port,
-                label,
-                Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(port)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                getDrawable(HDMI_ICONS[hdmiIcon(label, named)]!!)!!,
-                offline = !named && tv.getInputState(port) != TvInputManager.INPUT_STATE_CONNECTED,
-            )
-        }.distinctBy { it.pkg }
-    } catch (e: Exception) {
-        emptyList()
-    }
-
     private val inputCallback = object : TvInputManager.TvInputCallback() {
         override fun onInputAdded(id: String) = refreshApps()
         override fun onInputRemoved(id: String) = refreshApps()
@@ -4696,19 +4630,7 @@ class MainActivity : Activity() {
         Toast.makeText(this, getString(if (on) R.string.input_added else R.string.input_removed), Toast.LENGTH_SHORT).show()
     }
 
-    private fun sortedApps(): List<App> {
-        // Streaming apps first by default, then alphabetical; manual order or usage overrides.
-        val byDefault = compareBy<App> { DEFAULT_ORDER.indexOf(it.pkg).let { i -> if (i < 0) Int.MAX_VALUE else i } }
-            .thenBy { it.label.lowercase() }
-        if (prefs.getString("sort", "manual") == "usage") {
-            return listed().sortedWith(compareByDescending<App> { prefs.getInt("n_" + it.pkg, 0) }.then(byDefault))
-        }
-        val order = prefs.getString("order", "")!!.split(',')
-        // An input just pinned goes first, so it's visible without scrolling.
-        return listed().sortedWith(compareBy<App> {
-            order.indexOf(it.pkg).let { i -> if (i >= 0) i else if (it.pkg.startsWith(HDMI)) -1 else Int.MAX_VALUE }
-        }.then(byDefault))
-    }
+    private fun sortedApps(): List<App> = sortApps(listed(), prefs, { it.pkg }, { it.label })
 
     /**
      * Every app, logo only, on the same 8-column grid as the Continue Watching cards (one card = two
@@ -6718,7 +6640,7 @@ class MainActivity : Activity() {
         io.execute {
             val result = runCatching {
                 val file = SettingsTransfer.file(this)
-                val list = loadApps()
+                val list = loadApps(packageManager, packageName)
                 val extras = list.filter { it.extra }.map { it.pkg }.toSet()
                 if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras)
                 else SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
@@ -6950,22 +6872,7 @@ class MainActivity : Activity() {
         if (System.currentTimeMillis() - prefs.getLong("wx_time", 0) < 25 * 60_000L) return
         io.execute {
             try {
-                if (!manualCity() && System.currentTimeMillis() - prefs.getLong("geo_time", 0) > 6 * 3600_000L) {
-                    val geo = getJson("https://ipwho.is/?fields=success,city,latitude,longitude")
-                    if (geo.optBoolean("success")) prefs.edit()
-                        .putString("geo_city", geo.getString("city"))
-                        .putFloat("geo_lat", geo.getDouble("latitude").toFloat())
-                        .putFloat("geo_lon", geo.getDouble("longitude").toFloat())
-                        .putLong("geo_time", System.currentTimeMillis()).apply()
-                }
-                if (!prefs.contains("geo_lat")) return@execute
-                val now = getJson("https://api.open-meteo.com/v1/forecast?latitude=${prefs.getFloat("geo_lat", 0f)}" +
-                    "&longitude=${prefs.getFloat("geo_lon", 0f)}&current=temperature_2m,weather_code,is_day").getJSONObject("current")
-                prefs.edit()
-                    .putFloat("wx_temp", now.getDouble("temperature_2m").toFloat())
-                    .putInt("wx_code", now.getInt("weather_code"))
-                    .putBoolean("wx_day", now.optInt("is_day", 1) == 1)
-                    .putLong("wx_time", System.currentTimeMillis()).apply()
+                if (!fetchWeather(prefs, ::getJson)) return@execute
                 ui.post { if (!isDestroyed) showWeather() }
             } catch (e: Exception) {
                 android.util.Log.w("TvHome", "weather failed ($e)") // keep the last reading; next tick retries
@@ -7004,7 +6911,6 @@ class MainActivity : Activity() {
         return field
     }
 
-    private fun manualCity() = prefs.getBoolean("geo_manual", false)
 
     private class City(val name: String, val where: String, val lat: Float, val lon: Float)
 
@@ -7014,7 +6920,7 @@ class MainActivity : Activity() {
         val top = (field.parent as LinearLayout).apply {
             if (status.isNotEmpty()) addView(label(status, 12f).apply { alpha = 0.6f; setPadding(dp(14), dp(8), 0, 0) })
         }
-        val rows = listOf(page(getString(R.string.automatic_ip), if (manualCity()) "" else CHOSEN) {
+        val rows = listOf(page(getString(R.string.automatic_ip), if (manualCity(prefs)) "" else CHOSEN) {
             prefs.edit().remove("geo_manual").remove("geo_time").remove("wx_time").apply()
             refreshWeather()
             renderSettings(R.string.weather_location)
@@ -7111,7 +7017,7 @@ class MainActivity : Activity() {
         }
         io.execute {
             val cards = try {
-                queryWatchNext()
+                watchData.query(apps)
             } catch (e: Exception) {
                 android.util.Log.w("Plume", "continue watching failed ($e)")
                 Cards(emptyList(), null, emptyList())
@@ -7121,74 +7027,11 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Two sources, same columns:
-     * 1. The system Watch Next list (Netflix etc.), newest engagement first.
-     * 2. Apps' own home-screen channels the user switched on (see [channelOn]); ones named "Continue Watching"
-     *    are on to start with. Stremio publishes one (with progress and an autoPlay resume link) instead of
-     *    using Watch Next, so signing in to Stremio on the TV is all it takes. Channel rows sort by their own
-     *    last-watched time when the app sets one, else by the time the app was last opened from Plume, see [channelSortKey].
-     * Newest first across apps, each app's [PER_APP] newest ahead of the rest, so one app with ten shows can't bury the others.
-     */
-    private fun queryWatchNext(): Cards {
-        val hidden = prefs.getStringSet("hidden_watch", emptySet())!!
-        val watchNextOn = WATCH_NEXT !in prefs.getStringSet("ch_flip", emptySet())!!
-        val watchNext = if (watchNextOn) readPrograms(TvContract.WatchNextPrograms.CONTENT_URI, hidden) else emptyList()
-        val on = continueChannels()
-        autoRowName = if (watchNextOn) null
-            else on.map { it.third }.distinct().singleOrNull()?.takeUnless { it.equals("Continue Watching", ignoreCase = true) }
-        val off = prefs.getStringSet("cw_off", emptySet())!!
-        if (cardsMode() != ShowRows.MIXED) return splitCards(watchNext, on, hidden, off)
-        val channels = on.flatMap { (id) ->
-            readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "ch$id")
-        }
-        val all = watchNext + channels
-        android.util.Log.i("Plume", "continue watching: ${watchNext.size} from Watch Next, ${channels.size} from ${on.size} channels")
-        publishingPkgs = all.mapNotNull { it.second.pkg }.toSet()
-        return Cards(emptyList(), null, newestPerApp(all.filter { it.second.pkg !in off }.distinctBy { it.second.intent ?: it.second.title }, PER_APP) { it.group }
-            .take(ROW_CARDS))
-    }
-
-    /**
-     * By title and Per channel: a list of cards for Watch Next and one for each channel that is on, each in its own order
-     * (the same rules as the mixed row: hidden shows and turned-off apps left out, no repeats, at most [ROW_CARDS]).
-     * A source with nothing in it is left out. [ShowRows.ordered] puts Watch Next first, then the Continue Watching channels.
-     */
-    private fun splitCards(watchNext: List<Pair<Long, Prog>>, on: List<Triple<Long, String, String>>, hidden: Set<String>, off: Set<String>): Cards {
-        val label = apps.associate { it.pkg to it.label }
-        val found = ArrayList<Pair<ShowRows.Source, List<Prog>>>()
-        val seen = HashSet<String>()
-        fun add(key: String, title: String, kind: ShowRows.Kind, items: List<Pair<Long, Prog>>) {
-            seen += items.mapNotNull { it.second.pkg }
-            val shown = sourceCards(items, PER_APP, ROW_CARDS, { it.group }, { it.pkg in off }) { it.intent ?: it.title }
-            if (shown.isNotEmpty()) found += ShowRows.Source(key, title, kind) to shown
-        }
-        add(WATCH_NEXT, getString(R.string.watch_next_tab), ShowRows.Kind.WATCH_NEXT, watchNext)
-        for ((id, p, n) in on.distinctBy { (_, p, n) -> channelKey(p, n) }) {
-            val kind = if (n.equals("Continue Watching", ignoreCase = true)) ShowRows.Kind.CONTINUE else ShowRows.Kind.OTHER
-            // The app list can still be empty on the first read after a start: ask the package manager, or the name loses its app.
-            val app = appName(label, p)
-            add(channelKey(p, n), if (n == app || app.isNullOrBlank()) n else "$app · $n", kind,
-                readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "ch$id"))
-        }
-        publishingPkgs = seen
-        val rows = ShowRows.ordered(found.map { it.first }).map { s -> found.first { it.first === s } }
-        val at = ShowRows.current(rows.map { it.first.key }, prefs.getString("cards_src", null))
-        val current = rows.firstOrNull { it.first.key == at }
-        // The first posters of the other sources load in the background, so a switch finds them ready.
-        val ahead = rows.filter { it !== current }.flatMap { r -> r.second.take(4).mapNotNull { it.image } }
-            .take(8) // ponytail: the 6 MB poster cache holds ~18; more ahead would push out the row on show
-        return Cards(rows.map { CardSource(it.first.key, it.first.title) }, current?.let { CardSource(it.first.key, it.first.title) }, current?.second ?: emptyList(), ahead)
-    }
-
-    /** Apps last seen publishing, so the settings list includes them even without the permission check. */
-    @Volatile private var publishingPkgs = emptySet<String>()
-
-    /**
      * Apps that can feed Continue Watching: anything allowed to write TV listings, plus anything
      * actually publishing now. Built from installed apps each time, so new apps appear on their own.
      */
     private fun watchSources(): List<App> = apps.filter { a ->
-        a.pkg in publishingPkgs || try {
+        a.pkg in watchData.publishingPkgs || try {
             packageManager.getPackageInfo(a.pkg, PackageManager.GET_PERMISSIONS)
                 .requestedPermissions?.contains(WRITE_EPG) == true
         } catch (e: PackageManager.NameNotFoundException) {
@@ -7209,39 +7052,11 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Every other app's home-screen channel as (id, package, name); empty where Android won't let us read them. */
-    private fun appChannels(): List<Triple<Long, String, String>> = try {
-        val out = ArrayList<Triple<Long, String, String>>()
-        contentResolver.query(TvContract.Channels.CONTENT_URI, null, null, null, null)?.use { c ->
-            val name = c.getColumnIndex("display_name")
-            val pkg = c.getColumnIndex("package_name")
-            val id = c.getColumnIndex("_id")
-            while (c.moveToNext()) {
-                val p = c.getString(pkg) ?: continue
-                val n = c.getString(name) ?: continue
-                if (p != packageName) out += Triple(c.getLong(id), p, n)
-            }
-        }
-        out
-    } catch (e: Exception) {
-        emptyList()
-    }
-
-    private fun channelKey(pkg: String, name: String) = "$pkg/$name"
-
-    private fun continueChannels(): List<Triple<Long, String, String>> {
-        val flipped = prefs.getStringSet("ch_flip", emptySet())!!
-        return appChannels().filter { (_, p, n) -> channelOn(n, channelKey(p, n), flipped) }
-    }
-
-    /** The one channel on, unless it's a "Continue Watching" one: the bottom row is named after it. */
-    @Volatile private var autoRowName: String? = null
-
     /** The bottom row's name: the user's own, else the one channel on, else Continue Watching. */
-    private fun rowName() = prefs.getString("row_name", null).orEmpty().ifEmpty { autoRowName ?: getString(R.string.continue_watching) }
+    private fun rowName() = prefs.getString("row_name", null).orEmpty().ifEmpty { watchData.autoRowName ?: getString(R.string.continue_watching) }
 
     private fun pickRowName() {
-        val field = textField(prefs.getString("row_name", null).orEmpty(), autoRowName ?: getString(R.string.continue_watching),
+        val field = textField(prefs.getString("row_name", null).orEmpty(), watchData.autoRowName ?: getString(R.string.continue_watching),
             InputType.TYPE_TEXT_FLAG_CAP_WORDS, EditorInfo.IME_ACTION_DONE) { name ->
             prefs.edit().putString("row_name", name).apply()
             showTitle()
@@ -7259,9 +7074,9 @@ class MainActivity : Activity() {
 
     /** Pick what fills the bottom row: Android TV Watch Next and any app channel on this TV now ("Plex · On Deck"). */
     private fun pickChannels() {
-        val channels = appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }
+        val channels = watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }
         val label = apps.associate { it.pkg to it.label }
-        fun app(p: String) = appName(label, p) ?: p
+        fun app(p: String) = appName(packageManager, label, p) ?: p
         val items = listOf(getString(R.string.watch_next) to WATCH_NEXT) +
             channels.map { (_, p, n) -> (if (n == app(p)) n else "${app(p)} · $n") to channelKey(p, n) }.sortedBy { it.first.lowercase() }
         val startsOff = channels.filter { (_, p, n) -> !channelOn(n, channelKey(p, n), emptySet()) }.map { (_, p, n) -> channelKey(p, n) }.toSet()
@@ -7272,66 +7087,6 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * Only the columns [readPrograms] reads. A null projection makes the TV provider select every column Android
-     * knows, split_id included (added in Android 12); some TVs upgraded to 12 (Philips 2019 OLEDs) never added it to
-     * watch_next_programs, so the whole query failed and Continue Watching stayed empty.
-     * weight exists only for preview programs; watch_next_type and the engagement time only for Watch Next.
-     */
-    private fun programColumns(uri: Uri): Array<String> {
-        val common = arrayOf("browsable", "title", "package_name", "season_display_number", "episode_display_number",
-            "duration_millis", "last_playback_position_millis", "thumbnail_uri", "poster_art_uri", "poster_art_aspect_ratio",
-            "type", "intent_uri")
-        return if (uri.pathSegments.firstOrNull() == TvContract.WatchNextPrograms.CONTENT_URI.pathSegments.first())
-            common + arrayOf("watch_next_type", "last_engagement_time_utc_millis")
-        else common + "weight"
-    }
-
-    /** Pairs of (sort key, item), see [watchSortKey]; a [group] is a channel, its rows sorted by [channelSortKey] and [byWeight]. */
-    private fun readPrograms(uri: Uri, hidden: Set<String>, group: String? = null): List<Pair<Long, Prog>> {
-        val out = ArrayList<Triple<Long, Long, Prog>>()
-        val cursor = contentResolver.query(uri, programColumns(uri), null, null, null)
-        if (cursor == null) android.util.Log.w("Plume", "no TV provider answer for $uri") // provider hidden from us or missing
-        cursor?.use { c ->
-            fun str(col: String) = c.getColumnIndex(col).let { if (it < 0 || c.isNull(it)) null else c.getString(it) }
-            fun num(col: String) = c.getColumnIndex(col).let { if (it < 0 || c.isNull(it)) 0L else c.getLong(it) }
-            while (c.moveToNext()) {
-                if (str("browsable") == "0") continue
-                val title = str("title") ?: continue
-                if (hideKey(str("package_name"), title) in hidden) continue
-                val season = displayNumber(str("season_display_number"))
-                val episode = displayNumber(str("episode_display_number"))
-                val duration = num("duration_millis")
-                val position = num("last_playback_position_millis")
-                val sub = listOfNotNull(
-                    if (season != null && episode != null) getString(R.string.season_episode, season, episode) else null,
-                    // Under a second in means "not really started": no "time left", no bar.
-                    if (duration > 0 && position in 1000 until duration) timeLeft(duration - position) else null,
-                ).joinToString(" - ")
-                val progress = if (duration > 0 && position >= 1000) (position * 100 / duration).toInt().coerceIn(0, 100) else 0
-                val pkg = str("package_name")
-                val thumbnail = str("thumbnail_uri")
-                val poster = str("poster_art_uri")
-                val widePoster = poster?.takeIf { ShowsWall.wide(false, num("poster_art_aspect_ratio").toInt()) }
-                val tmdbType = when (str("type")?.toIntOrNull()) {
-                    TvContract.PreviewPrograms.TYPE_MOVIE -> "movie"
-                    TvContract.PreviewPrograms.TYPE_TV_SERIES, TvContract.PreviewPrograms.TYPE_TV_SEASON,
-                    TvContract.PreviewPrograms.TYPE_TV_EPISODE -> "tv"
-                    null -> null
-                    else -> ""
-                }
-                val prog = Prog(title, sub, progress, thumbnail ?: poster, str("intent_uri"), pkg, group ?: pkg,
-                    listOfNotNull(widePoster, thumbnail).distinct(), tmdbType)
-                val engaged = num("last_engagement_time_utc_millis")
-                out += Triple(num("weight"),
-                    if (group == null) watchSortKey(num("watch_next_type"), engaged) else channelSortKey(engaged, prefs.getLong("t_$pkg", 0)), prog)
-            }
-        }
-        return byWeight(out)
-    }
-
-    /** "mixed" (every source in one row), "title" (one row, switched with its title) or "stack" (one row per source, Down and Up). */
-    private fun cardsMode() = ShowRows.mode(prefs.getString("cards_rows", null))
 
     /**
      * The Rows page: one line for each way to group the shows, to select (not a value to step through). The picked one has a
@@ -7453,7 +7208,6 @@ class MainActivity : Activity() {
         watchTitle.change(text, if (fade) TITLE_SLIDE_MS else 0, offsetX = switchX * shift, offsetY = switchY * shift)
     }
 
-    private fun hideKey(pkg: String?, title: String) = "$pkg/$title"
 
     /** We can't delete another app's Watch Next row, so hiding is a local filter. */
     private fun hideWatch(p: Prog) {
@@ -7476,10 +7230,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun timeLeft(ms: Long): String {
-        val min = ms / 60_000
-        return if (min >= 60) getString(R.string.time_left_hm, min / 60, min % 60) else getString(R.string.time_left_m, min)
-    }
+    private fun cardsMode() = watchData.cardsMode()
 
     private fun showWatchNext(cards: Cards) {
         val list = cards.list
@@ -8081,8 +7832,6 @@ class MainActivity : Activity() {
         const val PIN_TRIES = 5 // wrong PINs before a 30 s wait
         const val UNLOCKED_MS = 5 * 60_000L
         const val MEDIA_REQUEST = 3
-        const val PER_APP = 3 // Continue Watching items per app ahead of the rest
-        const val ROW_CARDS = 20 // the most cards a row holds
         const val SWAP_OUT_MS = 90L // another source with fewer shows: the extra cards fade out
         const val POSTER_FADE_MS = 220L // a poster that lands late fades in on its card
         const val TITLE_SLIDE_MS = 260L // a source change: the title slides first ...
@@ -8103,7 +7852,6 @@ class MainActivity : Activity() {
         const val REPO = "aradhyas8/Plume_Launcher"
         const val UPDATE_STATUS = "dev.plume.UPDATE_STATUS"
         const val WRITE_EPG ="com.android.providers.tv.permission.WRITE_EPG_DATA"
-        const val TV_SETTINGS = "com.android.tv.settings"
         const val HDMI = "hdmi:" // App.pkg prefix for HDMI device tiles; the rest is the TV input id
         const val ROW_TILES = 8 // across at Standard size; the other sizes scale from it
         /** "Size" setting -> its name, and how many tiles fit across. 8 and 4 keep the columns over the four cards. */
@@ -8157,28 +7905,6 @@ class MainActivity : Activity() {
             "com.spotify.tv.android" to 0xFF1DB954.toInt(),
             "org.videolan.vlc" to 0xFFFF8800.toInt(),
             "com.android.vending" to 0xFF01875F.toInt(),
-        )
-
-        val DEFAULT_ORDER = listOf(
-            "com.netflix.ninja",
-            "com.stremio.one",
-            "io.gh.reisxd.tizentube.cobalt",
-            "com.google.android.youtube.tv",
-            "com.amazon.amazonvideo.livingroom",
-            "com.spotify.tv.android",
-        )
-
-        /** HDMI tile icons by hdmiIcon key: brand marks (Simple Icons, CC0), the rest from Material Symbols (Apache 2.0). */
-        val HDMI_ICONS = mapOf(
-            "playstation" to R.drawable.logo_playstation,
-            "xbox" to R.drawable.logo_xbox,
-            "nintendoswitch" to R.drawable.logo_nintendoswitch,
-            "appletv" to R.drawable.logo_appletv,
-            "nvidia" to R.drawable.logo_nvidia,
-            "chromecast" to R.drawable.logo_chromecast,
-            "settop" to R.drawable.ic_settop,
-            "playback" to R.drawable.ic_playback,
-            "hdmi" to R.drawable.ic_hdmi,
         )
 
         /** Monochrome brand marks (Simple Icons, CC0). `true` = wordmark, shown without a label. */
