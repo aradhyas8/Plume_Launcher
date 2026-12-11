@@ -22,6 +22,7 @@ import dev.plume.home.sunPlace
 import dev.plume.home.tile
 import dev.plume.ui.GLASS_GREY
 import java.util.Calendar
+import dev.plume.wallpaper.glassLook
 
 /** Light/dark from the launcher's theme setting; shared with the Gallery screensaver. Wallpaper: dark on a dark picture. */
 internal fun prefersDark(prefs: SharedPreferences) = when (prefs.getString("theme", "light")) {

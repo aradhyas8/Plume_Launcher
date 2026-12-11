@@ -49,6 +49,7 @@ import dev.plume.home.ink
 import dev.plume.home.style
 import dev.plume.ui.dp
 import dev.plume.ui.meanColour
+import dev.plume.wallpaper.glassActive
 
 /** Cue is never narrower than this (dp): with less room beside the clock and the icons it opens below the bar. */
 private const val MIN_OPEN = 300
