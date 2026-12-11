@@ -1,7 +1,33 @@
 package dev.plume.home
 
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.media.tv.TvContract
+import android.media.tv.TvInputInfo
+import android.media.tv.TvInputManager
+import dev.plume.R
 import dev.plume.MainActivity.Companion.HDMI
+
+private const val TV_SETTINGS = "com.android.tv.settings"
+
+/** HDMI tile icons by hdmiIcon key: brand marks (Simple Icons, CC0), the rest from Material Symbols (Apache 2.0). */
+private val HDMI_ICONS = mapOf(
+    "playstation" to R.drawable.logo_playstation,
+    "xbox" to R.drawable.logo_xbox,
+    "nintendoswitch" to R.drawable.logo_nintendoswitch,
+    "appletv" to R.drawable.logo_appletv,
+    "nvidia" to R.drawable.logo_nvidia,
+    "chromecast" to R.drawable.logo_chromecast,
+    "settop" to R.drawable.ic_settop,
+    "playback" to R.drawable.ic_playback,
+    "hdmi" to R.drawable.ic_hdmi,
+)
+
 
 private val SET_TOP_WORDS = listOf("sky", "tivo", "xfinity", "comcast", "directv", "dish", "stb", "set-top", "settop", "cable", "satellite", "freesat", "freeview")
 private val AUDIO_WORDS = listOf("soundbar", "sound bar", "sonos", "avr", "receiver", "home theater", "home theatre", "bose", "denon", "marantz", "onkyo", "yamaha", "harman", "jbl")
@@ -70,3 +96,66 @@ internal fun <T> sortApps(listed: List<T>, prefs: SharedPreferences, pkg: (T) ->
         order.indexOf(pkg(it)).let { i -> if (i >= 0) i else if (pkg(it).startsWith(HDMI)) -1 else Int.MAX_VALUE }
     }.then(byDefault))
 }
+
+/**
+ * An app's icon is loaded once, but not held: the mono mark and the accent colour are made from it and kept, and a
+ * tile that shows the icon holds its own copy, so ~20 launcher icons (up to a megabyte each) need not stay in memory.
+ * If the garbage collector took it before it was needed, [load] brings it back.
+ * [offline]: an HDMI port with no signal right now (the Sources list says so).
+ */
+internal class App(val pkg: String, val label: String, val launch: Intent, icon: Drawable, val offline: Boolean = false,
+                  private val load: (() -> Drawable)? = null, val extra: Boolean = false) {
+    private val strong = if (load == null) icon else null // our own drawables (HDMI marks) are tiny and have no loader
+    private var weak = java.lang.ref.WeakReference(icon)
+    val icon: Drawable get() = strong ?: weak.get() ?: load!!().also { weak = java.lang.ref.WeakReference(it) }
+}
+
+internal fun loadApps(pm: PackageManager, self: String): List<App> {
+    fun query(category: String) = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+        .map { it.activityInfo to category }
+    return preferTvApps(query(Intent.CATEGORY_LEANBACK_LAUNCHER), query(Intent.CATEGORY_LAUNCHER)) { it.first.packageName }
+        .filter { (a, _) -> a.packageName != self && a.packageName != TV_SETTINGS }
+        .map { (a, category) ->
+            App(
+                a.packageName,
+                a.loadLabel(pm).toString(),
+                Intent(Intent.ACTION_MAIN).addCategory(category)
+                    .setComponent(ComponentName(a.packageName, a.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                a.loadIcon(pm),
+                load = { a.loadIcon(pm) },
+                extra = isExtraApp(category == Intent.CATEGORY_LEANBACK_LAUNCHER, a.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0),
+            )
+        }
+}
+
+/**
+ * One entry per HDMI port, keyed by the port's input id. A device that names itself over CEC (the PS5 shows up
+ * as "PlayStation 5") takes over its port's entry; it's listed while asleep too, and opening it wakes it.
+ * A port without one is named as in TV settings ("HDMI 2") and says so when it has no signal.
+ */
+internal fun hdmiInputs(context: Context): List<App> = try {
+    val tv = context.getSystemService(TvInputManager::class.java)
+    val inputs = tv.tvInputList.filter { it.type == TvInputInfo.TYPE_HDMI && !it.isHidden(context) }
+    val devices = inputs.filter { it.parentId != null }
+    val audio = devices.filter { isAudioDevice(it.loadLabel(context).toString()) }.map { it.parentId }.toSet()
+    // Devices first, so distinctBy keeps the device over its port.
+    (devices + inputs.filter { it.parentId == null }).filter { (it.parentId ?: it.id) !in audio }.map { input ->
+        val port = input.parentId ?: input.id
+        val named = input.parentId != null
+        val label = (if (named) input.loadLabel(context) else input.loadCustomLabel(context) ?: input.loadLabel(context)).toString()
+        App(
+            HDMI + port,
+            label,
+            Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(port)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            context.getDrawable(HDMI_ICONS[hdmiIcon(label, named)]!!)!!,
+            offline = !named && tv.getInputState(port) != TvInputManager.INPUT_STATE_CONNECTED,
+        )
+    }.distinctBy { it.pkg }
+} catch (e: Exception) {
+    emptyList()
+}
+
+/** An app's name: from the app list when it is loaded, else from the package manager (null when the app is not there). */
+internal fun appName(pm: PackageManager, label: Map<String, String>, p: String): String? = label[p] ?: try {
+    pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString()
+} catch (e: PackageManager.NameNotFoundException) { null }
