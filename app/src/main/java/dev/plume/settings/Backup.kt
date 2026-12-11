@@ -4,6 +4,7 @@ import android.provider.Settings
 import android.view.View
 import dev.plume.MainActivity
 import dev.plume.R
+import dev.plume.ui.label
 import dev.plume.home.loadApps
 
 internal fun MainActivity.showBackup() {
@@ -15,7 +16,7 @@ internal fun MainActivity.showBackup() {
             }
         },
         page(getString(R.string.load_settings), "") { confirmLoadSettings() },
-    ), top = label(getString(R.string.help_settings_transfer), 14f).apply { maxLines = 6; ellipsize = null }) {
+    ), top = label(getString(R.string.help_settings_transfer), 14f, look).apply { maxLines = 6; ellipsize = null }) {
         renderSettings(R.string.backup)
     }
 }
@@ -29,7 +30,7 @@ internal fun MainActivity.confirmLoadSettings() = unlock(back = { showBackup() }
     showPage(getString(R.string.load_settings), listOf(
         page(getString(R.string.load_settings), "") { transferSettings(true) },
         page(getString(R.string.cancel), "") { showBackup() },
-    ), top = label(getString(R.string.settings_load_warning, path), 14f).apply { maxLines = 12; ellipsize = null }) {
+    ), top = label(getString(R.string.settings_load_warning, path), 14f, look).apply { maxLines = 12; ellipsize = null }) {
         showBackup()
     }
 }
@@ -56,7 +57,7 @@ internal fun MainActivity.transferSettings(load: Boolean) {
                     recreate()
                 } else showPage(getString(R.string.save_settings), listOf(
                     page(getString(R.string.done), "") { showBackup() },
-                ), top = label(getString(R.string.settings_saved, path), 14f).apply { maxLines = 12; ellipsize = null }) {
+                ), top = label(getString(R.string.settings_saved, path), 14f, look).apply { maxLines = 12; ellipsize = null }) {
                     showBackup()
                 }
             }.onFailure { e ->

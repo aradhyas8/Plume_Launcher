@@ -1,8 +1,5 @@
 package dev.plume.home
 
-import dev.plume.MainActivity.Companion.DARK_CARD_LIT
-import dev.plume.MainActivity.Companion.DARK_BG
-import dev.plume.MainActivity.Companion.DARK_CARD
 import dev.plume.MainActivity.Companion.CLOCK_SIZES
 import android.content.SharedPreferences
 import android.graphics.Color
@@ -13,13 +10,13 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.ClockFormat
-import dev.plume.home.DARK_TEXT
 import dev.plume.home.Sun
 import dev.plume.home.prefersDark
 import dev.plume.home.rimCard
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
 import dev.plume.ui.GLASS_GREY
+import dev.plume.ui.lookOf
 import java.util.Calendar
 import dev.plume.wallpaper.glassLook
 
@@ -58,21 +55,12 @@ internal fun MainActivity.applyClockFormats() {
     layout.clock.applyFormats(time ?: "h:mm", time ?: "HH:mm", date)
 }
 
+/** The one assignment of [look]: the mode and the glass on screen give every colour, and the theme its type and shape. */
 internal fun MainActivity.applyTheme() {
-    dark = wantDark()
-    fg = if (dark) DARK_TEXT else 0xFF111214.toInt()
-    // Without glass the cards are nearly solid, so Off looks clearly different from glass: dark ones are rimCard()s
-    // at 90%, light ones grey at 94%, and focus lifts them to 95% and 100%.
-    // Over a blur the light tiles need less colour of their own (43% at rest, 75% selected; Clear is lighter).
-    val look = glassLook()
-    val glassy = look.active
-    // Glass tints with the wallpaper's own colour, and focus brightens a tile without filling it white.
-    cardRest = if (dark) DARK_CARD else if (glassy != null) IntArray(2) { look.tile(lit = false) } else intArrayOf(0xF0E2E5E9.toInt(), 0xF0D8DCE1.toInt())
-    cardLit = if (dark) DARK_CARD_LIT else if (glassy != null) IntArray(2) { look.tile(lit = true) } else intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
-    ground =if (dark) DARK_BG else 0xFFF3F5F7.toInt()
+    look = lookOf(wantDark(), glassLook())
     layout.root?.setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
-    allApps.setBackgroundColor(if (recents.isOpen || glassy != null) Color.TRANSPARENT else ground)
+    allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null) Color.TRANSPARENT else ground)
     layout.clock.applyType(clockSize(), clockFace())
     applyClockFormats()
     for (v in layout.clock.inkViews + listOfNotNull(layout.appsTitle, layout.watchTitle, layout.allAppsTitle, layout.rowLabel)) v.setTextColor(fg)

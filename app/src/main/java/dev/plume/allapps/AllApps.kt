@@ -16,6 +16,7 @@ import dev.plume.R
 import dev.plume.home.appTile
 import dev.plume.home.homeFocusable
 import dev.plume.ui.dp
+import dev.plume.ui.pill
 import dev.plume.wallpaper.glassActive
 
 /**

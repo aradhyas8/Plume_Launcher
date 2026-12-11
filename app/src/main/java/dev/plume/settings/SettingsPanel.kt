@@ -66,7 +66,9 @@ import dev.plume.ui.Backdrop
 import dev.plume.ui.GlassBox
 import dev.plume.ui.GlassLook
 import dev.plume.ui.GlassStyle
+import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
+import dev.plume.ui.panelShadow
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.currentWallpaper
@@ -86,7 +88,6 @@ import dev.plume.wallpaper.wpSourceList
 import dev.plume.wallpaper.wpSourceOn
 import java.util.Calendar
 import java.util.Date
-import dev.plume.MainActivity.Companion.DARK_BG
 import dev.plume.MainActivity.Companion.PANEL_EDGE
 import dev.plume.MainActivity.Companion.WATCH_NEXT
 import dev.plume.MainActivity.Companion.CLOCK_SIZES
@@ -146,8 +147,8 @@ internal fun MainActivity.showPanel() {
     panelFrom = currentFocus
     // Dark: true black, set apart from the home screen by a hairline on its left edge.
     showPanelGlass()
-    findViewById<TextView>(R.id.settingsTitle).apply { setTextColor(focusInk()); panelShadow() }
-    for (id in listOf(R.id.settingsCrumb, R.id.settingsHelp)) findViewById<TextView>(id).apply { setTextColor(valueInk()); panelShadow() }
+    findViewById<TextView>(R.id.settingsTitle).apply { setTextColor(look.focusInk()); panelShadow(look) }
+    for (id in listOf(R.id.settingsCrumb, R.id.settingsHelp)) findViewById<TextView>(id).apply { setTextColor(look.valueInk()); panelShadow(look) }
     settingsScrim.background = spotlight.apply { reset() }
     pages.clear()
     settingsScrim.visibility = View.VISIBLE
