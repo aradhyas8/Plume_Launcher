@@ -32,7 +32,7 @@ import dev.plume.MainActivity.Companion.GREYSCALE
 import dev.plume.MainActivity.Companion.HDMI
 import dev.plume.MainActivity.Companion.ROW_TILES
 import dev.plume.R
-import dev.plume.ui.GlassStyle
+import dev.plume.ui.FROSTED
 import dev.plume.ui.dp
 import dev.plume.ui.fittingLabel
 import dev.plume.wallpaper.glassActive
@@ -269,9 +269,9 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         setDither(true)
     }
     val sheenColors = intArrayOf(look.sheenTop, look.sheenBottom)
-    val sheenLayer = Baked(baked, "sheen $radius", gradient(sheenColors)).apply { alpha = 0 }
-    val rest = if (card) Baked(baked, "card $radius ${look.cardRest.contentToString()}", gradient(look.cardRest)) else null
-    val lit = if (card) Baked(baked, "card $radius ${look.cardLit.contentToString()}", gradient(look.cardLit)) else null
+    val sheenLayer = Baked(baked, sheenKey(look, lookRev, radius), gradient(sheenColors)).apply { alpha = 0 }
+    val rest = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = false), gradient(look.cardRest)) else null
+    val lit = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = true), gradient(look.cardLit)) else null
     val frosted = frost && card && glassActive()
     if (frosted) glass.add(v, radius.toFloat(), sheen)
     v.background = if (look.dark && card) rimCard(radius, false, frosted = frosted) else rest ?: GradientDrawable().apply { cornerRadius = radius.toFloat() }
@@ -304,7 +304,7 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
  * dialogs, which sit over other things and have to stay readable (light mode's are solid too).
  */
 internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = false, frosted: Boolean = false): Drawable {
-    val style = if (frosted) look.glass.active ?: GlassStyle.FROSTED else null
+    val style = if (frosted) look.glass.active ?: FROSTED else null
     val glass = (if (lit) look.cardLit else look.cardRest).let { c ->
         if (solid) IntArray(c.size) { c[it] or 0xFF000000.toInt() }
         else if (style != null) IntArray(c.size) { look.glass.tile(lit) }
@@ -316,8 +316,8 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
         setDither(true) // near black the gradient has ~8 steps; dithered, they don't show as bands
     }
     // Glass has no outline (its sheen and shadow give its shape, see GlassLayer); a solid card keeps its rim.
-    if (style != null) return Baked(baked, "rim $radius $lit $solid $frosted", body)
-    return Baked(baked, "rim $radius $lit $solid $frosted", LayerDrawable(arrayOf(body, ColorDrawable(if (lit) look.rimTopLit else look.rimTop))).apply {
+    if (style != null) return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = true), body)
+    return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = false), LayerDrawable(arrayOf(body, ColorDrawable(if (lit) look.rimTopLit else look.rimTop))).apply {
         setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
         setLayerHeight(1, 1)
         setLayerInsetLeft(1, radius)
@@ -326,11 +326,26 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
 }
 
 /**
+ * Baked bitmaps under a byte budget, oldest first out: a new bitmap evicts from the front until the total fits.
+ * [bytes] is one value's size. See [Baked]: a tile whose bitmap was evicted just bakes again.
+ */
+internal class BakedCache<V>(private val budget: Int = BAKED_BUDGET, private val bytes: (V) -> Int) : LinkedHashMap<String, V>() {
+    override fun put(key: String, value: V): V? {
+        val old = super.put(key, value)
+        while (values.sumOf { bytes(it) } > budget) {
+            val oldest = keys.firstOrNull() ?: break
+            remove(oldest)
+        }
+        return old
+    }
+}
+
+/**
  * Draws [src] once into a bitmap, then only copies that bitmap. Drawn in software, so the dithering is real
  * and free afterwards; dithered on the GPU it costs every pixel on every frame, which tripled app-row jank on
  * the TV. Same look and size share one bitmap, so a row of tiles costs one.
  */
-internal class Baked(private val baked: HashMap<String, Bitmap>, private val key: String, private val src: Drawable) : Drawable() {
+internal class Baked(private val baked: MutableMap<String, Bitmap>, private val key: String, private val src: Drawable) : Drawable() {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var bmp: Bitmap? = null
     private var resizedAt = 0L

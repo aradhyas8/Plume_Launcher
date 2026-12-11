@@ -57,7 +57,8 @@ internal fun MainActivity.applyClockFormats() {
 
 /** The one assignment of [look]: the mode and the glass on screen give every colour, and the theme its type and shape. */
 internal fun MainActivity.applyTheme() {
-    look = lookOf(wantDark(), glassLook())
+    val next = lookOf(wantDark(), glassLook())
+    if (next != look) { look = next; lookRev++ }
     layout.root?.setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
     allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null) Color.TRANSPARENT else ground)

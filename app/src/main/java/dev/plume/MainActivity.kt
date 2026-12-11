@@ -20,6 +20,8 @@ import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
+import dev.plume.home.BAKED_BUDGET
+import dev.plume.home.BakedCache
 import dev.plume.home.HomeLayout
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
@@ -94,12 +96,15 @@ import dev.plume.cue.weatherIcon
 import dev.plume.home.IconPacks
 import dev.plume.home.ShowRows
 import dev.plume.remote.Remap
+import dev.plume.ui.CLEAR
 import dev.plume.ui.CrossfadeLabel
+import dev.plume.ui.FROSTED
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLayer
-import dev.plume.ui.GlassLook
-import dev.plume.ui.GlassStyle
+import dev.plume.ui.GlassSpec
+import dev.plume.ui.Look
 import dev.plume.ui.OptionArt
+import dev.plume.ui.glassKey
 import dev.plume.ui.glassScreen
 import dev.plume.ui.glassSharp
 import dev.plume.wallpaper.Bing
@@ -190,6 +195,9 @@ class MainActivity : Activity() {
     internal var holdFired = false
     /** The applied style's values; every Home view reads them (see [Look], [lookOf]). Light with no glass until the first apply. */
     internal var look = lookOf(false)
+
+    /** One more each time [look] takes a different value: every baked bitmap's key carries it. */
+    internal var lookRev = 0
     internal val dark get() = look.dark
     internal val fg get() = look.fg
     internal val ground get() = look.ground
@@ -282,7 +290,7 @@ class MainActivity : Activity() {
         // A new install starts with the light theme and Frosted glass.
         val info = packageManager.getPackageInfo(packageName, 0)
         if (info.firstInstallTime == info.lastUpdateTime && !prefs.contains("wp_light") && !prefs.contains("wp_dark"))
-            prefs.edit().putString("theme", "light").putString("glass_style", GlassStyle.FROSTED.key).apply()
+            prefs.edit().putString("theme", "light").putString("glass_style", glassKey(FROSTED)).apply()
         prefs.edit().apply {
             for (key in listOf("wp_light", "wp_dark")) {
                 val saved = prefs.getString(key, null)
@@ -303,7 +311,7 @@ class MainActivity : Activity() {
         homeTop.applyTopBar()
         applyTheme()
         homeCards.setUpTitle() // after the theme: the pill is styled with the theme's card colours
-        glassShown = glassLook() to null // the tiles are built for this look; only the blur is still to come
+        glassShown = look to null // the tiles are built for this look; only the blur is still to come
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
@@ -621,7 +629,7 @@ class MainActivity : Activity() {
     internal var surfaceBlur: Bitmap? = null
 
     /** The look and the pixels that glass was last drawn for. */
-    internal var glassShown: Pair<GlassLook, IntArray?>? = null
+    internal var glassShown: Pair<Look, IntArray?>? = null
 
     internal var noteView: View? = null
     internal var noteHide: Runnable? = null
@@ -1154,8 +1162,8 @@ class MainActivity : Activity() {
 
     // ---------- shared view bits ----------
 
-    // ponytail: never evicted; only settled sizes are baked (see Baked.draw), so it holds a few per tile shape
-    internal val baked = HashMap<String, Bitmap>()
+    /** Baked tile bitmaps: 1 MB, oldest out first, and cleared whenever the look changes (see [refreshHome]). */
+    internal val baked = BakedCache(BAKED_BUDGET) { b: Bitmap -> b.byteCount }
 
     internal companion object {
         val CUE_IDLE_NAMES = listOf(R.string.isl_idle_1, R.string.isl_idle_5, R.string.never)
@@ -1291,8 +1299,8 @@ class MainActivity : Activity() {
         val ROW_SIZES = linkedMapOf("standard" to (R.string.size_standard to 8), "large" to (R.string.size_large to 6), "largest" to (R.string.size_largest to 4))
         /** Icon style setting -> its name. */
         val ICON_STYLES = linkedMapOf(ICON_STYLE_KEYS[0] to R.string.monochrome, ICON_STYLE_KEYS[1] to R.string.colour, ICON_STYLE_KEYS[2] to R.string.banner, ICON_STYLE_KEYS[3] to R.string.banner_mono)
-        /** Glass setting -> its styles in cycling order; null is off. */
-        val GLASS_STYLES: List<GlassStyle?> = listOf(null, GlassStyle.FROSTED, GlassStyle.CLEAR)
+        /** Glass setting -> its specs in cycling order; null is off. */
+        val GLASS_SPECS: List<GlassSpec?> = listOf(null, FROSTED, CLEAR)
         val THEMES = listOf("light", "dark", "wallpaper", "auto")
         const val INK_MARK = "ink mark" // tag on a card's detail line whose source mark takes the text colour
         /** Shown names for the wallpaper keys saved in prefs (the keys stay English). */

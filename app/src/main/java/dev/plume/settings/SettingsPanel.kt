@@ -63,11 +63,13 @@ import dev.plume.home.sunPlace
 import dev.plume.home.tile
 import dev.plume.home.wantDark
 import dev.plume.ui.Backdrop
+import dev.plume.ui.CLEAR
+import dev.plume.ui.FROSTED
 import dev.plume.ui.GlassBox
 import dev.plume.ui.GlassLook
-import dev.plume.ui.GlassStyle
 import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
+import dev.plume.ui.glassKey
 import dev.plume.ui.panelShadow
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.applyGlass
@@ -75,7 +77,7 @@ import dev.plume.wallpaper.currentWallpaper
 import dev.plume.wallpaper.finishPhotoPreview
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassName
-import dev.plume.wallpaper.glassStyle
+import dev.plume.wallpaper.glassSpec
 import dev.plume.wallpaper.loadWallpaper
 import dev.plume.wallpaper.photoEvery
 import dev.plume.wallpaper.pickPhotoEvery
@@ -98,7 +100,7 @@ import dev.plume.MainActivity.Companion.ROW_SIZES
 import dev.plume.MainActivity.Companion.ROW_ALIGN
 import dev.plume.MainActivity.Companion.ROW_SHOW
 import dev.plume.MainActivity.Companion.CUE_PRIVACY
-import dev.plume.MainActivity.Companion.GLASS_STYLES
+import dev.plume.MainActivity.Companion.GLASS_SPECS
 import dev.plume.MainActivity.Companion.PHOTO_EVERY
 import dev.plume.home.pickIconPack
 import dev.plume.home.pickWatchSources
@@ -276,10 +278,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.isl_privacy)
         },
         R.string.glass to { d ->
-            val styles = if (currentWallpaper().startsWith("video:")) GLASS_STYLES - GlassStyle.CLEAR else GLASS_STYLES
-            prefs.edit().putString("glass_style", styles.step(glassStyle().let { if (it in styles) it else GlassStyle.FROSTED }, d)?.key ?: "off").apply()
+            val specs = if (currentWallpaper().startsWith("video:")) GLASS_SPECS - CLEAR else GLASS_SPECS
+            prefs.edit().putString("glass_style", glassKey(specs.step(glassSpec().let { if (it in specs) it else FROSTED }, d))).apply()
             // Clear's sharp picture is made only while Clear is the style: load the wallpaper again to make it.
-            if (glassStyle() == GlassStyle.CLEAR && sharpPixels == null && Backdrop.of(currentWallpaper()) == Backdrop.PICTURE) loadWallpaper()
+            if (glassSpec() == CLEAR && sharpPixels == null && Backdrop.of(currentWallpaper()) == Backdrop.PICTURE) loadWallpaper()
             else applyGlass()
             renderSettings(R.string.glass)
         },
@@ -508,7 +510,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             when {
                 k == R.string.theme && theme == "auto" -> autoNote()
                 k == R.string.theme && theme == "wallpaper" -> getString(R.string.help_theme_wallpaper)
-                k == R.string.glass && glassStyle() == GlassStyle.CLEAR && currentWallpaper().startsWith("video:") -> getString(R.string.glass_clear_video)
+                k == R.string.glass && glassSpec() == CLEAR && currentWallpaper().startsWith("video:") -> getString(R.string.glass_clear_video)
                 // Fire OS never passes the Home key to Plume, so it can't see a double press there.
                 k == R.string.home_button && fireTv() -> getString(R.string.help_home_button_fire)
                 k in CUE_WX_ROWS && !prefs.contains("geo_lat") -> getString(R.string.isl_wx_needs_place)
