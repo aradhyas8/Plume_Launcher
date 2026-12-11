@@ -284,12 +284,13 @@ internal class CueView(private val a: MainActivity) {
         all += CueAlerts.items(now, prefs)
         if (on("isl_sports")) all += CueSports.items(now)
         all += CueWeather.items(now)
+        all += dev.plume.calendar.CalendarStore.cueItems(this, prefs, now)
         all += systemItems(now)
         return cueArrange(all.filter { hideKey(it) !in cueHidden }, now)
     }
 
-    /** The home screen is what's in front: no panel, no All apps over it. */
-    fun MainActivity.homeInFront() = resumed && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE
+    /** The home screen is what's in front: no panel, no All apps, no Calendar over it. */
+    fun MainActivity.homeInFront() = resumed && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && !calendarView.isOpen
 
     fun MainActivity.cueRows(item: CueItem?): List<CueRow> = listOfNotNull(
         CueRow.MARKS.takeIf { cueList.size > 1 },
@@ -503,6 +504,7 @@ internal class CueView(private val a: MainActivity) {
                     if (active || cueList.size <= 3) {
                         val name = when (o.kind) {
                             CueKind.CALL, CueKind.ALERT -> R.string.isl_alerts
+                            CueKind.CALENDAR -> R.string.cal_section
                             CueKind.TIMER, CueKind.TIMER_DONE -> R.string.isl_timer
                             CueKind.STOPWATCH -> R.string.isl_stopwatch
                             CueKind.MEDIA, CueKind.MEDIA_PAUSED -> R.string.isl_music

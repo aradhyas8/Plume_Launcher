@@ -180,6 +180,7 @@ import dev.plume.home.updateIconPackSetting
 class MainActivity : Activity() {
 
     internal val isl by lazy { CueView(this) }
+    internal val calendarView by lazy { dev.plume.calendar.CalendarScreen(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     internal val watchData by lazy { Watch(this, prefs) }
     internal val io = Executors.newSingleThreadExecutor()
@@ -460,6 +461,11 @@ class MainActivity : Activity() {
         checkUpdate(force = false)
         Bing.onChanged = bingChanged
         Bing.refresh(applicationContext, prefs)
+        dev.plume.calendar.CalendarStore.setListener(
+            { if (calendarView.isOpen) calendarView.render() },
+            { if (!calendarView.isOpen) calendarView.open(currentFocus) },
+        )
+        dev.plume.calendar.CalendarStore.refresh(applicationContext, prefs, force = false)
         ui.post { updateBadge() } // after layout, so the icon has its size
         if (allAppsRequested) {
             if (intent.action == Intent.ACTION_ALL_APPS) intent.action = null
@@ -579,6 +585,16 @@ class MainActivity : Activity() {
         // Home pressed in Android's settings means home, not settings; the screensaver's end comes in as Home too.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && !prefs.getBoolean("return_dream", false)) prefs.edit().remove("return_settings").apply()
         if (intent.action == UPDATE_STATUS) return installStatus(intent)
+        intent.getStringExtra("set_cal_urls")?.let { raw ->
+            intent.removeExtra("set_cal_urls")
+            val list = raw.split('\n', ',').map { it.trim() }.filter { dev.plume.calendar.CalendarStore.isValidIcsUrl(it) }
+            if (list.isNotEmpty()) {
+                dev.plume.calendar.CalendarStore.saveUrls(prefs, list)
+                dev.plume.calendar.CalendarStore.refresh(applicationContext, prefs, force = true)
+                toast(getString(R.string.cal_saved, list.size))
+            }
+            return
+        }
         if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false)) return // onResume handles new and existing activities
         if (fakeSetup(intent)) return
         if (homeTest != 0 && intent.hasCategory(Intent.CATEGORY_HOME)) { // the Home press reached us: setup works
@@ -595,6 +611,7 @@ class MainActivity : Activity() {
         endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
         if (allApps.visibility == View.VISIBLE) closeAllApps()
+        if (calendarView.isOpen) calendarView.close()
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
         // or the tile or card is gone, Home starts again at the first tile.
         if (back?.let { homeViewFor(it) }?.requestFocus() == true) return
@@ -608,6 +625,7 @@ class MainActivity : Activity() {
         when {
             photoPreview != null -> finishPhotoPreview(false)
             settingsScrim.visibility == View.VISIBLE -> pageBack?.invoke() ?: closeLauncherSettings()
+            calendarView.isOpen -> calendarView.close()
             allApps.visibility == View.VISIBLE && recents.isOpen && animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
                 recentWindows.leave { if (recents.isOpen) closeAllApps() }
             allApps.visibility == View.VISIBLE -> closeAllApps()
@@ -1054,9 +1072,9 @@ class MainActivity : Activity() {
             (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
             pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
         ) return true
-        if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE) {
+        if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && !calendarView.isOpen) {
             isl.cueRepeat = e.repeatCount
-            currentFocus?.let { homeNav(it, e.keyCode) }?.let { it.requestFocus(); return true }
+            currentFocus?.let { homeNav(it, e.keyCode) }?.let { if (!calendarView.isOpen) it.requestFocus(); return true }
         }
         return super.dispatchKeyEvent(e)
     }
@@ -1306,15 +1324,20 @@ class MainActivity : Activity() {
             R.string.isl_privacy to R.drawable.ms_visibility_off, R.string.isl_alert_apps to R.drawable.ms_checklist, R.string.isl_sports to R.drawable.ms_public,
             R.string.isl_games to R.drawable.ms_play_circle, R.string.isl_wx_rain_row to R.drawable.ms_water,
             R.string.isl_update_row to R.drawable.ms_system_update,
+            R.string.cal_enabled to R.drawable.ms_calendar_today, R.string.cal_layout to R.drawable.ms_view_carousel,
+            R.string.cal_reminders to R.drawable.ms_timer, R.string.cal_connect to R.drawable.ms_open_in_new,
+            R.string.cal_refresh to R.drawable.ms_restart_alt, R.string.cal_clear to R.drawable.ms_visibility_off,
         )
         val SECTION_ICONS = mapOf(
             R.string.section_style to R.drawable.ms_palette, R.string.section_clock_weather to R.drawable.ms_partly_cloudy_day,
             R.string.section_app_row to R.drawable.ms_view_carousel, R.string.bottom_row to R.drawable.ms_video_library,
             R.string.section_screensaver to R.drawable.ms_bedtime, R.string.section_remote_home to R.drawable.ms_settings_remote,
-            R.string.isl_section to R.drawable.ms_widgets,
+            R.string.isl_section to R.drawable.ms_widgets, R.string.cal_section to R.drawable.ms_calendar_today,
         )
         /** The help line shown at the bottom of Plume settings while a row is selected. */
         val ROW_HELP = mapOf(
+            R.string.cal_section to R.string.help_cal_section, R.string.cal_layout to R.string.help_cal_layout,
+            R.string.cal_reminders to R.string.help_cal_reminders, R.string.cal_connect to R.string.help_cal_connect,
             R.string.section_style to R.string.help_style, R.string.section_clock_weather to R.string.help_clock_weather,
             R.string.theme to R.string.help_theme, R.string.glass to R.string.help_glass, R.string.app_animations to R.string.help_app_animations,
             R.string.app_names to R.string.help_app_names, R.string.row_position to R.string.help_row_position, R.string.show_row to R.string.help_show_row,
