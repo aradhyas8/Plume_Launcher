@@ -1,0 +1,582 @@
+# S9: Level 1 theme engine plan
+
+> **Status:** draft, second revision after independent review. No application code exists for this plan.
+> **Baseline:** `main` at `c1b803fa` (S8 merged).
+> **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `design/` or `tools/`.
+> **Inputs:** `design/architecture-audit.md` (S7), `design/refactor-plan.md`, `design/component-independence-plan.md` (S8).
+
+## 1. Goal
+
+A developer must change the Home layout and the Home look with a configuration file. The developer must not change Kotlin code or compile a new APK.
+
+A Level 1 theme contains configuration and assets. It contains no executable code.
+
+Scope: Home screen only. S10 (component expansion), S11 (theme development and import), S12 (SDK) and S13 (monetization) stay out of scope.
+
+## 2. Non-goals
+
+- No theme editor and no live preview.
+- No import of third-party theme files. Level 1 reads bundled themes only.
+- No motion theming. Durations and curves stay in code (audit L8).
+- No theme support for the internal layout of All apps, settings, Cue settings, setup or update pages. Those pages follow the Home palette. Their layout stays as it is.
+- No second instance of one component. A theme has zero or one apps row, zero or one cards row, zero or one top bar, zero or one clock and zero or one Cue pill.
+- No vertical card list in Level 1. The cards component renders a row.
+
+## 3. Constraints that bind
+
+| Constraint | Source | Effect on S9 |
+|---|---|---|
+| Zero runtime dependencies | refactor plan, `tools/pr-rules.sh` | `org.json` only. No schema library, no layout library. |
+| No interfaces, base classes, DI, event buses or manager layers | refactor plan global constraints, audit section 10 | The engine uses plain data classes and functions. |
+| Classes own their state; `MainActivity` orchestrates | refactor plan rules 4 and 7 | Rows keep their fields. `MainActivity` builds the tree and calls each row. |
+| Manifest class names and preference keys do not change | refactor plan global constraints | New preferences use new keys. Existing keys keep their meaning. |
+| Canvas is 960 × 540 dp | `activity_main.xml:2` | Theme sizes use dp. No percent units. |
+| minSdk 26, targetSdk 36 | refactor plan | `LruCache`, `FocusFinder` and `Typeface.create` are available. |
+| APK budget 6 KB in total | refactor plan | About 1.9 KB remain. **Decision needed. Section 12.** |
+| Behaviour, look and timing stay identical per step | refactor plan | The default theme must reproduce today's Home. Every step has a pixel and focus gate. |
+| JVM tests cover pure code only | audit T4 | Parsing, resolution, order, placement and keys are pure and unit-tested. Views stay device-verified. |
+
+Budget arithmetic: S6 reported +2,532 B and S8 +1,508 B against S0, so 1,960 B remain. The S8 commit table (579,310 → 580,818) implies 4,064 B in total, so 1,936 B remain. The plan says "about 1.9 KB" because the two reports round differently.
+
+## 4. What the engine must do
+
+1. Place components with rows, columns, grids, docks and sidebars.
+2. Set one source of look values: palettes, typography, spacing, dimensions, radii, focus and glass.
+3. Derive D-pad navigation from the placed and visible components.
+4. Load a versioned JSON document with assets, defaults and validation.
+5. Reuse the existing components. The clock must become independent.
+6. Load, switch and persist a theme, invalidate caches, and fall back safely.
+7. Reproduce today's design as the default theme without a preference migration.
+8. Stay light and never let a bad theme break Home.
+
+## 5. Proposed architecture
+
+### 5.1 Five parts
+
+```
+assets/themes/<id>/theme.json  +  assets
+        │
+        ▼
+ThemeFile      parse, migrate, validate            (pure Kotlin, org.json)
+        │
+        ▼
+Theme          immutable model: styles + layout tree + assets   (pure data)
+        │
+        ├──► Look        resolved values for this mode and glass      (pure data)
+        │
+        └──► HomeBuilder builds views from the layout tree            (Android)
+                    │
+                    ├── AppRow, WatchRow, TopRow, Clock, CueView
+                    └── NavGroups   ordered focus groups + edges      (pure list)
+```
+
+The engine adds no process-wide state. `MainActivity` owns one `Theme`, one `Look`, one `HomeLayout` and one `NavGroups`.
+
+Direct Boot does not change. `onCreate` sets a plain black `View` and returns before unlock (`MainActivity.kt:256-259`). The engine runs only after `ready` is true.
+
+### 5.2 Layout model
+
+A layout is a tree of five container types, one spacer, and named component slots.
+
+| Type | Behaviour | Android view |
+|---|---|---|
+| `column` | Children stack vertically. | `LinearLayout` vertical |
+| `row` | Children stack horizontally. | `LinearLayout` horizontal |
+| `grid` | Fixed column count, children fill cells. | `GridLayout` |
+| `dock` | Children overlay one area and align to an edge or the centre. `anchor` = `top`, `bottom`, `start`, `end` or `center`. | `FrameLayout` |
+| `sidebar` | Children stack vertically inside a rail of fixed width on `edge` = `start` or `end`. The rail is one navigation area. | `LinearLayout` vertical, fixed width |
+| `spacer` | Empty leaf. Takes `size` or `weight`. | `Space` |
+
+**Field set.** This list is closed. Any other key is ignored.
+
+| Field | Applies to | Values |
+|---|---|---|
+| `type` | container, spacer | one of the six names above |
+| `component` | leaf | `clock`, `topBar`, `apps`, `cards`, `cue` |
+| `size` | any child | integer 0–960 (dp), `"wrap"` or `"fill"` |
+| `weight` | child of `column`, `row`, `grid` | number 0–100 |
+| `space` | container | a key from `styles.space` (for example `"screen"`) |
+| `padding` | container, component | `[top, right, bottom, start]` in dp |
+| `margin` | any child | `[top, right, bottom, start]` in dp |
+| `gravity` | child of `dock`, or a component in a `row`/`column` | `start`, `end`, `center`, `"top|center"`, `"bottom|center"` |
+| `anchor` | `dock` | `top`, `bottom`, `start`, `end`, `center` |
+| `edge` | `sidebar` | `start`, `end` |
+| `columns` | `grid` | integer 1–8 |
+| `items` | `apps`, `cards` | `apps`: `row`, `column` or `grid`. `cards`: `row` only. |
+| `perRow` | `apps`, `cards` | integer 1–8, or `"pref:row_size"` |
+| `title` | `cards` | boolean, default `true` |
+| `show` | `cards` | `always`, `down`, `never`, `"pref:row_show"` |
+
+A `pref:` value must name an option the theme lists (section 5.5). Any other `pref:` value is a validation error.
+
+Rules:
+
+- A node has exactly one of `type` or `component`. A node with both, or with neither, is a validation error.
+- No absolute x/y. The tree alone decides position. This keeps focus derivable and validation possible.
+- A component measures its **host**, not the screen. Today `AppRow.rowTileWidth()` uses `displayMetrics.widthPixels - dp(96)` and `WatchRow.watchCard()` uses the screen width (`AppRow.kt:171`, `WatchRow.kt:379`). S9a changes both to the host width. For `classic` the host is the screen minus the 48 dp padding on each side, so the result is identical.
+- `apps` with `items: row` uses `AppRow` inside a `SnapScrollView`. `items: column` stacks the same tiles in a vertical host. `items: grid` uses a `GridLayout` with `perRow` columns and a 2-D focus rule (Left/Right in a row, Up/Down to the same column, clamped).
+- `cards` with `items: row` keeps `WatchRow`, its title and its scroll. `perRow` sets the card width from the host width.
+- One component slot appears at most once. Duplicate = validation error. Absent = every reader uses a nullable accessor.
+- The component name is the layout id: `clock`, `topBar`, `apps`, `cards`, `cue`. The same name is used in navigation, focus keys and settings areas.
+- `cue` must sit in a `dock`. The validator rejects `cue` in a `column`, `row`, `grid` or `sidebar`.
+
+### 5.3 Appearance model
+
+One `Look` object holds every value that changes with the theme.
+
+```kotlin
+internal class Look(
+    val dark: Boolean,
+    val glass: GlassLook,
+    val fg: Int, val ground: Int,
+    val cardRest: IntArray, val cardLit: IntArray,
+    val rimTop: Int, val rimSide: Int, val rimTopLit: Int, val rimSideLit: Int,
+    val sheenTop: Int, val sheenBottom: Int,
+    val type: Face, val space: Space, val shape: Shape,
+    val focus: Focus, val bannerDim: Float,
+)
+```
+
+- `Look` is immutable. `equals` compares every field, including array contents. Section 8.2 (R2) depends on it.
+- `dark`, `fg`, `ground`, `cardRest` and `cardLit` become computed getters that read `look`. `look` starts as `lookOf(false, GlassLook(null, false, Backdrop.PLAIN))`, so a read before the first theme applies is defined. `applyTheme` builds a local `Look` and assigns it once.
+- The ink ladder, `label`, `fittingLabel`, `secondary`, `pill` and `panelShadow` move to `ui/Look.kt` and `ui/Ui.kt`. They take `Look` or `Context` (U1).
+- `Face` holds: `clockSize`, `clockFace`, `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `appsTitleFace`, `rowTitleSize`, `tileLabelSize`.
+- `Space` holds: `screen [4]`, `gridGap`, `rowGap`.
+- `Shape` holds: `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius`.
+- `Focus` holds: `lift`, `rise`, `duration`, `sheenAlpha`.
+- Typography uses system family names in Level 1. A shipped font file is deferred.
+
+### 5.4 Navigation model
+
+Navigation stays a small ordered list. It does not become a graph document.
+
+- The builder emits `NavGroups`: one group per focusable component, in layout order. A group has `id`, `entry()`, `first()` and `viewFor(key)`.
+- The cards group has two stops: its title (when shown) and its card row. The row code keeps the title-to-card move. The outer list moves between groups.
+- Up/Down move between groups. Left/Right stay inside a group, with the edge rules that already exist. The apps row still wraps on Right; the cards row still stops at the edges.
+- A hidden or empty group is absent from the list.
+- **One exception, and it is today's behaviour:** a cards group with `show = "down"` is absent from the list while hidden, but the group directly above it keeps a Down target for it. That target first shows the group, then focuses its entry. This replaces the invisible stand-in card. A `show = "never"` group has no Down target.
+- `sidebar` inserts its groups into the list and marks the side edge. Left/Right crosses between the rail and the main area.
+- The Cue pill stays outside the vertical chain. It keeps its own key handling.
+- Focus restore uses `HomeRef(group, key)`. The key is the tile package or `card|…`. The group id is the component name. This resolves N4 without a preference format change.
+
+### 5.5 Theme document
+
+`assets/themes/<id>/theme.json`. The default pack is in section 7.1.
+
+**Top-level keys.** All are required. An unknown key is ignored.
+
+| Key | Type | Rule |
+|---|---|---|
+| `schema` | int | Document schema. Missing = validation error. Value < current = run the migrator chain in memory. Value > current = reject with "theme needs a newer Plume". Current value: `1`. |
+| `engine` | int | Minimum engine. Missing or > `1` = reject. |
+| `id` | string | `[a-z0-9-]{1,32}`. Must equal the folder name. |
+| `name` | string | Display name, 1–64 chars. |
+| `options` | array | Subset of the names in the options map. Empty array is legal. |
+| `styles` | object | Section below. |
+| `layout` | object | One root container or component. |
+
+**Options map.** A theme that omits an option ignores that preference.
+
+| Option | Preference key | Values |
+|---|---|---|
+| `rowSize` | `row_size` | `standard`, `large`, `largest` → 8, 6, 4 tiles |
+| `rowAlign` | `row_align` | `left`, `centre`, `right` |
+| `appNames` | `names` | `focus`, `always`, `never` |
+| `rowShow` | `row_show` | `always`, `down`, `never` |
+| `cardsRows` | `cards_rows` | the `ShowRows` modes |
+| `topBarOrder` | `top_bar` | comma list of icon keys |
+| `clockSize` | `clock_size` | 38, 48, 60 |
+| `clockFace` | `clock_style` | `light`, `bold`, `serif` |
+
+**Styles.**
+
+| Key | Fields |
+|---|---|
+| `palette.light`, `palette.dark` | `ground`, `text`, `cardRest[2]`, `cardLit[2]`, `rimTop`, `rimTopLit`, `rimSide`, `rimSideLit`, `sheenTop`, `sheenBottom`, `bannerDim` |
+| `type` | `clockSize`, `clockFace`, `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `appsTitleFace`, `rowTitleSize`, `tileLabelSize` (sizes in sp) |
+| `space` | `screen [4]`, `gridGap`, `rowGap` |
+| `shape` | `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius` |
+| `focus` | `lift`, `rise`, `duration`, `sheenAlpha` |
+| `glass` | `tintRest`, `tintLit`, `edge`, `shade`, `blurRadius`, `lens`, `grain`, `dim`, `scrim` |
+
+`wallpaper` and `auto` modes change `dark`, not the palette structure. A theme sets the glass values; the user's `glass_style` still selects Off, Frosted or Clear.
+
+**Validation.** Unknown fields are ignored (forward compatibility). Unknown values are errors, except an unknown container `type`, which drops that subtree and increments `dropped`; the picker shows "N parts unsupported". An unknown component name is always an error.
+
+**Limits.** File ≤ 64 KB, JSON depth ≤ 8, nodes ≤ 64, assets ≤ 2 MB and ≤ 32 files, image ≤ 1024 px per side (decoded with `inSampleSize` to the display size), name ≤ 64 chars.
+
+### 5.6 Component integration
+
+| Component | Today | After S9 |
+|---|---|---|
+| Clock (+ date, weather, featured) | `TextClock` and three `TextView`s in XML, read by id in 12 places | `home/Clock.kt` owns the four views; `layout.clock`, `layout.date`, `layout.weather`, `layout.featured` are nullable |
+| Top bar | `TopRow(a)` reads `wifi.parent` and 9 ids | `TopRow(a: MainActivity, bar: LinearLayout?, icons: Map<Int, ImageView>)`; the class keeps `MainActivity` (audit C8) |
+| Apps row | `AppRow` binds `R.id.appRow` | `AppRow(a, host: LinearLayout?)`, axis from `items`; tiles sized from the host |
+| Cards row + title | `WatchRow` binds three ids | `WatchRow(a, host, title, scroll)`; title is a stop in the cards group |
+| Cue pill | `CueView` finds the clock's parent | `cue` in a `dock`; `CueView` receives its anchor view |
+| Future component | — | Add the slot to the whitelist, a class with `host`, `first()`, `viewFor(key)`, `key(e)`, and one builder branch. No engine change. |
+
+### 5.7 Lifecycle
+
+1. **Load.** After `ready`, read `theme_pack` (default `classic`). Open `assets/themes/<id>/theme.json`. Parse and validate.
+2. **Resolve.** Build `Theme`, then `Look` for the current mode and glass. Keep both in memory. Do not parse again until the theme id changes.
+3. **Build.** Build the tree detached. Measure. Check: at least one focusable component, non-zero root size, `cue` only in a dock.
+4. **Swap.** Remove the old Home tree, attach the new one, apply `Look`, rebuild rows, apply glass, fit ink, restore focus.
+5. **Persist.** Write `theme_pack` only after a successful swap.
+6. **Fallback.** A validation error keeps the current theme and shows a message; `theme_pack` does not change. A build error restores the previous tree; `theme_pack` still holds the previous value, which is the working one. A failed boot renders the last known good theme.
+7. **Cache.** Baked tile bitmaps carry `lookRev` and every colour. A theme change evicts them.
+8. **Refresh.** A dark flip, a glass change or a wallpaper change rebuilds in place. `recreate()` stays only for the Direct Boot unlock, where no focus exists and prefs were unreadable.
+
+### 5.8 Backward compatibility
+
+- `classic` reproduces today's Home pixels. The values come from `activity_main.xml` and the companion constants.
+- Existing preferences keep their keys and meaning. `classic` reads them through `options`.
+- No migration runs.
+- `SettingsTransfer` version stays `1`. `theme_pack` joins the transfer whitelist (`settings/SettingsTransfer.kt:33`) in the step that introduces it.
+- The theme id is separate from the `theme` key (light/dark/wallpaper/auto). The document and the UI call the pack a **theme pack** to avoid the clash.
+
+### 5.9 Performance and security
+
+Performance:
+
+- Parse and validate once per pack. Target ≤ 10 ms for a 64 KB document.
+- Build ≤ 30 ms. Swap ≤ 120 ms.
+- The theme adds ≤ 0.5 MB of idle memory. The baked cache is capped at 2 MB and is evicted on every pack change, so a flip does not add a second cache.
+- Navigation uses a precomputed group list: O(groups) per key, no allocation on the key path.
+- No reflection, no regex on the key path, no new threads.
+
+Security:
+
+- A theme has no code, no network access, no file writes and no intents.
+- Asset paths are relative, contain no `..` and start with `themes/<id>/`.
+- Limits: section 5.5. Images decode with `inJustDecodeBounds` then `inSampleSize`.
+- Colours must match `#RRGGBB` or `#AARRGGBB`. Numbers outside the declared range are errors, not clamps.
+- `org.json` has no depth limit. The validator checks depth before it walks the tree and treats `StackOverflowError` as a validation failure.
+
+## 6. Alternative approaches
+
+### 6.1 Layout model
+
+| Option | Pros | Cons | Verdict |
+|---|---|---|---|
+| **Container tree (chosen)** | Focus derives from child order; structurally validatable; maps to platform views; rows, columns, grids, docks and sidebars | Needs a recursive builder and a container whitelist | Use |
+| Absolute slots (Launcher3 style) | Highest freedom; simple renderer | Overlap and off-screen states are legal; focus needs hit-testing; no reflow for a rail | Reject |
+| Kodi-style absolute + conditions | Proven for skins; very expressive | Effectively a UI language; unvalidatable by hand; far over budget | Reject |
+| Constraint solver | Arbitrary relations | A dependency; focus non-deterministic; validation needs solving; cost exceeds the budget | Reject |
+
+### 6.2 Navigation
+
+| Option | Pros | Cons | Verdict |
+|---|---|---|---|
+| **Ordered groups from the tree (chosen)** | Small; JVM-testable; matches today's behaviour; hidden groups disappear | One declared exception for `show = down` | Use |
+| Explicit `nextFocus*` graph | Arbitrary topology; platform search | Dangling ids throw; must regenerate per build; duplicates the platform | Later, per component only |
+| Per-row `NavRule` interface | Clean contract | An interface, which the rules forbid | Reject |
+
+### 6.3 Look values
+
+| Option | Pros | Cons | Verdict |
+|---|---|---|---|
+| **One per-Activity `Look`** | No global state; testable; `equals` drives the rebuild check | One more field on `MainActivity` | Use |
+| Global `object Look` | Least plumbing | Mutable global state; breaks Direct Boot gating and previews | Reject |
+| Token framework or `colors.xml`/`dimens.xml` rewrite | Familiar | A framework; cannot set values XML already baked | Reject |
+
+### 6.4 Theme source
+
+| Option | Pros | Cons | Verdict |
+|---|---|---|---|
+| **Bundled assets only** | No trust problem; no Zip Slip; no storage permission | A new theme needs a release | Use for Level 1 |
+| Import from storage or a zip | Users can add themes | Trust, size, traversal, migration, support cost; belongs to S11 | Defer |
+
+## 7. Example theme configurations
+
+These are the three packs that S9 ships. All three parse as JSON (checked with `jq`).
+
+### 7.1 `classic` (default, equals today's Home)
+
+```json
+{
+  "schema": 1, "engine": 1, "id": "classic", "name": "Plume Classic",
+  "options": ["rowSize", "rowAlign", "appNames", "rowShow", "cardsRows",
+              "topBarOrder", "clockSize", "clockFace"],
+  "styles": {
+    "palette": {
+      "light": { "ground": "#F3F5F7", "text": "#111214",
+                 "cardRest": ["#F0E2E5E9", "#F0D8DCE1"], "cardLit": ["#FFFFFFFF", "#FFFFFFFF"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 },
+      "dark":  { "ground": "#000000", "text": "#F5F5F5",
+                 "cardRest": ["#E60B0B0B", "#E6040404"], "cardLit": ["#F2141414", "#F2070707"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
+    },
+    "type":  { "clockSize": 48, "clockFace": "sans-serif-light", "dateSize": 15,
+               "weatherSize": 15, "featuredSize": 15, "appsTitleSize": 15,
+               "appsTitleFace": "sans-serif-medium", "rowTitleSize": 14, "tileLabelSize": 13 },
+    "space": { "screen": [27, 48, 32, 48], "gridGap": 16, "rowGap": 10 },
+    "shape": { "tileRadius": 8, "cardRadius": 8, "pillRadius": 24, "panelRadius": 22 },
+    "focus": { "lift": 1.08, "rise": 4, "duration": 160, "sheenAlpha": 0.25 },
+    "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
+               "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
+  },
+  "layout": {
+    "type": "column", "space": "screen",
+    "children": [
+      { "type": "dock", "anchor": "top", "size": "wrap", "children": [
+        { "component": "clock", "gravity": "start" },
+        { "component": "topBar", "gravity": "end" },
+        { "component": "cue", "gravity": "top|center" }
+      ]},
+      { "type": "spacer", "weight": 1 },
+      { "component": "apps", "items": "row", "perRow": "pref:row_size" },
+      { "component": "cards", "items": "row", "perRow": 4,
+        "show": "pref:row_show", "title": true }
+    ]
+  }
+}
+```
+
+`space` names a set from `styles.space`. The four numbers are top, right, bottom, start, as on the `padding` field.
+
+### 7.2 `rail` (left sidebar, cards on the right)
+
+```json
+{
+  "schema": 1, "engine": 1, "id": "rail", "name": "Rail",
+  "options": ["rowSize", "appNames"],
+  "styles": {
+    "palette": {
+      "light": { "ground": "#F3F5F7", "text": "#111214",
+                 "cardRest": ["#F0E2E5E9", "#F0D8DCE1"], "cardLit": ["#FFFFFFFF", "#FFFFFFFF"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 },
+      "dark":  { "ground": "#000000", "text": "#F5F5F5",
+                 "cardRest": ["#E60B0B0B", "#E6040404"], "cardLit": ["#F2141414", "#F2070707"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
+    },
+    "type":  { "clockSize": 38, "clockFace": "sans-serif-light", "dateSize": 13,
+               "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
+               "appsTitleFace": "sans-serif-medium", "rowTitleSize": 14, "tileLabelSize": 12 },
+    "space": { "screen": [24, 28, 28, 28], "gridGap": 12, "rowGap": 12 },
+    "shape": { "tileRadius": 10, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
+    "focus": { "lift": 1.06, "rise": 3, "duration": 160, "sheenAlpha": 0.25 },
+    "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
+               "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
+  },
+  "layout": {
+    "type": "row", "space": "screen",
+    "children": [
+      { "type": "sidebar", "edge": "start", "size": 300, "children": [
+        { "component": "clock", "size": "wrap" },
+        { "component": "apps", "items": "column", "weight": 1 },
+        { "component": "topBar", "size": "wrap" }
+      ]},
+      { "type": "column", "weight": 1, "children": [
+        { "type": "dock", "anchor": "top", "size": "wrap", "children": [
+          { "component": "cue", "gravity": "top|end" }
+        ]},
+        { "type": "spacer", "weight": 1 },
+        { "component": "cards", "items": "row", "perRow": 3, "title": true }
+      ]}
+    ]
+  }
+}
+```
+
+### 7.3 `wall` (full-screen app grid, cards only on Down)
+
+```json
+{
+  "schema": 1, "engine": 1, "id": "wall", "name": "Wall",
+  "options": ["rowSize", "rowAlign", "appNames"],
+  "styles": {
+    "palette": {
+      "light": { "ground": "#F3F5F7", "text": "#111214",
+                 "cardRest": ["#F0E2E5E9", "#F0D8DCE1"], "cardLit": ["#FFFFFFFF", "#FFFFFFFF"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 },
+      "dark":  { "ground": "#000000", "text": "#F5F5F5",
+                 "cardRest": ["#E60B0B0B", "#E6040404"], "cardLit": ["#F2141414", "#F2070707"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
+    },
+    "type":  { "clockSize": 38, "clockFace": "sans-serif", "dateSize": 13,
+               "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
+               "appsTitleFace": "sans-serif-medium", "rowTitleSize": 13, "tileLabelSize": 12 },
+    "space": { "screen": [24, 40, 24, 40], "gridGap": 14, "rowGap": 14 },
+    "shape": { "tileRadius": 12, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
+    "focus": { "lift": 1.1, "rise": 2, "duration": 160, "sheenAlpha": 0.25 },
+    "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
+               "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
+  },
+  "layout": {
+    "type": "column", "space": "screen",
+    "children": [
+      { "type": "dock", "anchor": "top", "size": "wrap", "children": [
+        { "component": "clock", "gravity": "start" },
+        { "component": "topBar", "gravity": "end" },
+        { "component": "cue", "gravity": "top|center" }
+      ]},
+      { "component": "apps", "items": "grid", "perRow": 6, "weight": 1 },
+      { "component": "cards", "items": "row", "perRow": 6, "title": true, "show": "down" }
+    ]
+  }
+}
+```
+
+`show = "down"` means the cards row appears when focus moves down from the app grid, and hides when focus returns. The apps group keeps a Down target for it (section 5.4).
+
+## 8. Implementation steps
+
+Each step is one branch and one PR off `main`. Each step keeps the default Home identical, except where the step says so.
+
+| Step | Work | Findings | Main files |
+|---|---|---|---|
+| **S9a** | Add `HomeLayout`: resolve every Home view once, with nullable fields and a top-icon map. Give `AppRow`, `WatchRow` and `TopRow` a nullable host and internal guards. Size tiles from the host width. Add `home/Clock.kt` and remove every read of `clock`, `date`, `weather` and `featured` by id. | C2 | `MainActivity.kt`, `home/HomeLayout.kt`, `home/Clock.kt`, `home/AppRow.kt`, `home/WatchRow.kt`, `home/TopRow.kt`, `home/Appearance.kt`, `home/Ink.kt`, `home/HomePages.kt`, `cue/CueView.kt`, `settings/Rows.kt`, `settings/SettingsPanel.kt`, `wallpaper/Pickers.kt` |
+| **S9b** | Replace the invisible stand-in card with a measured spacer and a pure `placement()` function. Update `first()`, `cardsShown` and the restore fallback. | N8 | `home/WatchRow.kt`, `home/ShowRows.kt`, `home/HomeNav.kt` |
+| **S9c** | Replace the `when (v)` navigation with `NavGroups` built in layout order. Keep the Cue branch and every Left/Right edge rule. | N1 | `home/HomeNav.kt`, `home/NavGroups.kt` |
+| **S9d** | Move the title-pill and per-channel key hooks into `WatchRow.key(...)`. `routeKey` calls one method. | N2 | `MainActivity.kt`, `home/WatchRow.kt` |
+| **S9e** | Add `Look` and `lookOf`. Default `Look` before the first apply. `applyTheme` assigns once. `dark`, `fg`, `ground`, `cardRest` and `cardLit` become getters. Tiles read `Look`. | L1 | `ui/Look.kt`, `home/Appearance.kt`, `home/Tiles.kt`, `MainActivity.kt` |
+| **S9f** | Move the ink ladder, `label`, `fittingLabel`, `secondary`, `panelShadow` and `pill` off `MainActivity`. Callers use `Look` and `Context`. | U1 | `ui/Look.kt`, `ui/Ui.kt`, `home/Ink.kt`, `home/Tiles.kt`, `settings/*`, `cue/*` |
+| **S9g** | Give the baked cache a 2 MB byte budget. Build every key from `lookRev`, radius and all colours, including the sheen colour. | R1 | `home/Tiles.kt`, `MainActivity.kt`, `home/BakedKey.kt` |
+| **S9h** | Compare the full `Look` in `applyGlass`, not the glass style only. Rebuild the rows when `Look` changes. | R2 | `wallpaper/WallpaperLoad.kt`, `MainActivity.kt` |
+| **S9i** | Compute the cards drop from the cards block's own span, not from `watchScroll.bottom - appScroll.bottom`. | C5 | `home/WatchRow.kt`, `home/ShowRows.kt` |
+| **S9j** | Replace `AREA_*` ints with an `Area` enum and `HomeLayout.viewsFor(area)`. | C6 | `MainActivity.kt`, `home/HomeLayout.kt`, `settings/Rows.kt`, `settings/SettingsPanel.kt` |
+| **S9k** | Add `HomeRef` (group id + item key). Save and restore focus and return targets through it. | N4 | `home/HomeRef.kt`, `home/HomeNav.kt`, `MainActivity.kt`, `allapps/RecentApps.kt` |
+| **S9l** | Add `rebuildHome()` (spec in section 8.1). Convert six `recreate()` sites. Keep the Direct Boot unlock site. | N6 | `MainActivity.kt`, `settings/SettingsPanel.kt`, `settings/Backup.kt`, `wallpaper/WallpaperLoad.kt` |
+| **S9m** | Add `theme/`: model, parser, migrator, validator, limits and unit tests. Add `themes/classic/theme.json`. Do not apply it yet. | schema | `theme/Theme.kt`, `theme/ThemeFile.kt`, `theme/ThemeRules.kt`, `assets/themes/classic/theme.json` |
+| **S9n** | Add `HomeBuilder`. Build the default Home from `themes/classic`. Delete the fixed Home tree from `activity_main.xml`; keep the wallpaper, overlays and settings views. | layout engine | `theme/HomeBuilder.kt`, `home/HomeLayout.kt`, `MainActivity.kt`, `res/layout/activity_main.xml` |
+| **S9o** | Add `theme/ThemeStore.kt`, `theme_pack` persistence, the fallback path, the settings picker and the transfer whitelist entry. | lifecycle | `theme/ThemeStore.kt`, `settings/SettingsPanel.kt`, `settings/SettingsTransfer.kt` |
+| **S9p** | Add the `column` and `grid` app layouts (`AppRow` axis), then the `rail` and `wall` packs. Add docs, the final performance report and the closeout. | examples | `home/AppRow.kt`, `home/NavGroups.kt`, `assets/themes/rail/*`, `assets/themes/wall/*`, `CHANGELOG.md` |
+
+### 8.1 `rebuildHome()`
+
+```kotlin
+internal fun MainActivity.rebuildHome(ref: HomeRef? = null) {
+    if (!ready || recreating || isFinishing || isDestroyed) return
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) {
+        pendingHomeRebuild = ref; return        // run on overlay close
+    }
+    val target = ref ?: focusRef(currentFocus)
+    val appX = layout.appScroll?.scrollX ?: 0
+    val cardX = layout.watchScroll?.scrollX ?: 0
+    look = lookOf(wantDark(), glassLook())      // one assignment
+    applyLookToViews()                          // colours, type, radii, padding
+    baked.evictAll()
+    homeApps.rebuildAll(); homeCards.redraw(); homeTop.applyTopBar(); isl.style()
+    applyGlass(); fitInk(); showWeather()
+    homeFallback(homeViewFor(target), homeApps, homeCards, homeTop)?.requestFocus()
+    layout.appScroll?.scrollTo(appX, 0)
+    layout.watchScroll?.scrollTo(cardX, 0)
+    pendingHomeRebuild = null
+}
+```
+
+`rebuildHome` must not: register or unregister receivers, run the pref migrations at `MainActivity.kt:273-293`, call `loadWallpaper()` or recreate the video surface, or reopen the settings panel. Those stay in `onCreate` and are covered by the Direct Boot `recreate()`.
+
+## 9. Findings map
+
+| Finding | Severity | Step | Verification |
+|---|---|---|---|
+| C2 fixed XML, 12 clock reads | P0 | S9a, S9n | `grep -R "R.id.\(clock\|date\|weather\|featured\)" app/src/main/java` = 0 after S9a; screenshot hash after S9n |
+| C5 rows placed from each other | P1 | S9i | `uiautomator` bounds equal to baseline for 6 show/drop states |
+| C6 fixed spotlight areas | P1 | S9j | Settings screenshots per section, pixel-identical |
+| L1 no single look source | P0 | S9e | `LookTest`; six screenshot hashes |
+| U1 helpers only on `MainActivity` | P1 | S9f | `grep` for the old helpers = 0; compile |
+| N1 fixed navigation order | P0 | S9c | `NavOrderTest`; golden focus trace |
+| N2 key hooks name fixed views | P1 | S9d | Smoke 5: source pill and channel paging |
+| N4 return key has no row | P1 | S9k | Open from tile and from card; Home twice |
+| N6 `recreate()` loses focus | P1 | S9l | Theme and dark switch keep focus and scroll x |
+| N8 cards stand-in card | P1 | S9b | `RowPlacementTest`; bounds; smoke 5 |
+| R1 unbounded baked cache, sheen key | P1 | S9g | `BakedKeyTest`; PSS after 10 flips |
+| R2 rebuild checks glass only | P1 | S9h | Theme switch recolours with the same glass style |
+
+N3 and N5 are resolved by S8 (audit section 13). C7 (Cue pill anchor) closes with S9a's dock placement; it has no separate row because the audit marks it optional.
+
+## 10. Acceptance criteria and verification gates
+
+Each PR:
+
+1. `./gradlew testDebugUnitTest` passes. The count only grows.
+2. `./gradlew lintDebug` has 0 errors.
+3. `sh tools/pr-rules.sh <base>` passes. No new library and no new permission.
+4. `./gradlew assembleRelease` builds, and the APK delta is inside the budget. For S9a–S9l this is the 6 KB total from the refactor plan. For S9m–S9p it is the budget agreed in section 12.
+5. The default Home passes the golden focus trace (`tools/focus-trace.sh`).
+6. Six Home screenshots (light and dark × glass Off/Frosted/Clear) match the baseline hashes, unless the step changes a visible value by design.
+
+Geometry steps (S9b, S9i, S9n):
+
+7. `uiautomator dump` bounds for `appScroll`, `watchTitle` and `watchScroll` equal the baseline, ±0 px, for 6 states (`row_show` × `row_drop`).
+
+Theme steps (S9m–S9p):
+
+8. `classic` built from JSON matches the S9a baseline hashes.
+9. `rail` and `wall` render; every declared component is reachable with the D-pad at least once; no focus target is lost.
+10. **Fallback and security:** an invalid pack (bad colour, missing key, `..` path, 65 KB file, depth 9, duplicate component, `cue` in a column) is rejected with a message, and `classic` still renders. Twenty fuzz documents, seeded from the three packs with one mutation each, must not crash.
+11. **Backward compatibility:** restore a `version: 1` settings backup; `row_size`, `names`, `row_show`, `order`, `row_hidden` still apply, and `theme_pack` survives the round trip.
+12. Ten `classic → rail → wall → classic` switches: no stale art or colour, no leak, PSS ≤ +2 MB after the last switch.
+
+Performance gate: use the S8 pass limits, measured the same way.
+
+| Metric | Method | Pass |
+|---|---|---|
+| App-row jank | `dumpsys gfxinfo`, as in S8 | median ≤ 1.19 % |
+| TOTAL PSS | fresh start, 3 runs | ≤ 51,229 KB |
+| Warm start | `am start -W`, 5 runs | median ≤ 145 ms |
+| Theme switch | `adb logcat -d -s plume-theme`, one line per stage | parse ≤ 10 ms, build ≤ 30 ms, swap ≤ 120 ms |
+
+The switch timing uses `SystemClock.uptimeMillis` around each stage and one `Log.i("plume-theme", …)`. This works on the release-signed build and needs no benchmark library.
+
+## 11. Risks and limitations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| `rebuildHome()` misses an `onCreate` side effect | A stale screen after a switch | Section 8.1 lists what it must not do; convert one site first (S9l); TV test every site |
+| The default theme drifts by 1 px or 1 alpha digit | Visible regression | Six screenshot hashes at every step; `classic` values copied from XML and the companion constants |
+| APK budget | The engine cannot fit in 1.9 KB | Section 12 is a required decision before S9m |
+| A theme with no usable component | A broken Home | Validator requires at least one of `clock`, `topBar`, `apps`, `cards`; build check needs one focusable |
+| `org.json` depth or a huge file | `StackOverflowError` or a slow parse | Depth ≤ 8, file ≤ 64 KB, checked before the walk |
+| Two rows in one theme | State and focus keys collide | Validator rejects duplicates. Level 1 supports 0/1. |
+| User preference conflict | A row setting does not apply in a new pack | `options` is explicit; the picker lists them |
+| Switch while an overlay is open | Focus behind the overlay | `rebuildHome` defers to overlay close (section 8.1) |
+
+Known limitations:
+
+- Level 1 cannot place overlays (All apps, settings) or the screensaver.
+- Level 1 cannot change the set of top-bar icons.
+- A theme cannot be imported until S11.
+- The row classes still take `MainActivity` (audit C8).
+- `cards` supports only a horizontal row.
+
+## 12. Decision needed: APK budget
+
+The refactor plan allows +6 KB in total against S0. S6 used +2,532 B and S8 +1,508 B. About 1.9 KB remain.
+
+The engine estimate is +3,500 to +5,500 B of DEX, plus packed theme JSON (about 6 KB for three packs). This exceeds the remaining budget.
+
+Options:
+
+1. **Raise the total to 12 KB for S9** (recommended). The per-PR limit of 2 KB stays. CI reports the true delta on every PR.
+2. Cut the engine to `classic` only: no `rail`, no `wall`, no `column`/`grid` renderer. That saves about 2 KB and fails the objective "substantially different layouts". Not recommended.
+3. Drop the in-place rebuild (S9l) and keep `recreate()` on a theme switch. That saves about 600 B, keeps N6 open and loses focus on every switch. Not recommended.
+
+S9a–S9l fit inside the current budget. S9m–S9p need the decision. Do not start S9m before the decision is recorded here.
+
+## 13. Review
+
+First independent review: **reject**, 18 must-fix items, 9 non-blocking corrections. Reviewer: DeepSeek, read-only, against `c1b803fa`. Sol and Luna were not used.
+
+This revision applies M1–M10 and M12–M18. M11 was checked and rejected with evidence: the pre-unlock path already sets a plain black `View` and returns (`MainActivity.kt:256-259`), so deleting the XML Home tree at S9n cannot leave a blank pre-unlock screen. A second review pass is **pending**.
+
+## 14. References
+
+- `design/architecture-audit.md` sections 3, 5, 6, 8, 10, 13.
+- `design/refactor-plan.md` global constraints and architecture rules.
+- `design/component-independence-plan.md` design rules and results.
+- Prior art checked: AOSP Launcher3 workspace XML, Kodi skin XML and `addon.xml`, Home Assistant dashboard view types, Grafana `schemaVersion` migrator, JSON Schema 2020-12 unknown-keyword rule, AOSP `FocusFinder`, Android TV navigation guidance.
