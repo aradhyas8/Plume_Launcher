@@ -10,12 +10,10 @@ import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
-import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.content.pm.PackageInstaller
 import android.content.pm.ApplicationInfo
@@ -212,8 +210,6 @@ import java.net.Socket
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 import java.net.URLEncoder
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.Executors
