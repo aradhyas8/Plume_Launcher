@@ -31,6 +31,9 @@ import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.homeViewFor
+import dev.plume.theme.THEME_PACK
+import dev.plume.theme.ThemeLoad
+import dev.plume.theme.loadThemePack
 import dev.plume.ui.openStream
 import android.animation.ValueAnimator
 import android.app.Activity
@@ -163,6 +166,8 @@ class MainActivity : Activity() {
     /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
     internal val layout by lazy { HomeLayout(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
+    /** The pack loaded when Home is set up: what to build from, and why a stored pack was rejected. */
+    internal lateinit var themeLoad: ThemeLoad
     internal val watchData by lazy { Watch(this, prefs) }
     internal val io = Executors.newSingleThreadExecutor()
     /** Small wallpaper pictures for the settings grids, by choice and size; 8 MB holds every built-in twice over. */
@@ -265,6 +270,11 @@ class MainActivity : Activity() {
             { layout.wallpaper?.alpha = 0f },
             { layout.wallpaper?.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
         for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
+        // The chosen pack, loaded at the one point Home is built. A missing, unreadable or invalid pack
+        // falls back to classic with its reason; nothing is swapped yet, so the classic Home stays as is.
+        themeLoad = loadThemePack(prefs.getString(THEME_PACK, null)) { id ->
+            assets.open("themes/$id/theme.json").use { it.readBytes() }
+        }
         homeApps = AppRow(this, layout.appRow)
         homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
         homeTop = TopRow(this, layout.topBar, layout.topIcons)
