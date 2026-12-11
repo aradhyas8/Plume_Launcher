@@ -57,7 +57,14 @@ app/src/main/java/dev/plume/
                      channels, weather city, clock formats
     ClockFormat.kt   (existing)
     AppPictures.kt  IconPacks.kt  (existing)
-  allapps/     AllApps.kt (grid, mobile apps, recent windows) + RecentApps.kt (existing)
+  allapps/     four independent components, each with its own state:
+               AllApps.kt        All apps screen: the overlay frame (title, empty text, header), the grid,
+                                 the Show/Hide mobile apps switch
+               RecentApps.kt     Recent apps: open state, back target, Clear all, Remove, hold menu,
+                                 Home double press; recentApps list rule + HomePress (existing)
+               RecentWindows.kt  the window strip: windows, position and glide, window art cache,
+                                 RecentWindowStrip (existing)
+               RecentPreviews.kt saved last screens of apps, memory + files (existing object, own file)
   settings/    SettingsPanel.kt (panel, pages, router), Rows.kt (settingsRow, heroRow, choices,
                artChoices, switch), Lock.kt (PIN), Backup.kt (UI) + SettingsTransfer.kt (existing)
   wallpaper/   Wallpaper.kt (choices, load, decode), Pickers.kt (built-in, photos, video,
@@ -101,7 +108,10 @@ The views in `ui/` and `cue/` are named in XML (`<dev.plume.FittingLabel>` and o
 | 5339–5550 | hold-OK menus | `home/HoldMenus.kt` | S4 |
 | 5551–5940 | top bar edit, tray, sources popup | `home/TopBarEdit.kt` | S4 |
 | 5938–6118 | row edit, launch, return to tile | `home/AppRow.kt` | S4 |
-| 6119–6490 | All apps, recent windows | `allapps/AllApps.kt` | S5 |
+| 6119–6490 | All apps frame, grid, mobile apps switch | `allapps/AllApps.kt` (class `AllApps`) | S5a |
+| 6119–6490 | Recent apps: open state, back, Clear all, Remove, hold menu, Home double press | `allapps/RecentApps.kt` (class `RecentApps`) | S5a |
+| 6119–6490 | recent window strip, window content, glide, window art cache | `allapps/RecentWindows.kt` (class `RecentWindows`) | S5a |
+| `allapps/RecentApps.kt` | `RecentPreviews`, `overLimit` | `allapps/RecentPreviews.kt` | S5a |
 | 6490–6750 | screensaver settings | `screensaver/ScreensaverSettings.kt` | S6 |
 | 6750–7046 | self-update, backup UI | `update/Updater.kt`, `settings/Backup.kt` | S6 |
 | 7047–7200 | weather fetch and city picker | `home/Weather.kt` (data) | S3; city picker to `home/HomePages.kt` in S5 |
@@ -126,7 +136,16 @@ Each step is one branch and one draft PR. The app ships after every step. A PR o
 - [x] **S4e Navigation and menus.** `homeNav` (unchanged), `homeFocusable`, focus keys → `home/HomeNav.kt`; hold menus → `home/HoldMenus.kt`. Check: smoke 1, 2, 3, golden trace.
 - [x] **S4f Top bar edit.** `applyTopBar`, edit mode, tray, sources popup → `home/TopBarEdit.kt`, with `lastTop`. Check: smoke 3, golden trace.
 - [x] **S4g Appearance.** dark/light choice, clock face, size and formats, `applyTheme` → `home/Appearance.kt`. Added during S4: the table above lists this code for S4, but no step had it.
-- [ ] **S5 Overlays.** Use one PR per area: (a) `allapps/`, (b) `wallpaper/`, (c) `settings/` + `home/HomePages.kt` + `cue/CueSettings.kt`. Settings pages that belong to a feature go to that feature's folder.
+- [ ] **S5 Overlays.** One branch (`refactor/s5-overlays`) and one draft PR, one commit per subdivision (the user changed this from one PR per area on 2026-12-11). Settings pages that belong to a feature go to that feature's folder.
+  - [ ] **S5a All apps.** All Apps, Recent Apps, Recent Windows and Recent Previews become independent components (agreed change, 2026-12-11). Each is a class (or the existing object) that owns its own views and state, not a set of `MainActivity` extensions:
+    - `AllApps(a)`: the overlay frame (`R.id.allApps`: title, empty text, header row), the grid, the mobile apps switch and its pref. `open()` shows the grid; `frame(recent, empty)` sets up the shared frame; `hide()` empties the grid.
+    - `RecentApps(a, frame, windows)`: `open` (was `recentAppsOpen`), the back target (was `recentsBack`), Clear all, Remove, forget, the hold menu, `homePress` (was `systemHomePress`). `open(at)`, `hide()`, `close()`.
+    - `RecentWindows(a, onRemove)`: the strip and its row, `at` and the glide animator (was `recentAt`, `recentMotion`), the start window (was `recentsFocus`), the window art cache (was `windowArt`), the open and Back animations.
+    - `RecentPreviews` (existing object): moves to its own file with `overLimit`.
+    - `MainActivity` keeps `openAllApps`/`closeAllApps` as thin wiring: it calls the components in order (rule 7). The classes take `MainActivity` because they use many Activity helpers (`style`, `label`, `pill`, `launch`, `holdMenu`, `homeFocusable`, `animationsOn`, `glass`).
+    Check: unit tests, lint, release build. Smoke 7 is the TV check for this step (not run unless asked).
+  - [ ] **S5b Wallpaper.** `wallpaper/` (unchanged from the area list above).
+  - [ ] **S5c Settings.** `settings/` + `home/HomePages.kt` + `cue/CueSettings.kt` (unchanged from the area list above).
 - [ ] **S6 The rest.** `setup/`, `update/`, `screensaver/`, `remote/KeyPages.kt`. Aim for about 1,500 lines left in `MainActivity.kt`. **Perf gate.**
 
 ## Characterization tests
