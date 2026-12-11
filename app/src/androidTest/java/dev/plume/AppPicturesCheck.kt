@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import dev.plume.home.AppPictures
+import dev.plume.settings.hashPin
 import dev.plume.wallpaper.UploadServer
 import java.io.ByteArrayOutputStream
 import java.io.File

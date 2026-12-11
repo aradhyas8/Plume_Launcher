@@ -15,7 +15,7 @@ import android.widget.LinearLayout
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.prefersDark
+import dev.plume.home.prefersDark
 
 /** The one shell line that gives Cue both accesses: notification access and drawing over other apps. */
 internal fun cueGrant(pkg: String) =

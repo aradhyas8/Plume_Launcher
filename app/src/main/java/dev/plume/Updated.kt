@@ -3,6 +3,7 @@ package dev.plume
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import dev.plume.update.dropSessions
 import java.io.File
 
 /** Allowed to start an activity from the background because the Home button service is bound. */

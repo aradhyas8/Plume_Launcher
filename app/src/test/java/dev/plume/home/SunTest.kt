@@ -1,6 +1,5 @@
 package dev.plume.home
 
-import dev.plume.autoDark
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -174,6 +174,34 @@ import dev.plume.wallpaper.packPhotoName
 import dev.plume.wallpaper.validVideo
 import dev.plume.wallpaper.videoScenes
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
+import dev.plume.home.ICON_STYLE_KEYS
+import dev.plume.home.byWeight
+import dev.plume.home.channelOn
+import dev.plume.home.channelSortKey
+import dev.plume.home.displayNumber
+import dev.plume.home.hdmiIcon
+import dev.plume.home.iconStyleOf
+import dev.plume.home.inRow
+import dev.plume.home.inkFor
+import dev.plume.home.isAudioDevice
+import dev.plume.home.isBannerStyle
+import dev.plume.home.isExtraApp
+import dev.plume.home.newestPerApp
+import dev.plume.home.pinsAfterSourcesUpdate
+import dev.plume.home.preferTvApps
+import dev.plume.home.prefersDark
+import dev.plume.home.sourceCards
+import dev.plume.home.sunPlace
+import dev.plume.home.watchSortKey
+import dev.plume.settings.hashPin
+import dev.plume.settings.pinMatches
+import dev.plume.setup.isGoogleTvLauncher
+import dev.plume.ui.dp
+import dev.plume.update.dropSessions
+import dev.plume.update.newerVersion
+import dev.plume.wallpaper.PHOTOS
+import dev.plume.wallpaper.folderPhotos
+import dev.plume.wallpaper.pickFolderPhoto
 import java.io.File
 import java.lang.ref.WeakReference
 import java.io.IOException
@@ -190,191 +218,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.Executors
 import org.json.JSONObject
-
-/** Light/dark from the launcher's theme setting; shared with the Gallery screensaver. Wallpaper: dark on a dark picture. */
-internal fun prefersDark(prefs: SharedPreferences) = when (prefs.getString("theme", "light")) {
-    "dark" -> true
-    "wallpaper" -> prefs.getInt("glass_hue", GLASS_GREY).let { (it shr 16 and 0xFF) * 299 + (it shr 8 and 0xFF) * 587 + (it and 0xFF) * 114 } < 128_000
-    "auto" -> autoDark(sunPlace(prefs), System.currentTimeMillis(), Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-    else -> false
-}
-
-/** The weather's location (found or chosen), kept on the TV: Auto follows the sun there. Null until there is one. */
-internal fun sunPlace(prefs: SharedPreferences) =
-    if (prefs.contains("geo_lat")) prefs.getFloat("geo_lat", 0f).toDouble() to prefs.getFloat("geo_lon", 0f).toDouble() else null
-
-/** Dark from sunset to sunrise at [place]; with no place, from 19:00 to 7:00 as before. */
-internal fun autoDark(place: Pair<Double, Double>?, now: Long, hour: Int) =
-    if (place == null) hour !in 7..18 else Sun.dark(place.first, place.second, now)
-
-/** "1.10" > "1.9" > "1.2.1" > "1.2": compared number by number, missing parts count as 0. */
-internal fun newerVersion(a: String, b: String): Boolean {
-    val x = a.split('.').map { it.toIntOrNull() ?: 0 }
-    val y = b.split('.').map { it.toIntOrNull() ?: 0 }
-    for (i in 0 until maxOf(x.size, y.size)) {
-        val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
-        if (d != 0) return d > 0
-    }
-    return false
-}
-
-/** "external" covers every attached volume (USB drives too) from Android 10; before that only the main one. */
-internal val PHOTOS: Uri by lazy { // lazy: unit tests load this file without Android
-    if (Build.VERSION.SDK_INT >= 29) MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-    else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-}
-
-/** Photo ids in a "folder:<bucket id>:<name>" choice. */
-internal fun folderPhotos(cr: ContentResolver, choice: String): List<Long> =
-    cr.query(PHOTOS, arrayOf(MediaStore.Images.Media._ID), "${MediaStore.Images.Media.BUCKET_ID} = ?", arrayOf(choice.split(':')[1]), null)
-        ?.use { c -> List(c.count) { c.moveToNext(); c.getLong(0) } } ?: emptyList()
-
-/** Picks the current or next photo from [ids], preserving [deck] if the media scan is still pending. */
-internal fun pickFolderPhoto(
-    ids: List<Long>,
-    currentSaved: Long?,
-    deck: ArrayDeque<Long>,
-    previous: Long? = null,
-    shuffle: (List<Long>) -> List<Long> = { it.shuffled() }
-): Long? {
-    if (ids.isEmpty()) return null
-    val all = ids.toHashSet()
-    if (currentSaved != null && currentSaved in all) return currentSaved
-    deck.removeAll { it !in all }
-    if (deck.isEmpty()) {
-        deck.addAll(shuffle(ids))
-        if (deck.size > 1 && deck.first() == previous) deck.addLast(deck.removeFirst())
-    }
-    return deck.removeFirstOrNull()
-}
-
-/** Whether the Google TV launcher package is active (not debloated or disabled). */
-internal fun isGoogleTvLauncher(enabled: Boolean, setting: Int): Boolean =
-    enabled && (setting == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || setting == PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
-
-/**
- * Sort key of a Watch Next row: what you started comes before suggestions (types other than 0, "continue"), then
- * newest first. Some apps write the time in seconds, not milliseconds (Wholphin does, for what is playing): a number
- * that small is read as seconds, or it would sort a thousand times older than every other row.
- */
-internal fun watchSortKey(type: Long, engaged: Long): Long {
-    val millis = if (engaged in 1 until 100_000_000_000L) engaged * 1000 else engaged
-    return (if (type == 0L) 1L shl 50 else 0L) + millis
-}
-
-/**
- * Sort key of a card from an app's home-screen channel. Channels have no Watch Next type, so every card counts as
- * "continue". The card's own last-watched time when the app sets one (Nuvio does), else the time the app was last
- * opened from Plume.
- */
-internal fun channelSortKey(engaged: Long, opened: Long) = watchSortKey(0, if (engaged > 0) engaged else opened)
-
-/**
- * Rows as (weight, sort key, item) to (sort key, item), highest weight first. A channel's cards often share one sort
- * key; the weight is the app's own order for them (Nuvio gives its newest the highest), and [newestPerApp] keeps it.
- */
-internal fun <T> byWeight(rows: List<Triple<Long, Long, T>>) = rows.sortedByDescending { it.first }.map { it.second to it.third }
-
-/**
- * A season or episode number fit to show, else null. Some apps store their own data in these columns (Alder puts "e"
- * and a long base64 string there), which would print as "Se EeyJzIjoi..." under the card.
- */
-internal fun displayNumber(s: String?) = s?.trim()?.takeIf { it.length in 1..6 && it.any(Char::isDigit) }
-
-/**
- * Newest first across apps (ties keep their order), each app's [perApp] newest ahead of the rest: one app's ten
- * shows can't bury the others. The rest follow, newest first, so an app on its own isn't held to [perApp].
- */
-internal fun <T> newestPerApp(items: List<Pair<Long, T>>, perApp: Int, app: (T) -> String?): List<T> {
-    val shown = HashMap<String?, Int>()
-    val (front, rest) = items.sortedByDescending { it.first }.map { it.second }.partition { shown.merge(app(it), 1, Int::plus)!! <= perApp }
-    return front + rest
-}
-
-/**
- * The cards of one source of a split row (By title, Per channel), in the order of the mixed row: newest first by the sort key, not
- * the order the channel lists them in. Turned-off apps and repeats are left out, and no more than [limit] stay.
- */
-internal fun <T> sourceCards(items: List<Pair<Long, T>>, perApp: Int, limit: Int, app: (T) -> String?, off: (T) -> Boolean, same: (T) -> String): List<T> =
-    newestPerApp(items, perApp, app).filter { !off(it) }.distinctBy(same).take(limit)
-
-/**
- * Whether an app's home-screen channel feeds Continue Watching. Channels named "Continue Watching" (Stremio's) start
- * on, every other one (Plex On Deck, a Stremio catalog) starts off; [flipped] holds the ones the user switched.
- */
-internal fun channelOn(name: String, key: String, flipped: Set<String>) =
-    name.equals("Continue Watching", ignoreCase = true) != (key in flipped)
-
-/** Layout lock PIN, stored as "salt:sha256". Keeps it out of plain sight in a prefs backup; not real security. */
-internal fun hashPin(pin: String, salt: String = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }) =
-    salt + ":" + MessageDigest.getInstance("SHA-256").digest((salt + pin).toByteArray()).joinToString("") { "%02x".format(it) }
-
-internal fun pinMatches(stored: String, pin: String) = hashPin(pin, stored.substringBefore(':')) == stored
-
-private val SET_TOP_WORDS = listOf("sky", "tivo", "xfinity", "comcast", "directv", "dish", "stb", "set-top", "settop", "cable", "satellite", "freesat", "freeview")
-private val AUDIO_WORDS = listOf("soundbar", "sound bar", "sonos", "avr", "receiver", "home theater", "home theatre", "bose", "denon", "marantz", "onkyo", "yamaha", "harman", "jbl")
-
-/**
- * Icon key for an HDMI tile, from its name: the CEC device name, or the name the user gave the input in TV
- * settings. Android doesn't give apps the CEC device type, so the name is all there is. One brand word covers
- * the family ("PlayStation" is PS3 to PS5). [named]: a CEC device, which is a player when nothing else matches.
- */
-internal fun hdmiIcon(name: String, named: Boolean): String {
-    val n = name.lowercase()
-    return when {
-        "playstation" in n -> "playstation"
-        "xbox" in n -> "xbox"
-        "nintendo" in n || "switch" in n -> "nintendoswitch"
-        "apple tv" in n || "appletv" in n -> "appletv"
-        "shield" in n -> "nvidia"
-        "chromecast" in n || "google tv" in n -> "chromecast"
-        SET_TOP_WORDS.any { it in n } -> "settop"
-        named -> "playback"
-        else -> "hdmi"
-    }
-}
-
-/** Soundbars and AV receivers name themselves over CEC too, but there's nothing to switch to. */
-internal fun isAudioDevice(name: String) = name.lowercase().let { n -> AUDIO_WORDS.any { it in n } }
-
-/**
- * An app is in the home row unless it was taken out; it stays in All apps either way. An [extra] app starts out of
- * the row, so for it [hidden] lists the ones put in.
- */
-internal fun inRow(pkg: String, hidden: Set<String>, extra: Boolean = false) = (pkg in hidden) == extra
-
-/** A phone app the TV maker put on (no TV entry): All apps shows it only after Show mobile apps, the home row only when added. */
-internal fun isExtraApp(tvEntry: Boolean, systemApp: Boolean) = !tvEntry && systemApp
-
-/**
- * Before the Sources list, an input with a signal or a CEC name was in the row without a pin. Once, on the update,
- * pin every input that was in the row so that no tile goes away. [inputs]: the input key and whether it has no signal.
- */
-internal fun pinsAfterSourcesUpdate(inputs: List<Pair<String, Boolean>>, hidden: Set<String>, pinned: Set<String>) =
-    pinned + inputs.filter { (pkg, offline) -> pkg !in hidden && (!offline || pkg in pinned) }.map { it.first }
-
-/** The icon styles, in the order the setting steps through them. */
-internal val ICON_STYLE_KEYS = listOf("mono", "colour", "banner", "bannermono")
-
-/** Banner and Monochrome banner: the row shows the apps' own pictures in 16:9 tiles. */
-internal fun isBannerStyle(style: String) = style.startsWith("banner")
-
-/** The style a stored choice means. Before styles, Colour was an on/off setting ([oldColour]): it decides until a style is picked. */
-internal fun iconStyleOf(stored: String?, oldColour: Boolean) =
-    stored?.takeIf { it in ICON_STYLE_KEYS } ?: if (oldColour) "colour" else "mono"
-
-/** Sessions the TV's own installer left waiting for the confirm box (see MainActivity.openApk). */
-internal fun dropSessions(c: Context) {
-    val installer = c.packageManager.packageInstaller
-    installer.mySessions.forEach {
-        try {
-            installer.abandonSession(it.sessionId)
-        } catch (_: Exception) { // already gone
-        }
-    }
-}
-
-internal fun <T> preferTvApps(tv: List<T>, other: List<T>, pkg: (T) -> String) = (tv + other).distinctBy(pkg)
 
 class MainActivity : Activity() {
 
@@ -8124,8 +7967,6 @@ class MainActivity : Activity() {
         ellipsize = TextUtils.TruncateAt.END
     }
 
-    internal fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
     internal companion object {
         val CUE_IDLE_NAMES = listOf(R.string.isl_idle_1, R.string.isl_idle_5, R.string.never)
         val CUE_PRIVACY = listOf("full", "app", "hidden")
@@ -8357,21 +8198,4 @@ class MainActivity : Activity() {
             "com.android.vending" to (R.drawable.logo_googleplay to false),
         )
     }
-}
-
-/** White or near-black over a background of luminance [lum], whichever has the higher contrast (WCAG). */
-/**
- * White or near-black text over [frames] (the luminances behind the text, one array per frame). Each colour is judged
- * by its worst case: white by the bright end (80th percentile) of the brightest frame, dark by the dim end (20th) of
- * the darkest, so one white thread or one bright scene counts, not the average. White wins unless dark reads clearly
- * better (1.5x), as white with its shadow holds up best on busy pictures.
- */
-internal fun inkFor(frames: List<FloatArray>): Int {
-    val dark = 0xFF111214.toInt()
-    val darkLum = 0.0063f // luminance of #111214
-    val ends = frames.filter { it.isNotEmpty() }.map { f -> f.sorted().let { it[it.size / 5] to it[(it.size - 1) * 4 / 5] } }
-    if (ends.isEmpty()) return Color.WHITE
-    val white = 1.05f / (ends.maxOf { it.second } + 0.05f)
-    val black = (ends.minOf { it.first } + 0.05f) / (darkLum + 0.05f)
-    return if (black > white * 1.5f) dark else Color.WHITE
 }
