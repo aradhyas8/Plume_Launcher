@@ -1,6 +1,6 @@
 # Split MainActivity: refactor plan
 
-> **Status: complete (2026-12-11).** S0–S6 are merged to `main`; the last S6 commit is `5511aa7c`. `MainActivity.kt` went from 8,315 to 1,429 lines. See Final status at the end. The next phase (folders into classes) and the theme work are not started.
+> **Status: complete (2026-12-11).** S0–S6 are merged to `main`; the last S6 commit is `5511aa7c`. `MainActivity.kt` went from 8,315 to 1,429 lines. See Final status at the end. After this plan, the S7 audit (#355) and S8 component independence (#357) are merged. The theme engine is not started.
 
 > **For agentic workers:** use superpowers:executing-plans or superpowers:subagent-driven-development. Each step is one branch and one PR off `main`. Steps use checkboxes.
 
@@ -338,11 +338,11 @@ Result against S0: `MainActivity.kt` 8,315 → 1,429 lines; unit tests 311 → 3
 
 ## Activity coupling left for the next phase
 
-`MainActivity.kt` is 1,429 lines (lifecycle, receivers, `dispatchKeyEvent`/`routeKey`, wiring, weather, shared view helpers, theme ink helpers, constants). The split is by file, not yet by dependency:
+`MainActivity.kt` is 1,373 lines after S8 (lifecycle, receivers, `dispatchKeyEvent`/`routeKey`, wiring, weather, shared view helpers, theme ink helpers, constants). The split is by file, not yet by dependency:
 
-- 347 functions in 21 files are `internal fun MainActivity.x()` extensions. They reach into `MainActivity` state directly, which architecture rule 6 says to avoid for new code. Each feature folder still depends on the whole Activity.
-- `MainActivity` has 152 `internal` members, most of them state that the extensions read and write: row focus memory (`lastApp`, `lastCard`, `lastTop`, `returnTo`, `openedFrom`, `editing`, `grabbed`), cards state (`cardSources`, `cardCurrent`, `watchList`, `switching`), top bar edit state (`topTray`, `movingTop`, `topLive`, `swapIn`, `swapOut`), wallpaper and glass state (`wpThumb`, `wpFrames`, `glassSurfaces`, `sharpPixels`, `wallpaperLoad`, `pending*`, `pack*`), settings panel state (`pages`, `pageBack`, `pageExit`, `panelFrom`, `lastSettings`), PIN state, Cue adb state, setup and update state.
-- Next step for each folder: turn its extensions plus its state into a class that owns them (the S5a pattern: `AllApps`, `RecentApps`, `RecentWindows`), taking only what it uses. Suggested order, smallest coupling first: `remote/KeyPages`, `update/UpdateFlow`, `screensaver/ScreensaverSettings`, `setup/HomeSetupFlow`, then the Home rows (`AppRow` with `lastApp`/`returnTo`/`openedFrom`, `WatchRow` with `lastCard` and the cards state, `TopBarEdit` with `lastTop` and the tray), then `settings/` and `wallpaper/`.
+- 250 functions in 17 files are `internal fun MainActivity.x()` extensions (before S8: 347 in 20 files). They reach into `MainActivity` state directly, which architecture rule 6 says to avoid for new code. Each feature folder still depends on the whole Activity.
+- `MainActivity` has 123 `internal` members (before S8: 152). The Home rows no longer hold state here: `AppRow`, `WatchRow` and `TopRow` own their views, focus memory, cards state and top-bar edit state. Settings, wallpaper, PIN, Cue, setup and update state remain.
+- Next step for each folder: turn its extensions plus its state into a class that owns them (the S5a pattern: `AllApps`, `RecentApps`, `RecentWindows`), taking only what it uses. Suggested order, smallest coupling first: `remote/KeyPages`, `update/UpdateFlow`, `screensaver/ScreensaverSettings`, `setup/HomeSetupFlow`, then `settings/` and `wallpaper/`. The Home rows are done in S8.
 - Still in `MainActivity` and used everywhere: `toast` (Activity state, S2 ruling), `pill`, `label`, `fittingLabel`, `TextView.secondary`, `TextView.panelShadow`, `List<T>.step`, the theme ink helpers (`ink(a)`, `restInk`, `valueInk`, `focusInk`, `iconInk`), `RowStyle`, `Spotlight`, and the companion constants. These are candidates for `ui/` once the name clashes with `home/Ink.kt` are settled.
-- The Theme engine (Deferred) needs the Home rows as classes first: a layout document can only place rows that own their views.
+- The Theme engine (Deferred) needs more than the row classes. S8 made the rows own their views and state. The audit lists the rest before a Level 1 theme: C2 (rows can be absent), N1/N2/N8 (navigation from an ordered list), L1/U1 (one source for look values), N6 (rebuild without `recreate()`), R1/R2 (theme in the cache key) and C5/C6 (position and areas from the layout).
 

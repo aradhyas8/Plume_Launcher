@@ -1,6 +1,6 @@
 # S8: Component independence plan
 
-> **Status:** implemented on branch `refactor/s8-components` (S8a–S8f). Results in section 10.
+> **Status:** merged in PR #357. Implemented on branch `refactor/s8-components` (S8a–S8f). Results in section 10, closeout verification in section 11.
 > **Baseline:** `main` at `5511aa7c` (S6 complete). Line numbers refer to that commit.
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `tools/` or `design/`.
 > **Inputs:** `design/refactor-plan.md` (PR #346, branch `docs/refactor-plan`), `design/architecture-audit.md` (S7, PR #355, branch `docs/architecture-audit`).
@@ -290,3 +290,26 @@ Accepted behaviour notes (default layout unchanged):
 - `decode` moved to `ui/Ui.kt` with `openStream`, because `decode` calls `openStream`, and Cue and Recent apps use `decode`.
 - `homeFallback` is a top-level function that takes the three rows. It is not a `MainActivity` extension (refactor plan rule 6).
 - `design/refactor-plan.md` and `design/architecture-audit.md` are on their own open branches (#346, #355), not on `main`. They are not updated here.
+
+## 11. Closeout verification (2026-12-11)
+
+The branch was rebased on `main` after #346 and #355 merged. The app code is byte-identical to the reviewed head. The step commits kept their order; their hashes changed.
+
+**Gates, re-run on the rebased branch:** 322 unit tests pass, 0 failures. Lint 0 errors, 117 warnings. `compileDebugAndroidTestKotlin` passes. Release APK 580,818 B.
+
+**TV, release build, `adb` only.** The app on the TV matched the built APK by SHA-256. Settings were saved with the app's own Backup page before the tests, and restored after them. A final save matched the "before" file in all 14 keys.
+
+| Test | Result |
+|---|---|
+| Smoke 4: Move, Remove from row, HDMI pin, restart | **Pass.** The order, the hidden apps and the pin survived `am force-stop` and a new start. Unpinning works. |
+| Smoke 6: glass Off/Frosted/Clear, Light and Dark | **Pass.** The rows rebuild and the text colour follows the theme. Issue #351 is unchanged. |
+| Smoke 8 (part): Style, Shows row and Backup pages | **Pass.** They open, and Back returns to the opening row. |
+| Smoke 5: source pill and channel paging | **Partial, open.** The cards row renders and takes D-pad focus. The title pill does not take focus in the current source mode. No card had two channels. |
+| Device tests | **Not run.** No emulator exists, and a debug build cannot replace the release-signed app on the TV. |
+
+**Findings from the closeout:**
+
+- `Restore backup` does not restore the HDMI pin, because `SettingsTransfer` has no `inputs_pinned` key. This is pre-existing and not caused by S8. The pin was restored by hand.
+- **Known verification gap:** after Move then Remove on the same tile with fast synthetic keys, the D-pad stopped until Home. Two attempts with normal key timing did not reproduce it. Logcat had no crash and no ANR. No automated test covers this path (T4), so the gap stays open.
+
+**Review:** an independent review by a different model (DeepSeek high, read-only) checked the diff against the acceptance rules. Verdict: merge-ready, no findings.
