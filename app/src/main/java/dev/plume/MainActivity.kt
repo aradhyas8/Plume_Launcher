@@ -138,7 +138,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -147,9 +146,10 @@ import android.widget.TextView
 import android.widget.Toast
 import android.widget.VideoView
 import android.view.SurfaceView
-import dev.plume.allapps.HomePress
+import dev.plume.allapps.AllApps
+import dev.plume.allapps.RecentApps
 import dev.plume.allapps.RecentPreviews
-import dev.plume.allapps.RecentWindowStrip
+import dev.plume.allapps.RecentWindows
 import dev.plume.allapps.recentApps
 import dev.plume.cue.CUE_ALERT_MS
 import dev.plume.cue.CUE_ALERT_TIMES
@@ -277,10 +277,6 @@ class MainActivity : Activity() {
     internal val posterIo = Executors.newFixedThreadPool(3)
     internal val loading = java.util.Collections.synchronizedSet(HashSet<String>())
     internal val ui = Handler(Looper.getMainLooper())
-    /** Recent apps' full-size Continue Watching art, apart so it never pushes the row's posters out. */
-    private val windowArt = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
     internal val posters = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
@@ -318,7 +314,6 @@ class MainActivity : Activity() {
     internal var titleAlpha = 1f // the row title's own alpha from the layout, read before placeRow fades it
     internal var rowOut = false // "Show row: On Down": the bottom row has focus, so it's slid in
     internal lateinit var allApps: View
-    private lateinit var allAppsGrid: GridLayout
     internal lateinit var wifi: ImageView
     internal lateinit var glass: GlassLayer // paints the blurred wallpaper under glass tiles
     internal fun glassReady() = ::glass.isInitialized // false until the screen is built
@@ -396,7 +391,6 @@ class MainActivity : Activity() {
         titleAlpha = watchTitle.alpha
         watchScroll = findViewById(R.id.watchScroll)
         allApps = findViewById(R.id.allApps)
-        allAppsGrid = findViewById(R.id.allAppsGrid)
         wifi = findViewById(R.id.wifi)
         // A new install starts with the light theme and Frosted glass.
         val info = packageManager.getPackageInfo(packageName, 0)
@@ -561,7 +555,7 @@ class MainActivity : Activity() {
             if (editing) endEdit()
             endTopEdit()
             if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
-            if (recentAppsRequested || allApps.visibility != View.VISIBLE || recentAppsOpen) openAllApps(recentAppsRequested)
+            if (recentAppsRequested || allApps.visibility != View.VISIBLE || recents.isOpen) openAllApps(recentAppsRequested)
         }
     }
 
@@ -976,7 +970,7 @@ class MainActivity : Activity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(card)
         dialog.setOnKeyListener { _, code, event ->
-            if (event.action == KeyEvent.ACTION_DOWN) systemHomePress.interruptedBy(code)
+            if (event.action == KeyEvent.ACTION_DOWN) recents.homePress.interruptedBy(code)
             false
         }
         dialog.window?.run {
@@ -1031,7 +1025,7 @@ class MainActivity : Activity() {
         // Plume as Android TV's home app, without the Home service: the system sends each Home press here as an intent.
         // The service counts presses itself and sends Recent apps as an extra (handled above), so skip it when it is on.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && !prefs.getBoolean("return_dream", false) && HomeOverride.running == null &&
-            systemHomePress.released(SystemClock.uptimeMillis())) return openAllApps(recent = true)
+            recents.homePress.released(SystemClock.uptimeMillis())) return openAllApps(recent = true)
         val back = returnTo // set when Plume started the app that Home leaves
         returnTo = null
         if (editing) endEdit()
@@ -1051,9 +1045,8 @@ class MainActivity : Activity() {
         when {
             photoPreview != null -> finishPhotoPreview(false)
             settingsScrim.visibility == View.VISIBLE -> pageBack?.invoke() ?: closeLauncherSettings()
-            allApps.visibility == View.VISIBLE && recentAppsOpen && animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
-                recentWindows.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f).setDuration(150).setInterpolator(EASE)
-                    .withEndAction { recentWindows.alpha = 1f; recentWindows.scaleX = 1f; recentWindows.scaleY = 1f; if (recentAppsOpen) closeAllApps() }.start()
+            allApps.visibility == View.VISIBLE && recents.isOpen && animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
+                recentWindows.leave { if (recents.isOpen) closeAllApps() }
             allApps.visibility == View.VISIBLE -> closeAllApps()
         }
     }
@@ -4434,8 +4427,8 @@ class MainActivity : Activity() {
                 renderApps()
                 if (allApps.visibility == View.VISIBLE) {
                     val selected = currentFocus?.tag
-                    openAllApps(recentAppsOpen)
-                    allAppsGrid.findViewWithTag<View>(selected)?.requestFocus()
+                    openAllApps(recents.isOpen)
+                    allAppsScreen.select(selected)
                 }
                 updateIconPackSetting()
             }
@@ -4498,7 +4491,7 @@ class MainActivity : Activity() {
      * listener in style() is a fallback for remotes that send no repeats. [holdFired] stops both firing.
      */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN) systemHomePress.interruptedBy(e.keyCode)
+        if (e.action == KeyEvent.ACTION_DOWN) recents.homePress.interruptedBy(e.keyCode)
         val before = currentFocus
         val used = routeKey(e)
         // Android plays the move sound only for keys nobody took. Our rows and homeNav take them, so play it
@@ -4650,142 +4643,19 @@ class MainActivity : Activity() {
 
     // ---------- all apps ----------
 
-    internal var recentAppsOpen = false
-    private val systemHomePress = HomePress()
-    private var recentsBack: Pair<WeakReference<View>, String?>? = null
-    private val recentWindows by lazy { findViewById<RecentWindowStrip>(R.id.recentWindows) }
-    internal val recentWindowRow by lazy { findViewById<LinearLayout>(R.id.recentWindowRow) }
+    internal val allAppsScreen: AllApps by lazy { AllApps(this) }
+    internal val recentWindows: RecentWindows by lazy { RecentWindows(this) { recents.isOpen } }
+    internal val recents: RecentApps by lazy { RecentApps(this, allAppsScreen, recentWindows) }
 
-    private fun openAllApps(recent: Boolean = false, at: Int = -1) {
-        val selected = if (recent && recentAppsOpen) currentFocus?.tag else null
-        if (recent) {
-            activeMenu?.dismiss()
-            setupDialog?.dismiss()
-        }
-        // Back from Recent apps returns focus to where it was (a menu is its own window: then its icon).
-        if (recent && !recentAppsOpen) recentsBack = currentFocus?.let { WeakReference(it) to (it.tag as? String) }
-        val opening = recent && !recentAppsOpen
-        recentAppsOpen = recent
-        allAppsGrid.removeAllViews()
-        recentWindowRow.removeAllViews()
-        recentWindows.visibility = View.GONE
-        allAppsGrid.visibility = if (recent) View.GONE else View.VISIBLE
-        val margin = if (recent) 0 else dp(48)
-        allApps.setPadding(margin, if (recent) resources.displayMetrics.heightPixels / 14 else dp(28), margin, dp(28))
-        // Recent apps sits on the bare wallpaper, like the home screen: no scrim (text colour and shadow give contrast).
-        allApps.setBackgroundColor(if (recent || glassActive()) Color.TRANSPARENT else ground)
-        // Recent apps titles itself like Continue Watching; All apps keeps its own title.
-        val title = findViewById<TextView>(R.id.allAppsTitle).apply {
-            setText(if (recent) R.string.recent_apps else R.string.all_apps)
-            setTextColor(fg)
-            if (!recent) setShadowLayer(0f, 0f, 0f, 0)
-            setPaddingRelative(if (recent) dp(48) else 0, 0, 0, 0)
-            typeface = Typeface.create(if (recent) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
-            textSize = if (recent) 14f else 20f
-            alpha = if (recent) 0.7f else 1f
-        }
-        val list = sortedApps().let { all -> if (recent) recentApps(all.filter { !it.pkg.startsWith(HDMI) },
-            removed = { prefs.getLong("r_${it.pkg}", 0) }) { prefs.getLong("t_${it.pkg}", 0) }
-            else if (showMobileApps()) all else all.filter { !it.extra } }
-        val info = findViewById<TextView>(R.id.allAppsInfo).apply {
-            visibility = if (recent && list.isEmpty()) View.VISIBLE else View.GONE
-            isFocusable = list.isEmpty()
-            isFocusableInTouchMode = list.isEmpty()
-            // Without the Home service Plume sees only the apps it opens itself.
-            setText(if (HomeOverride.running != null) R.string.recent_apps_empty_any else R.string.recent_apps_empty)
-            textSize = 18f
-            (layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (recent) resources.displayMetrics.heightPixels / 4 else dp(26)
-        }
-        recentClear.visibility = if (recent && list.isNotEmpty()) View.VISIBLE else View.GONE
-        val extras = apps.count { it.extra }
-        mobileAppsButton.visibility = if (!recent && extras > 0) View.VISIBLE else View.GONE
-        if (extras > 0) (mobileAppsButton.getChildAt(0) as TextView).text =
-            if (showMobileApps()) getString(R.string.hide_mobile_apps) else getString(R.string.show_mobile_apps, extras)
-        if (recent) {
-            recentWindows.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
-            recentsFocus = (selected as? String)?.takeIf { pkg -> list.any { it.pkg == pkg } }
-                ?: list.getOrNull(if (at >= 0) minOf(at, list.size - 1) else 0)?.pkg
-            buildRecentWindows(list)
-            // The title and the empty text sit on the wallpaper: one colour picked against it once laid out (see fitInk).
-            allApps.post {
-                if (!recentAppsOpen) return@post
-                val color = inkBehind(listOf(title, if (list.isEmpty()) info else title))
-                for (v in listOf(title, info)) ink(v, color)
-            }
-            // Opening: the windows settle in from slightly smaller, as Plume's sheets do.
-            if (opening) recentWindows.apply {
-                val animate = animationsOn() && ValueAnimator.areAnimatorsEnabled()
-                alpha = if (animate) 0f else 1f
-                scaleX = if (animate) 0.94f else 1f
-                scaleY = scaleX
-                animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(if (animate) 220 else 0).setInterpolator(EASE).start()
-            }
-        } else {
-            val gap = dp(10)
-            val width = (resources.displayMetrics.widthPixels - dp(96) - gap * 5) / 6
-            for (a in list) {
-                allAppsGrid.addView(appTile(a), GridLayout.LayoutParams().apply {
-                    this.width = width
-                    height = dp(76)
-                    setMargins(0, 0, gap, gap)
-                })
-            }
-        }
-        allApps.visibility = View.VISIBLE
-        // Glass shows the wallpaper here, so the home screen under the grid has to go; without glass the opaque
-        // background covers it anyway.
-        findViewById<View>(R.id.content).visibility = if (recent || glassActive()) View.INVISIBLE else View.VISIBLE
-        homeFocusable(false)
-        val row = if (recent) recentWindowRow else allAppsGrid
-        val first = (row.getChildAt(if (at >= 0) minOf(at, row.childCount - 1) else 0) as? ViewGroup)?.getChildAt(0)?.takeIf { recent }
-        val target = selected?.let { row.findViewWithTag<View>(it) } ?: first ?: row.getChildAt(0) ?: info
-        target.requestFocus()
-    }
-
-    /**
-     * Recent apps' Clear all, small, at the end of the title's line. Made once: the title moves into a header row
-     * with it (All apps keeps the same title, the button hidden).
-     */
-    private val recentClear by lazy {
-        val title = findViewById<TextView>(R.id.allAppsTitle)
-        val column = title.parent as ViewGroup
-        val at = column.indexOfChild(title)
-        val params = title.layoutParams as LinearLayout.LayoutParams
-        column.removeView(title)
-        val header = FrameLayout(this)
-        header.addView(title, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.START or Gravity.CENTER_VERTICAL))
-        column.addView(header, at, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = params.bottomMargin })
-        pill(getString(R.string.recent_clear_all), small = true) { clearRecentApps() }.also { button ->
-            header.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(48) })
-            button.nextFocusLeftId = button.id
-            button.nextFocusRightId = button.id
-            button.nextFocusUpId = button.id
-        }
-    }
-
-    /** All apps: TV apps and apps the user installed, or the TV maker's mobile apps (extras) too. */
-    private fun showMobileApps() = prefs.getBoolean("all_apps_mobile", false)
-
-    /** All apps' Show mobile apps / Hide mobile apps switch, at the end of the title's line where Recent apps has Clear all. */
-    private val mobileAppsButton: LinearLayout by lazy {
-        val header = recentClear.parent as FrameLayout
-        pill("", small = true) {
-            prefs.edit().putBoolean("all_apps_mobile", !showMobileApps()).apply()
-            openAllApps()
-            mobileAppsButton.requestFocus()
-        }.also { button ->
-            header.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.END or Gravity.CENTER_VERTICAL)) // All apps' own padding sets it in from the edge
-            button.nextFocusLeftId = button.id
-            button.nextFocusRightId = button.id
-            button.nextFocusUpId = button.id
-        }
+    /** All apps, or Recent apps ([recent]) with window [at] selected; both share one frame, so one hides the other. */
+    internal fun openAllApps(recent: Boolean = false, at: Int = -1) {
+        if (recent) return recents.open(at)
+        recents.hide()
+        allAppsScreen.open()
     }
 
     /** A button in the home row's tile style (glass or rim card, rise on focus); [small] for the quiet ones. */
-    private fun pill(text: String, small: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
+    internal fun pill(text: String, small: Boolean = false, onClick: () -> Unit) = LinearLayout(this).apply {
         id = View.generateViewId()
         gravity = Gravity.CENTER
         if (small) setPadding(dp(14), dp(6), dp(14), dp(6)) else setPadding(dp(18), dp(8), dp(18), dp(8))
@@ -4795,226 +4665,9 @@ class MainActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    /**
-     * What a window shows under its title bar: the app's last screen, else its Continue Watching art, else its banner
-     * (never stretched past its own size) or icon. Rounded inside the frosted frame, like a window on a pane.
-     */
-    private fun windowContent(app: App, picture: Bitmap?, uri: String?, wide: Int): View = FrameLayout(this).apply {
-        val inner = dp(8).toFloat()
-        background = GradientDrawable().apply { cornerRadius = inner; setColor(0x26000000) }
-        clipToOutline = true
-        val image = ImageView(this@MainActivity).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        if (picture == null && uri == null) {
-            val banner = appBanner(app)?.takeIf { it.intrinsicWidth >= dp(120) }
-            image.setImageDrawable(banner ?: app.icon)
-            image.scaleType = ImageView.ScaleType.FIT_CENTER
-            val w = banner?.let { minOf(it.intrinsicWidth, wide / 2) } ?: dp(88)
-            val h = banner?.let { w * it.intrinsicHeight / maxOf(1, it.intrinsicWidth) } ?: dp(88)
-            addView(image, FrameLayout.LayoutParams(w, h, Gravity.CENTER))
-            return@apply
-        }
-        image.scaleType = ImageView.ScaleType.CENTER_CROP
-        addView(image, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        if (picture != null) return@apply image.setImageBitmap(picture)
-        // The window is ~4x a card's width: the card's small RGB_565 poster would be stretched soft and banded.
-        val key = "window|$uri"
-        image.tag = key
-        windowArt.get(key)?.let { return@apply image.setImageBitmap(it) }
-        posterIo.execute {
-            val bmp = try { decode(uri!!, wide, Bitmap.Config.ARGB_8888) } catch (e: Exception) { null } ?: return@execute
-            windowArt.put(key, bmp)
-            ui.post { if (image.tag == key) image.setImageBitmap(bmp) }
-        }
-    }
-
-    /** Where the strip is, in windows from the first (fractional while it moves); see [placeWindows]. */
-    private var recentAt = 0f
-    private var recentMotion: ValueAnimator? = null
-
-    /**
-     * One position drives the whole strip, so the scroll, each window's size and its pull toward the centre move
-     * as one piece: [at] 2.5 is halfway between the third and fourth window.
-     */
-    private fun placeWindows(at: Float, width: Int, gap: Int) {
-        recentAt = at
-        val rtl = recentWindows.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val count = recentWindowRow.childCount
-        recentWindows.scrollTo(((if (rtl) count - 1 - at else at) * (width + gap)).toInt(), 0)
-        for (i in 0 until count) {
-            val d = i - at
-            val far = kotlin.math.abs(d)
-            val shrink = width * (1 - SIDE_WINDOW)
-            // Smaller side windows leave a hole: pull each one in so every visible gap stays [gap] wide.
-            val pull = shrink * (if (far < 1) far / 2 else far - 0.5f)
-            recentWindowRow.getChildAt(i).apply {
-                val size = 1 - (1 - SIDE_WINDOW) * minOf(far, 1f)
-                scaleX = size
-                scaleY = size
-                translationX = if ((d > 0) != rtl) -pull else pull
-            }
-        }
-    }
-
-    /** Glide the strip to window [to] from wherever it is now; a new press takes over mid-way, with no jump. */
-    private fun moveWindows(to: Int, width: Int, gap: Int) {
-        recentMotion?.cancel()
-        val from = recentAt
-        if (from == to.toFloat()) return placeWindows(from, width, gap)
-        if (!animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return placeWindows(to.toFloat(), width, gap)
-        glass.kick(400) // the frost follows the windows while they move
-        recentMotion = ValueAnimator.ofFloat(from, to.toFloat()).apply {
-            duration = 300
-            interpolator = EASE
-            addUpdateListener { placeWindows(it.animatedValue as Float, width, gap) }
-            start()
-        }
-    }
-
-    /**
-     * Recent apps: one frosted window per app, in the home row's tile style (glass or rim card, the same rise on
-     * focus). A title bar with the app's own icon and name sits on the pane; under it, inset and rounded, the app's
-     * last screen, its Continue Watching art, or its banner or icon. The selected window sits in the centre, the
-     * others smaller beside it. Under the selected window: Remove.
-     */
-    private fun buildRecentWindows(list: List<App>) {
-        val screen = resources.displayMetrics
-        val width = minOf(screen.widthPixels * 45 / 100, screen.heightPixels * 4 / 5)
-        val inset = dp(8)
-        val bar = dp(44)
-        val height = bar + (width - inset * 2) * 9 / 16 + inset
-        val gap = dp(GRID_GAP)
-        val edge = (screen.widthPixels - width) / 2
-        recentWindowRow.setPadding(edge, dp(16), edge, dp(8))
-        recentMotion?.cancel()
-        val previews = prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false)
-        val clear = recentClear
-        for ((index, app) in list.withIndex()) {
-            val preview = if (previews) RecentPreviews.get(this, app.pkg) else null
-            val art = watchList.firstOrNull { it.pkg == app.pkg }?.image?.takeIf { preview == null }
-            val window = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(LinearLayout(this@MainActivity).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(14), 0, dp(14), 0)
-                    addView(ImageView(this@MainActivity).apply {
-                        setImageDrawable(app.icon.constantState?.newDrawable(resources) ?: app.icon)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }, LinearLayout.LayoutParams(dp(24), dp(24)))
-                    addView(label(app.label, 15f).apply {
-                        setPaddingRelative(dp(10), 0, 0, 0)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                }, LinearLayout.LayoutParams(MATCH_PARENT, bar))
-                addView(windowContent(app, preview, art, width), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply {
-                    setMargins(inset, 0, inset, inset)
-                })
-                style(this, dp(14), card = true)
-                setOnClickListener { launch(app) }
-            }
-            window.id = View.generateViewId()
-            window.tag = app.pkg
-            window.contentDescription = app.label
-            // No system shadow: through a see-through pane this large, its corner-to-corner shape shows as a dark X.
-            // The glass draws its own shade along the bottom rim (see GlassLayer.light).
-            window.elevation = 0f
-            window.nextFocusUpId = clear.id
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                clipChildren = false
-            }
-            val actions = LinearLayout(this).apply {
-                gravity = Gravity.CENTER
-                alpha = 0f
-            }
-            // No Resume: OK on the window already returns to the app where it was left.
-            val buttons = listOf(pill(getString(R.string.recent_remove)) { removeWindow(card, app.pkg, index) })
-            for ((i, b) in buttons.withIndex()) {
-                actions.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    if (i > 0) marginStart = dp(12)
-                })
-                b.nextFocusUpId = window.id
-                b.nextFocusDownId = b.id
-            }
-            buttons.first().nextFocusLeftId = buttons.first().id
-            buttons.last().nextFocusRightId = buttons.last().id
-            window.nextFocusDownId = buttons.first().id
-            card.addView(window, LinearLayout.LayoutParams(MATCH_PARENT, height))
-            card.addView(actions, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
-            // The buttons show while the window or one of them has focus.
-            val showActions = Runnable {
-                val on = window.isFocused || buttons.any { it.isFocused }
-                actions.animate().alpha(if (on) 1f else 0f).setDuration(160).start()
-            }
-            for (b in buttons) {
-                val pillFocus = b.onFocusChangeListener
-                b.setOnFocusChangeListener { v, focused -> pillFocus?.onFocusChange(v, focused); v.post(showActions) }
-            }
-            val tileFocus = window.onFocusChangeListener // the tile's own rise (see style)
-            window.setOnFocusChangeListener { v, focused ->
-                tileFocus?.onFocusChange(v, focused)
-                v.animate().translationZ(0f).setDuration(0).start() // keeps the tile's rise, drops its shadow lift
-                v.post(showActions)
-                if (focused) {
-                    clear.nextFocusDownId = window.id
-                    moveWindows(index, width, gap)
-                }
-            }
-            recentWindowRow.addView(card, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                if (index > 0) marginStart = gap
-            })
-        }
-        // Start where focus will land (see openAllApps), without motion; the scroll waits for layout.
-        val start = list.indexOfFirst { it.pkg == recentsFocus }.coerceAtLeast(0)
-        recentsFocus = null
-        placeWindows(start.toFloat(), width, gap)
-        recentWindows.post { if (recentAppsOpen) placeWindows(recentAt, width, gap) }
-    }
-
-    /** The window that should be selected when the strip is rebuilt (see buildRecentWindows). */
-    private var recentsFocus: String? = null
-
-    /** Remove: the window fades and shrinks away, then the strip closes the gap from the next window. */
-    private fun removeWindow(card: View, pkg: String, index: Int) {
-        forgetRecent(pkg)
-        val done = { openAllApps(recent = true, at = index) }
-        if (!animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return done()
-        card.animate().alpha(0f).scaleX(SIDE_WINDOW).scaleY(SIDE_WINDOW).setDuration(180).setInterpolator(EASE)
-            .withEndAction { if (recentAppsOpen) done() }.start()
-    }
-
-    /**
-     * Hold OK on a recent window: open it, or take it off the list. No "Close app": Android 14 and newer don't let one
-     * app stop another, and on a Google TV with Android 12 killBackgroundProcesses was refused ("Invalid packageName").
-     */
-    internal fun recentMenu(v: View, pkg: String) {
-        val app = sortedApps().firstOrNull { it.pkg == pkg } ?: return
-        val at = (0 until recentWindowRow.childCount).indexOfFirst { (recentWindowRow.getChildAt(it) as ViewGroup).getChildAt(0) === v }
-        holdMenu(v, listOf(
-            getString(R.string.recent_open) to { launch(app) },
-            getString(R.string.recent_remove) to { forgetRecent(pkg); openAllApps(recent = true, at = at) },
-        ))
-    }
-
-    /** Off the list, with its saved picture, until it is opened again (see recentApps). */
-    private fun forgetRecent(pkg: String) {
-        prefs.edit().putLong("r_$pkg", System.currentTimeMillis()).apply()
-        RecentPreviews.remove(this, pkg)
-    }
-
-    private fun clearRecentApps() {
-        for (i in 0 until recentWindowRow.childCount) {
-            ((recentWindowRow.getChildAt(i) as ViewGroup).getChildAt(0).tag as? String)?.let { forgetRecent(it) }
-        }
-        RecentPreviews.clear(this)
-        openAllApps(recent = true)
-    }
-
     internal fun closeAllApps() {
         allApps.visibility = View.GONE
-        val back = recentsBack.takeIf { recentAppsOpen }
-        recentsBack = null
-        recentAppsOpen = false
-        recentWindowRow.removeAllViews()
+        val back = recents.close()
         findViewById<View>(R.id.content).visibility = View.VISIBLE
         homeFocusable(true)
         renderApps()
@@ -5995,7 +5648,6 @@ class MainActivity : Activity() {
         )
         val GREYSCALE = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
         val DECELERATE = android.view.animation.DecelerateInterpolator(1.5f)
-        const val SIDE_WINDOW = 0.78f // Recent apps: scale of the windows beside the selected one
         val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f) // Material's emphasized decelerate
         @Volatile private var APPS: List<App>? = null
         @Volatile private var SOURCES: List<App>? = null

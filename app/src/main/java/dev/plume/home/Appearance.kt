@@ -79,7 +79,7 @@ internal fun MainActivity.applyTheme() {
     ground =if (dark) DARK_BG else 0xFFF3F5F7.toInt()
     findViewById<View>(R.id.root).setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
-    allApps.setBackgroundColor(if (recentAppsOpen || glassy != null) Color.TRANSPARENT else ground)
+    allApps.setBackgroundColor(if (recents.isOpen || glassy != null) Color.TRANSPARENT else ground)
     findViewById<TextView>(R.id.clock).typeface = clockFace()
     findViewById<TextView>(R.id.clock).textSize = clockSize().toFloat()
     applyClockFormats()
