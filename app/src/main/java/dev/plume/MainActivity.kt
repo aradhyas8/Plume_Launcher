@@ -1,10 +1,6 @@
 package dev.plume
 
-import dev.plume.home.applyClockFormats
 import dev.plume.home.applyTheme
-import dev.plume.home.clockFace
-import dev.plume.home.clockPattern
-import dev.plume.home.clockSize
 import dev.plume.home.wantDark
 import dev.plume.home.applyTopBar
 import dev.plume.home.endTopEdit
@@ -21,7 +17,6 @@ import dev.plume.home.homeNav
 import dev.plume.home.homeViewFor
 import dev.plume.home.addCardsTo
 import dev.plume.home.cardsMode
-import dev.plume.home.cwColour
 import dev.plume.home.cycleSource
 import dev.plume.home.open
 import dev.plume.home.openStream
@@ -29,31 +24,18 @@ import dev.plume.home.pageSource
 import dev.plume.home.placeRow
 import dev.plume.home.refreshWatchNext
 import dev.plume.home.retryPosters
-import dev.plume.home.rowDrops
-import dev.plume.home.rowName
 import dev.plume.home.rowShow
 import dev.plume.home.setUpTitle
-import dev.plume.home.showTitle
-import dev.plume.home.showWatchNext
-import dev.plume.home.watchSources
-import dev.plume.home.alignRow
 import dev.plume.home.animationsOn
 import dev.plume.home.editKey
 import dev.plume.home.endEdit
-import dev.plume.home.iconStyle
 import dev.plume.home.launch
 import dev.plume.home.listed
 import dev.plume.home.moveInputsToSources
-import dev.plume.home.pickRowApps
 import dev.plume.home.renderApps
-import dev.plume.home.rowAlign
 import dev.plume.home.rowHiddenSet
-import dev.plume.home.rowNames
-import dev.plume.home.rowSize
 import dev.plume.home.settleRow
 import dev.plume.home.sortedApps
-import dev.plume.home.startEdit
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
@@ -71,7 +53,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
@@ -97,13 +78,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
-import android.text.InputType
-import android.text.Editable
-import android.text.InputFilter
 import android.text.SpannableString
 import android.text.TextUtils
-import android.text.TextWatcher
-import android.text.format.DateFormat
 import android.text.style.BulletSpan
 import android.text.style.StyleSpan
 import android.util.LruCache
@@ -113,11 +89,8 @@ import android.view.SoundEffectConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
-import android.view.ViewOutlineProvider
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -128,25 +101,12 @@ import android.widget.Toast
 import android.view.SurfaceView
 import dev.plume.allapps.AllApps
 import dev.plume.allapps.RecentApps
-import dev.plume.allapps.RecentPreviews
 import dev.plume.allapps.RecentWindows
-import dev.plume.cue.CUE_ALERT_MS
-import dev.plume.cue.CUE_ALERT_TIMES
-import dev.plume.cue.CUE_IDLES
-import dev.plume.cue.CUE_IDLE_MS
-import dev.plume.cue.CUE_TIMERS
 import dev.plume.cue.CueOverlay
-import dev.plume.cue.CueSports
-import dev.plume.cue.CueTimers
 import dev.plume.cue.CueView
-import dev.plume.cue.CueWeather
-import dev.plume.cue.appLabel
-import dev.plume.cue.cueGrant
 import dev.plume.cue.weatherIcon
-import dev.plume.home.ClockFormat
 import dev.plume.home.IconPacks
 import dev.plume.home.ShowRows
-import dev.plume.home.Sun
 import dev.plume.remote.Remap
 import dev.plume.screensaver.AERIAL_SCREENSAVER
 import dev.plume.screensaver.SCREENSAVER_DELAYS
@@ -156,11 +116,9 @@ import dev.plume.screensaver.saveScreensaverDelay
 import dev.plume.settings.SettingsTransfer
 import dev.plume.setup.HomeAlarm
 import dev.plume.setup.HomeWatch
-import dev.plume.setup.LocalAdb
 import dev.plume.ui.Backdrop
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.FittingLabel
-import dev.plume.ui.GlassBox
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLayer
 import dev.plume.ui.GlassLook
@@ -178,8 +136,6 @@ import dev.plume.wallpaper.VideoWallpaper
 import dev.plume.wallpaper.downloadVideoScene
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import dev.plume.home.ICON_STYLE_KEYS
-import dev.plume.home.channelOn
-import dev.plume.home.inRow
 import dev.plume.home.App
 import dev.plume.home.fitInk
 import dev.plume.home.iconShadow
@@ -188,35 +144,23 @@ import dev.plume.home.rimCard
 import dev.plume.home.style
 import dev.plume.home.tile
 import dev.plume.home.Watch
-import dev.plume.home.appName
-import dev.plume.home.channelKey
 import dev.plume.home.fetchWeather
 import dev.plume.home.hdmiInputs
 import dev.plume.home.loadApps
-import dev.plume.home.manualCity
 import dev.plume.home.CardSource
-import dev.plume.home.Cards
 import dev.plume.home.Prog
-import dev.plume.home.sunPlace
-import dev.plume.settings.hashPin
-import dev.plume.settings.pinMatches
 import dev.plume.setup.isGoogleTvLauncher
 import dev.plume.ui.dp
 import dev.plume.update.dropSessions
 import dev.plume.update.newerVersion
 import dev.plume.wallpaper.PHOTOS
-import dev.plume.wallpaper.folderPhotos
 import java.io.File
 import java.lang.ref.WeakReference
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
-import java.net.URLEncoder
-import java.util.Calendar
-import java.util.Date
 import java.util.concurrent.Executors
 import org.json.JSONObject
 import dev.plume.wallpaper.packDir
@@ -237,25 +181,24 @@ import dev.plume.wallpaper.photoEvery
 import dev.plume.wallpaper.photoAtKey
 import dev.plume.wallpaper.refreshShows
 import dev.plume.wallpaper.nextPhoto
-import dev.plume.wallpaper.styleGlass
-import dev.plume.wallpaper.glassStyle
 import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.wallpaperName
-import dev.plume.wallpaper.pickWallpaper
-import dev.plume.wallpaper.glassName
-import dev.plume.wallpaper.pickPhotoEvery
-import dev.plume.wallpaper.wpSourceList
-import dev.plume.wallpaper.wpSourceOn
-import dev.plume.wallpaper.pickWpSources
 import dev.plume.wallpaper.wallpaperDir
-import dev.plume.wallpaper.videoPoster
-import dev.plume.wallpaper.mediaPhotoThumb
-import dev.plume.wallpaper.savedPhotoSelection
-import dev.plume.wallpaper.photoKey
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
 import dev.plume.wallpaper.pickFolder
 import dev.plume.wallpaper.text2
+import dev.plume.settings.unlock
+import dev.plume.settings.openLauncherSettings
+import dev.plume.cue.overlayOn
+import dev.plume.settings.renderSettings
+import dev.plume.settings.closeLauncherSettings
+import dev.plume.cue.cancelCueAdb
+import dev.plume.settings.settingsRow
+import dev.plume.settings.showPage
+import dev.plume.settings.page
+import dev.plume.home.updateIconPackSetting
+import dev.plume.settings.showPanel
 
 class MainActivity : Activity() {
 
@@ -650,13 +593,13 @@ class MainActivity : Activity() {
     }
 
     /** Compared as components: Settings may store us in short form (dev.plume/.HomeOverride). */
-    private fun homeServiceOn(): Boolean {
+    internal fun homeServiceOn(): Boolean {
         val me = ComponentName(this, HomeOverride::class.java)
         return Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
             .split(':').any { ComponentName.unflattenFromString(it) == me }
     }
 
-    private fun toggleHomeButton() = if (homeServiceOn()) turnOffHomeButton() else turnOnHomeButton()
+    internal fun toggleHomeButton() = if (homeServiceOn()) turnOffHomeButton() else turnOnHomeButton()
 
     /** Off hands Home back to the TV's own launcher, and Plume leaves it off until switched on again. */
     private fun turnOffHomeButton() {
@@ -715,7 +658,7 @@ class MainActivity : Activity() {
     }
 
     /** Whether Android resolves the Home intent to Plume. Xiaomi can grant the Home role without routing Home to Plume. */
-    private fun isDefaultHome(): Boolean {
+    internal fun isDefaultHome(): Boolean {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
     }
@@ -725,7 +668,7 @@ class MainActivity : Activity() {
      * launcher still wins Home intents, which is why the Home button service exists; on other Android TVs
      * this alone is enough.
      */
-    private fun makeDefaultHome() {
+    internal fun makeDefaultHome() {
         returnTo(R.string.default_launcher)
         val roles = if (Build.VERSION.SDK_INT >= 29) getSystemService(RoleManager::class.java) else null
         if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
@@ -751,7 +694,7 @@ class MainActivity : Activity() {
     private var restrictedTried = false // App info's "Allow restricted settings" already offered this round
 
     /** Google TV takes the home role but its own launcher still gets Home, so only the service works there. */
-    private fun googleTv() = fakeDevice?.let { it == "google" } ?: try {
+    internal fun googleTv() = fakeDevice?.let { it == "google" } ?: try {
         val app = packageManager.getApplicationInfo(HomeWatch.GOOGLE_TV, 0)
         val setting = packageManager.getApplicationEnabledSetting(HomeWatch.GOOGLE_TV)
         isGoogleTvLauncher(app.enabled, setting)
@@ -759,7 +702,7 @@ class MainActivity : Activity() {
         false
     }
 
-    private fun fireTv() = fakeDevice?.let { it == "fire" } ?: HomeOverride.fireTv(this)
+    internal fun fireTv() = fakeDevice?.let { it == "fire" } ?: HomeOverride.fireTv(this)
     private fun sdk() = if (fakeSdk > 0) fakeSdk else Build.VERSION.SDK_INT
 
     /**
@@ -779,7 +722,7 @@ class MainActivity : Activity() {
     /** Home opens Plume one way or the other: the service anywhere, the role only where the TV honours it. */
     internal fun homeSetUp() = homeServiceOn() || (isDefaultHome() && !googleTv() && !fireTv())
 
-    private fun startHomeSetup() {
+    internal fun startHomeSetup() {
         restrictedTried = false
         // Fire OS takes the role request and ignores it; Google TV grants it and still opens its own launcher.
         if (fireTv() || googleTv()) return tryHomeService()
@@ -986,7 +929,7 @@ class MainActivity : Activity() {
     }
 
     /** Debug builds: every popup in turn, with buttons that only move on, to check the look on a TV. */
-    private fun previewHomeSetup(at: Int = 0) {
+    internal fun previewHomeSetup(at: Int = 0) {
         previewAt = at
         when (at) {
             0 -> rolePopup()
@@ -1165,9 +1108,9 @@ class MainActivity : Activity() {
     // Settings > Remote keys: press a key on the remote to pick it, then choose what it does. The work is done by
     // the Home key service (see Remap), which is why the page asks for it to be on.
 
-    private fun keysSummary() = Remap.all(this).size.let { if (it == 0) getString(R.string.key_unset) else resources.getQuantityString(R.plurals.n_keys, it, it) }
+    internal fun keysSummary() = Remap.all(this).size.let { if (it == 0) getString(R.string.key_unset) else resources.getQuantityString(R.plurals.n_keys, it, it) }
 
-    private fun pickKeys(focus: Int = 0) {
+    internal fun pickKeys(focus: Int = 0) {
         val keys = Remap.all(this).entries.toList()
         showPage(getString(R.string.section_keys),
             listOf(page(getString(R.string.key_add)) { learnKey() }) + keys.map { (id, e) ->
@@ -1249,1016 +1192,37 @@ class MainActivity : Activity() {
 
     internal var upload: UploadServer? = null
 
-    // ---------- launcher settings panel (top-bar button; the Settings tile is Android's) ----------
-
     internal val settingsScrim by lazy { findViewById<View>(R.id.settingsScrim) }
     internal val settingsList by lazy { findViewById<LinearLayout>(R.id.settingsList) }
 
-    internal fun openLauncherSettings(at: Int = lastSettings) {
-        showPanel()
-        renderSettings(at)
-    }
-
-    internal fun showPanel() {
-        panelFrom = currentFocus
-        // Dark: true black, set apart from the home screen by a hairline on its left edge.
-        showPanelGlass()
-        findViewById<TextView>(R.id.settingsTitle).apply { setTextColor(focusInk()); panelShadow() }
-        for (id in listOf(R.id.settingsCrumb, R.id.settingsHelp)) findViewById<TextView>(id).apply { setTextColor(valueInk()); panelShadow() }
-        settingsScrim.background = spotlight.apply { reset() }
-        pages.clear()
-        settingsScrim.visibility = View.VISIBLE
-        homeFocusable(false)
-    }
-
-    /** The panel is frosted glass over the wallpaper when Glass is on, and the plain surface otherwise. */
-    internal fun showPanelGlass() {
-        val panel = findViewById<GlassBox>(R.id.settingsPanel)
-        if (glassActive()) {
-            panel.background = null
-            panel.setWillNotDraw(false)
-            styleGlass(panel.glass, dp(22).toFloat(), flatRight = true)
-        } else {
-            panel.setWillNotDraw(true)
-            panel.background = if (!dark) ColorDrawable(0xFFF7F8FA.toInt())
-                else LayerDrawable(arrayOf(ColorDrawable(DARK_BG), ColorDrawable(PANEL_EDGE))).apply {
-                    setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
-                    setLayerWidth(1, 1)
-                }
-        }
-        panel.invalidate()
-        if (settingsScrim.background === spotlight) spotlight.invalidateSelf()
-        settingsScrim.invalidate()
-    }
-
-    internal fun closeLauncherSettings() {
-        val updateTheme = wallpaperPickerOpen() && wantDark() != dark
-        finishPhotoPreview(false, returnToPicker = false)
-        wallPreview = null
-        settingsScrim.animate().cancel()
-        settingsScrim.alpha = 1f
-        pageExit?.invoke()
-        pageExit = null
-        pageBack = null
-        settingsScrim.visibility = View.GONE
-        homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
-        (panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)).requestFocus()
-        panelFrom = null
-        if (updateTheme) recreate()
-    }
-
-    private var panelFrom: View? = null // focus to go back to when the panel closes
-
-    /**
-     * Plume settings, as a short list of sections that each open a page. [at] is the string id of the row to
-     * focus: a row inside a section opens that section on it; a section or a top-level row focuses it in the
-     * main list. Rows are found by name, so adding one never moves the others.
-     */
-    internal fun renderSettings(at: Int = 0) {
-        val theme = prefs.getString("theme", "light")!!
-        val sort = prefs.getString("sort", "manual")!!
-        val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size
-        val weather = prefs.getString("weather", "off")!!
-        val unit = if (weather == "off") prefs.getString("wx_unit", "c")!! else weather
-        val cwOff = prefs.getStringSet("cw_off", emptySet())!!.count { pkg -> apps.any { it.pkg == pkg } } // uninstalled ones don't count
-        val rowHidden = rowHiddenSet().let { set -> apps.count { !inRow(it.pkg, set, it.extra) } }
-        val chFlip = prefs.getStringSet("ch_flip", emptySet())!!
-        val channelsOn = (if (WATCH_NEXT in chFlip) 0 else 1) + watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
-        val names = rowNames()
-        // Rows with more than two values also step back with Left; two-value rows flip either way.
-        val steps = mutableMapOf<Int, (Int) -> Unit>(
-            R.string.clock_size to { d ->
-                prefs.edit().putString("clock_size", CLOCK_SIZES.keys.toList().step(clockSize(), d).toString()).apply()
-                findViewById<TextView>(R.id.clock).textSize = clockSize().toFloat()
-                findViewById<View>(R.id.clock).post { fitInk() } // the clock now covers other pixels
-                renderSettings(R.string.clock_size)
-            },
-            R.string.clock_style to { d ->
-                prefs.edit().putString("clock_style", CLOCK_STYLES.keys.toList().step(prefs.getString("clock_style", "light")!!, d)).apply()
-                findViewById<TextView>(R.id.clock).typeface = clockFace()
-                findViewById<View>(R.id.clock).post { fitInk() } // the clock now covers other pixels
-                renderSettings(R.string.clock_style)
-            },
-            R.string.icon_style to { d ->
-                prefs.edit().putString("icon_style", ICON_STYLES.keys.toList().step(iconStyle(), d)).apply()
-                renderApps()
-                renderSettings(R.string.icon_style)
-            },
-            R.string.theme to { d ->
-                prefs.edit().putString("theme", THEMES.step(theme, d)).putBoolean("reopen_settings", true).apply()
-                recreate() // colours are applied once per activity; reopen the panel after
-            },
-            R.string.row_size to { d ->
-                prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(rowSize(), d)).apply()
-                renderApps()
-                renderSettings(R.string.row_size)
-            },
-            R.string.row_position to { d ->
-                prefs.edit().putString("row_align", ROW_ALIGN.keys.toList().step(rowAlign(), d)).apply()
-                alignRow()
-                renderSettings(R.string.row_position)
-            },
-            R.string.app_names to { d ->
-                prefs.edit().putString("names", listOf("focus", "always", "never").step(names, d)).apply()
-                renderApps()
-                renderSettings(R.string.app_names)
-            },
-            R.string.show_row to { d ->
-                prefs.edit().putString("row_show", ROW_SHOW.keys.toList().step(rowShow(), d)).apply()
-                placeRow(animate = false)
-                renderSettings(R.string.show_row)
-            },
-            R.string.apps_when_hidden to { _ ->
-                prefs.edit().putBoolean("row_drop", !rowDrops()).apply()
-                placeRow(animate = false)
-                renderSettings(R.string.apps_when_hidden)
-            },
-            R.string.show_icons to { _ ->
-                prefs.edit().putBoolean("cw_colour", !cwColour()).apply()
-                watchKey = null // rebuild the cards with the new source icons
-                showWatchNext(Cards(cardSources, cardCurrent, watchList))
-                renderSettings(R.string.show_icons)
-            },
-            R.string.isl_idle to { d ->
-                prefs.edit().putLong("isl_idle", CUE_IDLES.step(prefs.getLong("isl_idle", CUE_IDLE_MS), d)).apply()
-                isl.show()
-                renderSettings(R.string.isl_idle)
-            },
-            R.string.isl_alert_time to { d ->
-                prefs.edit().putLong("isl_alert_ms", CUE_ALERT_TIMES.step(prefs.getLong("isl_alert_ms", CUE_ALERT_MS), d)).apply()
-                renderSettings(R.string.isl_alert_time)
-            },
-            R.string.isl_privacy to { d ->
-                prefs.edit().putString("isl_alert_privacy", CUE_PRIVACY.step(prefs.getString("isl_alert_privacy", "app")!!, d)).apply()
-                isl.show()
-                renderSettings(R.string.isl_privacy)
-            },
-            R.string.glass to { d ->
-                val styles = if (currentWallpaper().startsWith("video:")) GLASS_STYLES - GlassStyle.CLEAR else GLASS_STYLES
-                prefs.edit().putString("glass_style", styles.step(glassStyle().let { if (it in styles) it else GlassStyle.FROSTED }, d)?.key ?: "off").apply()
-                // Clear's sharp picture is made only while Clear is the style: load the wallpaper again to make it.
-                if (glassStyle() == GlassStyle.CLEAR && sharpPixels == null && Backdrop.of(currentWallpaper()) == Backdrop.PICTURE) loadWallpaper()
-                else applyGlass()
-                renderSettings(R.string.glass)
-            },
-        )
-        val rows = linkedMapOf<Int, Triple<String, String, () -> Unit>>(
-            R.string.edit_apps_row to Triple(getString(R.string.edit_apps_row), "") { closeLauncherSettings(); startEdit(grab = null) },
-            R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
-                steps[R.string.theme]!!(1)
-            },
-            R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
-            R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
-                steps[R.string.glass]!!(1)
-            },
-            R.string.app_animations to Triple(getString(R.string.app_animations), toggle(animationsOn())) {
-                prefs.edit().putBoolean("app_anim", !animationsOn()).apply()
-                renderSettings(R.string.app_animations)
-            },
-            R.string.folder_photo_changes to Triple(getString(R.string.folder_photo_changes), getString(PHOTO_EVERY[photoEvery()]!!)) { pickPhotoEvery() },
-            R.string.wp_sources to Triple(getString(R.string.wp_sources), // the count queries the channels: only when the Shows wallpaper is on, so the settings do not wait for it
-                if (ShowsWall.CHOICE in listOf(currentWallpaper(false), currentWallpaper(true))) getString(R.string.n_on, wpSourceList().count { wpSourceOn(it.first) }) else "") { pickWpSources() },
-            R.string.sort_apps to Triple(getString(R.string.sort_apps), if (sort == "manual") getString(R.string.manual) else getString(R.string.most_used)) {
-                prefs.edit().putString("sort", if (sort == "manual") "usage" else "manual").apply()
-                renderApps()
-                renderSettings(R.string.sort_apps)
-            },
-            R.string.apps_in_row to Triple(getString(R.string.apps_in_row), if (rowHidden == 0) getString(R.string.all) else getString(R.string.n_of_m, apps.size - rowHidden, apps.size)) { pickRowApps() },
-            R.string.row_position to Triple(getString(R.string.row_position), getString(ROW_ALIGN[rowAlign()]!!.first)) {
-                steps[R.string.row_position]!!(1)
-            },
-            R.string.app_names to Triple(getString(R.string.app_names), mapOf("focus" to getString(R.string.on_focus), "always" to getString(R.string.always), "never" to getString(R.string.never))[names]!!) {
-                steps[R.string.app_names]!!(1)
-            },
-            R.string.icon_style to Triple(getString(R.string.icon_style), getString(ICON_STYLES.getValue(iconStyle()))) {
-                steps[R.string.icon_style]!!(1)
-            },
-            R.string.icon_pack to Triple(getString(R.string.icon_pack),
-                if (prefs.getString("icon_pack", null) == null) getString(R.string.icon_pack_default)
-                else iconPack?.label ?: getString(R.string.icon_pack_unavailable)) { pickIconPack() },
-            R.string.row_size to Triple(getString(R.string.row_size), getString(ROW_SIZES.getValue(rowSize()).first)) {
-                steps[R.string.row_size]!!(1)
-            },
-            R.string.restore_hidden to Triple(getString(R.string.restore_hidden), if (hidden == 0) getString(R.string.none_hidden) else resources.getQuantityString(R.plurals.show_again, hidden, hidden)) {
-                prefs.edit().remove("hidden_watch").apply()
-                watchKey = null
-                refreshWatchNext()
-                renderSettings(R.string.restore_hidden)
-            },
-            R.string.cw_apps to Triple(getString(R.string.cw_apps), if (cwOff == 0) getString(R.string.all_on) else getString(R.string.n_off, cwOff)) { pickWatchSources() },
-            R.string.cw_channels to Triple(getString(R.string.cw_channels), getString(R.string.n_on, channelsOn)) { pickChannels() },
-            R.string.row_name to Triple(getString(R.string.row_name), rowName()) { pickRowName() },
-            R.string.show_icons to Triple(getString(R.string.show_icons), getString(if (cwColour()) R.string.colour else R.string.monochrome)) {
-                steps[R.string.show_icons]!!(1)
-            },
-            R.string.show_row to Triple(getString(R.string.show_row), getString(ROW_SHOW.getValue(rowShow()))) { steps[R.string.show_row]!!(1) },
-            R.string.cards_rows to Triple(getString(R.string.cards_rows), getString(CARDS_ROWS.getValue(cardsMode()))) { pickCardsRows() },
-            R.string.apps_when_hidden to Triple(getString(R.string.apps_when_hidden), getString(if (rowDrops()) R.string.moves_down else R.string.stays_put)) {
-                steps[R.string.apps_when_hidden]!!(1)
-            },
-            R.string.clock_size to Triple(getString(R.string.clock_size), getString(CLOCK_SIZES.getValue(clockSize()))) {
-                steps[R.string.clock_size]!!(1)
-            },
-            R.string.clock_style to Triple(getString(R.string.clock_style), getString(CLOCK_STYLES.getValue(prefs.getString("clock_style", "light")!!))) {
-                steps[R.string.clock_style]!!(1)
-            },
-            R.string.date_format to clockFormatRow(R.string.date_format, ClockFormat.DATE),
-            R.string.time_format to clockFormatRow(R.string.time_format, ClockFormat.TIME),
-            // "weather" is off/c/f as before; "wx_unit" keeps the unit while it's off.
-            R.string.weather to Triple(getString(R.string.weather), toggle(weather != "off")) {
-                if (weather == "off") prefs.edit().putString("weather", unit).apply()
-                else prefs.edit().putString("wx_unit", weather).putString("weather", "off").apply()
-                showWeather()
-                ui.removeCallbacks(weatherTick)
-                ui.post(weatherTick)
-                renderSettings(R.string.weather)
-            },
-            R.string.weather_units to Triple(getString(R.string.weather_units), if (unit == "f") "°F" else "°C") {
-                val next = if (unit == "f") "c" else "f"
-                prefs.edit().putString("wx_unit", next).putString("weather", if (weather == "off") "off" else next).apply()
-                showWeather()
-                renderSettings(R.string.weather_units)
-            },
-            R.string.weather_location to Triple(getString(R.string.weather_location), if (manualCity(prefs)) prefs.getString("geo_city", null) ?: "" else "Automatic") { pickCity() },
-            R.string.screensaver to Triple(getString(R.string.screensaver), when {
-                downloading -> getString(R.string.downloading_gallery)
-                !galleryOn() -> screensaverName()
-                aerialScreensaverOn() -> getString(R.string.aerial_views)
-                else -> photoScreensaver()?.let { wallpaperName(it) } ?: getString(R.string.gallery)
-            }) { pickScreensaver() },
-            R.string.test_screensaver to Triple(getString(R.string.test_screensaver), "") { testScreensaver() },
-            R.string.screensaver_timing to Triple(getString(R.string.screensaver_timing), screensaverDelayName()) { pickScreensaverDelay() },
-            R.string.setup_home to Triple(getString(R.string.setup_home), "") { closeLauncherSettings(); startHomeSetup() },
-            R.string.home_button to Triple(getString(R.string.home_button), toggle(homeServiceOn())) { toggleHomeButton() },
-            R.string.smooth_volume to Triple(getString(R.string.smooth_volume), toggle(prefs.getBoolean("smooth_volume", false))) {
-                prefs.edit().putBoolean("smooth_volume", !prefs.getBoolean("smooth_volume", false)).commit()
-                HomeOverride.running?.applyKeyFilter()
-                renderSettings(R.string.smooth_volume)
-            },
-            R.string.recent_previews to Triple(getString(R.string.recent_previews), toggle(prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false))) {
-                if (prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false)) {
-                    prefs.edit().remove(HomeOverride.RECENT_PREVIEWS).apply()
-                    HomeOverride.running?.applyKeyFilter()
-                    RecentPreviews.clear(this)
-                    renderSettings(R.string.recent_previews)
-                } else {
-                    homePopup(0, getString(R.string.recent_previews), getString(R.string.recent_previews_disclosure), null,
-                        getString(R.string.recent_previews_enable) to {
-                            prefs.edit().putBoolean(HomeOverride.RECENT_PREVIEWS, true).apply()
-                            HomeOverride.running?.applyKeyFilter()
-                            setupDialog?.dismiss()
-                            renderSettings(R.string.recent_previews)
-                        },
-                        getString(R.string.cancel) to { setupDialog?.dismiss() })
-                }
-            },
-            R.string.default_launcher to Triple(getString(R.string.default_launcher), if (isDefaultHome()) "Plume" else getString(R.string.press_to_set)) { makeDefaultHome() },
-            R.string.updates to Triple(getString(R.string.updates), when {
-                updating -> getString(R.string.updating)
-                checking -> getString(R.string.checking)
-                availableUpdate() != null -> getString(R.string.update_available_row, availableUpdate())
-                notesUnseen() -> getString(R.string.whats_new_title, myVersion())
-                else -> getString(R.string.up_to_date_row, myVersion())
-            }) { showUpdates() },
-            R.string.lock_layout to Triple(getString(R.string.lock_layout), toggle(lockOn())) {
-                if (!lockOn()) return@Triple setLock()
-                prefs.edit().remove("lock_pin").apply()
-                renderSettings(R.string.lock_layout)
-            },
-        )
-        // Cue's rows: most are switches that take effect at once.
-        fun islRow(k: Int, pref: String, def: Boolean = true, after: () -> Unit = {}) = Triple(getString(k), toggle(isl.on(pref, def))) {
-            prefs.edit().putBoolean(pref, !isl.on(pref, def)).apply()
-            after()
-            isl.show()
-            renderSettings(k)
-        }
-        val wxAgain = { CueWeather.stop(); CueWeather.start(this) }
-        rows[R.string.isl_on] = islRow(R.string.isl_on, "isl_on") {
-            wxAgain()
-            CueSports.start(this)
-        }
-        rows[R.string.isl_access] = Triple(getString(R.string.isl_access), accessValue(listenerOn(), listenerScreen())) {
-            if (listenerOn() && !hasScreen(listenerScreen())) toast(getString(R.string.isl_access_on)) else openListenerAccess()
-        }
-        rows[R.string.isl_overlay_access] = Triple(getString(R.string.isl_overlay_access),
-            if (overlayBlocked()) getString(R.string.isl_overlay_low) else accessValue(overlayOn(), overlayScreen())) {
-            when {
-                overlayBlocked() -> toast(getString(R.string.isl_overlay_low))
-                overlayOn() && !hasScreen(overlayScreen()) -> toast(getString(R.string.isl_access_on))
-                else -> openAccess(overlayScreen(), R.string.isl_overlay_access)
-            }
-        }
-        // On only with the access too. Turning it on without access asks for it; onResume undoes a refusal.
-        rows[R.string.isl_alert_time] = Triple(getString(R.string.isl_alert_time),
-            getString(R.string.isl_seconds, prefs.getLong("isl_alert_ms", CUE_ALERT_MS) / 1000)) { steps[R.string.isl_alert_time]!!(1) }
-        rows[R.string.isl_overlay] = Triple(getString(R.string.isl_overlay), toggle(isl.on("isl_overlay", false) && overlayOn())) {
-            val on = isl.on("isl_overlay", false) && overlayOn()
-            prefs.edit().putBoolean("isl_overlay", !on && !overlayBlocked()).apply()
-            when {
-                on || overlayOn() -> renderSettings(R.string.isl_overlay)
-                overlayBlocked() -> toast(getString(R.string.isl_overlay_low))
-                else -> openAccess(overlayScreen(), R.string.isl_overlay)
-            }
-        }
-        rows[R.string.isl_music] = islRow(R.string.isl_music, "isl_music")
-        rows[R.string.isl_idle] = Triple(getString(R.string.isl_idle), getString(CUE_IDLE_NAMES[CUE_IDLES.indexOf(prefs.getLong("isl_idle", CUE_IDLE_MS)).coerceAtLeast(0)])) {
-            steps[R.string.isl_idle]!!(1)
-        }
-        rows[R.string.isl_timers] = Triple(getString(R.string.isl_timers), "›") { pickCueTimer() }
-        rows[R.string.isl_alerts] = islRow(R.string.isl_alerts, "isl_alerts")
-        rows[R.string.isl_privacy] = Triple(getString(R.string.isl_privacy),
-            getString(CUE_PRIVACY_NAMES[CUE_PRIVACY.indexOf(prefs.getString("isl_alert_privacy", "app")).coerceAtLeast(0)])) { steps[R.string.isl_privacy]!!(1) }
-        rows[R.string.isl_alert_apps] = Triple(getString(R.string.isl_alert_apps), prefs.getStringSet("isl_alert_seen", emptySet())!!.let { seen ->
-            val off = prefs.getStringSet("isl_alert_off", emptySet())!!.count { it in seen }
-            if (seen.isEmpty()) "" else if (off == 0) getString(R.string.all_on) else getString(R.string.n_off, off)
-        }) { pickAlertApps() }
-        rows[R.string.isl_sports] = islRow(R.string.isl_sports, "isl_sports") { CueSports.start(this) }
-        // Everything about games on one page: the picks, where to pick them, your teams and how many fit.
-        rows[R.string.isl_games] = Triple(getString(R.string.isl_games), CueSports.pinned(this).size.let { if (it == 0) "›" else getString(R.string.isl_n_pinned, it) }) { pickGames() }
-        rows[R.string.isl_wx_rain_row] = islRow(R.string.isl_wx_rain_row, "isl_wx_rain", def = false, after = wxAgain)
-        rows[R.string.isl_update_row] = islRow(R.string.isl_update_row, "isl_update")
-        for (k in listOf(R.string.sort_apps, R.string.weather_units)) steps[k] = { rows[k]!!.third() }
-        // Like the layout: behind the PIN. unlock() closes the panel after the PIN, so open it again.
-        rows[R.string.section_keys] = page(getString(R.string.section_keys), "${keysSummary()}  ›") {
-            unlock(back = { renderSettings(R.string.section_keys) }) {
-                if (settingsScrim.visibility != View.VISIBLE) showPanel()
-                pickKeys()
-            }
-        }
-        val on = { b: Boolean -> getString(if (b) R.string.on else R.string.off) }
-        // The wallpaper has its own page of pictures; the photo timer and the shows sources live there too.
-        if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
-        // In the order things sit on the home screen, top to bottom, then the TV itself.
-        val sections = listOf(
-            Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · ${getString(glassName())}",
-                listOf(R.string.theme, R.string.glass, R.string.app_animations)),
-            Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
-                listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
-            // "When hidden" only means something once the row can hide.
-            Triple(R.string.bottom_row, "${rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { rowShow() != "always" },
-                R.string.row_name, R.string.show_icons, R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)),
-            Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
-                listOf(R.string.clock_style, R.string.clock_size, R.string.date_format, R.string.time_format,
-                    R.string.weather, R.string.weather_units, R.string.weather_location)),
-            Triple(R.string.isl_section, on(isl.on("isl_on")), if (!isl.on("isl_on")) listOf(R.string.isl_on, R.string.isl_timers)
-                else listOfNotNull(R.string.isl_access, R.string.isl_overlay_access, R.string.isl_on, R.string.isl_timers,
-                    R.string.isl_music, R.string.isl_idle.takeIf { isl.on("isl_music") },
-                    R.string.isl_alerts, R.string.isl_privacy.takeIf { isl.on("isl_alerts") }, R.string.isl_alert_apps.takeIf { isl.on("isl_alerts") },
-                    R.string.isl_overlay.takeIf { isl.on("isl_alerts") },
-                    R.string.isl_alert_time.takeIf { isl.on("isl_alerts") },
-                    R.string.isl_sports, R.string.isl_games.takeIf { isl.on("isl_sports") },
-                    R.string.isl_wx_rain_row,
-                    R.string.isl_update_row)),
-            Triple(R.string.section_screensaver, rows[R.string.screensaver]!!.second, listOf(R.string.screensaver, R.string.test_screensaver, R.string.screensaver_timing)),
-            // Home app is Android TV's own way (Google TV and Fire OS keep their home); Fire OS never passes keys to us, so no smooth volume there.
-            Triple(R.string.section_remote_home, if (homeSetUp()) getString(R.string.home_button) else on(false),
-                listOfNotNull(R.string.home_button, R.string.default_launcher.takeIf { !googleTv() && !fireTv() }, R.string.smooth_volume.takeIf { !fireTv() },
-                    R.string.recent_previews.takeIf { Build.VERSION.SDK_INT >= 30 && !fireTv() },
-                    R.string.section_keys, R.string.setup_home)),
-        )
-        val section = sections.firstOrNull { at in it.third }
-        if (section != null) {
-            lastSettings = section.first
-            val keys = section.third
-            // What Auto does today, and that Clear needs a still picture (see GlassLook.active), go in those rows' help.
-            val help = { k: Int ->
-                when {
-                    k == R.string.theme && theme == "auto" -> autoNote()
-                    k == R.string.theme && theme == "wallpaper" -> getString(R.string.help_theme_wallpaper)
-                    k == R.string.glass && glassStyle() == GlassStyle.CLEAR && currentWallpaper().startsWith("video:") -> getString(R.string.glass_clear_video)
-                    // Fire OS never passes the Home key to Plume, so it can't see a double press there.
-                    k == R.string.home_button && fireTv() -> getString(R.string.help_home_button_fire)
-                    k in CUE_WX_ROWS && !prefs.contains("geo_lat") -> getString(R.string.isl_wx_needs_place)
-                    else -> ROW_HELP[k]?.let { getString(it) }
-                }
-            }
-            // Choices show side by side (or under the title when long); the row's value is the picked one's name.
-            val choices = mapOf(
-                R.string.theme to listOf(R.string.theme_light to R.drawable.ms_light_mode, R.string.theme_dark to R.drawable.ms_dark_mode,
-                    R.string.theme_wallpaper to R.drawable.ms_wallpaper, R.string.theme_auto to R.drawable.ms_routine).map { (s, i) -> getString(s) to i },
-                R.string.glass to listOf(R.string.off, R.string.glass_frosted, R.string.glass_clear).map { getString(it) to null },
-                R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
-                R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },
-                R.string.row_size to ROW_SIZES.values.map { getString(it.first) to null },
-                R.string.row_position to ROW_ALIGN.values.map { getString(it.first) to null },
-                R.string.show_row to ROW_SHOW.values.map { getString(it) to null },
-                R.string.apps_when_hidden to listOf(R.string.stays_put, R.string.moves_down).map { getString(it) to null },
-                R.string.show_icons to listOf(R.string.monochrome, R.string.colour).map { getString(it) to null },
-                R.string.weather_units to listOf("°C" to null, "°F" to null),
-                R.string.isl_idle to CUE_IDLE_NAMES.map { getString(it) to null },
-                R.string.isl_alert_time to CUE_ALERT_TIMES.map { getString(R.string.isl_seconds, it / 1000) to null },
-                R.string.isl_privacy to CUE_PRIVACY_NAMES.map { getString(it) to null },
-                R.string.clock_style to CLOCK_STYLES.values.map { getString(it) to null },
-                R.string.clock_size to CLOCK_SIZES.values.map { getString(it) to null },
-            )
-            val styles = keys.map { k ->
-                val cost = k == R.string.smooth_volume && prefs.getBoolean("smooth_volume", false)
-                val volumeNote = if (prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false) && Build.VERSION.SDK_INT >= 30)
-                    R.string.smooth_volume_preview_pause else R.string.smooth_volume_cost
-                RowStyle(ROW_ICONS[k], sub = if (cost) getString(volumeNote) else null, choices = choices[k],
-                    help = help(k), area = SECTION_AREAS[section.first], art = ROW_ART[k],
-                    dim = getString(R.string.glass_clear).takeIf { k == R.string.glass && currentWallpaper().startsWith("video:") },
-                    // Without the adb permission, Home opens Plume is switched on in Android's Accessibility screen.
-                    ext = k == R.string.home_button && !homeServiceOn() && checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED)
-            }
-            return showPage(getString(section.first), keys.map { rows[it]!! }, keys.indexOf(at), steps = keys.map { steps[it] }, styles = styles,
-                crumb = getString(R.string.plume_settings)) {
-                renderSettings(section.first)
-            }
-        }
-        val sectionRow = { key: Int ->
-            val (k, value, keys) = sections.first { it.first == key }
-            Triple(k, page(getString(k), "›") { renderSettings(keys[0]) }, RowStyle(SECTION_ICONS[k], value, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
-        }
-        val group = { text: Int -> Triple(-1, page(getString(text)) {}, RowStyle(header = true)) }
-        val wall = currentWallpaper()
-        // Until Home opens Plume one way or the other, a card on top leads to the setup; not after Home was turned off on purpose.
-        val top = listOfNotNull(if (homeSetUp() || prefs.getBoolean("home_off", false)) null
-                else Triple(R.string.finish_setup, page(getString(R.string.finish_setup), "›") { closeLauncherSettings(); startHomeSetup() },
-                    RowStyle(R.drawable.ms_home, getString(R.string.finish_setup_value), help = getString(R.string.help_finish_setup)))) +
-            Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
-                RowStyle(thumb = wall to dark, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = true)) +
-            group(R.string.group_home_screen) +
-            listOf(R.string.section_style, R.string.section_app_row, R.string.bottom_row, R.string.section_clock_weather, R.string.isl_section, R.string.section_screensaver).map(sectionRow) +
-            group(R.string.group_tv) +
-            sectionRow(R.string.section_remote_home) +
-            Triple(R.string.lock_layout, rows[R.string.lock_layout]!!, RowStyle(R.drawable.ms_lock, help = getString(R.string.lock_note))) +
-            Triple(R.string.backup, page(getString(R.string.backup), "›") { showBackup() },
-                RowStyle(R.drawable.ms_folder, help = getString(R.string.help_backup))) +
-            Triple(R.string.updates, rows[R.string.updates]!!.let { (t, _, a) -> page(t, "›", a) },
-                RowStyle(R.drawable.ms_system_update, rows[R.string.updates]!!.second, help = getString(R.string.help_updates))) +
-            listOfNotNull(if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
-                else Triple(R.string.preview_home_setup, page(getString(R.string.preview_home_setup)) { closeLauncherSettings(); previewHomeSetup() },
-                    RowStyle(R.drawable.ms_code)))
-        lastSettings = 0
-        showPage(getString(R.string.plume_settings), top.map { it.second }, maxOf(0, top.indexOfFirst { it.first == at }), styles = top.map { it.third }, back = null)
-    }
+    internal var panelFrom: View? = null // focus to go back to when the panel closes
 
     internal var lastSettings = 0 // section used last, focused when settings open again
 
-    // ---------- Cue's settings pages ----------
+    internal var cueAdbSocket: Socket? = null
+    internal var cueAdbDialog: Dialog? = null
+    internal var cueAdbEndpoint = InetSocketAddress("127.0.0.1", 5555)
+    internal var overlayAsked = false // the TV's overlay screen is open from Cue's rows
 
-    internal fun listenerOn(): Boolean = if (Build.VERSION.SDK_INT >= 27) getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(isl.mediaAccess)
-        else Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(isl.mediaAccess.flattenToString()) == true
+    internal fun <T> List<T>.step(current: T, dir: Int) = this[((indexOf(current) + dir) % size + size) % size]
 
-    // ---------- Cue's access: notification access and drawing over apps ----------
-    // Plume asks Android whether the TV has each screen, never guesses from the brand. No screen: the ADB sheet.
-
-    private fun listenerScreen() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-    private fun overlayScreen() = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-    private fun hasScreen(i: Intent) = i.resolveActivity(packageManager) != null
-    /** Android refuses overlays on low-RAM TVs, whatever the user allows. */
-    private fun overlayBlocked() = getSystemService(android.app.ActivityManager::class.java).isLowRamDevice
-    internal fun overlayOn() = Settings.canDrawOverlays(this)
-
-    /** A Cue access row's value: Allowed, Give access (the TV has the screen) or Needs ADB. */
-    private fun accessValue(on: Boolean, screen: Intent) =
-        getString(if (on) R.string.isl_access_on else if (hasScreen(screen)) R.string.isl_access_off else R.string.isl_access_adb)
-
-    /** The TV's own Notification access screen; a TV without one gets the ADB sheet. */
-    internal fun openListenerAccess() = openAccess(listenerScreen(), R.string.isl_access)
-
-    private fun openAccess(screen: Intent, row: Int) {
-        if (!hasScreen(screen)) return cueAdbSheet()
-        overlayAsked = screen.action == Settings.ACTION_MANAGE_OVERLAY_PERMISSION
-        returnTo(row) // back from the TV's screen: the Cue page again, with the new value
-        try {
-            startActivity(screen)
-        } catch (e: Exception) {
-            prefs.edit().remove("return_settings").apply()
-            cueAdbSheet()
-        }
-    }
-
-    private var cueAdbSocket: Socket? = null
-    private var cueAdbDialog: Dialog? = null
-    private var cueAdbEndpoint = InetSocketAddress("127.0.0.1", 5555)
-    private var overlayAsked = false // the TV's overlay screen is open from Cue's rows
-
-    /** One sheet for both accesses: the TV gives them to itself over its own ADB, or a computer does. */
-    private fun cueAdbSheet(body: String? = null) {
-        val adbOn = Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
-        val text = body ?: listOfNotNull(
-            getString(if (fireTv()) R.string.isl_adb_fire else R.string.isl_adb_tv),
-            if (adbOn) null else getString(if (fireTv()) R.string.isl_adb_off_fire else R.string.isl_adb_off_tv),
-        ).joinToString("\n\n")
-        val dev = getString(R.string.isl_adb_dev) to {
-            setupDialog?.dismiss()
-            openSettings(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-        }
-        val buttons = listOfNotNull(getString(R.string.isl_adb_here) to { cueGrantHere() }, dev.takeIf { !adbOn },
-            getString(R.string.isl_adb_computer) to { cueAdbComputer() })
-        homePopup(0, getString(R.string.isl_adb_title), text, null, *buttons.toTypedArray())
-    }
-
-    private fun cueGrantHere() {
-        cancelCueAdb()
-        homePopup(0, getString(R.string.isl_adb_title), getString(R.string.isl_adb_wait), null,
-            getString(android.R.string.cancel) to { cancelCueAdb(); setupDialog?.dismiss() })
-        val dialog = setupDialog!!
-        val socket = Socket()
-        cueAdbDialog = dialog
-        cueAdbSocket = socket
-        Thread({
-            try {
-                socket.use { LocalAdb.shell(it, cueGrant(packageName), cueAdbEndpoint) }
-            } catch (e: java.io.IOException) { // the check below also covers a disconnect after the grant
-            } catch (e: java.security.GeneralSecurityException) { // no usable RSA here: a computer still works
-            }
-            ui.post {
-                if (cueAdbSocket !== socket || cueAdbDialog !== dialog || !dialog.isShowing || isDestroyed) return@post
-                cueAdbSocket = null
-                cueAdbDialog = null
-                // Both accesses, or the sheet says it failed: a TV with notification access already came here for overlays.
-                if (listenerOn() && (overlayOn() || overlayBlocked())) {
-                    homePopup(0, getString(R.string.isl_adb_title), getString(R.string.isl_adb_done), null,
-                        getString(R.string.done) to { setupDialog?.dismiss() })
-                    if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.isl_access)
-                } else cueAdbSheet(getString(R.string.isl_adb_failed))
-            }
-        }, "cue-local-adb").start()
-    }
-
-    private fun cancelCueAdb() {
-        cueAdbSocket?.let { runCatching { it.close() } }
-        cueAdbSocket = null
-        cueAdbDialog = null
-    }
-
-    private fun cueAdbComputer() {
-        val code = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(if (dark) DARK_BG else 0xFFE9EBEF.toInt())
-            }
-            listOfNotNull(lanAddress()?.let { "adb connect $it:5555" }, "adb shell \"${cueGrant(packageName)}\"").forEach {
-                addView(label(it, 12f).apply { typeface = Typeface.MONOSPACE; maxLines = 3; ellipsize = null; setPadding(0, dp(2), 0, dp(2)) })
-            }
-        }
-        val extra = FrameLayout(this).apply { setPadding(0, dp(12), 0, 0); addView(code) }
-        homePopup(0, getString(R.string.isl_adb_title), getString(R.string.isl_adb_computer_body), extra,
-            getString(R.string.done) to {
-                setupDialog?.dismiss()
-                if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.isl_access)
-            })
-    }
-
-    /** Timer and stopwatch. Starting one closes the panel, so it shows on Cue at once. */
-    private fun pickCueTimer() {
-        val mins = { m: Int -> resources.getQuantityString(R.plurals.isl_minutes, m, m) }
-        fun start(key: String, go: () -> Unit) { closeLauncherSettings(); go(); isl.started(key) }
-        fun pickLength(focus: Int) {
-            showPage(getString(R.string.isl_timer), CUE_TIMERS.map { m -> page(mins(m)) { closeLauncherSettings(); isl.startTimer(m) } } +
-                page(getString(R.string.isl_custom), "›") { isl.customTimer { pickLength(CUE_TIMERS.size) } },
-                focus, crumb = getString(R.string.isl_timers)) { pickCueTimer() }
-        }
-        showPage(getString(R.string.isl_timers), listOf(
-            page(getString(R.string.isl_timer), "›") { pickLength(0) },
-            page(getString(R.string.isl_stopwatch)) { start("stopwatch") { CueTimers.startStopwatch(this) } },
-        ), crumb = getString(R.string.isl_section)) { renderSettings(R.string.isl_timers) }
-    }
-
-    /** The apps that sent alerts so far, each on or off. */
-    private fun pickAlertApps() {
-        val seen = prefs.getStringSet("isl_alert_seen", emptySet())!!
-        if (seen.isEmpty()) return toast(getString(R.string.isl_alert_apps_none))
-        toggles(getString(R.string.isl_alert_apps), seen.map { (appLabel(this, it) ?: it) to it }.sortedBy { it.first.lowercase() }, "isl_alert_off",
-            getString(R.string.on), getString(R.string.off)) { isl.show(); renderSettings(R.string.isl_alert_apps) }
-    }
-
-    /**
-     * Games: one page for all of it, like Apple's "Follow live" and "My Sports". First the games on Cue now (OK
-     * takes one off), then Live now (a league with a game on, then its live games) to pick one, then Your teams (every game they
-     * play shows by itself), then how many games fit. A pick when Cue is full takes the place of the oldest one.
-     */
-    internal fun pickGames(focus: Int = 0) {
-        if (CueSports.trimPins(this)) gamesChanged()
-        val pins = CueSports.pinned(this).sortedBy { it.at }
-        val max = CueSports.max(this)
-        val teams = CueSports.followed(this)
-        val rows = pins.map { p ->
-            page(CueSports.pinName(this, p) ?: getString(R.string.isl_game), getString(R.string.isl_pinned)) {
-                CueSports.unpinGame(this, p.eventId)
-                gamesChanged()
-                pickGames()
-            }
-        } + listOf(
-            page(getString(R.string.isl_games_now), "›") { pickLiveNow() },
-            page(getString(R.string.isl_teams), teams.joinToString(", ") { it.abbreviation }.ifEmpty { "›" }) { pickSport() },
-            page(getString(R.string.isl_games_max), resources.getQuantityString(R.plurals.isl_n_games, max, max)) {
-                prefs.edit().putInt("isl_sports_max", max % 3 + 1).apply()
-                gamesChanged()
-                // Going from 3 back to 1 drops the oldest picks, so the focus stays on this row by its place from the end.
-                pickGames(pins.size + 2 - (pins.size - minOf(pins.size, max % 3 + 1)))
-            },
-        )
-        showPage(getString(R.string.isl_games), rows, focus.coerceIn(0, rows.size - 1), crumb = getString(R.string.isl_section)) { renderSettings(R.string.isl_games) }
-    }
-
-    private fun gamesChanged() {
-        CueSports.start(this)
-        isl.show()
-    }
-
-    /** OK on a game row: takes it off Cue, or puts it on (in place of the oldest pick when Cue is full). */
-    private fun toggleGame(g: CueSports.NowGame) {
-        if (CueSports.pinned(this).any { it.eventId == g.eventId }) CueSports.unpinGame(this, g.eventId)
-        else CueSports.pinGame(this, g).firstOrNull()?.let { toast(getString(R.string.isl_game_replaced, CueSports.pinName(this, it) ?: getString(R.string.isl_game))) }
-        gamesChanged()
-    }
-
-    /** A list of games to pick from: "On Cue" beside the picked ones, else the league or the start time. */
-    private fun showGames(title: String, list: List<CueSports.NowGame>, focus: Int, crumb: String, again: (Int) -> Unit, back: () -> Unit,
-                          note: (CueSports.NowGame) -> String? = { null }) {
-        val pins = CueSports.pinned(this).map { it.eventId }.toSet()
-        showPage(title, list.mapIndexed { i, g ->
-            page(g.title, if (g.eventId in pins) getString(R.string.isl_pinned) else note(g) ?: g.leagueName) { toggleGame(g); again(i) }
-        }, focus, styles = list.map { RowStyle(logo = it.awayLogo ?: it.homeLogo) }, crumb = crumb, back = back)
-    }
-
-    /** One league's games on now (Live now). [list]: the games Live now already has, else the league is asked again. */
-    private fun pickLeagueGames(l: CueSports.League, focus: Int = 0, list: List<CueSports.NowGame>? = null, back: () -> Unit) {
-        val crumb = getString(R.string.isl_games_now)
-        if (list == null) {
-            showPage(l.name, listOf(page(getString(R.string.isl_teams_loading)) {}), crumb = crumb, back = back)
-            var active = true
-            pageExit = { active = false }
-            return CueSports.leagueGames(this, l) { games ->
-                if (!active || isDestroyed || settingsScrim.visibility != View.VISIBLE) return@leagueGames
-                when {
-                    games == null -> showPage(l.name, listOf(page(getString(R.string.isl_games_failed)) { pickLeagueGames(l, back = back) }), crumb = crumb, back = back)
-                    games.isEmpty() -> showPage(l.name, listOf(page(getString(R.string.isl_league_none)) {}), crumb = crumb, back = back)
-                    else -> pickLeagueGames(l, 0, games, back)
-                }
-            }
-        }
-        showGames(l.name, list, focus, crumb, { pickLeagueGames(l, it, list, back) }, back)
-    }
-
-    /**
-     * Live now: only the leagues with a game on now, then only their live games. Every league is asked when the page
-     * opens; the answer is kept for a minute. With nothing on, one row leads to Your teams, whose games show by
-     * themselves when they start.
-     */
-    internal fun pickLiveNow(focus: Int = 0, list: List<CueSports.LiveLeague>? = CueSports.liveNowKept()) {
-        val title = getString(R.string.isl_games_now)
-        val crumb = getString(R.string.isl_games)
-        val back = { pickGames(CueSports.pinned(this).size) }
-        if (list == null) {
-            showPage(title, listOf(page(getString(R.string.isl_games_loading)) {}), crumb = crumb, back = back)
-            var active = true
-            pageExit = { active = false }
-            return CueSports.liveNow(this) { leagues ->
-                if (!active || isDestroyed || settingsScrim.visibility != View.VISIBLE) return@liveNow
-                if (leagues == null) showPage(title, listOf(page(getString(R.string.isl_games_failed)) { pickLiveNow(list = null) }), crumb = crumb, back = back)
-                else pickLiveNow(focus, leagues)
-            }
-        }
-        if (list.isEmpty()) return showPage(title, listOf(page(getString(R.string.isl_live_none), "›") { pickSport() }), crumb = crumb, back = back)
-        showPage(title, list.mapIndexed { i, ll ->
-            page(ll.league.name, getString(R.string.isl_n_live, ll.games.size)) {
-                pickLeagueGames(ll.league, 0, ll.games) { pickLiveNow(i) }
-            }
-        }, focus.coerceIn(0, list.size - 1), crumb = crumb, back = back)
-    }
-
-    /** Your teams: sport folders (Football, Basketball…), so no list is long. */
-    internal fun pickSport(focus: Int = 0) {
-        val groups = CueSports.LEAGUES.filter { it.teams }.groupBy { it.group }
-        val mine = CueSports.followed(this).map { "${it.sport}/${it.league}" }
-        val pins = CueSports.pinned(this).size
-        showPage(getString(R.string.isl_teams), groups.entries.mapIndexed { i, (group, leagues) ->
-            val n = mine.count { m -> leagues.any { it.key == m } }
-            page(getString(group), if (n == 0) "›" else getString(R.string.n_on, n)) { pickSportLeagues(leagues, i) }
-        }, focus, crumb = getString(R.string.isl_games)) { pickGames(pins + 1) }
-    }
-
-    /** One sport's leagues for Your teams: OK opens its teams. */
-    private fun pickSportLeagues(leagues: List<CueSports.League>, groupAt: Int, focus: Int = 0) {
-        val followed = CueSports.followed(this)
-        showPage(getString(leagues.first().group), leagues.mapIndexed { i, l ->
-            page(l.name, followed.filter { it.sport == l.sport && it.league == l.league }.joinToString(", ") { it.abbreviation }.ifEmpty { "›" }) {
-                pickTeams(l) { pickSportLeagues(leagues, groupAt, i) }
-            }
-        }, focus, crumb = getString(R.string.isl_teams)) { pickSport(groupAt) }
-    }
-
-    /**
-     * One league's teams, playing today first (marked Today), then A to Z. OK follows or unfollows; Left and Right
-     * jump to the next or previous first letter, so a long list is a few presses.
-     */
-    private fun pickTeams(l: CueSports.League, focus: Int = 0, list: List<CueSports.Team>? = null, back: () -> Unit) {
-        if (list == null) {
-            showPage(l.name, listOf(page(getString(R.string.isl_teams_loading)) {}), crumb = getString(R.string.isl_teams), back = back)
-            var active = true
-            pageExit = { active = false }
-            return CueSports.teams(l.sport, l.league) { teams ->
-                if (!active || isDestroyed || settingsScrim.visibility != View.VISIBLE) return@teams
-                if (teams.isEmpty()) showPage(l.name, listOf(page(getString(R.string.isl_teams_failed)) { pickTeams(l, back = back) }),
-                    crumb = getString(R.string.isl_teams), back = back)
-                else pickTeams(l, 0, teams, back)
-            }
-        }
-        val ids = CueSports.followed(this).filter { it.sport == l.sport && it.league == l.league }.map { it.teamId }.toSet()
-        val today = CueSports.playingToday(l.sport, l.league)
-        val jump = { from: Int, d: Int ->
-            val letter = list[from].name.first().uppercaseChar()
-            val to = if (d > 0) list.indices.drop(from + 1).firstOrNull { list[it].name.first().uppercaseChar() != letter && list[it].id !in today }
-                else list.indices.take(from).lastOrNull { list[it].name.first().uppercaseChar() != letter && list[it].id !in today }?.let { j ->
-                    val l2 = list[j].name.first().uppercaseChar()
-                    list.indices.first { list[it].name.first().uppercaseChar() == l2 && list[it].id !in today }
-                }
-            pickTeams(l, to ?: from, list, back)
-        }
-        showPage(l.name, list.mapIndexed { i, t ->
-            page(t.name, when { t.id in ids -> getString(R.string.isl_following); t.id in today -> getString(R.string.isl_today); else -> "" }) {
-                if (t.id in ids) CueSports.unfollow(this, l.sport, l.league, t.id) else CueSports.follow(this, l.sport, l.league, t)
-                CueSports.start(this)
-                pickTeams(l, i, list, back)
-            }
-        }, focus, steps = list.indices.map { i -> { d: Int -> jump(i, d) } }, styles = list.map { RowStyle(logo = it.logo) },
-            crumb = getString(R.string.isl_teams), back = back)
-    }
-
-    private fun clockFormatRow(title: Int, format: ClockFormat) = page(getString(title),
-        clockPattern(format)?.let { DateFormat.format(it, System.currentTimeMillis()).toString() }
-            ?: getString(R.string.clock_format_default)) { pickClockFormat(title, format) }
-
-    private fun saveClockFormat(title: Int, format: ClockFormat, pattern: String?) {
-        prefs.edit().putString(format.key, pattern).apply()
-        applyClockFormats()
-        findViewById<View>(R.id.clock).post { fitInk() }
-        renderSettings(title)
-    }
-
-    private fun pickClockFormat(title: Int, format: ClockFormat, focus: Int? = null) {
-        val selected = clockPattern(format)
-        val patterns = listOf(null) + format.presets
-        val example = Calendar.getInstance().apply { set(2026, Calendar.NOVEMBER, 23, 17, 5, 9) }
-        val rows = patterns.map { pattern ->
-            page(pattern?.let { DateFormat.format(it, example).toString() } ?: getString(R.string.clock_format_default),
-                if (pattern == selected) CHOSEN else "") { saveClockFormat(title, format, pattern) }
-        } + page(getString(R.string.clock_format_custom), if (selected != null && selected !in format.presets) CHOSEN else "") {
-            editClockFormat(title, format, selected ?: format.presets.first())
-        }
-        val selectedRow = patterns.indexOf(selected).takeIf { it >= 0 } ?: rows.lastIndex
-        showPage(getString(title), rows, focus ?: selectedRow, crumb = getString(R.string.section_clock_weather)) {
-            renderSettings(title)
-        }
-    }
-
-    private fun editClockFormat(title: Int, format: ClockFormat, pattern: String) {
-        fun save(value: String, field: EditText) {
-            if (!format.accepts(value)) return
-            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
-            saveClockFormat(title, format, value)
-        }
-        val preview = label("", 14f).apply { maxLines = 3; setPadding(dp(14), dp(8), dp(14), dp(8)) }
-        val hint = getString(if (format == ClockFormat.DATE) R.string.date_format_hint else R.string.time_format_hint)
-        lateinit var field: EditText
-        field = textField(pattern, hint, InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, EditorInfo.IME_ACTION_DONE) { save(it, field) }
-        field.filters = arrayOf(InputFilter.LengthFilter(ClockFormat.MAX_LENGTH))
-        fun updatePreview(value: String) {
-            preview.text = if (format.accepts(value)) getString(R.string.clock_format_preview, DateFormat.format(value, System.currentTimeMillis()))
-                else getString(R.string.clock_format_invalid, hint)
-        }
-        updatePreview(pattern)
-        field.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updatePreview(s.toString().trim())
-            override fun afterTextChanged(s: Editable?) {}
-        })
-        val top = (field.parent as LinearLayout).apply {
-            val help = if (format == ClockFormat.DATE) R.string.date_format_tokens else R.string.time_format_tokens
-            addView(label(getString(help), 12f).apply { maxLines = 3; setPadding(dp(14), dp(8), dp(14), 0) })
-            addView(preview)
-        }
-        showPage(getString(R.string.clock_format_custom), listOf(page(getString(R.string.done)) { save(field.text.toString().trim(), field) }),
-            top = top, crumb = getString(title)) { pickClockFormat(title, format, format.presets.size + 1) }
-        val done = settingsList.getChildAt(1)
-        done.nextFocusUpId = field.id
-        field.nextFocusDownId = done.id
-        field.requestFocus()
-    }
-
-    /** What Auto does here today, under Wallpaper & theme. Times in the TV's 12- or 24-hour format. */
-    private fun autoNote(): String {
-        val time = DateFormat.getTimeFormat(this)
-        val place = sunPlace(prefs) ?: return getString(R.string.auto_note_clock,
-            time.format(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 7); set(Calendar.MINUTE, 0) }.time),
-            time.format(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 19); set(Calendar.MINUTE, 0) }.time))
-        val city = prefs.getString("geo_city", null).orEmpty().ifEmpty { getString(R.string.your_area) }
-        // Today's noon, not now: just after midnight, now's nearest sun day is still yesterday's.
-        val noon = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 12); set(Calendar.MINUTE, 0) }.timeInMillis
-        return when (val d = Sun.day(place.first, place.second, noon)) {
-            Sun.Day.AlwaysUp -> getString(R.string.auto_note_up, city)
-            Sun.Day.AlwaysDown -> getString(R.string.auto_note_down, city)
-            is Sun.Day.Times -> getString(R.string.auto_note_sun, city, time.format(Date(d.rise)), time.format(Date(d.set)))
-        }
-    }
-
-    private fun <T> List<T>.step(current: T, dir: Int) = this[((indexOf(current) + dir) % size + size) % size]
-
-    // Pages inside the settings panel (wallpaper list, app toggles…) instead of system dialogs, so they
-    // match Plume's look. Back goes up one page; from the main list it closes the panel.
-
-    private var pageBack: (() -> Unit)? = null
+    internal var pageBack: (() -> Unit)? = null
     internal var pageExit: (() -> Unit)? = null // cleanup when the page goes away (stops the upload server)
 
-    internal fun page(title: String, value: String = "", action: () -> Unit) = Triple(title, value, action)
-
-    internal fun showPage(title: String, rows: List<Triple<String, String, () -> Unit>>, focus: Int = 0, top: View? = null,
-                         steps: List<((Int) -> Unit)?> = emptyList(), styles: List<RowStyle?> = emptyList(), crumb: String? = null,
-                         back: (() -> Unit)?) {
-        pageExit?.invoke()
-        pageExit = null
-        pageBack = back
-        // Deeper pages slide in from the right, ones already visited (Back) from the left; a redraw of the same page stays put.
-        // With the crumb, so a section and a page inside it with the same name (Screensaver) count as two pages.
-        val key = "$crumb › $title"
-        val dir = when {
-            pages.lastOrNull() == key -> 0
-            key in pages -> -1.also { while (pages.last() != key) pages.removeAt(pages.size - 1) }
-            else -> (if (pages.isEmpty()) 0 else 1).also { pages.add(key) }
-        }
-        if (dir != 0) for (v in listOf<View>(settingsList, findViewById(R.id.settingsTitle), findViewById(R.id.settingsCrumb))) {
-            v.translationX = dp(32) * dir.toFloat()
-            v.alpha = 0f
-            v.animate().translationX(0f).alpha(1f).setDuration(200).setInterpolator(DECELERATE).start()
-        }
-        findViewById<TextView>(R.id.settingsTitle).text = title
-        findViewById<TextView>(R.id.settingsCrumb).apply {
-            text = crumb?.let { "$it  ›" }
-            visibility = if (crumb == null) View.GONE else View.VISIBLE
-        }
-        findViewById<TextView>(R.id.settingsHelp).setLines(if (back == null) 2 else 3)
-        showHelp(null)
-        settingsList.removeAllViews()
-        top?.let { settingsList.addView(it) }
-        val first = settingsList.childCount
-        rows.forEachIndexed { i, (name, value, action) ->
-            val style = styles.getOrNull(i)
-            settingsList.addView(settingsRow(name, value, steps.getOrNull(i), style, action),
-                LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (style?.header != true) topMargin = dp(4) })
-        }
-        // Focus wraps: Up from the first row goes to the last, Down from the last to the first. Group titles are skipped.
-        (settingsList.parent as View).scrollTo(0, 0)
-        if (rows.isEmpty()) return // a page that's all [top], like the PIN boxes, focuses itself
-        val added = (first until settingsList.childCount).map { settingsList.getChildAt(it) }
-        val focusables = added.filter { it.isFocusable }
-        if (focusables.isEmpty()) return
-        focusables.first().nextFocusUpId = focusables.last().id
-        focusables.last().nextFocusDownId = focusables.first().id
-        (added.drop(focus.coerceIn(0, rows.size - 1)).firstOrNull { it.isFocusable } ?: focusables.first()).requestFocus()
-    }
-
-    // ---------- layout lock ----------
-    // A PIN in front of Plume settings, the Wi-Fi and Android settings icons, and everything that changes the home
-    // screen; apps still open as usual. It keeps the layout safe from small hands, it doesn't keep apps from kids:
-    // voice search and the remote's Settings button get past it, so it's called a layout lock, not parental controls.
-
-    private fun lockOn() = prefs.contains("lock_pin")
-
-    private var unlockedUntil = 0L // one PIN covers a few minutes of changes, until the home screen is left
-    private var pinFails = 0
-    private var pinWaitUntil = 0L // ponytail: in memory, so restarting Plume resets the wait; fine for kids at a remote
-    private var pinBox: View? = null
-
-    internal fun locked() = lockOn() && SystemClock.elapsedRealtime() > unlockedUntil
-
-    /** Runs [then] at once when unlocked, otherwise after the right PIN. [back] is where Back goes from the PIN page. */
-    internal fun unlock(back: (() -> Unit)? = null, then: () -> Unit) {
-        if (!locked()) return then()
-        if (settingsScrim.visibility != View.VISIBLE) showPanel() // from inside the panel, keep where its focus returns to
-        pinPage(getString(R.string.enter_pin), back = back) { pin ->
-            val now = SystemClock.elapsedRealtime()
-            if (now < pinWaitUntil) return@pinPage getString(R.string.too_many_tries, (pinWaitUntil - now) / 1000 + 1)
-            if (!pinMatches(prefs.getString("lock_pin", null)!!, pin)) {
-                if (++pinFails < PIN_TRIES) return@pinPage getString(R.string.wrong_pin)
-                pinFails = 0
-                pinWaitUntil = now + 30_000L
-                return@pinPage getString(R.string.too_many_tries, 30)
-            }
-            pinFails = 0
-            unlockedUntil = now + UNLOCKED_MS
-            val under = pages.dropLast(1) // the pages below the PIN; if then() opens the panel again, Back still slides left
-            closeLauncherSettings()
-            then()
-            if (settingsScrim.visibility == View.VISIBLE) pages.addAll(0, under)
-            null
-        }
-    }
-
-    private fun setLock(): Unit = pinPage(getString(R.string.choose_pin), { renderSettings(R.string.lock_layout) }) { first ->
-        pinPage(getString(R.string.enter_again), { renderSettings(R.string.lock_layout) }) { again ->
-            if (again != first) {
-                toast(getString(R.string.pins_mismatch), long = true)
-                setLock()
-                return@pinPage null
-            }
-            prefs.edit().putString("lock_pin", hashPin(first)).apply()
-            unlockedUntil = SystemClock.elapsedRealtime() + UNLOCKED_MS // no PIN straight away for the one who set it
-            renderSettings(R.string.lock_layout)
-            toast(getString(R.string.layout_locked), long = true)
-            null
-        }
-        null
-    }
-
-    /**
-     * Four digit boxes: ▲ ▼ change a digit, ◀ ▶ move between boxes, number keys type, OK enters.
-     * [done] gets the PIN and returns null when it's accepted, or a message to show before trying again.
-     */
-    private fun pinPage(title: String, back: (() -> Unit)?, done: (String) -> String?) {
-        val digits = arrayOfNulls<Int>(4)
-        var at = 0
-        val boxes = List(4) { label("", 24f).apply { gravity = Gravity.CENTER } }
-        val status = label("", 13f).apply { gravity = Gravity.CENTER; alpha = 0.6f }
-        val row = LinearLayout(this).apply {
-            id = View.generateViewId()
-            gravity = Gravity.CENTER
-            isFocusable = true
-            boxes.forEach { addView(it, LinearLayout.LayoutParams(dp(48), dp(56)).apply { marginStart = dp(6); marginEnd = dp(6) }) }
-        }
-        fun draw() = boxes.forEachIndexed { i, b ->
-            // Only the box being changed shows its digit.
-            b.text = if (digits[i] == null) "" else if (i == at) digits[i].toString() else "•"
-            b.background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setColor(Color.WHITE)
-                if (i == at) setStroke(dp(2), fg)
-            }
-            if (dark) b.background = rimCard(dp(8), i == at)
-        }
-        fun submit() {
-            val error = done(digits.joinToString("")) ?: return
-            digits.fill(null)
-            at = 0
-            draw()
-            status.text = error
-            ObjectAnimator.ofFloat(row, View.TRANSLATION_X, 0f, -dp(12).toFloat(), dp(12).toFloat(), -dp(8).toFloat(), dp(8).toFloat(), 0f).setDuration(300).start()
-        }
-        row.setOnKeyListener { _, code, e ->
-            val digit = when (code) {
-                in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_0
-                in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> code - KeyEvent.KEYCODE_NUMPAD_0
-                else -> null
-            }
-            if (digit == null && code !in PIN_KEYS) return@setOnKeyListener false // Back still leaves
-            if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener true
-            when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> digits[at] = ((digits[at] ?: 0) + 1) % 10
-                KeyEvent.KEYCODE_DPAD_DOWN -> digits[at] = ((digits[at] ?: 0) + 9) % 10
-                KeyEvent.KEYCODE_DPAD_LEFT -> at = maxOf(0, at - 1)
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (digits[at] != null) at = minOf(3, at + 1)
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
-                    if (digits.all { it != null }) return@setOnKeyListener true.also { submit() }
-                    else if (digits[at] != null) at = minOf(3, at + 1)
-                else -> {
-                    digits[at] = digit
-                    if (at == 3) return@setOnKeyListener true.also { draw(); submit() }
-                    at++
-                }
-            }
-            draw()
-            true
-        }
-        draw()
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(16), 0, dp(8))
-            addView(row)
-            addView(status.apply { setPadding(0, dp(12), 0, 0) })
-            addView(label(getString(R.string.pin_hint), 12f).apply {
-                maxLines = 2
-                gravity = Gravity.CENTER
-                alpha = 0.6f
-                setPadding(0, dp(8), 0, 0)
-            })
-            if (lockOn()) addView(label(getString(R.string.pin_forgot), 12f).apply {
-                gravity = Gravity.CENTER
-                alpha = 0.6f
-                maxLines = 3
-                setPadding(0, dp(24), 0, 0)
-            })
-        }
-        showPage(title, emptyList(), top = box, back = back)
-        pinBox = row
-        row.requestFocus()
-    }
+    internal var unlockedUntil = 0L // one PIN covers a few minutes of changes, until the home screen is left
+    internal var pinFails = 0
+    internal var pinWaitUntil = 0L // ponytail: in memory, so restarting Plume resets the wait; fine for kids at a remote
+    internal var pinBox: View? = null
 
     /** A settings row; with [step], Left and Right change its value in place, and ‹ › show that while focused. */
-    private val pages = ArrayList<String>() // crumb and title of the settings pages open, from the main list down
-    private val spotlight by lazy { Spotlight() }
+    internal val pages = ArrayList<String>() // crumb and title of the settings pages open, from the main list down
+    internal val spotlight by lazy { Spotlight() }
 
     /**
      * The settings panel's dim over the home screen, with a soft window over [area]'s part of it: the part the
      * selected section changes. It glides from part to part; null dims evenly. Animators follow the TV's animation scale.
      */
-    private inner class Spotlight : Drawable() {
+    internal inner class Spotlight : Drawable() {
         private val hole = RectF()
         private var open = 0f // 0: even dim, 1: the window fully clear
         private var anim: ValueAnimator? = null
@@ -2312,26 +1276,6 @@ class MainActivity : Activity() {
         @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** Where [area] sits on the screen, with some room around it; null when it has no part on screen. */
-    private fun areaBounds(area: Int?): RectF? {
-        val views = when (area) {
-            // Past the edges by the window's corner radius, so the round corners fall off screen and no corner stays dim.
-            AREA_ALL -> return RectF(0f, 0f, settingsScrim.width.toFloat(), settingsScrim.height.toFloat()).apply { inset(-dp(16).toFloat(), -dp(16).toFloat()) }
-            AREA_CLOCK -> listOf(findViewById<View>(R.id.clock).parent as View)
-            AREA_APPS -> listOf(findViewById(R.id.appScroll))
-            // "On Down" hides the row by sliding it out, still VISIBLE, so isShown below can't tell.
-            AREA_SHOWS -> if (rowShow() == "down" && !rowOut) return null
-                else listOf(findViewById(R.id.watchTitle), findViewById<View>(R.id.watchScroll))
-            else -> return null
-        }.filter { it.isShown && it.height > 0 }
-        if (views.isEmpty()) return null
-        val at = IntArray(2)
-        settingsScrim.getLocationInWindow(at)
-        val (ox, oy) = at[0] to at[1]
-        return views.map { v -> v.getLocationInWindow(at); RectF((at[0] - ox).toFloat(), (at[1] - oy).toFloat(), (at[0] - ox + v.width).toFloat(), (at[1] - oy + v.height).toFloat()) }
-            .reduce { a, b -> a.apply { union(b) } }.apply { inset(-dp(14).toFloat(), -dp(10).toFloat()) }
-    }
-
     /**
      * Extras for a settings row: an [icon] in front (outlined, filled while focused), a second line ([sub]), [choices]
      * side by side or drawn as small pictures ([art]), a wallpaper picture ([thumb]), a [help] line and the home [area]
@@ -2352,339 +1296,8 @@ class MainActivity : Activity() {
     internal fun focusInk() = if (dark) Color.WHITE else fg
     internal fun iconInk(focused: Boolean) = if (focused) focusInk() else ink(if (dark) (if (glassActive()) .8f else .7f) else .65f)
 
-    /** The plate under the focused row: a white veil in dark, a white card in light (its shadow is the view's elevation). */
-    internal fun plate(radius: Int) = GradientDrawable().apply {
-        cornerRadius = dp(radius).toFloat()
-        setColor(if (dark) (if (glassActive()) 0x2EFFFFFF else 0x1FFFFFFF) else if (glassActive()) 0xC7FFFFFF.toInt() else Color.WHITE)
-        if (dark) setStroke(1, 0x14FFFFFF) // 1px, a hairline that catches the light
-    }
-
     internal fun TextView.panelShadow() {
         if (glassActive()) setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), if (dark) 0x73000000 else 0x59FFFFFF)
-    }
-
-    /** The filled twin of an outlined Material Symbols icon (ms_x has ms_x_fill), or the icon itself. */
-    private fun filled(res: Int) =
-        resources.getIdentifier(resources.getResourceEntryName(res) + "_fill", "drawable", packageName).takeIf { it != 0 } ?: res
-
-    internal fun icon(res: Int, size: Int, color: Int) = ImageView(this).apply {
-        setImageResource(res)
-        setColorFilter(color)
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-    }
-
-    /** A settings group's title, like "Home screen". Not focusable. */
-    internal fun groupTitle(text: String) = label(text, 13f).apply {
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setTextColor(valueInk())
-        panelShadow()
-        setPadding(dp(16), dp(18), dp(16), dp(4))
-    }
-
-    /** Focus fades the plate in and lights the row; the row's own parts restyle themselves in [onFocus]. */
-    internal fun panelFocus(v: View, radius: Int, help: String?, area: Int?, onFocus: (Boolean) -> Unit) {
-        val lit = plate(radius)
-        v.isFocusable = true
-        v.isClickable = true
-        v.setOnFocusChangeListener { _, focused ->
-            v.background = if (focused) lit else null
-            if (focused) ValueAnimator.ofInt(0, 255).apply {
-                duration = 140
-                interpolator = DECELERATE
-                addUpdateListener { lit.alpha = it.animatedValue as Int }
-            }.start()
-            if (!dark) { // the white card needs a shadow to stand off the near-white panel
-                v.outlineProvider = ViewOutlineProvider.BACKGROUND
-                v.elevation = if (focused) dp(3).toFloat() else 0f
-            }
-            onFocus(focused)
-            if (focused) {
-                showHelp(help)
-                // Posted: when the panel first opens, the scrim has no size yet in this frame.
-                settingsScrim.post { if (v.hasFocus()) spotlight.show(areaBounds(area)) }
-            }
-        }
-    }
-
-    internal fun settingsRow(title: String, value: String, step: ((Int) -> Unit)? = null, style: RowStyle? = null, action: () -> Unit): View {
-        if (style?.header == true) return groupTitle(title)
-        if (style?.hero == true) return heroRow(title, value, style, action)
-        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
-        val options = style?.choices
-        // Choices that would squeeze the title go under it, across the row.
-        val stacked = style?.art != null || options != null && (options.size > 2 || title.length + options.sumOf { it.first.length } > 26)
-        val restyle = mutableListOf<(Boolean) -> Unit>()
-        val name = label(title, 16f).apply { setTextColor(restInk()); panelShadow() }
-        val sub = style?.sub?.let { label(it, 13f).apply { setTextColor(valueInk()); panelShadow() } }
-        // A team's or an event's logo, fetched once and kept (see CueView.logo); else the row's icon.
-        val iconView = style?.logo?.let { url -> ImageView(this).apply { isl.logo(url, this) } } ?: style?.icon?.let { icon(it, 24, iconInk(false)) }
-        val line = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            iconView?.let { addView(it, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) }) }
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(name)
-                sub?.let { addView(it, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = dp(2) }) }
-            }, LinearLayout.LayoutParams(0, wrap, 1f))
-        }
-        val end = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        fun endIcon(res: Int, size: Int) = icon(res, size, valueInk()).also { v ->
-            end.addView(v, LinearLayout.LayoutParams(dp(size), dp(size)).apply { marginStart = dp(6) })
-            restyle += { f -> v.setColorFilter(valueInk(f)) }
-        }
-        style?.thumb?.let { (choice, forDark) ->
-            end.addView(wallpaperThumb(choice, forDark), LinearLayout.LayoutParams(dp(80), dp(45)))
-        }
-        var below: View? = null
-        when {
-            options != null -> {
-                val (view, paint) = if (style.art != null) artChoices(style.art, options, value) else choices(options, value, stacked, style.dim)
-                restyle += paint
-                if (stacked) below = view else end.addView(view)
-            }
-            value == TOGGLE_ON || value == TOGGLE_OFF -> {
-                val (view, paint) = switch(value == TOGGLE_ON)
-                restyle += paint
-                end.addView(view, LinearLayout.LayoutParams(dp(44), dp(24)))
-            }
-            value == CHOSEN -> endIcon(R.drawable.ms_check, 22)
-            else -> {
-                val opens = value.endsWith("›") // a row that opens a page ends in a chevron, not the "›" character
-                val text = value.removeSuffix("›").trim()
-                if (text.isNotEmpty()) {
-                    val shown = label(text, 15f).apply { setTextColor(valueInk()); panelShadow() }
-                    end.addView(shown, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(16) })
-                    restyle += { f ->
-                        shown.setTextColor(valueInk(f))
-                        // A row stepped with Left and Right shows its arrows while focused.
-                        if (step != null) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, valueInk(f)) else null, null,
-                            if (f) arrow(R.drawable.ms_chevron_right, valueInk(f)) else null, null)
-                    }
-                }
-                if (opens) endIcon(R.drawable.ms_chevron_right, 22)
-            }
-        }
-        if (style?.ext == true) endIcon(R.drawable.ms_open_in_new, 18)
-        if (end.childCount > 0) line.addView(end, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(12) })
-        return LinearLayout(this).apply {
-            id = View.generateViewId()
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(if (stacked) 12 else 6), dp(16), dp(if (stacked) 14 else 6))
-            minimumHeight = dp(if (sub != null) 68 else 56)
-            addView(line, LinearLayout.LayoutParams(MATCH_PARENT, wrap))
-            below?.let { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, wrap).apply { topMargin = dp(10); marginStart = if (iconView != null) dp(40) else 0 }) }
-            setOnClickListener { action() }
-            panelFocus(this, 12, style?.help, style?.area) { focused ->
-                // The title glides to bright rather than snapping, so moving through the list feels smooth.
-                ValueAnimator.ofArgb(name.currentTextColor, if (focused) focusInk() else restInk()).apply {
-                    duration = 160
-                    interpolator = DECELERATE
-                    addUpdateListener { a -> name.setTextColor(a.animatedValue as Int) }
-                }.start()
-                if (style?.logo == null) iconView?.let { v -> style?.icon?.let { v.setImageResource(if (focused) filled(it) else it) }; v.setColorFilter(iconInk(focused)) }
-                sub?.setTextColor(valueInk(focused))
-                restyle.forEach { it(focused) }
-            }
-            tag = step // dispatchKeyEvent calls it for Left (-1) and Right (+1)
-        }
-    }
-
-    private fun arrow(res: Int, color: Int) = getDrawable(res)!!.mutate().apply { setBounds(0, 0, dp(18), dp(18)); setTint(color) }
-
-    /** The wallpaper as a big picture at the top of the main list, its name under it: what people change most. */
-    private fun heroRow(title: String, name: String, style: RowStyle, action: () -> Unit): View {
-        val (choice, forDark) = style.thumb!!
-        val t = label(title, 16f).apply { setTextColor(restInk()); panelShadow() }
-        val n = label(name, 13f).apply { setTextColor(valueInk()); panelShadow() }
-        val chevron = icon(R.drawable.ms_chevron_right, 22, valueInk())
-        return LinearLayout(this).apply {
-            id = View.generateViewId()
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(10))
-            addView(wallpaperThumb(choice, forDark, big = true), LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
-            addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(10), dp(4), 0)
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(t)
-                    addView(n)
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(chevron)
-            }, LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            setOnClickListener { action() }
-            panelFocus(this, 18, style.help, style.area) { f ->
-                t.setTextColor(if (f) focusInk() else restInk())
-                n.setTextColor(valueInk(f))
-                chevron.setColorFilter(valueInk(f))
-            }
-        }
-    }
-
-    /**
-     * Every choice at once. The picked one has an outline and a light tint, never a solid fill, so the focused row stays
-     * the brightest thing on the panel. Left and Right still step through them. Returns the view and its focus restyle.
-     */
-    private fun choices(options: List<Pair<String, Int?>>, picked: String, stacked: Boolean = false, dim: String? = null): Pair<View, (Boolean) -> Unit> {
-        val pills = options.map { (text, iconRes) ->
-            label(text, 14f).apply {
-                if (text == dim) alpha = .35f // there but not available here (Clear on a video)
-                gravity = Gravity.CENTER
-                // Under the title the choices share the row's width, icon above name, so four of them still fit.
-                if (stacked) { maxLines = 2; setPadding(dp(4), dp(6), dp(4), dp(6)) } else setPadding(dp(10), dp(5), dp(10), dp(5))
-                panelShadow()
-                if (text == picked) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                iconRes?.let { res ->
-                    val d = getDrawable(if (text == picked) filled(res) else res)!!.mutate().apply { setBounds(0, 0, dp(if (stacked) 20 else 16), dp(if (stacked) 20 else 16)) }
-                    if (stacked) setCompoundDrawablesRelative(null, d, null, null) else setCompoundDrawablesRelative(d, null, null, null)
-                    compoundDrawablePadding = dp(if (stacked) 4 else 5)
-                }
-            }
-        }
-        val box = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            pills.forEachIndexed { i, p ->
-                addView(p, LinearLayout.LayoutParams(if (stacked) 0 else LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, if (stacked) 1f else 0f)
-                    .apply { if (i > 0) marginStart = dp(4) })
-            }
-        }
-        val line = (resources.displayMetrics.density * 1.5f).toInt()
-        val paint = { focused: Boolean ->
-            pills.forEachIndexed { i, p ->
-                val on = options[i].first == picked
-                val c = if (on) (if (focused) focusInk() else restInk()) else valueInk(focused)
-                p.setTextColor(c)
-                p.compoundDrawablesRelative.filterNotNull().forEach { it.setTint(c) }
-                val accent = glassLook().accent()
-                p.background = if (!on) null else GradientDrawable().apply {
-                    cornerRadius = dp(9).toFloat()
-                    setColor(accent?.let { it and 0xFFFFFF or ((if (focused) 0x4D else 0x33) shl 24) } ?: ink(if (focused) .16f else .09f))
-                    setStroke(line, accent ?: ink(if (focused) .85f else .45f))
-                }
-            }
-        }
-        paint(false)
-        return box to paint
-    }
-
-    /** Choices drawn as small pictures of what they do ([OptionArt]), each with its name under it. */
-    private fun artChoices(kind: String, options: List<Pair<String, Int?>>, picked: String): Pair<View, (Boolean) -> Unit> {
-        val cells = options.mapIndexed { i, (text, _) ->
-            Triple(OptionArt(kind, i, resources.displayMetrics.density), label(text, 13f).apply { gravity = Gravity.CENTER; panelShadow() }, text == picked)
-        }
-        val box = LinearLayout(this).apply {
-            for ((art, name, _) in cells) addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                addView(View(context).apply { background = art }, LinearLayout.LayoutParams(dp(76), dp(42)))
-                addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        val paint = { focused: Boolean ->
-            for ((art, name, on) in cells) {
-                art.ink = fg
-                art.on = on
-                art.focused = focused
-                art.invalidateSelf()
-                name.setTextColor(if (on) (if (focused) focusInk() else restInk()) else valueInk(focused))
-                name.typeface = Typeface.create(if (on) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
-            }
-        }
-        paint(false)
-        return box to paint
-    }
-
-    /** A small picture of a wallpaper (plain ones are their colour), decoded small off the UI thread; [big] for the hero card. */
-    internal fun wallpaperThumb(choice: String, forDark: Boolean, big: Boolean = false) = ImageView(this).apply {
-        background = GradientDrawable().apply {
-            cornerRadius = dp(if (big) 14 else 8).toFloat()
-            setColor(if (choice.startsWith("plain:")) (if (forDark) DARK_BG else 0xFFF3F5F7.toInt()) else ink(.08f))
-            setStroke(1, ink(.16f))
-        }
-        clipToOutline = true
-        if (!choice.startsWith("plain:")) {
-            // A picture icon while it loads, and if it can't (Bing not downloaded yet, file gone).
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            setImageResource(R.drawable.ms_wallpaper)
-            setColorFilter(ink(.4f))
-        }
-        // Fixed pictures keep their small copy, so a grid opened again shows them at once; Bing, shows and folders change.
-        val key = "$choice|$big".takeIf { listOf("pack:", "file:", "video:", "photo:").any { choice.startsWith(it) } }
-        val cached = key?.let { thumbCache.get(it) }
-        if (cached != null) {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setPadding(0, 0, 0, 0)
-            clearColorFilter()
-            setImageBitmap(cached)
-        } else if (!choice.startsWith("plain:")) io.execute {
-            val bmp = key?.let { thumbCache.get(it) } ?: try {
-                // 1920 px wide comes out 120 for a row, 480 for the hero card
-                val small = BitmapFactory.Options().apply { inSampleSize = if (big) 4 else 16 }
-                when {
-                    choice == Bing.CHOICE -> BitmapFactory.decodeFile(Bing.file(this@MainActivity).path, small)
-                    choice == ShowsWall.CHOICE -> BitmapFactory.decodeFile(ShowsWall.file(this@MainActivity).path, small)
-                    choice.startsWith("file:") -> BitmapFactory.decodeFile(File(wallpaperDir(), choice.removePrefix("file:")).path, small)
-                    choice.startsWith("pack:") -> BitmapFactory.decodeFile(File(packDir(), choice.removePrefix("pack:")).path, small)
-                    choice.startsWith("video:") -> File(wallpaperDir(), choice.removePrefix("video:")).takeIf { it.isFile }?.let { videoPoster(it) }?.let { p ->
-                        val w = if (big) 480 else 160
-                        Bitmap.createScaledBitmap(p, w, maxOf(1, w * p.height / p.width), true).also { if (it !== p) p.recycle() }
-                    }
-                    choice.startsWith("photo:") -> choice.substringAfter(':').toLongOrNull()?.let { mediaPhotoThumb(it, big) }
-                    choice.startsWith("folder:") -> {
-                        val ids = folderPhotos(contentResolver, choice)
-                        val active = choice == currentWallpaper(forDark)
-                        val selected = if (active) savedPhotoSelection() else emptySet()
-                        val id = prefs.getLong(photoKey(forDark), -1).takeIf { active && it in ids }
-                            ?: ids.firstOrNull { selected.isEmpty() || it in selected }
-                        id?.let { mediaPhotoThumb(it, big) }
-                    }
-                    else -> null
-                }
-            } catch (e: Exception) {
-                null
-            }
-            if (bmp != null && key != null) thumbCache.put(key, bmp)
-            if (bmp != null) ui.post {
-                if (isDestroyed) return@post
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setPadding(0, 0, 0, 0)
-                clearColorFilter()
-                setImageBitmap(bmp)
-            }
-        }
-    }
-
-    private fun showHelp(text: String?) = findViewById<TextView>(R.id.settingsHelp).apply {
-        this.text = text
-    }
-
-    internal fun toggle(on: Boolean) = if (on) TOGGLE_ON else TOGGLE_OFF
-
-    /** On/off: a filled track with a big knob right when on, an outline with a small knob left when off. */
-    private fun switch(on: Boolean): Pair<View, (Boolean) -> Unit> {
-        val knob = View(this)
-        val track = FrameLayout(this).apply {
-            addView(knob, FrameLayout.LayoutParams(dp(if (on) 18 else 12), dp(if (on) 18 else 12), Gravity.CENTER_VERTICAL or if (on) Gravity.END else Gravity.START).apply {
-                marginStart = dp(6)
-                marginEnd = dp(3)
-            })
-        }
-        val paint = { focused: Boolean ->
-            val c = if (on) (if (focused) focusInk() else restInk()) else valueInk(focused)
-            track.background = GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                if (on) setColor(glassLook().accent() ?: c) else setStroke(dp(2), c)
-            }
-            knob.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (!on) c else if (dark) Color.BLACK else Color.WHITE)
-            }
-        }
-        paint(false)
-        return track to paint
     }
 
     private fun showNet(caps: NetworkCapabilities?) {
@@ -2706,7 +1319,7 @@ class MainActivity : Activity() {
     // ---------- apps row ----------
 
     /** Labels and icons come from each app's resources, ~200 ms on this TV: done off the UI thread. */
-    private fun refreshApps(pack: String? = prefs.getString("icon_pack", null), selectPack: Boolean = false) {
+    internal fun refreshApps(pack: String? = prefs.getString("icon_pack", null), selectPack: Boolean = false) {
         appsDirty = false
         val generation = ++appGeneration
         io.execute {
@@ -2775,38 +1388,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateIconPackSetting() {
-        if (settingsScrim.visibility != View.VISIBLE || findViewById<TextView>(R.id.settingsTitle).text != getString(R.string.section_app_row)) return
-        val focus = settingsList.indexOfChild(currentFocus)
-        renderSettings(R.string.icon_pack)
-        settingsList.getChildAt(focus)?.requestFocus()
-    }
-
-    private fun pickIconPack() {
-        var active = true
-        showPage(getString(R.string.icon_pack), emptyList(), top = label(getString(R.string.icon_pack_loading), 14f)) {
-            renderSettings(R.string.icon_pack)
-        }
-        pageExit = { active = false }
-        io.execute {
-            val packs = try { IconPacks.discover(this) } catch (_: Exception) { emptyList() }
-            ui.post {
-                if (!active || isDestroyed) return@post
-                val chosen = prefs.getString("icon_pack", null)
-                val choices = listOf(IconPacks.Choice("", getString(R.string.icon_pack_default))) + packs
-                showPage(getString(R.string.icon_pack), choices.map { choice ->
-                    page(choice.label, if (choice.pkg == (chosen ?: "")) CHOSEN else "") {
-                        refreshApps(choice.pkg.takeIf { it.isNotEmpty() }, selectPack = true)
-                        renderSettings(R.string.icon_pack)
-                    }
-                }, focus = choices.indexOfFirst { it.pkg == (chosen ?: "") }.coerceAtLeast(0),
-                    top = label(getString(if (packs.isEmpty()) R.string.icon_pack_empty else R.string.help_icon_pack), 14f)
-                        .apply { maxLines = 6; ellipsize = null }) { renderSettings(R.string.icon_pack) }
-            }
-        }
-    }
-
-    private val inputCallback = object : TvInputManager.TvInputCallback() {
+    internal val inputCallback = object : TvInputManager.TvInputCallback() {
         override fun onInputAdded(id: String) = refreshApps()
         override fun onInputRemoved(id: String) = refreshApps()
         override fun onInputStateChanged(id: String, state: Int) = refreshApps()
@@ -3013,9 +1595,9 @@ class MainActivity : Activity() {
 
     private fun currentScreensaver() = Settings.Secure.getString(contentResolver, "screensaver_components").orEmpty()
 
-    private fun galleryOn() = currentScreensaver() == gallery()
+    internal fun galleryOn() = currentScreensaver() == gallery()
 
-    private fun screensaverName(component: String = currentScreensaver()): String {
+    internal fun screensaverName(component: String = currentScreensaver()): String {
         val pkg = ComponentName.unflattenFromString(component)?.packageName ?: return getString(R.string.off)
         return try {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -3025,11 +1607,11 @@ class MainActivity : Activity() {
     }
 
     /** The folder the Gallery screensaver shows instead of paintings, or null for paintings. */
-    private fun photoScreensaver() = prefs.getString("ss_folder", null)?.takeIf { it != AERIAL_SCREENSAVER }
+    internal fun photoScreensaver() = prefs.getString("ss_folder", null)?.takeIf { it != AERIAL_SCREENSAVER }
 
     internal fun aerialScreensaverOn() = galleryOn() && prefs.getString("ss_folder", null) == AERIAL_SCREENSAVER
 
-    private fun pickScreensaver(focus: Int = 0) {
+    internal fun pickScreensaver(focus: Int = 0) {
         val paintings = galleryOn() && photoScreensaver() == null && !aerialScreensaverOn()
         val photos = galleryOn() && photoScreensaver() != null
         val other = if (galleryOn()) prefs.getString("prev_screensaver", "").orEmpty() else currentScreensaver()
@@ -3151,7 +1733,7 @@ class MainActivity : Activity() {
     private fun readDreamSetting(key: String): String? = if (key == Settings.System.SCREEN_OFF_TIMEOUT)
         Settings.System.getString(contentResolver, key) else Settings.Secure.getString(contentResolver, key)
 
-    private fun screensaverDelayName(): String {
+    internal fun screensaverDelayName(): String {
         if (readDreamSetting("screensaver_enabled") == "0") return getString(R.string.never)
         val key = if (fireTv() && readDreamSetting("contextual_screen_off_timeout") != null)
             "contextual_screen_off_timeout" else Settings.System.SCREEN_OFF_TIMEOUT
@@ -3161,7 +1743,7 @@ class MainActivity : Activity() {
         return resources.getQuantityString(R.plurals.screensaver_minutes, minutes, minutes)
     }
 
-    private fun pickScreensaverDelay() {
+    internal fun pickScreensaverDelay() {
         if (checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED) {
             val hint = label(getString(R.string.screensaver_delay_permission) + "\n\nadb shell pm grant $packageName $WRITE_SECURE", 14f)
                 .apply { maxLines = 8; ellipsize = null }
@@ -3206,7 +1788,7 @@ class MainActivity : Activity() {
         openSettings(Settings.ACTION_SETTINGS)
     }
 
-    @Volatile private var downloading = false
+    @Volatile internal var downloading = false
 
     /**
      * Fetches the Gallery paintings into a temporary folder and only swaps it in once every file arrived,
@@ -3245,7 +1827,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun testScreensaver() {
+    internal fun testScreensaver() {
         returnTo(R.string.test_screensaver, dream = !galleryOn())
         startScreensaver()
     }
@@ -3266,10 +1848,10 @@ class MainActivity : Activity() {
     // their own installer (see ApkProvider). The file is deleted when an update fails or is cancelled, and by the new
     // version when it starts (see Updated).
 
-    @Volatile private var checking = false
-    @Volatile private var updating = false
+    @Volatile internal var checking = false
+    @Volatile internal var updating = false
 
-    private fun myVersion() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+    internal fun myVersion() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
     /** The newer version a check found, if any (null again once it's installed). */
     internal fun availableUpdate() = prefs.getString("upd_ver", null)?.takeIf { newerVersion(it, myVersion()) }
@@ -3304,7 +1886,7 @@ class MainActivity : Activity() {
 
     private var transferringSettings = false
 
-    private fun showBackup() {
+    internal fun showBackup() {
         showPage(getString(R.string.backup), listOf(
             page(getString(R.string.save_settings), "") {
                 unlock(back = { showBackup() }) {
@@ -3366,7 +1948,7 @@ class MainActivity : Activity() {
     }
 
     /** What's new in this version (the CHANGELOG.md section the build put in), with check or install on top. */
-    private fun showUpdates() {
+    internal fun showUpdates() {
         prefs.edit().putString("seen_notes", myVersion()).apply()
         updateBadge()
         val ver = availableUpdate()
@@ -3411,7 +1993,7 @@ class MainActivity : Activity() {
     }
 
     /** Notes the user hasn't opened since updating. A fresh install has nothing new to tell. */
-    private fun notesUnseen(): Boolean {
+    internal fun notesUnseen(): Boolean {
         val info = packageManager.getPackageInfo(packageName, 0)
         return info.firstInstallTime != info.lastUpdateTime && prefs.getString("seen_notes", null) != info.versionName
     }
@@ -3559,14 +2141,14 @@ class MainActivity : Activity() {
     // Weather is Open-Meteo. Both are free and keyless. We always fetch Celsius and convert, so
     // switching units needs no refetch. The last reading is kept in prefs and shows instantly.
 
-    private val weatherTick = object : Runnable {
+    internal val weatherTick = object : Runnable {
         override fun run() {
             refreshWeather()
             ui.postDelayed(this, 30 * 60_000L)
         }
     }
 
-    private fun refreshWeather() {
+    internal fun refreshWeather() {
         if (prefs.getString("weather", "off") == "off") return
         if (System.currentTimeMillis() - prefs.getLong("wx_time", 0) < 25 * 60_000L) return
         io.execute {
@@ -3579,97 +2161,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // An IP's location is wherever the provider routes it, sometimes a whole region off (Rome showing as
-    // Sicily), so you can pick the city instead. Open-Meteo's geocoding, also free and keyless.
-
-    /** A one-line text box for the top of a settings page, inside its own holder; [done] gets the trimmed text. */
-    internal fun textField(text: String, hint: String, flags: Int, ime: Int, done: (String) -> Unit): EditText {
-        val field = EditText(this).apply {
-            id = View.generateViewId()
-            setText(text)
-            setSelection(text.length)
-            this.hint = hint
-            textSize = 14f
-            setTextColor(fg)
-            setHintTextColor(Color.argb(120, Color.red(fg), Color.green(fg), Color.blue(fg)))
-            isSingleLine = true
-            inputType = if (flags and InputType.TYPE_MASK_CLASS == 0) InputType.TYPE_CLASS_TEXT or flags else flags
-            imeOptions = ime
-            setPadding(dp(14), 0, dp(14), 0)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.argb(80, Color.red(fg), Color.green(fg), Color.blue(fg)))
-            }
-            setOnEditorActionListener { v, _, _ -> done(v.text.toString().trim()); true }
-        }
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, 0)
-            addView(field, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)))
-        }
-        return field
-    }
-
-    private class City(val name: String, val where: String, val lat: Float, val lon: Float)
-
-    /** Automatic first, then the search box; a search lists what it found under them. */
-    private fun pickCity(query: String = "", found: List<City>? = null, status: String = "") {
-        val field = textField(query, getString(R.string.city_hint), InputType.TYPE_TEXT_FLAG_CAP_WORDS, EditorInfo.IME_ACTION_SEARCH) { searchCity(it) }
-        val top = (field.parent as LinearLayout).apply {
-            if (status.isNotEmpty()) addView(label(status, 12f).apply { alpha = 0.6f; setPadding(dp(14), dp(8), 0, 0) })
-        }
-        val rows = listOf(page(getString(R.string.automatic_ip), if (manualCity(prefs)) "" else CHOSEN) {
-            prefs.edit().remove("geo_manual").remove("geo_time").remove("wx_time").apply()
-            refreshWeather()
-            renderSettings(R.string.weather_location)
-        }) + found.orEmpty().map { c ->
-            page(c.name, c.where) {
-                prefs.edit().putBoolean("geo_manual", true).putString("geo_city", c.name)
-                    .putFloat("geo_lat", c.lat).putFloat("geo_lon", c.lon).remove("wx_time").apply()
-                CueWeather.start(this)
-                isl.show()
-                refreshWeather()
-                renderSettings(R.string.weather_location)
-            }
-        }
-        showPage(getString(R.string.weather_location), rows, if (found.isNullOrEmpty()) 0 else 1, top = top) { renderSettings(R.string.weather_location) }
-        // showPage pins Up on the first row to itself; here Up goes to the search box.
-        settingsList.getChildAt(1).nextFocusUpId = field.id
-        if (found.isNullOrEmpty()) field.requestFocus()
-        // Results in: put the keyboard away, it would cover them.
-        else getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
-    }
-
-    private fun searchCity(query: String) {
-        if (query.isEmpty()) return
-        pickCity(query, status = getString(R.string.searching))
-        io.execute {
-            val found = try {
-                val r = getJson("https://geocoding-api.open-meteo.com/v1/search?count=8&format=json" +
-                    "&language=${java.util.Locale.getDefault().language}&name=${URLEncoder.encode(query, "UTF-8")}")
-                val list = r.optJSONArray("results")
-                (0 until (list?.length() ?: 0)).map { i ->
-                    val c = list!!.getJSONObject(i)
-                    City(c.getString("name"), listOf(c.optString("admin1"), c.optString("country")).filter { it.isNotEmpty() }.joinToString(", "),
-                        c.getDouble("latitude").toFloat(), c.getDouble("longitude").toFloat())
-                }
-            } catch (e: Exception) {
-                null
-            }
-            ui.post {
-                if (isDestroyed) return@post
-                // Only if the page is still open: Back may have left it while the search ran.
-                if (settingsScrim.visibility != View.VISIBLE || findViewById<TextView>(R.id.settingsTitle).text.toString() != getString(R.string.weather_location)) return@post
-                when {
-                    found == null -> pickCity(query, status = getString(R.string.search_failed))
-                    found.isEmpty() -> pickCity(query, status = getString(R.string.no_places, query))
-                    else -> pickCity(query, found)
-                }
-            }
-        }
-    }
-
-    private fun showWeather() {
+    internal fun showWeather() {
         val view = findViewById<TextView>(R.id.weather)
         val unit = prefs.getString("weather", "off")
         if (unit == "off" || !prefs.contains("wx_temp")) {
@@ -3703,82 +2195,7 @@ class MainActivity : Activity() {
         else -> ""
     }
 
-    private fun getJson(url: String) = JSONObject(openStream(url).use { it.readBytes().decodeToString() })
-
-    // ---------- continue watching (Android TV Watch Next) ----------
-
-    private fun pickWatchSources() {
-        val sources = watchSources()
-        if (sources.isEmpty()) {
-            toast(getString(R.string.no_cw_apps))
-            return
-        }
-        toggles(getString(R.string.cw_apps), sources.map { it.label to it.pkg }, "cw_off", getString(R.string.on), getString(R.string.off)) {
-            watchKey = null
-            refreshWatchNext()
-            renderSettings(R.string.cw_apps)
-        }
-    }
-
-    private fun pickRowName() {
-        val field = textField(prefs.getString("row_name", null).orEmpty(), watchData.autoRowName ?: getString(R.string.continue_watching),
-            InputType.TYPE_TEXT_FLAG_CAP_WORDS, EditorInfo.IME_ACTION_DONE) { name ->
-            prefs.edit().putString("row_name", name).apply()
-            showTitle()
-            renderSettings(R.string.row_name)
-        }
-        val auto = page(getString(R.string.automatic), if (prefs.getString("row_name", null).isNullOrEmpty()) CHOSEN else "") {
-            prefs.edit().remove("row_name").apply()
-            showTitle()
-            renderSettings(R.string.row_name)
-        }
-        // Opens on Automatic, so the keyboard only comes up when you go Up to the box to type.
-        showPage(getString(R.string.row_name), listOf(auto), top = field.parent as View) { renderSettings(R.string.row_name) }
-        settingsList.getChildAt(1).nextFocusUpId = field.id
-    }
-
-    /** Pick what fills the bottom row: Android TV Watch Next and any app channel on this TV now ("Plex · On Deck"). */
-    private fun pickChannels() {
-        val channels = watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }
-        val label = apps.associate { it.pkg to it.label }
-        fun app(p: String) = appName(packageManager, label, p) ?: p
-        val items = listOf(getString(R.string.watch_next) to WATCH_NEXT) +
-            channels.map { (_, p, n) -> (if (n == app(p)) n else "${app(p)} · $n") to channelKey(p, n) }.sortedBy { it.first.lowercase() }
-        val startsOff = channels.filter { (_, p, n) -> !channelOn(n, channelKey(p, n), emptySet()) }.map { (_, p, n) -> channelKey(p, n) }.toSet()
-        toggles(getString(R.string.cw_channels), items, "ch_flip", getString(R.string.on), getString(R.string.off), startsOff = startsOff) {
-            watchKey = null
-            refreshWatchNext()
-            renderSettings(R.string.cw_channels)
-        }
-    }
-
-    /**
-     * The Rows page: one line for each way to group the shows, to select (not a value to step through). The picked one has a
-     * tick, and the help line under the list says what it does and which keys to press.
-     */
-    internal fun pickCardsRows(focusAt: Int = CARDS_ROWS.keys.indexOf(cardsMode())) {
-        val current = cardsMode()
-        val help = mapOf(ShowRows.MIXED to R.string.help_cards_mixed, ShowRows.BY_TITLE to R.string.help_cards_title, ShowRows.PER_CHANNEL to R.string.help_cards_each)
-        val rows = CARDS_ROWS.map { (mode, name) ->
-            page(getString(name), if (mode == current) CHOSEN else "") {
-                prefs.edit().putString("cards_rows", mode).apply()
-                watchKey = null
-                refreshWatchNext()
-                pickCardsRows()
-            }
-        }
-        // Split by source with one source only, the row looks like Mixed: say so, or the choice seems to do nothing.
-        val note = getString(R.string.cards_rows_note) + if (current != ShowRows.MIXED && cardSources.size == 1) " " + getString(R.string.cards_rows_one) else ""
-        showPage(getString(R.string.cards_rows), rows, focusAt, styles = CARDS_ROWS.keys.map { RowStyle(help = getString(help.getValue(it))) },
-            top = label(note, 15f).apply {
-                maxLines = 5
-                setPadding(dp(14), dp(4), dp(14), dp(10))
-            }) {
-            renderSettings(R.string.cards_rows)
-        }
-        cardsPage = true // the sources are known a moment after a choice: the note is drawn again then (see showWatchNext)
-        pageExit = { cardsPage = false }
-    }
+    internal fun getJson(url: String) = JSONObject(openStream(url).use { it.readBytes().decodeToString() })
 
     internal var cardsPage = false
 

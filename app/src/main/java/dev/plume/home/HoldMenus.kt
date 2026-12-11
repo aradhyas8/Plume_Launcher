@@ -39,6 +39,13 @@ import dev.plume.wallpaper.lanAddress
 import dev.plume.wallpaper.qrBitmap
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassSurface
+import dev.plume.settings.unlock
+import dev.plume.settings.locked
+import dev.plume.settings.showPanel
+import dev.plume.settings.showPage
+import dev.plume.settings.page
+import dev.plume.settings.closeLauncherSettings
+import dev.plume.settings.settingsRow
 
 internal fun MainActivity.fireHold(v: View) {
     holdFired = true

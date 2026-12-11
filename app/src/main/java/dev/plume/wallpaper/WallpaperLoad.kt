@@ -51,6 +51,7 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import dev.plume.MainActivity.Companion.WALLPAPER_NAMES
 import dev.plume.MainActivity.Companion.PHOTO_EVERY
+import dev.plume.settings.showPanelGlass
 
 // ---------- wallpapers ----------
 // Shown as they are: Plume never paints over the picture, the text and the glass adapt to it instead.
