@@ -233,17 +233,17 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 
 ## 10. Results
 
-All six steps are done on branch `refactor/s8-components`, one commit for each step. The commits are not merged.
+All six steps are merged to `main` (PR #357, rebase). The step commits are `06333de4` (S8a), `708d45ca` (S8b), `decfde40` (S8c), `3f77e17f` (S8d), `47f13d8e` (S8e) and `060887ad` (S8f).
 
 | Step | Commit | APK (B) |
 |---|---|---|
 | Baseline (`main` 5511aa7c) | — | 579,310 |
-| S8a: device tests, `returnKey`, focus trace script | `ec9dc774` | 579,310 |
-| S8b: `AppRow` class | `c71207c5` | 579,878 |
-| S8c: `WatchRow` class | `580920d1` | 580,474 |
-| S8d: `TopRow` class | `c2ac2d80` | 580,586 |
-| S8e: return keys, `homeFallback` | `69fe5a15` | 580,790 |
-| S8f: `refreshHome()` | `bba751aa` | 580,818 |
+| S8a: device tests, `returnKey`, focus trace script | `06333de4` | 579,310 |
+| S8b: `AppRow` class | `708d45ca` | 579,878 |
+| S8c: `WatchRow` class | `decfde40` | 580,474 |
+| S8d: `TopRow` class | `3f77e17f` | 580,586 |
+| S8e: return keys, `homeFallback` | `47f13d8e` | 580,790 |
+| S8f: `refreshHome()` | `060887ad` | 580,818 |
 
 Total APK growth: +1,508 B (budget 6 KB). Each step is below +2 KB.
 
