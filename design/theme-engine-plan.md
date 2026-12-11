@@ -1,6 +1,6 @@
 # S9: Level 1 theme engine plan
 
-> **Status:** draft, revision 5, **approved** by independent review (five rounds, section 13). Budget decision accepted (section 12). No application code exists for this plan.
+> **Status:** draft, revision 6. Architecture direction approved. Six review findings applied as targeted corrections (section 13). No application code exists for this plan.
 > **Baseline:** `main` at `c1b803fa` (S8 merged).
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `design/` or `tools/`.
 > **Inputs:** `design/architecture-audit.md` (S7), `design/refactor-plan.md`, `design/component-independence-plan.md` (S8).
@@ -32,7 +32,7 @@ Scope: Home screen only. S10 (component expansion), S11 (theme development and i
 | Manifest class names and preference keys do not change | refactor plan global constraints | New preferences use new keys. Existing keys keep their meaning. |
 | Canvas is 960 × 540 dp | `activity_main.xml:2` | Theme sizes use dp. No percent units. |
 | minSdk 26, targetSdk 36 | refactor plan | `LruCache`, `FocusFinder` and `Typeface.create` are available. |
-| Code growth: 2 KB per PR, 12 KB in total | refactor plan (6 KB), S9 decision (section 12) | 1,936 B of the 6 KB remained. S9 raises the total to 12 KB, measured on the release APK. Every PR reports two numbers: the delta against `main` and the cumulative delta against S0. |
+| Code growth: 2 KB per PR (one batch), 12 KB in total | refactor plan (6 KB), S9 decision (section 12) | 1,936 B of the 6 KB remained. S9 raises the total to 12 KB. Code and assets are measured apart: code ≤ 2 KB per batch and ≤ 12 KB cumulative, assets ≤ 32 KB. |
 | Behaviour, look and timing stay identical per step | refactor plan | The default theme must reproduce today's Home. Every step has a pixel and focus gate. |
 | JVM tests cover pure code only | audit T4 | Parsing, resolution, order, placement and keys are pure and unit-tested. Views stay device-verified. |
 
@@ -153,7 +153,7 @@ internal class Look(
 
 Navigation stays a small ordered list. It does not become a graph document.
 
-- The builder emits `NavGroups`: one group per focusable component, in layout order. A group has `id`, `entry()`, `first()` and `viewFor(key)`.
+- The builder emits `NavGroups`: one group per focusable component. A group has `id`, `entry()`, `first()` and `viewFor(key)`. The list order is the geometric reading order defined below, not the declaration order.
 - The cards group has two stops: its title (when shown) and its card row. The row code keeps the title-to-card move. The outer list moves between groups.
 - Up/Down move between groups. Left/Right stay inside a group, with the edge rules that already exist. The apps row still wraps on Right; the cards row still stops at the edges.
 - A hidden or empty group is absent from the list.
@@ -161,6 +161,17 @@ Navigation stays a small ordered list. It does not become a graph document.
 - `sidebar` inserts its groups into the list and marks the side edge. Left/Right crosses between the rail and the main area.
 - The Cue pill stays outside the vertical chain. It keeps its own key handling.
 - Focus restore uses `HomeRef(group, key)`. The key is the tile package or `card|…`. The group id is the component name. This resolves N4 without a preference format change.
+
+**Algorithm across nested containers.** Group order is not the declaration order. After the first layout, the builder records each group's `Rect` and sorts the groups by geometry: top ascending, then start ascending. The sort is the reading order of the tree, whatever the nesting. `NavMap` holds the ordered groups with their rects and is rebuilt on every layout change.
+
+- `Up` / `Down`: keep the groups that lie fully above or below the focused item and overlap it horizontally by at least 1 dp. Of those, take the smallest vertical gap, then the smallest |centre x| difference. If no group overlaps, take the group with the smallest distance between centres in that direction. Empty candidates = no move.
+- `Left` / `Right`: move inside the group first, with the edge rules that exist today. At a group edge, look for a group that overlaps the focused item's vertical span in that direction, nearest first, and focus its nearest entry. This is the rule that crosses a `sidebar` and a main column, and that crosses between two children of a `dock`.
+- `grid` inside `apps`: Left/Right move one cell, Up/Down move one grid row and keep the column index. At an edge the index clamps. No wrap.
+- `sidebar`: one vertical band. Its child groups keep their own order inside the band. Left/Right leave the band only at its outer edge; the inner edge points into the main area.
+- Hidden or empty groups are absent from `NavMap`, so no rule can reach them.
+- The whole rule is a pure function, `navTarget(map: NavMap, current: Rect, key: Int): String?`, tested on rect fixtures without a device. Views are asked only to focus the returned key.
+
+A group whose items are not all visible (a scrolling row or grid) keeps the item-level edge rule: the row scrolls before the edge crosses.
 
 ### 5.5 Theme document
 
@@ -224,12 +235,15 @@ Navigation stays a small ordered list. It does not become a graph document.
 
 1. **Load.** After `ready`, read `theme_pack` (default `classic`). Open `assets/themes/<id>/theme.json`. Parse and validate.
 2. **Resolve.** Build `Theme`, then `Look` for the current mode and glass. Keep both in memory. Do not parse again until the theme id changes.
-3. **Build.** Build the tree detached. Measure. Check: at least one focusable component, non-zero root size, `cue` only in a dock.
-4. **Swap.** Remove the old Home tree, attach the new one, apply `Look`, rebuild rows, apply glass, fit ink, restore focus.
-5. **Persist.** Write `theme_pack` only after a successful swap.
-6. **Fallback.** A validation error keeps the current theme and shows a message; `theme_pack` does not change. A build error restores the previous tree; `theme_pack` still holds the previous value, which is the working one. A failed boot renders the last known good theme.
-7. **Cache.** Baked tile bitmaps carry `lookRev` and every colour. A theme change evicts them.
-8. **Refresh.** A dark flip, a glass change or a wallpaper change rebuilds in place. `recreate()` stays only for the Direct Boot unlock, where no focus exists and prefs were unreadable.
+3. **Snapshot.** Record `Look`, the focused `HomeRef`, the scroll offsets of every scrollable group, the apps package list and its generation, the cards list and its mode, the edit state (`editing` flag and the held key), and `pendingRebuild`.
+4. **Build detached.** Build the tree into a new root that is not attached. Measure it against the host size. Check: at least one focusable component, non-zero root size, `cue` only in a dock, no component outside its host.
+5. **Commit.** One call swaps the subtree: `homeHost.removeAllViews(); homeHost.addView(newRoot)`. Then apply `Look`, re-point the row hosts at the new views, apply glass, fit ink, restore focus and scroll.
+6. **Persist.** Write `theme_pack` only after the commit returns without an exception.
+7. **Rollback.** If any step from 3 to 5 throws, `homeHost.removeAllViews(); homeHost.addView(oldRoot)`, then restore the snapshot field by field. Old views were never detached from their row objects, so their bindings are still valid. `theme_pack` keeps the previous value, which is the working one.
+8. **Isolation.** A swap never registers or unregisters a receiver, a sensor, a key handler or an observer. Those hang off `MainActivity` and the row objects, and they survive both a commit and a rollback. Only `host` references and views change.
+9. **Failure signal.** A rejected pack keeps the current theme and shows one message: "Theme failed, previous one kept". A rejected pack at boot renders the last known good pack.
+10. **Cache.** Baked tile bitmaps carry `lookRev` and every colour. A theme change evicts them.
+11. **Refresh.** A dark flip, a glass change or a wallpaper change rebuilds in place. `recreate()` stays only for the Direct Boot unlock, where no focus exists and prefs were unreadable.
 
 ### 5.8 Backward compatibility
 
@@ -256,6 +270,43 @@ Security:
 - Limits: section 5.5. Images decode with `inJustDecodeBounds` then `inSampleSize`.
 - Colours must match `#RRGGBB` or `#AARRGGBB`. Numbers outside the declared range are errors, not clamps.
 - `org.json` has no depth limit. The validator checks depth before it walks the tree and treats `StackOverflowError` as a validation failure.
+
+### 5.10 Access and recovery
+
+A theme must never be able to lock the user out.
+
+- `topBar` is optional. A pack without it is legal.
+- Two paths to Settings live outside the layout tree and cannot be themed away: `KEYCODE_SETTINGS`, and a long press of `KEYCODE_MENU`. `onKeyDown` handles both before `routeKey`.
+- The settings scrim, All apps, the screensaver and the setup flow are not children of the theme tree, so a broken layout cannot hide them.
+- The Theme page in Settings opens on the current pack, lists `classic` first, and has one action: "Reset to Classic". `openLauncherSettings(R.string.theme)` already exists as a route (`MainActivity.kt:345`).
+- The stored pack is written only after a successful commit (section 5.7). A fault keeps the previous value, so boot renders the last known good pack. If that pack fails too, boot renders `classic`.
+- The validator requires at least one of `clock`, `topBar`, `apps`, `cards`. A Home with nothing to focus cannot be stored, so a pack cannot ship without an exit.
+- Recovery is thus three layers: key path, Settings picker, and the last-known-good value on disk.
+
+### 5.11 Apps modes: scroll, labels, editing and focus
+
+| Mode | Host | Scroll | Focus | Labels | Editing |
+|---|---|---|---|---|---|
+| `row` | `SnapScrollView` horizontal | page = host width, wraps at both ends (today) | Left/Right, step 1 | per `appNames` | on, today's `editKey` |
+| `column` | `SnapScrollView` vertical | page = host height, stops at the ends | Up/Down, step 1 | always shown, band always reserved | off in Level 1; the settings row says "Reorder needs a row or grid layout" |
+| `grid` | `SnapScrollView` vertical + rows of `perRow` | page = host height | 2-D: Left/Right one cell, Up/Down one row with column memory, clamp at edges | per `appNames` | on, reorder by key inside the grid |
+
+- `perRow` applies to `row` and `grid`. In `column` it is ignored; the validator warns, it does not reject.
+- Label band: height = `tileLabelSize` + 4 dp, reserved even when `appNames = focus`, so a focus lift never clips a label. With `never` the band collapses and the tile takes the space.
+- Scroll on focus: after a move, `requestChildRectangleOnScreen` with an 8 dp margin, both axes.
+- `viewFor(key)` and `HomeRef` work in all three modes, so focus restore returns to the item and its scroll offset.
+- `AppRow` keeps one instance. `axis` is a field, not a second class. S9p adds `column` and `grid`; S9a must keep `row` pixel-identical.
+
+### 5.12 Visual regression method
+
+A screenshot gate is only useful if two runs of the same build produce the same image. The Home clock, the weather text and the card art are live, so the gate masks them instead of freezing them.
+
+- Fixed conditions: release APK built from the branch, the test TV, `window_animation_scale`, `transition_animation_scale` and `animator_duration_scale` set to 0, one fixed wallpaper, airplane mode off but no provider changes during the run.
+- Mask rects come from `HomeLayout`: the clock, the date, the weather line, the featured strip, and each card's art rect. The mask is the union of those rects, with a 2 dp margin.
+- Stability check: capture two frames 1 s apart. The masked area must be byte-identical, which proves the clock moved only inside the mask.
+- Comparison: `sha256` per region (four quadrants and the full frame after masking). Pass = every region hash equals the baseline. A difference names the region, not just "differs".
+- Tooling: `tools/theme-shots.sh` takes the six shots, writes the masks, and prints the region hashes. It is a shell plus `adb` script, like `tools/focus-trace.sh`.
+- Growth is measured, not inferred: `unzip -l` on the release APK gives the `classes*.dex` total (code) and the `assets/themes/**` plus new `res` files total (assets). Both are printed per PR, with the total APK delta.
 
 ## 6. Alternative approaches
 
@@ -453,7 +504,7 @@ The four numbers are top, start, bottom, end. The `classic` values are today's `
 
 ## 8. Implementation steps
 
-Each step is one branch and one PR off `main`. Each step keeps the default Home identical, except where the step says so.
+Each step is one commit. Steps group into ten batches (section 8.2). Each batch is one branch, one PR, one build, one CI run and one approval cycle. Each step keeps the default Home identical, except where the step says so.
 
 | Step | Work | Findings | Main files |
 |---|---|---|---|
@@ -478,10 +529,13 @@ Each step is one branch and one PR off `main`. Each step keeps the default Home 
 ### 8.1 `rebuildHome()`
 
 ```kotlin
+internal data class Pending(val ref: HomeRef?, val seq: Int)
+
 internal fun MainActivity.rebuildHome(ref: HomeRef? = null) {
     if (!ready || recreating || isFinishing || isDestroyed) return
-    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) {
-        pendingHomeRebuild = ref; return        // run on overlay close
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE ||
+        !hasWindowFocus()) {
+        pendingRebuild = Pending(ref, ++rebuildSeq); return   // latest wins, none lost
     }
     val target = ref ?: focusRef(currentFocus)
     val appX = layout.appScroll?.scrollX ?: 0
@@ -500,7 +554,37 @@ internal fun MainActivity.rebuildHome(ref: HomeRef? = null) {
 
 `rebuildHome` must not: register or unregister receivers, run the pref migrations at `MainActivity.kt:273-293`, call `loadWallpaper()` or recreate the video surface, or reopen the settings panel. Those stay in `onCreate` and are covered by the Direct Boot `recreate()`.
 
-A deferred request must be drained. `closeAllApps()`, `closeLauncherSettings()` and the back handler call `rebuildHome(pendingHomeRebuild)` when `pendingHomeRebuild` is not null, then clear it.
+**Deferral never loses a request.** The request is `Pending(ref, seq)`, not a bare nullable reference, because `ref = null` is a legal request ("keep the current item") and a nullable field cannot tell it from "no request".
+
+- `pendingRebuild` is cleared only when `pendingRebuild.seq` still equals the `seq` captured at the start of the drain. A request raised during a drain therefore survives.
+- Drain points: `closeLauncherSettings()`, `closeAllApps()`, the back handler, `onResume()` once the scrim is gone, `onWindowFocusChanged(true)`, and the end of `onCreate` when `ready` is true.
+- A drain calls `rebuildHome(pending.ref)`. If the overlay is still open it re-defers with a new `seq`, so the request survives again.
+- Coalescing is intended: the rebuild is state-based, not event-based, so the latest request is the correct one. A request is lost only if the Activity dies, and then the state it would render is rebuilt on the next start.
+
+### 8.2 Batches
+
+One batch = one PR = one build = one approval. A step stays its own commit, so the S9a–S9q trace survives in `git log` even when four steps share a PR.
+
+| Batch | Steps (one commit each) | Findings | Est. code | Deciding gate |
+|---|---|---|---|---|
+| **B1** | S9a | C2 | 1.5 KB | Gate 6, gate 8, the `R.id` grep |
+| **B2** | S9b, S9c, S9d | N8, N1, N2 | 1.2 KB | `NavOrderTest`, golden focus trace, smoke 5 |
+| **B3** | S9e, S9f | L1, U1 | 1.0 KB | `LookTest`, the U1 grep |
+| **B4** | S9g, S9h | R1, R2 | 0.9 KB | `BakedKeyTest`, PSS after 10 flips |
+| **B5** | S9i, S9j | C5, C6 | 0.6 KB | Gate 7 bounds, Settings shots |
+| **B6** | S9k, S9l | N4, N6 | 1.0 KB | Focus and scroll restore, gate 14 |
+| **B7** | S9m | schema | 1.5 KB | Parse and fuzz tests, gate 10 |
+| **B8** | S9n | layout engine | 1.5 KB | Gate 8 `classic` hashes |
+| **B9** | S9o, S9p | lifecycle | 1.0 KB | Gate 10 fallback, gate 13 recovery |
+| **B10** | S9q | examples | 1.5 KB | Gate 9 D-pad reach, asset count |
+
+Rules:
+
+- The 2 KB limit applies to the batch, not to the step. If CI shows a batch above 2 KB, split it at a commit boundary before review. No step exceeds 2 KB on its own.
+- S9a is alone because it touches the most files and sets the baseline for every later screenshot.
+- B8 is alone because it is the only step that changes the view tree.
+- A later batch may start before an earlier one merges only when it touches no shared file. B7 does not depend on B1–B6 at the source level, so it can run in parallel with B3–B6 if the reviewer allows it.
+- Ten approval cycles replace seventeen. Code growth stays bounded at 12 KB by section 12.
 
 ## 9. Findings map
 
@@ -528,9 +612,9 @@ Each PR:
 1. `./gradlew testDebugUnitTest` passes. The count only grows.
 2. `./gradlew lintDebug` has 0 errors.
 3. `sh tools/pr-rules.sh <base>` passes. No new library and no new permission.
-4. `./gradlew assembleRelease` builds. Report two numbers: the release-APK delta against `main`, and the cumulative release-APK delta against S0. Code growth is measured on the release APK, as S6 and S8 measured it: ≤ 2 KB per PR and ≤ 12 KB cumulative (section 12). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
+4. `./gradlew assembleRelease` builds. Report three numbers against `main`: code growth (`classes*.dex` total), asset growth (`assets/themes/**` plus new `res` files), and the total APK delta. Code: ≤ 2 KB per batch, ≤ 12 KB cumulative against S0. Assets: ≤ 32 KB total (section 12). The total APK delta is reported, never gated, because it is the sum of the two.
 5. The default Home passes the golden focus trace (`tools/focus-trace.sh`).
-6. Six Home screenshots (light and dark × glass Off/Frosted/Clear) match the baseline hashes, unless the step changes a visible value by design.
+6. Six masked Home shots (light and dark × glass Off/Frosted/Clear) pass `tools/theme-shots.sh`: the two-frame stability check holds and every region hash equals the baseline, unless the step changes a visible value by design. Method: section 5.12.
 
 Geometry steps (S9b, S9i):
 
@@ -543,6 +627,11 @@ Theme steps (S9m–S9q):
 10. **Fallback and security:** an invalid pack (bad colour, missing key, `..` path, 65 KB file, depth 9, duplicate component, `cue` in a column) is rejected with a message, and `classic` still renders. Twenty fuzz documents, seeded from the three packs with one mutation each, must not crash.
 11. **Backward compatibility:** restore a `version: 1` settings backup; `row_size`, `names`, `row_show`, `order`, `row_hidden` still apply, and `theme_pack` survives the round trip.
 12. Ten `classic → rail → wall → classic` switches: no stale art or colour, no leak. PSS ≤ +2 MB after the last switch, with the baked cache evicted first, so the bound covers the engine and one `Look`, not tile bitmaps.
+
+Recovery and rollback gates (B6, B9, B10):
+
+13. **Recovery without a top bar:** a pack with no `topBar` renders. Settings opens from `KEYCODE_SETTINGS` and from a long press of `KEYCODE_MENU` in that pack. "Reset to Classic" restores the default Home, and the stored value changes only then.
+14. **Rollback:** with an injected throw at the build stage, at the commit stage and at the restore stage, the previous Home stays on screen each time, focus and both scroll offsets return, the row objects still answer keys, `theme_pack` is unchanged, and the next start renders the previous pack.
 
 Performance gate: use the S8 pass limits, measured the same way.
 
@@ -591,9 +680,9 @@ Considered:
 **Decision, 2026-12-11, accepted:**
 
 - The cumulative code growth budget rises from 6 KB to **12 KB** against S0, measured on the release APK as S6 and S8 measured it.
-- The **2 KB per-PR** release-APK growth limit stays.
+- The **2 KB per-PR** growth limit stays. One PR carries one batch (section 8.2), so the limit applies to a batch.
 - The theme asset budget stays separate at **32 KB**.
-- Every PR reports **two numbers**: the release-APK delta against `main`, and the cumulative delta against S0.
+- Every PR reports **three numbers**: code growth, asset growth and the total APK delta. Code and assets are gated apart.
 - All three layouts ship: `classic`, `rail`, `wall`.
 - The memory, startup and rendering gates do not change. No relaxation.
 
@@ -650,7 +739,22 @@ The same pass confirmed all three packs parse, obey the field set, whitelist, du
 
 Fifth review, same cheaper model, revision 5: **approve**. All six revision-5 items passed. The pass also confirmed, with `json.loads`, that the three packs parse, carry all seven top-level keys, have `glass.frosted` and `glass.clear` with nine keys each, and use no layout key outside the closed field set. It found no remaining contradiction.
 
-Review status: **approved**. No item from any round is open.
+Review status: **approved** on revision 5. No item from any round is open.
+
+## Architecture review
+
+Direction approved. Six findings were applied as targeted corrections. No new audit and no new review round were run.
+
+| Finding | Correction |
+|---|---|
+| Access to Settings and Classic recovery must not depend on the top bar | Section 5.10: key path outside the tree, `topBar` optional, "Reset to Classic", three recovery layers. Gate 13 |
+| Directional navigation across nested containers, grids and sidebars was undefined | Section 5.4: geometry-sorted `NavMap`, gap-and-overlap rule for Up/Down, group-edge crossing for Left/Right, grid column memory, pure `navTarget` |
+| A failed switch needs complete rollback of views, state, listeners and focus | Section 5.7: snapshot, detached build, single commit call, rollback to the old root, isolation rule, persist after commit. Gate 14 |
+| Vertical and grid app scrolling, editing, labels and focus were unspecified | Section 5.11: mode table, label band, scroll-on-focus, editing on for `row` and `grid`, off for `column` |
+| A nullable `pendingHomeRebuild` can drop a request | Section 8.1: `Pending(ref, seq)`, drain points, clear only when `seq` matches |
+| Visual regression must be deterministic, and code growth must be separated from asset growth | Sections 5.12 and 10: masked regions, two-frame stability check, region hashes, three reported numbers, code and assets gated apart |
+
+Steps now group into ten batches (section 8.2), each a single PR with one commit per step.
 
 ## 14. References
 
