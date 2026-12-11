@@ -391,7 +391,7 @@ class AppRow(private val a: MainActivity) {
     internal fun settleRow(tile: View) {
         with(a) {
             // A Continue watching card sits in a column of its own: the row is the one that holds the columns.
-            val row = (if (tile.getTag(R.id.watchRow) is Prog) watchRow else tile.parent) as? ViewGroup ?: return
+            val row = (if (tile.getTag(R.id.watchRow) is Prog) homeCards.watchRow else tile.parent) as? ViewGroup ?: return
             row.animate().cancel()
             val at = Rect(0, 0, tile.width, tile.height)
             row.offsetDescendantRectToMyCoords(tile, at) // the tile's place in the row, whatever sits between them

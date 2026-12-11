@@ -20,6 +20,7 @@ import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
+import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
 import dev.plume.home.wantDark
 import dev.plume.home.applyTopBar
@@ -34,16 +35,7 @@ import dev.plume.home.cardKey
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.homeViewFor
-import dev.plume.home.cardsMode
-import dev.plume.home.cycleSource
-import dev.plume.home.open
-import dev.plume.home.openStream
-import dev.plume.home.pageSource
-import dev.plume.home.placeRow
-import dev.plume.home.refreshWatchNext
-import dev.plume.home.retryPosters
-import dev.plume.home.rowShow
-import dev.plume.home.setUpTitle
+import dev.plume.ui.openStream
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
@@ -181,7 +173,6 @@ class MainActivity : Activity() {
     }
     // Posters get their own threads: one slow image server must not hold up the rest (or the row data).
     internal val posterIo = Executors.newFixedThreadPool(3)
-    internal val loading = java.util.Collections.synchronizedSet(HashSet<String>())
     internal val ui = Handler(Looper.getMainLooper())
     internal val posters = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -195,12 +186,7 @@ class MainActivity : Activity() {
     private var appGeneration = 0
     internal var iconPack: IconPacks.Pack? = null
     private var iconPackStamp = ""
-    internal var watchKey: String? = null
-    internal var cardSources = emptyList<CardSource>() // By title and Per channel: the sources the shows row is split in
-    internal var cardCurrent: CardSource? = null
-    internal var switching = false // the next list is another source of the same row: its cards are swapped in place
     internal var lastTop: View? = null // last focused view in each home row, so Up/Down return to it
-    internal var lastCard: View? = null
     internal var holdFired = false
     internal var dark = false
     internal var fg = Color.BLACK
@@ -209,13 +195,9 @@ class MainActivity : Activity() {
     internal var cardLit = cardRest
 
     internal lateinit var homeApps: AppRow
-    internal lateinit var watchRow: LinearLayout
-    internal lateinit var watchTitle: CrossfadeLabel
+    internal lateinit var homeCards: WatchRow
     internal val appsTitle by lazy { findViewById<TextView>(R.id.appsTitle) }
-    internal lateinit var watchScroll: View
     internal val appScroll by lazy { findViewById<View>(R.id.appScroll) }
-    internal var titleAlpha = 1f // the row title's own alpha from the layout, read before placeRow fades it
-    internal var rowOut = false // "Show row: On Down": the bottom row has focus, so it's slid in
     internal lateinit var allApps: View
     internal lateinit var wifi: ImageView
     internal lateinit var glass: GlassLayer // paints the blurred wallpaper under glass tiles
@@ -249,7 +231,7 @@ class MainActivity : Activity() {
                 if (isDestroyed) return@post
                 showNet(caps)
                 // Online again (e.g. Wi-Fi coming up after boot): fetch any posters that failed meanwhile.
-                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) retryPosters()
+                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) homeCards.retryPosters()
             }
         }
 
@@ -289,10 +271,7 @@ class MainActivity : Activity() {
             { findViewById<ImageView>(R.id.wallpaper).alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
         for (id in intArrayOf(R.id.appScroll, R.id.watchScroll, R.id.allApps)) findViewById<View>(id).setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
         homeApps = AppRow(this)
-        watchRow = findViewById(R.id.watchRow)
-        watchTitle = findViewById(R.id.watchTitle)
-        titleAlpha = watchTitle.alpha
-        watchScroll = findViewById(R.id.watchScroll)
+        homeCards = WatchRow(this)
         allApps = findViewById(R.id.allApps)
         wifi = findViewById(R.id.wifi)
         // A new install starts with the light theme and Frosted glass.
@@ -318,16 +297,16 @@ class MainActivity : Activity() {
         }
         applyTopBar()
         applyTheme()
-        setUpTitle() // after the theme: the pill is styled with the theme's card colours
+        homeCards.setUpTitle() // after the theme: the pill is styled with the theme's card colours
         glassShown = glassLook() to null // the tiles are built for this look; only the blur is still to come
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
-            val out = ShowRows.slidesIn(rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now === watchTitle)
-            if (out != rowOut) { rowOut = out; placeRow(animate = true) }
+            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now === homeCards.watchTitle)
+            if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
         }
-        watchScroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (top != oldTop || bottom != oldBottom) placeRow(animate = false) // the drop is measured from the layout
+        homeCards.watchScroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (top != oldTop || bottom != oldBottom) homeCards.placeRow(animate = false) // the drop is measured from the layout
         }
 
         // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
@@ -436,7 +415,7 @@ class MainActivity : Activity() {
         // Only rebuild what changed, so focus stays where it was when returning from an app.
         if (appsDirty) refreshApps() else if (homeApps.appRow.childCount == 0) homeApps.renderApps()
         checkIconPack()
-        refreshWatchNext()
+        homeCards.refreshWatchNext()
         showWeather()
         ui.removeCallbacks(weatherTick)
         ui.post(weatherTick)
@@ -470,7 +449,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
-        if (code != MEDIA_REQUEST) return refreshWatchNext()
+        if (code != MEDIA_REQUEST) return homeCards.refreshWatchNext()
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) afterPhotoAccess?.invoke()
         else toast(getString(R.string.photos_permission), long = true)
     }
@@ -587,7 +566,7 @@ class MainActivity : Activity() {
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
         // or the tile or card is gone, Home starts again at the first tile.
         if (back?.let { homeViewFor(it) }?.requestFocus() == true) return
-        watchScroll.scrollTo(0, 0)
+        homeCards.watchScroll.scrollTo(0, 0)
         homeApps.appRow.getChildAt(0)?.requestFocus()
     }
 
@@ -1032,16 +1011,16 @@ class MainActivity : Activity() {
             return true
         }
         // By title, the title is a pill you select: Left and Right (or OK) show another source.
-        if (currentFocus === watchTitle && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
-            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+        if (currentFocus === homeCards.watchTitle && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) homeCards.cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
             return true
         }
         if (homeApps.editing && homeApps.editKey(e, confirm)) return true
         // Per channel: Down on a card shows the next row, Up the one before (Up on the first goes to the apps).
-        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && cardsMode() == ShowRows.PER_CHANNEL && settingsScrim.visibility != View.VISIBLE &&
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && homeCards.cardsMode() == ShowRows.PER_CHANNEL && settingsScrim.visibility != View.VISIBLE &&
             allApps.visibility != View.VISIBLE && currentFocus?.getTag(R.id.watchRow) is Prog &&
             (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
-            pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
+            homeCards.pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
         ) return true
         if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE) {
             isl.cueRepeat = e.repeatCount
@@ -1209,14 +1188,6 @@ class MainActivity : Activity() {
     }
 
     internal fun getJson(url: String) = JSONObject(openStream(url).use { it.readBytes().decodeToString() })
-
-    internal var cardsPage = false
-
-    /** Where the new content of a source change comes from: +1 right or below, -1 left or above (the key's direction). */
-    internal var switchX = 0
-    internal var switchY = 0
-
-    internal var watchList = emptyList<Prog>()
 
     // ---------- shared view bits ----------
 

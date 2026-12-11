@@ -38,9 +38,7 @@ import dev.plume.home.appName
 import dev.plume.home.channelKey
 import dev.plume.home.ink
 import dev.plume.home.keys
-import dev.plume.home.open
-import dev.plume.home.openStream
-import dev.plume.home.progressBarDrawable
+import dev.plume.ui.openStream
 import dev.plume.home.tile
 import dev.plume.screensaver.aerialScenes
 import dev.plume.ui.Qr
@@ -681,7 +679,7 @@ internal fun MainActivity.downloadVideo(forDark: Boolean, item: VideoScene, file
         max = 100
         progress = 0
         isIndeterminate = false
-        progressDrawable = progressBarDrawable()
+        progressDrawable = homeCards.progressBarDrawable()
     }
     val topBox = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL

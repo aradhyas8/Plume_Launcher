@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.keys
-import dev.plume.home.open
 import dev.plume.home.rimCard
 import dev.plume.settings.hashPin
 import dev.plume.settings.pinMatches

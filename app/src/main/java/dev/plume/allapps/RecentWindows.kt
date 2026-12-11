@@ -21,7 +21,7 @@ import dev.plume.MainActivity.Companion.EASE
 import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.R
 import dev.plume.home.App
-import dev.plume.home.decode
+import dev.plume.ui.decode
 import dev.plume.home.style
 import dev.plume.ui.dp
 
@@ -177,7 +177,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
         val previews = a.prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false)
         for ((index, app) in list.withIndex()) {
             val preview = if (previews) RecentPreviews.get(a, app.pkg) else null
-            val image = a.watchList.firstOrNull { it.pkg == app.pkg }?.image?.takeIf { preview == null }
+            val image = a.homeCards.watchList.firstOrNull { it.pkg == app.pkg }?.image?.takeIf { preview == null }
             val window = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(LinearLayout(a).apply {

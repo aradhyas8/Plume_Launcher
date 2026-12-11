@@ -20,7 +20,6 @@ import dev.plume.home.DARK_TEXT_2
 import dev.plume.home.TopBar
 import dev.plume.home.holdMenu
 import dev.plume.home.menuSurface
-import dev.plume.home.open
 import dev.plume.home.popupMenu
 import dev.plume.remote.Remap
 import dev.plume.ui.dp
