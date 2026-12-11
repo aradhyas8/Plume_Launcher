@@ -103,6 +103,77 @@ import android.widget.TextClock
 import android.widget.Toast
 import android.widget.VideoView
 import android.view.SurfaceView
+import dev.plume.allapps.HomePress
+import dev.plume.allapps.RecentPreviews
+import dev.plume.allapps.RecentWindowStrip
+import dev.plume.allapps.recentApps
+import dev.plume.cue.CUE_ALERT_MS
+import dev.plume.cue.CUE_ALERT_TIMES
+import dev.plume.cue.CUE_IDLES
+import dev.plume.cue.CUE_IDLE_MS
+import dev.plume.cue.CUE_TIMERS
+import dev.plume.cue.CueOverlay
+import dev.plume.cue.CueSports
+import dev.plume.cue.CueTimers
+import dev.plume.cue.CueView
+import dev.plume.cue.CueWeather
+import dev.plume.cue.appLabel
+import dev.plume.cue.cueGrant
+import dev.plume.cue.weatherIcon
+import dev.plume.home.AppPictures
+import dev.plume.home.ClockFormat
+import dev.plume.home.IconPacks
+import dev.plume.home.ShowRows
+import dev.plume.home.Sun
+import dev.plume.home.TopBar
+import dev.plume.remote.Remap
+import dev.plume.screensaver.AERIAL_SCREENSAVER
+import dev.plume.screensaver.SCREENSAVER_DELAYS
+import dev.plume.screensaver.aerialFiles
+import dev.plume.screensaver.aerialScenes
+import dev.plume.screensaver.saveScreensaverDelay
+import dev.plume.settings.SettingsTransfer
+import dev.plume.setup.HomeAlarm
+import dev.plume.setup.HomeWatch
+import dev.plume.setup.LocalAdb
+import dev.plume.ui.Backdrop
+import dev.plume.ui.CrossfadeLabel
+import dev.plume.ui.FittingLabel
+import dev.plume.ui.GLASS_GREY
+import dev.plume.ui.GLASS_H
+import dev.plume.ui.GLASS_W
+import dev.plume.ui.GlassBox
+import dev.plume.ui.GlassDrawable
+import dev.plume.ui.GlassLayer
+import dev.plume.ui.GlassLook
+import dev.plume.ui.GlassStyle
+import dev.plume.ui.OptionArt
+import dev.plume.ui.Qr
+import dev.plume.ui.ancestor
+import dev.plume.ui.glassBlur
+import dev.plume.ui.glassScreen
+import dev.plume.ui.glassSharp
+import dev.plume.ui.meanColour
+import dev.plume.wallpaper.Bing
+import dev.plume.wallpaper.PackPhoto
+import dev.plume.wallpaper.PhotoWallpaperSurface
+import dev.plume.wallpaper.ShowsWall
+import dev.plume.wallpaper.Tmdb
+import dev.plume.wallpaper.TmdbKeyTransfer
+import dev.plume.wallpaper.UHD_HEIGHT
+import dev.plume.wallpaper.UHD_WIDTH
+import dev.plume.wallpaper.UploadServer
+import dev.plume.wallpaper.VideoScene
+import dev.plume.wallpaper.VideoWallpaper
+import dev.plume.wallpaper.downloadVideoScene
+import dev.plume.wallpaper.fitWallpaper
+import dev.plume.wallpaper.importVideoWallpaper
+import dev.plume.wallpaper.importWallpaper
+import dev.plume.wallpaper.packFileName
+import dev.plume.wallpaper.packPhotoName
+import dev.plume.wallpaper.validVideo
+import dev.plume.wallpaper.videoScenes
+import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import java.io.File
 import java.lang.ref.WeakReference
 import java.io.IOException
@@ -291,15 +362,6 @@ internal fun isBannerStyle(style: String) = style.startsWith("banner")
 /** The style a stored choice means. Before styles, Colour was an on/off setting ([oldColour]): it decides until a style is picked. */
 internal fun iconStyleOf(stored: String?, oldColour: Boolean) =
     stored?.takeIf { it in ICON_STYLE_KEYS } ?: if (oldColour) "colour" else "mono"
-
-/** Allowed to start an activity from the background because the Home button service is bound. */
-class Updated : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) {
-        File(c.cacheDir, ApkProvider.NAME).delete() // the downloaded update (see installUpdate)
-        c.startActivity(Intent(c, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        dropSessions(c)
-    }
-}
 
 /** Sessions the TV's own installer left waiting for the confirm box (see MainActivity.openApk). */
 internal fun dropSessions(c: Context) {

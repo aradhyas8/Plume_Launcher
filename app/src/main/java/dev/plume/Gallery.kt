@@ -17,6 +17,10 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
+import dev.plume.screensaver.AERIAL_SCREENSAVER
+import dev.plume.screensaver.AerialShow
+import dev.plume.screensaver.aerialFiles
+import dev.plume.wallpaper.fitWallpaper
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors

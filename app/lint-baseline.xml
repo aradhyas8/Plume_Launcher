@@ -52,7 +52,7 @@
         errorLine1="import android.media.ExifInterface"
         errorLine2="       ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/WallpaperUpload.kt"
+            file="src/main/java/dev/plume/wallpaper/WallpaperUpload.kt"
             line="9"
             column="8"/>
     </issue>
@@ -63,7 +63,7 @@
         errorLine1="        when (open().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }) {"
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/WallpaperUpload.kt"
+            file="src/main/java/dev/plume/wallpaper/WallpaperUpload.kt"
             line="155"
             column="28"/>
     </issue>
@@ -299,7 +299,7 @@
         errorLine1="    override fun onReceive(c: Context, i: Intent) {"
         errorLine2="                 ~~~~~~~~~">
         <location
-            file="src/main/java/dev/plume/MainActivity.kt"
+            file="src/main/java/dev/plume/Updated.kt"
             line="214"
             column="18"/>
     </issue>
