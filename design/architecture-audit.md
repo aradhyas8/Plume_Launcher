@@ -1,6 +1,6 @@
 # S7: Architecture and theme readiness audit
 
-> **Status:** draft for review. Audit only. No application code changed.
+> **Status:** final. Reviewed and merged in PR #355. Audit only. No application code changed.
 > **Baseline:** `main` at `5511aa7c` (S6 complete). All line numbers refer to that commit.
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/` or `.github/`.
 
@@ -24,7 +24,7 @@
 
 ## 2. Summary
 
-- S0–S6 split `MainActivity.kt` by **file**, not by **dependency**. about 390 `internal fun MainActivity.x()` extensions in 21 files still read and write Activity state.
+- S0–S6 split `MainActivity.kt` by **file**, not by **dependency**. 347 `internal fun MainActivity.x()` extensions in 20 files still read and write Activity state.
 - Only the All apps components (`AllApps`, `RecentApps`, `RecentWindows`) and `CueView` are classes that own state. No class owns the apps row, the cards row, the top bar or the clock.
 - The Home layout is fixed in `activity_main.xml`. Navigation, focus memory, ink and row placement name each row directly.
 - There is no single source for look values. Colours, sizes and glass values are in 5 places.
@@ -65,12 +65,12 @@
 
 ## 5. Hardcoded layouts, dimensions, colours and look values
 
-**Counts** (`grep -o` occurrences over `app/src/main/java/dev/plume`, approximate):
+**Counts** (`grep -o` occurrences over `app/src/main/java/dev/plume`, approximate). The patterns: `dp\(\d+\)`; `0x[0-9A-Fa-f]{8}` plus `Color\.[A-Z_]+`; `setDuration(` plus `duration =`.
 
 | Kind | Count | Top files |
 |---|---|---|
-| `dp(<literal>)` | 428 | `wallpaper/Pickers.kt` 53, `settings/Rows.kt` 40, `home/WatchRow.kt` 23 |
-| Colour literals (`0xAARRGGBB`, `Color.*`) | 138 | `MainActivity.kt` 22, `ui/Glass.kt` 21, `home/Tiles.kt` 19 |
+| `dp(<literal>)` | 428 | `wallpaper/Pickers.kt` 104, `settings/Rows.kt` 61, `home/TopBarEdit.kt` 29 |
+| Colour literals (`0xAARRGGBB`, `Color.*`) | 134 | `MainActivity.kt` 25, `home/Tiles.kt` 18, `home/Ink.kt` 13 |
 | Animation durations | 50 | `home/WatchRow.kt` 7, `cue/CueView.kt` 7 |
 | Lines with literal dp/sp/#colour in layout XML | 140 | `activity_main.xml` 111, `cue_body.xml` 29 |
 | `colors.xml` / `dimens.xml` | 0 | `res/values` has only `ids.xml` and strings |
@@ -200,7 +200,7 @@ Verdict: ready with fixes. Applied:
 
 - R1: key lines corrected to `home/Tiles.kt:280-282`. Finding narrowed: card keys hold radius and tint; the sheen key does not.
 - R3: was "icon pack change keeps old glyphs". False: the caches hold only the app's own icon. Now P2, optional.
-- Counts: method stated (`grep -o` occurrences). `dp(<literal>)` corrected from 279 to 428, colour literals to 138.
+- Counts: method stated (`grep -o` occurrences). `dp(<literal>)` corrected from 279 to 428; colour literals to 134.
 - C3: P0 to P1. Level 1 can place the rows first and keep the top bar fixed. P0 count is now 4.
 - Section 7: N6 marked P1.
 - N1: the Cue pill rule added.
@@ -208,3 +208,10 @@ Verdict: ready with fixes. Applied:
 - T5: baseline lines corrected; lint matches by text, so cosmetic.
 
 Confirmed by the review: T1 (`ClassNotFoundException`, correct name `dev.plume.cue.CueSports$Shown`), T2, all other line references.
+
+**Closeout corrections** (checked again against `5511aa7c` before merge):
+
+- Section 2: extension count corrected from "about 390 in 21 files" to 347 in 20 files.
+- Section 5: the per-file `dp` counts were wrong (Pickers 53 → 104, Rows 40 → 61, WatchRow 23 → TopBarEdit 29). The colour count was 138; it is 134 by the stated pattern, and the top files are `MainActivity.kt` 25, `home/Tiles.kt` 18, `home/Ink.kt` 13.
+- Section 5: the XML count 140 reproduces exactly (`activity_main.xml` 111, `cue_body.xml` 29). The animation count 50 reproduces as 38 `setDuration(` plus 12 `duration =`.
+- Section 3: the extension counts per row file reproduce (AppRow 33, WatchRow 31, TopBarEdit 33).
