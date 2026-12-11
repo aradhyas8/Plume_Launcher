@@ -163,7 +163,7 @@ Each step is one branch and one draft PR. The app ships after every step. A PR o
     - Still valid (fields or members that stay on `MainActivity`): `returnTo`, `upload`, `cueAdbEndpoint`, `cueAdbSocket`, `cueAdbDialog`, `testScreensaver`, `refreshApps`, `iconPack`, `HomePress.previous`. Recheck them after S6 moves `testScreensaver` (screensaver) and the update code.
   - [x] After each S6 commit: run `compileDebugAndroidTestKotlin` and search `app/src/androidTest` for `getDeclared` and string method names.
   - [x] Smoke test: Recent apps needs a double Home press within 350 ms. The single-press `/data/local/tmp/home.hid` cannot do that. Use `/data/local/tmp/home2.hid` (two presses 230 ms apart).
-  - [ ] Not run in S6 (see Rulings): the wallpaper apply step (preview, then OK to apply) was not run on the TV in S5, because the current wallpaper ("Your photo") is not in My uploads and could not be restored. Run it on S6 with a wallpaper that can be restored, or ask the user first.
+  - [x] Skipped by the user's decision (2026-12-11): the wallpaper apply step (preview, then OK to apply) was not run on the TV in S5, because the current wallpaper ("Your photo") is not in My uploads and could not be restored. Run it on S6 with a wallpaper that can be restored, or ask the user first.
 
 ## Characterization tests
 
