@@ -70,8 +70,6 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-
-
 internal fun MainActivity.refreshWatchNext() {
     if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
         android.util.Log.w("Plume", "continue watching: no $TV_LISTINGS")
@@ -558,5 +556,3 @@ internal fun MainActivity.openStream(uri: String): InputStream =
     } else {
         contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("no stream for $uri")
     }
-
-// ---------- shared view bits ----------
