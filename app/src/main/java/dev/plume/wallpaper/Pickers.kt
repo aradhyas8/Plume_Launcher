@@ -79,6 +79,15 @@ import dev.plume.MainActivity.Companion.FETCH_OK
 import dev.plume.MainActivity.Companion.SHOW_MAX
 import dev.plume.MainActivity.Companion.READ_PHOTOS
 import dev.plume.MainActivity.Companion.MEDIA_REQUEST
+import dev.plume.settings.wallpaperThumb
+import dev.plume.settings.icon
+import dev.plume.settings.panelFocus
+import dev.plume.settings.renderSettings
+import dev.plume.settings.page
+import dev.plume.settings.showPage
+import dev.plume.settings.groupTitle
+import dev.plume.settings.toggle
+import dev.plume.settings.textField
 
 internal fun MainActivity.wallpaperPickerOpen() = settingsScrim.visibility == View.VISIBLE && lastSettings == R.string.wallpaper
 

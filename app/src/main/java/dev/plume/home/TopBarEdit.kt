@@ -26,6 +26,11 @@ import dev.plume.home.popupMenu
 import dev.plume.home.togglePin
 import dev.plume.remote.Remap
 import dev.plume.ui.dp
+import dev.plume.settings.locked
+import dev.plume.settings.unlock
+import dev.plume.settings.closeLauncherSettings
+import dev.plume.settings.plate
+import dev.plume.settings.settingsRow
 
 
 

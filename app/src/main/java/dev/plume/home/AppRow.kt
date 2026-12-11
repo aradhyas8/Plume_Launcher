@@ -43,6 +43,7 @@ import dev.plume.ui.ancestor
 import dev.plume.ui.dp
 import java.io.IOException
 import java.lang.ref.WeakReference
+import dev.plume.settings.renderSettings
 
 /** HDMI inputs pinned to the home row by hand (hold OK in the Sources list): shown with or without a signal. */
 internal fun MainActivity.pinnedInputs() = prefs.getStringSet("inputs_pinned", emptySet())!!
