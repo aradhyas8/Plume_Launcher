@@ -1,5 +1,9 @@
 package dev.plume.settings
 
+import dev.plume.update.myVersion
+import dev.plume.update.availableUpdate
+import dev.plume.update.showUpdates
+import dev.plume.update.notesUnseen
 import dev.plume.screensaver.galleryOn
 import dev.plume.screensaver.screensaverName
 import dev.plume.screensaver.photoScreensaver
