@@ -20,6 +20,7 @@ import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
+import dev.plume.home.Area
 import dev.plume.home.BAKED_BUDGET
 import dev.plume.home.BakedCache
 import dev.plume.home.HomeLayout
@@ -832,7 +833,7 @@ class MainActivity : Activity() {
      * wallpaper card at the top of the main list.
      */
     internal class RowStyle(val icon: Int? = null, val sub: String? = null, val choices: List<Pair<String, Int?>>? = null,
-                           val thumb: Pair<String, Boolean>? = null, val help: String? = null, val area: Int? = null,
+                           val thumb: Pair<String, Boolean>? = null, val help: String? = null, val area: Area? = null,
                            val art: String? = null, val ext: Boolean = false, val header: Boolean = false, val hero: Boolean = false,
                            val dim: String? = null, val logo: String? = null)
 
@@ -1227,14 +1228,10 @@ class MainActivity : Activity() {
             "right" to (R.string.align_right to Gravity.END),
         )
         const val SCRIM_ALPHA = 0x99 // the settings panel's dim over the home screen
-        const val AREA_ALL = 0
-        const val AREA_CLOCK = 1
-        const val AREA_APPS = 2
-        const val AREA_SHOWS = 3
         /** The part of the home screen each section changes, lit by the spotlight; other sections dim it all. */
         val SECTION_AREAS = mapOf(
-            R.string.section_style to AREA_ALL, R.string.section_clock_weather to AREA_CLOCK,
-            R.string.section_app_row to AREA_APPS, R.string.bottom_row to AREA_SHOWS,
+            R.string.section_style to Area.ALL, R.string.section_clock_weather to Area.CLOCK,
+            R.string.section_app_row to Area.APPS, R.string.bottom_row to Area.SHOWS,
         )
         /** Main-list key of the wallpaper card; the keys that open the wallpaper page. */
         const val WALLPAPER_CARD = -2

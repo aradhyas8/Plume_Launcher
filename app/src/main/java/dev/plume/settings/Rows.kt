@@ -41,10 +41,7 @@ import dev.plume.wallpaper.savedPhotoSelection
 import dev.plume.wallpaper.videoPoster
 import dev.plume.wallpaper.wallpaperDir
 import java.io.File
-import dev.plume.MainActivity.Companion.AREA_ALL
-import dev.plume.MainActivity.Companion.AREA_CLOCK
-import dev.plume.MainActivity.Companion.AREA_APPS
-import dev.plume.MainActivity.Companion.AREA_SHOWS
+import dev.plume.home.Area
 import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.MainActivity.RowStyle
 import dev.plume.MainActivity.Companion.TOGGLE_ON
@@ -52,17 +49,12 @@ import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
 
 /** Where [area] sits on the screen, with some room around it; null when it has no part on screen. */
-internal fun MainActivity.areaBounds(area: Int?): RectF? {
-    val views = when (area) {
-        // Past the edges by the window's corner radius, so the round corners fall off screen and no corner stays dim.
-        AREA_ALL -> return RectF(0f, 0f, settingsScrim.width.toFloat(), settingsScrim.height.toFloat()).apply { inset(-dp(16).toFloat(), -dp(16).toFloat()) }
-        AREA_CLOCK -> listOfNotNull<View>(layout.clock.column)
-        AREA_APPS -> listOfNotNull<View>(layout.appScroll)
-        // "On Down" hides the row by sliding it out, still VISIBLE, so isShown below can't tell.
-        AREA_SHOWS -> if (homeCards.rowShow() == "down" && !homeCards.rowOut) return null
-            else listOf(findViewById(R.id.watchTitle), findViewById<View>(R.id.watchScroll))
-        else -> return null
-    }.filter { it.isShown && it.height > 0 }
+internal fun MainActivity.areaBounds(area: Area?): RectF? {
+    // Past the edges by the window's corner radius, so the round corners fall off screen and no corner stays dim.
+    if (area == Area.ALL) return RectF(0f, 0f, settingsScrim.width.toFloat(), settingsScrim.height.toFloat()).apply { inset(-dp(16).toFloat(), -dp(16).toFloat()) }
+    // "On Down" hides the row by sliding it out, still VISIBLE, so isShown below can't tell.
+    if (area == Area.SHOWS && homeCards.rowShow() == "down" && !homeCards.rowOut) return null
+    val views = area?.let { layout.viewsFor(it) }.orEmpty().filter { it.isShown && it.height > 0 }
     if (views.isEmpty()) return null
     val at = IntArray(2)
     settingsScrim.getLocationInWindow(at)
@@ -97,7 +89,7 @@ internal fun MainActivity.groupTitle(text: String) = label(text, 13f, look).appl
 }
 
 /** Focus fades the plate in and lights the row; the row's own parts restyle themselves in [onFocus]. */
-internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: Int?, onFocus: (Boolean) -> Unit) {
+internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: Area?, onFocus: (Boolean) -> Unit) {
     val lit = plate(radius)
     v.isFocusable = true
     v.isClickable = true

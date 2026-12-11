@@ -9,6 +9,9 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.ui.CrossfadeLabel
 
+/** The part of Home a settings section changes; the spotlight lights its views. */
+internal enum class Area { ALL, CLOCK, APPS, SHOWS }
+
 /**
  * Every Home view, resolved once per activity. All of them are nullable: a theme may place only some of them,
  * and a component that is not there does nothing (see each row class and [Clock]).
@@ -31,4 +34,12 @@ internal class HomeLayout(a: MainActivity) {
     val watchScroll: View? = a.findViewById(R.id.watchScroll)
     val watchRow: LinearLayout? = a.findViewById(R.id.watchRow)
     val watchTitle: CrossfadeLabel? = a.findViewById(R.id.watchTitle)
+
+    /** The views that make up [area]; the whole screen has none of its own. */
+    fun viewsFor(area: Area): List<View> = when (area) {
+        Area.ALL -> emptyList()
+        Area.CLOCK -> listOfNotNull(clock.column)
+        Area.APPS -> listOfNotNull(appScroll)
+        Area.SHOWS -> listOfNotNull(watchTitle, watchScroll)
+    }
 }

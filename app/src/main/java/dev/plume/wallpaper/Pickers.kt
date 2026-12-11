@@ -64,7 +64,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import dev.plume.MainActivity.RowStyle
 import dev.plume.MainActivity.Companion.PHOTO_EVERY
-import dev.plume.MainActivity.Companion.AREA_ALL
+import dev.plume.home.Area
 import dev.plume.MainActivity.Companion.WALLPAPER_CARD
 import dev.plume.MainActivity.Companion.REPO
 import dev.plume.MainActivity.Companion.PACK_URL
@@ -122,7 +122,7 @@ internal fun MainActivity.pickWallpaper(forDark: Boolean, focusOn: String? = nul
         addView(icon(R.drawable.ms_chevron_right, 20, look.iconInk(false)))
         setOnClickListener { pickActiveWallpaper(forDark) }
         val idle = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(look.ink(.06f)) }
-        panelFocus(this, 12, null, AREA_ALL) { if (!it) background = idle }
+        panelFocus(this, 12, null, Area.ALL) { if (!it) background = idle }
         background = idle
     }
     val categories = listOf(
@@ -468,7 +468,7 @@ internal fun MainActivity.wallpaperTile(tile: Tile, forDark: Boolean, chosen: Bo
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(7) })
         }
         setOnClickListener { tile.action() }
-        panelFocus(this, 12, help?.let { getString(it) }, AREA_ALL) { focused ->
+        panelFocus(this, 12, help?.let { getString(it) }, Area.ALL) { focused ->
             name.setTextColor(if (focused) look.focusInk() else look.restInk())
             smallIcon?.setColorFilter(look.iconInk(focused))
             if (tile.hideLabel) {
@@ -1135,7 +1135,7 @@ internal fun MainActivity.showPhotoFolder(forDark: Boolean, choice: String, titl
             }
             addView(title)
             setOnClickListener { action() }
-            panelFocus(this, 10, null, AREA_ALL) { focused ->
+            panelFocus(this, 10, null, Area.ALL) { focused ->
                 if (!focused) background = surface
                 title.setTextColor(if (focused) look.focusInk() else tint)
             }
