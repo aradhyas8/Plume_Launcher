@@ -191,15 +191,17 @@ Measured on `main` at `3d702abb`, 2026-12-10.
 | Release APK (`app-release.apk`) | 576,754 B |
 | Unit tests (`testDebugUnitTest`) | 311 passed, 0 failed, 0 skipped |
 | `MainActivity.kt` | 8,315 lines |
-| TV: app-row jank, PSS, warm start | not measured yet: TV offline (`adb connect 192.168.2.53:5555` timed out, 2026-12-10) |
-| Golden focus trace | script added (`tools/focus-trace.sh`, checked against a fake `adb` only); output not recorded yet: TV offline |
+| TV: app-row jank (3 runs, ~519 frames each) | 0.19 %, 0.19 %, 0.19 % |
+| TV: TOTAL PSS after install (3 samples, 4 s apart) | 80.2, 69.6, 53.5 MB (median 69.6 MB; still settling, so noisy) |
+| TV: warm start | not measured: `am start -W` gives 0 ms while Plume is already on top. Settle a method before the S3 perf gate (for example start another activity first, never force-stop). |
+| Golden focus trace | `tools/focus-trace.sh`: 40 keys, 41 lines, recorded on the TV. Kept on the local machine, not in git, because it holds the names of the user's apps and Continue Watching titles. |
 
 ## Progress
 
 | Step | Branch / PR | Commits | Result |
 |---|---|---|---|
-| S0 | `docs/refactor-plan` / #346 | see this PR | build numbers recorded; TV numbers and `design/focus-trace-s0.txt` pending (TV offline) |
-| S1 | `refactor/s1-folders` / #347 (draft) | 3e5bce5c | 311 tests pass; lint 0 errors; release APK 576,794 B (+40 B); `pr-rules.sh` pass. TV smoke list and trace pending (TV offline). Not merged. |
+| S0 | `docs/refactor-plan` / #346 | see this PR | build numbers recorded; TV numbers and trace recorded on the TV, 2026-12-10 |
+| S1 | `refactor/s1-folders` / #347 (draft) | 3e5bce5c | 311 tests pass; lint 0 errors; release APK 576,794 B (+40 B); `pr-rules.sh` pass. TV: focus trace identical to S0; jank 0.19 % ×3; PSS 69.7, 61.6, 61.6 MB. Smoke items that need OK not run (no blind OK). Not merged. |
 
 Rulings made during execution:
 
@@ -207,4 +209,5 @@ Rulings made during execution:
 - Open PRs #262 and #313 are not merged or closed. They get a rebase after S1 merges (the plan allows this).
 - S1: `lint-baseline.xml` paths for 3 entries follow their moved files, so lint output stays the same as on `main`.
 - S1: tests whose subject stays in `MainActivity.kt` (for example `InkTest`, `PinTest`) stay in `dev.plume` until their subject moves.
+- The golden trace stays out of git: it lists personal app names and watch titles. Each step compares against the local S0 file.
 - The progress record lives in this file (the user asked for the plan to be the single source of truth), not in a separate ledger.
