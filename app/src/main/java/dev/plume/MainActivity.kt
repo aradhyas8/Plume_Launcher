@@ -32,13 +32,10 @@ import android.graphics.ColorFilter
 import android.graphics.ColorMatrix
 import android.graphics.Outline
 import android.graphics.PixelFormat
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.ColorMatrixColorFilter
-import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.ColorDrawable
@@ -173,7 +170,6 @@ import dev.plume.wallpaper.videoScenes
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import dev.plume.home.ICON_STYLE_KEYS
 import dev.plume.home.channelOn
-import dev.plume.home.hdmiIcon
 import dev.plume.home.iconStyleOf
 import dev.plume.home.inRow
 import dev.plume.home.inkFor
@@ -181,6 +177,12 @@ import dev.plume.home.isBannerStyle
 import dev.plume.home.pinsAfterSourcesUpdate
 import dev.plume.home.prefersDark
 import dev.plume.home.App
+import dev.plume.home.BRAND_COLOURS
+import dev.plume.home.LOGOS
+import dev.plume.home.appTile
+import dev.plume.home.rimCard
+import dev.plume.home.style
+import dev.plume.home.tile
 import dev.plume.home.Watch
 import dev.plume.home.appName
 import dev.plume.home.channelKey
@@ -247,7 +249,7 @@ class MainActivity : Activity() {
     private var cvteSourcePanel = CVTE_SOURCE_PANEL
     private var appsDirty = APPS == null
     private var appGeneration = 0
-    private var iconPack: IconPacks.Pack? = null
+    internal var iconPack: IconPacks.Pack? = null
     private var iconPackStamp = ""
     private var watchKey: String? = null
     private var cardSources = emptyList<CardSource>() // By title and Per channel: the sources the shows row is split in
@@ -258,12 +260,12 @@ class MainActivity : Activity() {
     private var lastCard: View? = null
     private var editing = false
     private var grabbed: View? = null
-    private var holdFired = false
-    private var dark = false
+    internal var holdFired = false
+    internal var dark = false
     internal var fg = Color.BLACK
     private var ground = Color.WHITE
-    private var cardRest = intArrayOf(Color.WHITE, Color.WHITE)
-    private var cardLit = cardRest
+    internal var cardRest = intArrayOf(Color.WHITE, Color.WHITE)
+    internal var cardLit = cardRest
 
     private lateinit var appRow: LinearLayout
     private lateinit var watchRow: LinearLayout
@@ -1238,7 +1240,7 @@ class MainActivity : Activity() {
      * The style, the theme and what is behind the home screen: all that glass depends on. A video is never captured
      * to blur (that fails on TVs that play video on a hardware overlay, and redrawing costs frames): it gets a tint.
      */
-    private fun glassLook() = GlassLook(glassStyle(), dark, Backdrop.of(currentWallpaper()), prefs.getInt("glass_hue", GLASS_GREY),
+    internal fun glassLook() = GlassLook(glassStyle(), dark, Backdrop.of(currentWallpaper()), prefs.getInt("glass_hue", GLASS_GREY),
         coloured = prefs.getString("theme", null) == "wallpaper")
 
     /** Glass needs something behind it: with a plain background the tiles stay as they are. */
@@ -4692,12 +4694,12 @@ class MainActivity : Activity() {
     private fun rowNames() = prefs.getString("names", "focus")!!
 
     /** "mono", "colour" or "banner". The old on/off "colour_icons" decides until a style has been picked. */
-    private fun iconStyle() = iconStyleOf(prefs.getString("icon_style", null), prefs.getBoolean("colour_icons", false))
+    internal fun iconStyle() = iconStyleOf(prefs.getString("icon_style", null), prefs.getBoolean("colour_icons", false))
 
-    private fun colourIcons() = iconStyle().let { it == "colour" || it == "banner" } // a monochrome banner row keeps the marks grey too
+    internal fun colourIcons() = iconStyle().let { it == "colour" || it == "banner" } // a monochrome banner row keeps the marks grey too
 
     /** A brand or app colour made deep enough to carry a white mark. */
-    private fun deepen(c: Int) = Color.rgb((Color.red(c) * 0.6f).toInt(), (Color.green(c) * 0.6f).toInt(), (Color.blue(c) * 0.6f).toInt())
+    internal fun deepen(c: Int) = Color.rgb((Color.red(c) * 0.6f).toInt(), (Color.green(c) * 0.6f).toInt(), (Color.blue(c) * 0.6f).toInt())
 
     /** "standard", "large" or "largest": how big the home row's tiles and banners are. */
     private fun rowSize() = prefs.getString("row_size", "standard")!!.takeIf { it in ROW_SIZES } ?: "standard"
@@ -4705,117 +4707,23 @@ class MainActivity : Activity() {
     private fun rowTiles() = ROW_SIZES.getValue(rowSize()).second
 
     /** Width of a home row tile: [across] of them fill the screen, eight at Standard size. */
-    private fun rowTileWidth(across: Int = rowTiles()) = (resources.displayMetrics.widthPixels - dp(96) - dp(GRID_GAP) * (across - 1)) / across
+    internal fun rowTileWidth(across: Int = rowTiles()) = (resources.displayMetrics.widthPixels - dp(96) - dp(GRID_GAP) * (across - 1)) / across
 
     /** How much bigger the row's tiles are than at Standard size: their height and the space around the mark grow with it. */
-    private fun rowScale() = rowTileWidth().toFloat() / rowTileWidth(ROW_TILES)
+    internal fun rowScale() = rowTileWidth().toFloat() / rowTileWidth(ROW_TILES)
 
     /**
      * Apple TV style: the app's own banner fills the tile, rounded. Only when the banner is at least as wide as a
      * Standard-size tile, or it would be upscaled and soft (4K); null then, and the tile shows the app's mark as usual.
      * Large and Largest stretch a banner of that width a little (most are 320 px, Largest is ~400 px on a 1080p TV).
      */
-    private fun appBanner(a: App): Drawable? =
+    internal fun appBanner(a: App): Drawable? =
         AppPictures.read(this, a.pkg, banner = true) ?: try {
             packageManager.getActivityBanner(a.launch)
         } catch (e: Exception) {
             null
         }
 
-    /** [art] is a banner-shaped icon pack picture; it skips the size check, as packs ship small artwork. */
-    private fun bannerTile(a: App, art: Drawable? = null): View? {
-        if (a.pkg.startsWith(HDMI)) return null
-        val banner = art ?: appBanner(a) ?: return null
-        val w = rowTileWidth()
-        if (art == null && banner.intrinsicWidth in 1 until rowTileWidth(ROW_TILES)) return null
-        // Drawn once, centre-cropped, at the tile's exact size: a row of banners then costs ~80 KB each, not the
-        // banner's own size, and the full-size banner isn't kept.
-        val h = w * 9 / 16
-        val bw = banner.intrinsicWidth.takeIf { it > 0 } ?: w
-        val bh = banner.intrinsicHeight.takeIf { it > 0 } ?: h
-        val scale = maxOf(w.toFloat() / bw, h.toFloat() / bh)
-        val dw = (bw * scale).toInt()
-        val dh = (bh * scale).toInt()
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        (banner as? BitmapDrawable)?.isFilterBitmap = true
-        banner.setBounds((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh)
-        banner.draw(Canvas(bmp))
-        // Monochrome banner: grey at rest, in colour while selected, as the marks brighten in dark mode.
-        val grey = iconStyle() == "bannermono"
-        val rest = if (dark) 0.8f else 1f
-        val pic = ImageView(this).apply {
-            setImageBitmap(bmp)
-            scaleType = ImageView.ScaleType.FIT_XY
-            if (grey) { colorFilter = GREYSCALE; alpha = rest }
-        }
-        // A colour banner rests dimmed a little, so the selected one, risen out of the row, also stands out in
-        // brightness. The dim fades over the same 160 ms as the lift.
-        val dim = View(this).apply { setBackgroundColor(Color.BLACK); alpha = if (grey) 0f else BANNER_DIM }
-        val col = FrameLayout(this).apply {
-            addView(pic, MATCH_PARENT, MATCH_PARENT)
-            addView(dim, MATCH_PARENT, MATCH_PARENT)
-            tag = a.pkg
-            setOnClickListener { launch(a) }
-        }
-        style(col, dp(8), card = false, lift = 1.12f) { focused ->
-            if (!grey) dim.animate().alpha(if (focused) 0f else BANNER_DIM).setDuration(160).start()
-            if (!grey) return@style
-            pic.colorFilter = if (focused) null else GREYSCALE
-            pic.animate().alpha(if (focused) 1f else rest).setDuration(160).start()
-        }
-        return col
-    }
-
-    /** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */
-    private fun appTile(a: App, labeled: Boolean = true, window: Boolean = false): View {
-        val component = if (a.pkg.startsWith(HDMI)) null else a.launch.component?.flattenToString()
-        val bannerRow = !labeled && !window && isBannerStyle(iconStyle())
-        if (bannerRow) {
-            // Order: the person's uploaded banner, then banner-shaped pack art, then the app's own banner. All go
-            // through bannerTile, so Banner and Monochrome banner treat them the same at every row size.
-            val art = component?.takeIf { AppPictures.read(this, a.pkg, banner = true) == null }
-                ?.let { iconPack?.banner(resources, it) }
-            bannerTile(a, art)?.let { it.contentDescription = a.label; return it }
-        }
-        component?.let { iconPack?.icon(resources, it) }?.let { packed ->
-            // A person's uploaded icon keeps precedence over a globally selected pack.
-            if (labeled || bannerRow || AppPictures.read(this, a.pkg, banner = false) == null) {
-                val drawable = customIcon(a.pkg) ?: packed
-                if (!colourIcons()) drawable.colorFilter = GREYSCALE
-                return tile(a.label.takeIf { labeled }, drawable, false, a.pkg) { launch(a) }
-                    .apply { contentDescription = a.label }
-            }
-        }
-        val logo = LOGOS[a.pkg]
-        val custom = (if (!labeled && !a.pkg.startsWith(HDMI) && !isBannerStyle(iconStyle())) AppPictures.read(this, a.pkg, banner = false) else null)
-            ?.apply { if (!colourIcons()) colorFilter = GREYSCALE }
-            ?: customIcon(a.pkg)
-        val name = a.label.takeIf { labeled }
-        // Colour mode keeps the same marks, tinted with the brand colour (or the colour the app's icon is mostly).
-        val colour = colourIcons()
-        // A banner style, an app with no banner: its own colour behind its mark in white, so the row doesn't mix pictures
-        // and grey squares. HDMI tiles keep the plain mark.
-        val onColour = !labeled && isBannerStyle(iconStyle()) && !a.pkg.startsWith(HDMI)
-        val t = when {
-            custom != null -> tile(name, custom, false, a.pkg) { launch(a) }
-            a.pkg.startsWith(HDMI) -> tile(name, a.icon, true, a.pkg,
-                tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { launch(a) }
-            logo != null -> tile(name.takeIf { !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
-                wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else (dp(14) * rowScale()).toInt(),
-                tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { launch(a) }
-                .also { if (onColour) BRAND_COLOURS[a.pkg]?.let { c -> it.backgroundTintList = ColorStateList.valueOf(deepen(c)) } }
-            else -> cachedGlyph(a)?.let { g ->
-                val accent = cachedAccent(a)
-                tile(name, g, true, a.pkg, tint = if (onColour && accent != null) Color.WHITE else if (colour) accent else null) { launch(a) }
-                    .also { if (onColour && accent != null) it.backgroundTintList = ColorStateList.valueOf(deepen(accent)) }
-            }
-                ?: if (colour || onColour) tile(name, a.icon.constantState?.newDrawable(resources) ?: a.icon, false, a.pkg) { launch(a) }
-                // A copy: greying the shared icon itself would keep it grey after switching to colour.
-                else tile(name, (a.icon.constantState?.newDrawable(resources) ?: a.icon).mutate().apply { colorFilter = GREYSCALE }, false, a.pkg) { launch(a) }
-        }
-        t.contentDescription = a.label
-        return t
-    }
 
     /** "App names: Always": a name under every tile, same width and gap as the tiles, so they line up. */
     private fun showNames() {
@@ -4868,124 +4776,8 @@ class MainActivity : Activity() {
         }
     }
 
-    /** White card: logo on top, name underneath. With no label the mark sits alone, centred, at one size. */
-    private fun tile(label: String?, icon: Drawable, mono: Boolean, tag: String, wordmarkInset: Int? = null, tint: Int? = null, onClick: () -> Unit): View {
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        val img = ImageView(this).apply {
-            setImageDrawable(icon.mutate())
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            if (mono) setColorFilter(tint ?: fg)
-        }
-        val text = label?.let {
-            fittingLabel(it, 13f).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(6), dp(7), dp(6), 0)
-            }
-        }
-        // Same card as light mode; in dark the marks rest slightly dimmed and brighten with focus.
-        val restLogo = if (dark) 0.8f else 1f
-        val restText = if (dark) 0.65f else 1f
-        img.alpha = restLogo
-        text?.alpha = restText
-        style(col, dp(8), card = true) { focused ->
-            text?.setActive(focused) // a name too wide for the tile scrolls while it is selected
-            if (!dark) return@style
-            img.animate().alpha(if (focused) 1f else restLogo).setDuration(160).start()
-            text?.animate()?.alpha(if (focused) 1f else restText)?.setDuration(160)?.start()
-        }
-        if (text == null) {
-            // Icons share one height. Wordmarks sit in a square viewport, so fit them by width instead
-            // (crop the empty top and bottom) or they shrink to a sliver.
-            if (wordmarkInset != null) {
-                img.scaleType = ImageView.ScaleType.CENTER_CROP
-                img.setPadding(wordmarkInset, 0, wordmarkInset, 0)
-            } else {
-                val s = rowScale() // only home row tiles have no name: All apps keeps its one size
-                val v = ((if (isBannerStyle(iconStyle())) dp(8) else dp(20)) * s).toInt() // banner rows are shorter
-                val h = (dp(16) * s).toInt()
-                img.setPadding(h, v, h, v)
-            }
-            col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        } else {
-            col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, dp(26)))
-            col.addView(text, LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        col.tag = tag
-        col.setOnClickListener { onClick() }
-        return col
-    }
-
-    /**
-     * A mono mark from an adaptive icon's foreground layer (its symbol, without the coloured backplate),
-     * cropped to the safe zone. Brightness becomes opacity: the light symbol becomes the mark, and dark
-     * details in it (a note inside a circle) become holes, so the mono tint keeps them. Null for old
-     * single-layer icons and for photo-like layers that fill the square, which keep the greyscale look.
-     */
-    private fun glyph(icon: Drawable): Bitmap? {
-        val fg = (icon as? AdaptiveIconDrawable)?.foreground ?: return null
-        val size = dp(96) // large, so a small symbol is still sharp after trimming and scaling up
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        // Layers are 108dp with the symbol inside the middle 72dp; drawing at 1.5x crops to that.
-        fg.setBounds(-size / 4, -size / 4, size * 5 / 4, size * 5 / 4)
-        fg.draw(Canvas(bmp))
-        val px = IntArray(size * size)
-        bmp.getPixels(px, 0, size, 0, 0, size, size)
-        if (px.count { Color.alpha(it) > 200 } > px.size * 0.7) return null // a picture, not a symbol
-        val alpha = FloatArray(px.size) { i ->
-            val c = px[i]
-            Color.alpha(c) * (0.2126f * Color.red(c) + 0.7152f * Color.green(c) + 0.0722f * Color.blue(c)) / 255f
-        }
-        val peak = alpha.max().takeIf { it > 0f } ?: return null
-        // Stretch so the brightest part is fully opaque: an orange symbol shouldn't look dimmer than a white one.
-        for (i in px.indices) px[i] = Color.argb((alpha[i] * 255f / peak).toInt().coerceAtMost(255), 255, 255, 255)
-        bmp.setPixels(px, 0, size, 0, 0, size, size)
-        // Trim to the visible mark (as a square, centred), so small symbols fill the tile like the logos do.
-        val on = px.indices.filter { Color.alpha(px[it]) > 40 }.ifEmpty { return null }
-        val l = on.minOf { it % size }; val r = on.maxOf { it % size }
-        val t = on.minOf { it / size }; val b = on.maxOf { it / size }
-        val side = maxOf(r - l, b - t) + 1
-        val x = ((l + r + 1 - side) / 2).coerceIn(0, size - side)
-        val y = ((t + b + 1 - side) / 2).coerceIn(0, size - side)
-        return Bitmap.createBitmap(bmp, x, y, side, side)
-    }
-
-    /** glyph() walks every pixel, too slow to redo on each row rebuild; kept per app until the app changes. */
-    private fun cachedGlyph(a: App): Drawable? {
-        val bmp = if (a.pkg in GLYPHS) GLYPHS[a.pkg] else glyph(a.icon).also { GLYPHS[a.pkg] = it }
-        return bmp?.let { BitmapDrawable(resources, it) }
-    }
-
-    /**
-     * The colour an icon is mostly, for tinting its mark: the biggest hue among its vivid pixels (backplate
-     * included, which is where most apps keep their colour). Null if it's all greys, or too close to the
-     * card colour to read on it; the mark then stays the theme's mono colour.
-     */
-    private fun accent(icon: Drawable): Int? {
-        val size = 32
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        icon.constantState?.newDrawable(resources)?.apply { setBounds(0, 0, size, size) }?.draw(Canvas(bmp)) ?: return null
-        val px = IntArray(size * size).also { bmp.getPixels(it, 0, size, 0, 0, size, size) }
-        bmp.recycle()
-        val hsv = FloatArray(3)
-        val buckets = px.filter { Color.alpha(it) > 200 }
-            .filter { Color.colorToHSV(it, hsv); hsv[1] > 0.35f && hsv[2] > 0.3f }
-            .groupBy { Color.colorToHSV(it, hsv); (hsv[0] / 30).toInt() } // 12 hue buckets
-        val top = buckets.values.maxByOrNull { it.size }?.takeIf { it.size > px.size / 20 } ?: return null
-        return Color.rgb(top.sumOf { Color.red(it) } / top.size, top.sumOf { Color.green(it) } / top.size, top.sumOf { Color.blue(it) } / top.size)
-    }
-
-    /** accent() per app, kept like GLYPHS; the contrast check is per theme, so it runs on every use. */
-    private fun cachedAccent(a: App): Int? {
-        val c = if (a.pkg in ACCENTS) ACCENTS[a.pkg] else accent(a.icon).also { ACCENTS[a.pkg] = it }
-        val lum = c?.let { Color.luminance(it) } ?: return null
-        return c.takeIf { if (dark) lum > 0.08f else lum < 0.6f }
-    }
-
     /** Optional per-theme icons: assets/icons/<package>_dark.png, <package>_light.png, or <package>.png. */
-    private fun customIcon(pkg: String): Drawable? =
+    internal fun customIcon(pkg: String): Drawable? =
         listOf("icons/${pkg}_${if (dark) "dark" else "light"}.png", "icons/$pkg.png").firstNotNullOfOrNull { path ->
             try {
                 assets.open(path).use { Drawable.createFromStream(it, null) }
@@ -5159,7 +4951,7 @@ class MainActivity : Activity() {
             if (on) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
     }
 
-    private fun fireHold(v: View) {
+    internal fun fireHold(v: View) {
         holdFired = true
         v.cancelLongPress()
         v.isPressed = false
@@ -5859,7 +5651,7 @@ class MainActivity : Activity() {
         prefs.edit().putString("order", pkgs.joinToString(",")).putString("sort", "manual").apply()
     }
 
-    private fun launch(a: App) {
+    internal fun launch(a: App) {
         prefs.edit().putInt("n_" + a.pkg, prefs.getInt("n_" + a.pkg, 0) + 1).putLong("t_" + a.pkg, System.currentTimeMillis()).apply()
         if (prefs.getString("sort", "manual") == "usage") appsDirty = true
         val from = currentFocus?.takeIf { it.tag == a.pkg } // the tile that was pressed, not one a remote key opened it from
@@ -7581,124 +7373,14 @@ class MainActivity : Activity() {
 
     // ---------- shared view bits ----------
 
-    /**
-     * tvOS-style focus, no outline: the focused card lifts (scale + shadow). Light mode adds a soft
-     * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
-     * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
-     */
-    internal fun style(v: View, radius: Int, card: Boolean, lift: Float = 1.08f, frost: Boolean = true, rise: Boolean = true, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
-        fun gradient(colors: IntArray) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
-            cornerRadius = radius.toFloat()
-            setDither(true)
-        }
-        val sheenColors = intArrayOf(0x40FFFFFF, 0x00FFFFFF)
-        val sheenLayer = Baked("sheen $radius", gradient(sheenColors)).apply { alpha = 0 }
-        val rest = if (card) Baked("card $radius ${cardRest.contentToString()}", gradient(cardRest)) else null
-        val lit = if (card) Baked("card $radius ${cardLit.contentToString()}", gradient(cardLit)) else null
-        val frosted = frost && card && glassActive()
-        if (frosted) glass.add(v, radius.toFloat(), sheen)
-        v.background = if (dark && card) rimCard(radius, false, frosted = frosted) else rest ?: GradientDrawable().apply { cornerRadius = radius.toFloat() }
-        if (!dark && sheen) v.foreground = sheenLayer
-        v.clipToOutline = true
-        v.elevation = if (card) dp(2).toFloat() else 0f
-        v.isFocusable = true
-        v.isClickable = true
-        v.setOnLongClickListener { if (!holdFired) fireHold(v); true }
-        v.setOnFocusChangeListener { _, focused ->
-            sheenLayer.alpha = if (focused) 255 else 0
-            if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
-            else if (card) v.background = if (focused) lit else rest
-            if (frosted) glass.kick(260) // the lift moves the tile: its blur follows
-            // The selected tile rises out of the row's line. Its growth stops short of the gap, so at the
-            // largest size it still doesn't cover its neighbours.
-            val grow = if (focused && v.width > 0) minOf(lift, 1 + dp(GRID_GAP) * 1.2f / v.width) else 1f
-            v.animate()
-                .scaleX(grow).scaleY(grow)
-                .translationY(if (focused && rise) -maxOf(v.height * 0.06f, dp(4).toFloat()) else 0f)
-                .translationZ(if (focused) dp(14).toFloat() else 0f)
-                .setDuration(160).setInterpolator(DECELERATE).start()
-            onFocus?.invoke(focused)
-        }
-    }
-
-    /**
-     * A dark-mode card on true black: near-black glass with a hairline rim, brighter along the top edge as if
-     * lit from above. [lit] is the focused look: brighter glass and rim. [solid]: no see-through, for menus and
-     * dialogs, which sit over other things and have to stay readable (light mode's are solid too).
-     */
-    private fun rimCard(radius: Int, lit: Boolean, solid: Boolean = false, frosted: Boolean = false): Drawable {
-        val style = if (frosted) glassLook().active ?: GlassStyle.FROSTED else null
-        val glass = (if (lit) DARK_CARD_LIT else DARK_CARD).let { c ->
-            if (solid) IntArray(c.size) { c[it] or 0xFF000000.toInt() }
-            else if (style != null) IntArray(c.size) { glassLook().tile(lit) }
-            else c
-        }
-        val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, glass).apply {
-            cornerRadius = radius.toFloat()
-            if (style == null) setStroke(1, if (lit) RIM_SIDE_LIT else RIM_SIDE) // 1px, not 1dp: a hairline stays crisp
-            setDither(true) // near black the gradient has ~8 steps; dithered, they don't show as bands
-        }
-        // Glass has no outline (its sheen and shadow give its shape, see GlassLayer); a solid card keeps its rim.
-        if (style != null) return Baked("rim $radius $lit $solid $frosted", body)
-        return Baked("rim $radius $lit $solid $frosted", LayerDrawable(arrayOf(body, ColorDrawable(if (lit) RIM_TOP_LIT else RIM_TOP))).apply {
-            setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
-            setLayerHeight(1, 1)
-            setLayerInsetLeft(1, radius)
-            setLayerInsetRight(1, radius)
-        })
-    }
-
-    /**
-     * Draws [src] once into a bitmap, then only copies that bitmap. Drawn in software, so the dithering is real
-     * and free afterwards; dithered on the GPU it costs every pixel on every frame, which tripled app-row jank on
-     * the TV. Same look and size share one bitmap, so a row of tiles costs one.
-     */
-    private inner class Baked(private val key: String, private val src: Drawable) : Drawable() {
-        private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private var bmp: Bitmap? = null
-        private var resizedAt = 0L
-        override fun onBoundsChange(b: Rect) {
-            src.setBounds(0, 0, b.width(), b.height())
-            bmp = if (b.isEmpty) null else baked["$key ${b.width()}x${b.height()}"]
-            resizedAt = SystemClock.uptimeMillis()
-        }
-        override fun draw(c: Canvas) {
-            val b = bounds
-            if (bmp == null && !b.isEmpty && SystemClock.uptimeMillis() - resizedAt > SETTLE_MS) {
-                bmp = baked.getOrPut("$key ${b.width()}x${b.height()}") {
-                    Bitmap.createBitmap(b.width(), b.height(), Bitmap.Config.ARGB_8888).also { src.draw(Canvas(it)) }
-                }
-            }
-            val m = bmp
-            if (m != null) return c.drawBitmap(m, b.left.toFloat(), b.top.toFloat(), paint)
-            // Still changing size (Cue opening): a new bitmap and texture upload per frame made every frame of the
-            // shape change ~7 ms too long on the TV. Draw it live until the size holds, then bake that size.
-            // This instance's alpha and tint go on src only for this draw: the baked bitmap is shared, so it must
-            // hold the plain pixels (a sheen at alpha 0 would otherwise bake as a clear bitmap for every tile).
-            src.alpha = paint.alpha
-            src.colorFilter = paint.colorFilter
-            c.save(); c.translate(b.left.toFloat(), b.top.toFloat()); src.draw(c); c.restore()
-            src.alpha = 255
-            src.colorFilter = null
-            invalidateSelf()
-        }
-        override fun getOutline(o: Outline) { src.getOutline(o); o.offset(bounds.left, bounds.top) }
-        override fun setAlpha(a: Int) { if (paint.alpha != a) { paint.alpha = a; invalidateSelf() } }
-        override fun getAlpha() = paint.alpha
-        override fun setColorFilter(f: ColorFilter?) { paint.colorFilter = f }
-        // A tinted tile (Banner style, an app with no banner) is one solid colour in the card's shape.
-        override fun setTintList(t: ColorStateList?) { paint.colorFilter = t?.let { PorterDuffColorFilter(it.defaultColor, PorterDuff.Mode.SRC_IN) }; invalidateSelf() }
-        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
     // ponytail: never evicted; only settled sizes are baked (see Baked.draw), so it holds a few per tile shape
-    private val baked = HashMap<String, Bitmap>()
-    private val SETTLE_MS = 300L // a size that holds this long is baked
+    internal val baked = HashMap<String, Bitmap>()
 
     /** Supporting text: the secondary grey in dark mode, [lightAlpha] of the main colour in light mode. */
     private fun TextView.secondary(lightAlpha: Float) = if (dark) setTextColor(text2()) else alpha = lightAlpha
 
     /** A name that stays inside its box: it scrolls slowly while its tile is selected if it is too wide (see FittingLabel). */
-    private fun fittingLabel(text: String, size: Float) = FittingLabel(this).apply {
+    internal fun fittingLabel(text: String, size: Float) = FittingLabel(this).apply {
         this.text = text
         textSize = size
         setTextColor(fg)
@@ -7887,37 +7569,5 @@ class MainActivity : Activity() {
         val GLYPHS = HashMap<String, Bitmap?>()
         /** accent() colours by package; null = no clear colour. Main thread only. */
         val ACCENTS = HashMap<String, Int?>()
-
-        /**
-         * Colour mode tints for the bundled marks: Simple Icons' brand hex, except where that's too dark to
-         * read on dark cards (PlayStation, Prime Video) or grey (Google Play), where the brand's brighter blue/green is used.
-         */
-        val BRAND_COLOURS = mapOf(
-            "playstation" to 0xFF0070D1.toInt(),
-            "xbox" to 0xFF107C10.toInt(),
-            "nintendoswitch" to 0xFFE60012.toInt(),
-            "com.netflix.ninja" to 0xFFE50914.toInt(),
-            "com.stremio.one" to 0xFF8D3DAF.toInt(),
-            "io.gh.reisxd.tizentube.cobalt" to 0xFFFF0000.toInt(),
-            "com.google.android.youtube.tv" to 0xFFFF0000.toInt(),
-            "com.google.android.youtube.tvmusic" to 0xFFFF0000.toInt(),
-            "com.amazon.amazonvideo.livingroom" to 0xFF00A8E1.toInt(),
-            "com.spotify.tv.android" to 0xFF1DB954.toInt(),
-            "org.videolan.vlc" to 0xFFFF8800.toInt(),
-            "com.android.vending" to 0xFF01875F.toInt(),
-        )
-
-        /** Monochrome brand marks (Simple Icons, CC0). `true` = wordmark, shown without a label. */
-        val LOGOS = mapOf(
-            "com.netflix.ninja" to (R.drawable.logo_netflix to false),
-            "com.stremio.one" to (R.drawable.logo_stremio to false),
-            "io.gh.reisxd.tizentube.cobalt" to (R.drawable.logo_youtube to false),
-            "com.google.android.youtube.tv" to (R.drawable.logo_youtube to false),
-            "com.google.android.youtube.tvmusic" to (R.drawable.logo_youtubemusic to false),
-            "com.amazon.amazonvideo.livingroom" to (R.drawable.logo_primevideo to true),
-            "com.spotify.tv.android" to (R.drawable.logo_spotify to false),
-            "org.videolan.vlc" to (R.drawable.logo_vlcmediaplayer to false),
-            "com.android.vending" to (R.drawable.logo_googleplay to false),
-        )
     }
 }
