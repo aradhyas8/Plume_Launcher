@@ -36,7 +36,7 @@ Scope: Home screen only. S10 (component expansion), S11 (theme development and i
 | Behaviour, look and timing stay identical per step | refactor plan | The default theme must reproduce today's Home. Every step has a pixel and focus gate. |
 | JVM tests cover pure code only | audit T4 | Parsing, resolution, order, placement and keys are pure and unit-tested. Views stay device-verified. |
 
-Budget arithmetic: S6 reported +2,532 B and S8 +1,508 B against S0, so 1,960 B remain. The S8 commit table (579,310 → 580,818) implies 4,064 B in total, so 1,936 B remain. The plan says "about 1.9 KB" because the two reports round differently.
+Budget arithmetic: S6 reported +2,532 B and S8 +1,508 B against S0, so 1,960 B remain. The S8 commit table (579,310 → 580,818) implies 4,064 B in total, so 1,936 B remain. The 24 B difference comes from the two measurements, not from rounding. Use the S8 figure: 1,936 B remain.
 
 ## 4. What the engine must do
 
@@ -92,22 +92,22 @@ A layout is a tree of five container types, one spacer, and named component slot
 | Field | Applies to | Values |
 |---|---|---|
 | `type` | container, spacer | one of the six names above |
+| `children` | container | array of 1–16 nodes |
 | `component` | leaf | `clock`, `topBar`, `apps`, `cards`, `cue` |
 | `size` | any child | integer 0–960 (dp), `"wrap"` or `"fill"` |
-| `weight` | child of `column`, `row`, `grid` | number 0–100 |
-| `space` | container | a key from `styles.space` (for example `"screen"`) |
+| `weight` | child of `column`, `row`, `grid`, `sidebar` | number 0–100 |
 | `padding` | container, component | `[top, right, bottom, start]` in dp |
 | `margin` | any child | `[top, right, bottom, start]` in dp |
-| `gravity` | child of `dock`, or a component in a `row`/`column` | `start`, `end`, `center`, `"top|center"`, `"bottom|center"` |
+| `gravity` | child of `dock`, or a component in a `row`/`column` | `start`, `end`, `center`, `top|start`, `top|center`, `top|end`, `bottom|start`, `bottom|center`, `bottom|end` |
 | `anchor` | `dock` | `top`, `bottom`, `start`, `end`, `center` |
 | `edge` | `sidebar` | `start`, `end` |
 | `columns` | `grid` | integer 1–8 |
 | `items` | `apps`, `cards` | `apps`: `row`, `column` or `grid`. `cards`: `row` only. |
 | `perRow` | `apps`, `cards` | integer 1–8, or `"pref:row_size"` |
 | `title` | `cards` | boolean, default `true` |
-| `show` | `cards` | `always`, `down`, `never`, `"pref:row_show"` |
+| `show` | `cards` | `always`, `down`, `never`, `"pref:row_show"`; default `always` |
 
-A `pref:` value must name an option the theme lists (section 5.5). Any other `pref:` value is a validation error.
+A `pref:` value names a **preference key** from the options map (for example `row_size` or `row_show`). The theme must also list the matching option name (`rowSize`, `rowShow`). Any other `pref:` value is a validation error. `pref:row_size` resolves to 8, 6 or 4 tiles through `ROW_SIZES`.
 
 Rules:
 
@@ -138,10 +138,10 @@ internal class Look(
 ```
 
 - `Look` is immutable. `equals` compares every field, including array contents. Section 8.2 (R2) depends on it.
-- `dark`, `fg`, `ground`, `cardRest` and `cardLit` become computed getters that read `look`. `look` starts as `lookOf(false, GlassLook(null, false, Backdrop.PLAIN))`, so a read before the first theme applies is defined. `applyTheme` builds a local `Look` and assigns it once.
+- `dark`, `fg`, `ground`, `cardRest` and `cardLit` become computed getters that read `look`. `look` starts as `lookOf(defaultTheme, false, GlassLook(null, false, Backdrop.PLAIN))`, so a read before the first pack applies is defined. `applyTheme` calls `lookOf(activeTheme, wantDark(), glassLook())` and assigns the result once. The pack's type, space, shape and focus values therefore survive a dark flip or a glass change.
 - The ink ladder, `label`, `fittingLabel`, `secondary`, `pill` and `panelShadow` move to `ui/Look.kt` and `ui/Ui.kt`. They take `Look` or `Context` (U1).
 - `Face` holds: `clockSize`, `clockFace`, `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `appsTitleFace`, `rowTitleSize`, `tileLabelSize`.
-- `Space` holds: `screen [4]`, `gridGap`, `rowGap`.
+- `Space` holds: `gridGap`, `rowGap`.
 - `Shape` holds: `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius`.
 - `Focus` holds: `lift`, `rise`, `duration`, `sheenAlpha`.
 - Typography uses system family names in Level 1. A shipped font file is deferred.
@@ -184,6 +184,7 @@ Navigation stays a small ordered list. It does not become a graph document.
 | `appNames` | `names` | `focus`, `always`, `never` |
 | `rowShow` | `row_show` | `always`, `down`, `never` |
 | `cardsRows` | `cards_rows` | the `ShowRows` modes |
+| `rowDrop` | `row_drop` | boolean |
 | `topBarOrder` | `top_bar` | comma list of icon keys |
 | `clockSize` | `clock_size` | 38, 48, 60 |
 | `clockFace` | `clock_style` | `light`, `bold`, `serif` |
@@ -194,16 +195,16 @@ Navigation stays a small ordered list. It does not become a graph document.
 |---|---|
 | `palette.light`, `palette.dark` | `ground`, `text`, `cardRest[2]`, `cardLit[2]`, `rimTop`, `rimTopLit`, `rimSide`, `rimSideLit`, `sheenTop`, `sheenBottom`, `bannerDim` |
 | `type` | `clockSize`, `clockFace`, `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `appsTitleFace`, `rowTitleSize`, `tileLabelSize` (sizes in sp) |
-| `space` | `screen [4]`, `gridGap`, `rowGap` |
+| `space` | `gridGap`, `rowGap` (dp) |
 | `shape` | `tileRadius`, `cardRadius`, `pillRadius`, `panelRadius` |
 | `focus` | `lift`, `rise`, `duration`, `sheenAlpha` |
 | `glass` | `tintRest`, `tintLit`, `edge`, `shade`, `blurRadius`, `lens`, `grain`, `dim`, `scrim` |
 
-`wallpaper` and `auto` modes change `dark`, not the palette structure. A theme sets the glass values; the user's `glass_style` still selects Off, Frosted or Clear.
+`wallpaper` and `auto` modes change `dark`, not the palette structure. The `glass` block resolves into the `GlassLook` numbers: tint pair, edge, shade, blur radius, lens, grain, dim and scrim. `glass_style` still selects Off, Frosted or Clear; the theme overrides the numbers that the `GlassStyle` enum holds today (tint, edge, shade, radius, lens, grain, dim, scrim).
 
 **Validation.** Unknown fields are ignored (forward compatibility). Unknown values are errors, except an unknown container `type`, which drops that subtree and increments `dropped`; the picker shows "N parts unsupported". An unknown component name is always an error.
 
-**Limits.** File ≤ 64 KB, JSON depth ≤ 8, nodes ≤ 64, assets ≤ 2 MB and ≤ 32 files, image ≤ 1024 px per side (decoded with `inSampleSize` to the display size), name ≤ 64 chars.
+**Limits.** File ≤ 64 KB, JSON depth ≤ 8, nodes ≤ 64, assets ≤ 32 files, image ≤ 1024 px per side (decoded with `inSampleSize` to the display size), name ≤ 64 chars. The three bundled packs carry JSON only, ≤ 32 KB in total. The 2 MB asset limit applies from S11, when users can import a pack.
 
 ### 5.6 Component integration
 
@@ -241,7 +242,7 @@ Performance:
 
 - Parse and validate once per pack. Target ≤ 10 ms for a 64 KB document.
 - Build ≤ 30 ms. Swap ≤ 120 ms.
-- The theme adds ≤ 0.5 MB of idle memory. The baked cache is capped at 2 MB and is evicted on every pack change, so a flip does not add a second cache.
+- The engine adds ≤ 0.5 MB of idle memory. The baked cache is capped at 1 MB and is evicted on every pack change, so a flip does not add a second cache. The PSS gate measures after eviction.
 - Navigation uses a precomputed group list: O(groups) per key, no allocation on the key path.
 - No reflection, no regex on the key path, no new threads.
 
@@ -296,7 +297,7 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
 ```json
 {
   "schema": 1, "engine": 1, "id": "classic", "name": "Plume Classic",
-  "options": ["rowSize", "rowAlign", "appNames", "rowShow", "cardsRows",
+  "options": ["rowSize", "rowAlign", "appNames", "rowShow", "cardsRows", "rowDrop",
               "topBarOrder", "clockSize", "clockFace"],
   "styles": {
     "palette": {
@@ -314,14 +315,14 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
     "type":  { "clockSize": 48, "clockFace": "sans-serif-light", "dateSize": 15,
                "weatherSize": 15, "featuredSize": 15, "appsTitleSize": 15,
                "appsTitleFace": "sans-serif-medium", "rowTitleSize": 14, "tileLabelSize": 13 },
-    "space": { "screen": [27, 48, 32, 48], "gridGap": 16, "rowGap": 10 },
+    "space": { "gridGap": 16, "rowGap": 10 },
     "shape": { "tileRadius": 8, "cardRadius": 8, "pillRadius": 24, "panelRadius": 22 },
     "focus": { "lift": 1.08, "rise": 4, "duration": 160, "sheenAlpha": 0.25 },
     "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
                "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
   },
   "layout": {
-    "type": "column", "space": "screen",
+    "type": "column", "padding": [27, 48, 32, 48],
     "children": [
       { "type": "dock", "anchor": "top", "size": "wrap", "children": [
         { "component": "clock", "gravity": "start" },
@@ -344,7 +345,7 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
 ```json
 {
   "schema": 1, "engine": 1, "id": "rail", "name": "Rail",
-  "options": ["rowSize", "appNames"],
+  "options": ["appNames"],
   "styles": {
     "palette": {
       "light": { "ground": "#F3F5F7", "text": "#111214",
@@ -361,26 +362,29 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
     "type":  { "clockSize": 38, "clockFace": "sans-serif-light", "dateSize": 13,
                "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
                "appsTitleFace": "sans-serif-medium", "rowTitleSize": 14, "tileLabelSize": 12 },
-    "space": { "screen": [24, 28, 28, 28], "gridGap": 12, "rowGap": 12 },
+    "space": { "gridGap": 12, "rowGap": 12 },
     "shape": { "tileRadius": 10, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
     "focus": { "lift": 1.06, "rise": 3, "duration": 160, "sheenAlpha": 0.25 },
     "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
                "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
   },
   "layout": {
-    "type": "row", "space": "screen",
+    "type": "row", "padding": [24, 28, 28, 28],
     "children": [
       { "type": "sidebar", "edge": "start", "size": 300, "children": [
         { "component": "clock", "size": "wrap" },
-        { "component": "apps", "items": "column", "weight": 1 },
-        { "component": "topBar", "size": "wrap" }
+        { "component": "apps", "items": "column", "weight": 1 }
       ]},
       { "type": "column", "weight": 1, "children": [
         { "type": "dock", "anchor": "top", "size": "wrap", "children": [
-          { "component": "cue", "gravity": "top|end" }
+          { "component": "topBar", "gravity": "start" }
         ]},
         { "type": "spacer", "weight": 1 },
-        { "component": "cards", "items": "row", "perRow": 3, "title": true }
+        { "component": "cards", "items": "row", "perRow": 3, "title": true },
+        { "type": "spacer", "size": 12 },
+        { "type": "dock", "anchor": "bottom", "size": "wrap", "children": [
+          { "component": "cue", "gravity": "end" }
+        ]}
       ]}
     ]
   }
@@ -392,7 +396,7 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
 ```json
 {
   "schema": 1, "engine": 1, "id": "wall", "name": "Wall",
-  "options": ["rowSize", "rowAlign", "appNames"],
+  "options": ["appNames"],
   "styles": {
     "palette": {
       "light": { "ground": "#F3F5F7", "text": "#111214",
@@ -409,14 +413,14 @@ These are the three packs that S9 ships. All three parse as JSON (checked with `
     "type":  { "clockSize": 38, "clockFace": "sans-serif", "dateSize": 13,
                "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
                "appsTitleFace": "sans-serif-medium", "rowTitleSize": 13, "tileLabelSize": 12 },
-    "space": { "screen": [24, 40, 24, 40], "gridGap": 14, "rowGap": 14 },
+    "space": { "gridGap": 14, "rowGap": 14 },
     "shape": { "tileRadius": 12, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
     "focus": { "lift": 1.1, "rise": 2, "duration": 160, "sheenAlpha": 0.25 },
     "glass": { "tintRest": 56, "tintLit": 107, "edge": 51, "shade": 26,
                "blurRadius": 5, "lens": 1.0, "grain": true, "dim": 0.35, "scrim": 85 }
   },
   "layout": {
-    "type": "column", "space": "screen",
+    "type": "column", "padding": [24, 40, 24, 40],
     "children": [
       { "type": "dock", "anchor": "top", "size": "wrap", "children": [
         { "component": "clock", "gravity": "start" },
@@ -444,7 +448,7 @@ Each step is one branch and one PR off `main`. Each step keeps the default Home 
 | **S9d** | Move the title-pill and per-channel key hooks into `WatchRow.key(...)`. `routeKey` calls one method. | N2 | `MainActivity.kt`, `home/WatchRow.kt` |
 | **S9e** | Add `Look` and `lookOf`. Default `Look` before the first apply. `applyTheme` assigns once. `dark`, `fg`, `ground`, `cardRest` and `cardLit` become getters. Tiles read `Look`. | L1 | `ui/Look.kt`, `home/Appearance.kt`, `home/Tiles.kt`, `MainActivity.kt` |
 | **S9f** | Move the ink ladder, `label`, `fittingLabel`, `secondary`, `panelShadow` and `pill` off `MainActivity`. Callers use `Look` and `Context`. | U1 | `ui/Look.kt`, `ui/Ui.kt`, `home/Ink.kt`, `home/Tiles.kt`, `settings/*`, `cue/*` |
-| **S9g** | Give the baked cache a 2 MB byte budget. Build every key from `lookRev`, radius and all colours, including the sheen colour. | R1 | `home/Tiles.kt`, `MainActivity.kt`, `home/BakedKey.kt` |
+| **S9g** | Give the baked cache a 1 MB byte budget. Build every key from `lookRev`, radius and all colours, including the sheen colour. | R1 | `home/Tiles.kt`, `MainActivity.kt`, `home/BakedKey.kt` |
 | **S9h** | Compare the full `Look` in `applyGlass`, not the glass style only. Rebuild the rows when `Look` changes. | R2 | `wallpaper/WallpaperLoad.kt`, `MainActivity.kt` |
 | **S9i** | Compute the cards drop from the cards block's own span, not from `watchScroll.bottom - appScroll.bottom`. | C5 | `home/WatchRow.kt`, `home/ShowRows.kt` |
 | **S9j** | Replace `AREA_*` ints with an `Area` enum and `HomeLayout.viewsFor(area)`. | C6 | `MainActivity.kt`, `home/HomeLayout.kt`, `settings/Rows.kt`, `settings/SettingsPanel.kt` |
@@ -452,8 +456,9 @@ Each step is one branch and one PR off `main`. Each step keeps the default Home 
 | **S9l** | Add `rebuildHome()` (spec in section 8.1). Convert six `recreate()` sites. Keep the Direct Boot unlock site. | N6 | `MainActivity.kt`, `settings/SettingsPanel.kt`, `settings/Backup.kt`, `wallpaper/WallpaperLoad.kt` |
 | **S9m** | Add `theme/`: model, parser, migrator, validator, limits and unit tests. Add `themes/classic/theme.json`. Do not apply it yet. | schema | `theme/Theme.kt`, `theme/ThemeFile.kt`, `theme/ThemeRules.kt`, `assets/themes/classic/theme.json` |
 | **S9n** | Add `HomeBuilder`. Build the default Home from `themes/classic`. Delete the fixed Home tree from `activity_main.xml`; keep the wallpaper, overlays and settings views. | layout engine | `theme/HomeBuilder.kt`, `home/HomeLayout.kt`, `MainActivity.kt`, `res/layout/activity_main.xml` |
-| **S9o** | Add `theme/ThemeStore.kt`, `theme_pack` persistence, the fallback path, the settings picker and the transfer whitelist entry. | lifecycle | `theme/ThemeStore.kt`, `settings/SettingsPanel.kt`, `settings/SettingsTransfer.kt` |
-| **S9p** | Add the `column` and `grid` app layouts (`AppRow` axis), then the `rail` and `wall` packs. Add docs, the final performance report and the closeout. | examples | `home/AppRow.kt`, `home/NavGroups.kt`, `assets/themes/rail/*`, `assets/themes/wall/*`, `CHANGELOG.md` |
+| **S9o** | Add `theme/ThemeStore.kt`: `theme_pack` persistence, load on start and the fallback path. | lifecycle | `theme/ThemeStore.kt`, `MainActivity.kt` |
+| **S9p** | Add the settings picker and the transfer whitelist entry. | lifecycle | `settings/SettingsPanel.kt`, `settings/SettingsTransfer.kt` |
+| **S9q** | Add the `column` and `grid` app layouts (`AppRow` axis), then the `rail` and `wall` packs. Add docs, the final performance report and the closeout. | examples | `home/AppRow.kt`, `home/NavGroups.kt`, `assets/themes/rail/*`, `assets/themes/wall/*`, `CHANGELOG.md` |
 
 ### 8.1 `rebuildHome()`
 
@@ -466,7 +471,7 @@ internal fun MainActivity.rebuildHome(ref: HomeRef? = null) {
     val target = ref ?: focusRef(currentFocus)
     val appX = layout.appScroll?.scrollX ?: 0
     val cardX = layout.watchScroll?.scrollX ?: 0
-    look = lookOf(wantDark(), glassLook())      // one assignment
+    look = lookOf(activeTheme, wantDark(), glassLook())   // one assignment
     applyLookToViews()                          // colours, type, radii, padding
     baked.evictAll()
     homeApps.rebuildAll(); homeCards.redraw(); homeTop.applyTopBar(); isl.style()
@@ -480,15 +485,17 @@ internal fun MainActivity.rebuildHome(ref: HomeRef? = null) {
 
 `rebuildHome` must not: register or unregister receivers, run the pref migrations at `MainActivity.kt:273-293`, call `loadWallpaper()` or recreate the video surface, or reopen the settings panel. Those stay in `onCreate` and are covered by the Direct Boot `recreate()`.
 
+A deferred request must be drained. `closeAllApps()`, `closeLauncherSettings()` and the back handler call `rebuildHome(pendingHomeRebuild)` when `pendingHomeRebuild` is not null, then clear it.
+
 ## 9. Findings map
 
 | Finding | Severity | Step | Verification |
 |---|---|---|---|
-| C2 fixed XML, 12 clock reads | P0 | S9a, S9n | `grep -R "R.id.\(clock\|date\|weather\|featured\)" app/src/main/java` = 0 after S9a; screenshot hash after S9n |
+| C2 fixed XML, 12 clock reads | P0 | S9a reads; S9n deletes the fixed tree | `grep -R "R.id.\(clock\|date\|weather\|featured\)" app/src/main/java` = 0 after S9a; screenshot hash after S9n |
 | C5 rows placed from each other | P1 | S9i | `uiautomator` bounds equal to baseline for 6 show/drop states |
 | C6 fixed spotlight areas | P1 | S9j | Settings screenshots per section, pixel-identical |
 | L1 no single look source | P0 | S9e | `LookTest`; six screenshot hashes |
-| U1 helpers only on `MainActivity` | P1 | S9f | `grep` for the old helpers = 0; compile |
+| U1 helpers only on `MainActivity` | P1 | S9f | `grep -cE "fun (label|fittingLabel|secondary|panelShadow|pill)\(" app/src/main/java/dev/plume/MainActivity.kt` = 0; compile |
 | N1 fixed navigation order | P0 | S9c | `NavOrderTest`; golden focus trace |
 | N2 key hooks name fixed views | P1 | S9d | Smoke 5: source pill and channel paging |
 | N4 return key has no row | P1 | S9k | Open from tile and from card; Home twice |
@@ -506,21 +513,21 @@ Each PR:
 1. `./gradlew testDebugUnitTest` passes. The count only grows.
 2. `./gradlew lintDebug` has 0 errors.
 3. `sh tools/pr-rules.sh <base>` passes. No new library and no new permission.
-4. `./gradlew assembleRelease` builds, and the APK delta is inside the budget. For S9a–S9l this is the 6 KB total from the refactor plan. For S9m–S9p it is the budget agreed in section 12.
+4. `./gradlew assembleRelease` builds. Report the delta against the base branch. The DEX delta must be ≤ 2 KB per PR, and the cumulative DEX delta must be ≤ the agreed budget (6 KB now; 12 KB if section 12 option 1 is approved). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
 5. The default Home passes the golden focus trace (`tools/focus-trace.sh`).
 6. Six Home screenshots (light and dark × glass Off/Frosted/Clear) match the baseline hashes, unless the step changes a visible value by design.
 
 Geometry steps (S9b, S9i, S9n):
 
-7. `uiautomator dump` bounds for `appScroll`, `watchTitle` and `watchScroll` equal the baseline, ±0 px, for 6 states (`row_show` × `row_drop`).
+7. `uiautomator dump` bounds for `appScroll`, `watchTitle` and `watchScroll` equal the baseline, ±0 px, for 6 states (`row_show` × `row_drop`). This gate applies to S9b and S9i, where those ids still exist. S9n uses the six screenshot hashes instead.
 
-Theme steps (S9m–S9p):
+Theme steps (S9m–S9q):
 
 8. `classic` built from JSON matches the S9a baseline hashes.
 9. `rail` and `wall` render; every declared component is reachable with the D-pad at least once; no focus target is lost.
 10. **Fallback and security:** an invalid pack (bad colour, missing key, `..` path, 65 KB file, depth 9, duplicate component, `cue` in a column) is rejected with a message, and `classic` still renders. Twenty fuzz documents, seeded from the three packs with one mutation each, must not crash.
 11. **Backward compatibility:** restore a `version: 1` settings backup; `row_size`, `names`, `row_show`, `order`, `row_hidden` still apply, and `theme_pack` survives the round trip.
-12. Ten `classic → rail → wall → classic` switches: no stale art or colour, no leak, PSS ≤ +2 MB after the last switch.
+12. Ten `classic → rail → wall → classic` switches: no stale art or colour, no leak. PSS ≤ +2 MB after the last switch, with the baked cache evicted first, so the bound covers the engine and one `Look`, not tile bitmaps.
 
 Performance gate: use the S8 pass limits, measured the same way.
 
@@ -566,13 +573,34 @@ Options:
 2. Cut the engine to `classic` only: no `rail`, no `wall`, no `column`/`grid` renderer. That saves about 2 KB and fails the objective "substantially different layouts". Not recommended.
 3. Drop the in-place rebuild (S9l) and keep `recreate()` on a theme switch. That saves about 600 B, keeps N6 open and loses focus on every switch. Not recommended.
 
-S9a–S9l fit inside the current budget. S9m–S9p need the decision. Do not start S9m before the decision is recorded here.
+The 2 KB per-PR limit applies to DEX. Theme JSON is data and has its own limit (≤ 32 KB in total), so a PR that adds two packs does not break the DEX rule.
+
+S9a–S9l are estimated at about 1 KB of DEX. S9m–S9q need the decision. Do not start S9m before the decision is recorded here.
 
 ## 13. Review
 
 First independent review: **reject**, 18 must-fix items, 9 non-blocking corrections. Reviewer: DeepSeek, read-only, against `c1b803fa`. Sol and Luna were not used.
 
-This revision applies M1–M10 and M12–M18. M11 was checked and rejected with evidence: the pre-unlock path already sets a plain black `View` and returns (`MainActivity.kt:256-259`), so deleting the XML Home tree at S9n cannot leave a blank pre-unlock screen. A second review pass is **pending**.
+Revision 2 applied M1–M10 and M12–M18. M11 was checked and refuted with evidence: the pre-unlock path already sets a plain black `View` and returns (`MainActivity.kt:256-259`), so deleting the XML Home tree at S9n cannot leave a blank pre-unlock screen.
+
+Second review, same reviewer, revision 2: **reject**. It found 10 open items:
+
+| Item | Fix in revision 3 |
+|---|---|
+| M7 open: gate 4 compared a per-PR delta to a cumulative total | Gate 4 now separates the 2 KB per-PR DEX limit, the cumulative DEX limit and the 32 KB asset limit |
+| M9 open: 2 MB cache plus 0.5 MB idle exceeded the +2 MB PSS gate | Cache is 1 MB; the PSS gate measures after eviction |
+| M16 open: S9o and S9q were too large | S9o/S9p/S9q split by concern |
+| Field set had no `children`, so every container was "empty" | `children` added, 1–16 nodes |
+| `space` duplicated `padding` and could name a scalar | `space` removed; packs use `padding` arrays |
+| `pref:` rule said "option" while packs write `pref:row_size` | Rule now names the preference key and the matching option |
+| `rail` broke the field set and put a 388 dp top bar in a 300 dp rail | `weight` allowed in `sidebar`; `gravity` values completed; top bar moved to the main column |
+| `show` had no default, so a pack without it was invalid | Default `always` |
+| `row_drop` had no option, so `classic` was not today's Home | `rowDrop` option added; `classic` lists it |
+| `lookOf(dark, glass)` dropped the pack's type and radii; the nine `glass` values never reached `Look` | `lookOf(theme, dark, glass)`; the `glass` block resolves into `GlassLook` |
+
+Also fixed: gate 7 now names the steps where the ids exist, the U1 gate names the identifiers, `pendingHomeRebuild` has a drain point, the "S9a–S9l fit" claim is now an estimate, and the 24 B difference is stated as a measurement difference.
+
+Third pass is **pending**. No item from either review is open without a stated fix.
 
 ## 14. References
 
