@@ -1,5 +1,11 @@
 package dev.plume
 
+import dev.plume.home.applyClockFormats
+import dev.plume.home.applyTheme
+import dev.plume.home.clockFace
+import dev.plume.home.clockPattern
+import dev.plume.home.clockSize
+import dev.plume.home.wantDark
 import dev.plume.home.applyTopBar
 import dev.plume.home.endTopEdit
 import dev.plume.home.keys
@@ -138,7 +144,6 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ProgressBar
 import android.widget.TextView
-import android.widget.TextClock
 import android.widget.Toast
 import android.widget.VideoView
 import android.view.SurfaceView
@@ -213,9 +218,7 @@ import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import dev.plume.home.ICON_STYLE_KEYS
 import dev.plume.home.channelOn
 import dev.plume.home.inRow
-import dev.plume.home.prefersDark
 import dev.plume.home.App
-import dev.plume.home.DARK_TEXT
 import dev.plume.home.DARK_TEXT_2
 import dev.plume.home.fitInk
 import dev.plume.home.iconShadow
@@ -302,7 +305,7 @@ class MainActivity : Activity() {
     internal var holdFired = false
     internal var dark = false
     internal var fg = Color.BLACK
-    private var ground = Color.WHITE
+    internal var ground = Color.WHITE
     internal var cardRest = intArrayOf(Color.WHITE, Color.WHITE)
     internal var cardLit = cardRest
 
@@ -1056,59 +1059,6 @@ class MainActivity : Activity() {
     }
 
     // ---------- theme ----------
-
-    private fun wantDark() = prefersDark(prefs)
-
-    /** The clock's digits only: the date keeps the system font, which has every language's month names. */
-    private fun clockFace(): Typeface = when (prefs.getString("clock_style", "light")) {
-        "bold" -> Typeface.create("sans-serif", Typeface.BOLD) // strong on busy wallpapers
-        "serif" -> resources.getFont(R.font.clock_serif) // Fraunces, OFL
-        else -> Typeface.create("sans-serif-light", Typeface.NORMAL)
-    }
-
-    private fun clockSize() = CLOCK_SIZES.keys.first { it.toString() == prefs.getString("clock_size", "48") }
-
-    private fun clockPattern(format: ClockFormat) = prefs.getString(format.key, null)?.takeIf(format::accepts)
-
-    private fun applyClockFormats() {
-        val time = clockPattern(ClockFormat.TIME)
-        findViewById<TextClock>(R.id.clock).apply {
-            format12Hour = time ?: "h:mm"
-            format24Hour = time ?: "HH:mm"
-        }
-        val date = clockPattern(ClockFormat.DATE) ?: "EEE d MMM"
-        findViewById<TextClock>(R.id.date).apply {
-            format12Hour = date
-            format24Hour = date
-        }
-    }
-
-    private fun applyTheme() {
-        dark = wantDark()
-        fg = if (dark) DARK_TEXT else 0xFF111214.toInt()
-        // Without glass the cards are nearly solid, so Off looks clearly different from glass: dark ones are rimCard()s
-        // at 90%, light ones grey at 94%, and focus lifts them to 95% and 100%.
-        // Over a blur the light tiles need less colour of their own (43% at rest, 75% selected; Clear is lighter).
-        val look = glassLook()
-        val glassy = look.active
-        // Glass tints with the wallpaper's own colour, and focus brightens a tile without filling it white.
-        cardRest = if (dark) DARK_CARD else if (glassy != null) IntArray(2) { look.tile(lit = false) } else intArrayOf(0xF0E2E5E9.toInt(), 0xF0D8DCE1.toInt())
-        cardLit = if (dark) DARK_CARD_LIT else if (glassy != null) IntArray(2) { look.tile(lit = true) } else intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())
-        ground =if (dark) DARK_BG else 0xFFF3F5F7.toInt()
-        findViewById<View>(R.id.root).setBackgroundColor(ground)
-        // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
-        allApps.setBackgroundColor(if (recentAppsOpen || glassy != null) Color.TRANSPARENT else ground)
-        findViewById<TextView>(R.id.clock).typeface = clockFace()
-        findViewById<TextView>(R.id.clock).textSize = clockSize().toFloat()
-        applyClockFormats()
-        for (id in intArrayOf(R.id.clock, R.id.date, R.id.appsTitle, R.id.watchTitle, R.id.allAppsTitle, R.id.rowLabel, R.id.weather, R.id.featured)) {
-            findViewById<TextView>(id).setTextColor(fg)
-        }
-        iconInk = fg
-        for (v in topIcons()) v.setColorFilter(if (v.isFocused) fg else iconInk)
-        watchInk = fg
-        appsInk = fg
-    }
 
     // ---------- text over the wallpaper ----------
     // The wallpaper can be any photo, so the theme's text colour can vanish into it. A tiny copy of the wallpaper is
