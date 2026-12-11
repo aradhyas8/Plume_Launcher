@@ -1,0 +1,223 @@
+# S8: Component independence plan
+
+> **Status:** draft for review. Plan only. No application code changed.
+> **Baseline:** `main` at `5511aa7c` (S6 complete). Line numbers refer to that commit.
+> **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `tools/` or `design/`.
+> **Inputs:** `design/refactor-plan.md` (PR #346, branch `docs/refactor-plan`), `design/architecture-audit.md` (S7, PR #355, branch `docs/architecture-audit`).
+
+## 1. Goal
+
+Each Home component owns its views, state, lifecycle and focus memory. `MainActivity` creates the components and forwards lifecycle and keys. It also orchestrates refreshes between features (refactor plan rule 7).
+
+Components in scope: **apps row**, **cards row** (with its title pill), **top bar**.
+
+Out of scope: the "before the theme engine" items of S7 section 10. These are C2, N1, N2, N8, L1, U1, N6, R1, R2, C5 and C6. No theme engine. No new component.
+
+## 2. Findings resolved
+
+| Finding | What S8 does | Step |
+|---|---|---|
+| **T3** | Run smoke 4, 5, 6 on the TV before any code change. | S8a |
+| **T1** | Correct the class name in `CueSettingsCheck.kt:165` to `dev.plume.cue.CueSports$Shown`. | S8a |
+| **T2** | Device tests call members directly. Each step fixes the tests for the members it moves. | S8a–S8d |
+| **C1** | `AppRow` and `WatchRow` become classes that own their views and state. | S8b, S8c |
+| **C3** | The top bar becomes a class that owns its views and edit state. | S8d |
+| **N3** | Focus memory moves into each row: `lastApp`, `lastCard`, `lastTop`. | S8b, S8c, S8d |
+| **N4** | Each row finds its own view for a return key. `homeViewFor` asks the rows in turn. | S8b, S8e |
+| **N5** | Restore callers use one fallback: the preferred view if visible, else the first visible row. | S8e |
+| **C4** | Only the calls that the row classes change: one `MainActivity.refreshHome()` replaces the rebuild sequence in the wallpaper code. | S8f |
+
+**N4 is a deliberate partial.** The audit asks for "row id + item key". The key format already tells the rows apart: a tile key is a package name, a card key starts with `card|` (`home/HomeNav.kt:69`). Each row resolves only its own keys, so S8 adds no row id. The navigation step (N1) can add one if a theme needs it.
+
+## 3. Design rules for S8
+
+These rules add to the refactor plan rules. They do not replace them.
+
+1. **Move, do not rewrite.** Each `internal fun MainActivity.x()` in a row file becomes a method of the row class with the same body. A changed line needs a reason in the PR body.
+2. **The class owns its state.** Fields that only one row uses move into that row. `MainActivity` keeps one field per row: `homeApps: AppRow`, `homeCards: WatchRow`, `homeTop: TopRow`.
+3. **The classes take `MainActivity`.** This is the `CueView` and S5a pattern (audit C8). The row code reads shared Activity members: `prefs`, `apps`, `sources`, `iconPack`, `baked`, `glass`, `io`, `ui`, `posters`, `posterIo`, the ink fields, `label`, `fittingLabel`, `toast`, `startActivity`, `currentFocus`. To pass each one is a data-model refactor, and that is not S8. The PR body lists the members each class reads. The look helpers move once, in the L1/U1 step.
+4. **No interface, no base class, no row registry.** Three concrete classes. `MainActivity` names each one.
+5. **Direct Boot.** Constructors read no prefs and no files. `MainActivity` creates the rows in `onCreate` after the `ready` check (`MainActivity.kt:290-294`). Code that runs before `ready` must not touch a row field.
+6. **Keep the late-callback guards** as they are (`isDestroyed`, `watchKey`, view tags, `appGeneration`). Do not add new guards in S8.
+7. **Keep pure files pure.** `home/Apps.kt`, `home/Watch.kt` and `home/TopBar.kt` keep their JVM tests and do not change.
+8. **No change to** preference keys, the `SettingsTransfer` format, manifest class names, layout XML, look values or key behaviour.
+
+## 4. Shared utilities
+
+| Utility | Where now | S8 decision |
+|---|---|---|
+| `openStream` | `home/WatchRow.kt:550`. Used by `screensaver/`, `wallpaper/Pickers.kt` and `MainActivity.kt:1223`. | **Extract** in S8c to a top-level function in `ui/Ui.kt`. It is not cards-row code. |
+| `posters`, `posterIo` | `MainActivity.kt:191-194`. Used by `WatchRow`, `cue/CueView.kt:437-443` and `allapps/RecentWindows.kt:118`. | **Keep** in `MainActivity`. Cue and Recent apps must not depend on the cards row. `onTrimMemory` (`MainActivity.kt:527-530`) stays safe before `ready`. |
+| `appsTitle`, `appScroll` | Lazy `findViewById` in `MainActivity.kt:225`, `:227`. Used by rows, `home/Ink.kt`, `home/Appearance.kt`, `settings/Rows.kt`. | **Keep.** They hold no state. |
+| `appsInk`, `watchInk`, `iconInk` | `MainActivity.kt:626-630`. Written by `home/Ink.kt` and `home/Appearance.kt`. | **Keep.** They are look values and move with L1/U1. |
+| `focusKey`, `cardKey` | `home/HomeNav.kt:69-71` | Keep. |
+| `returnTo` (name clash) | Property `MainActivity.kt:1110`. Extension `wallpaper/Pickers.kt:500`. | The property moves into `AppRow` in S8b as `returnKey`. The clash ends there. The extension keeps its name. |
+| `label`, `fittingLabel`, `pill`, `secondary`, `toast` | `MainActivity.kt:661`, `:1126`, `:1239-1250` | Keep. They need `fg`, `dark` and `glassActive()`. Move with L1/U1. |
+| `ink`, `restInk`, `valueInk`, `focusInk`, `iconInk()`, `panelShadow` | `MainActivity.kt:849-858` | Keep. Move with L1/U1. |
+| `holdFired` | `MainActivity.kt:215`, used by `home/HoldMenus.kt` | Keep. All rows share the hold state. |
+| `dp` copies | `cue/CueViews.kt:29`, `cue/CueOverlay.kt:199` | Leave (U2, optional, not needed by S8). |
+| `RowStyle`, `List.step` | `MainActivity.kt:842`, `:764` | Leave (U3). The rows do not use them. |
+
+## 5. Steps
+
+One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 pattern). Each commit builds and passes the gates in section 6.
+
+### S8a: Baseline and test debt
+
+- **Findings:** T3, T1, T2 (members that stay in `MainActivity`).
+- **Changes:**
+  - Copy `tools/focus-trace.sh` from branch `docs/refactor-plan` to `main`. It is not on `main`.
+  - `CueSettingsCheck.kt:165`: use the class name `dev.plume.cue.CueSports$Shown`.
+  - Device tests: change reflection to direct calls where the member stays in `MainActivity`. Make the member `internal` if it is `private`. Sites: `IconPacksCheck.kt:84-85`, `:104`, `:108` (`refreshApps`, `iconPack`); `AppPicturesCheck.kt:148` (`upload`); `CueSettingsCheck.kt:102` (`cueAdbEndpoint`, `cueAdbSocket`, `cueAdbDialog`).
+  - Keep reflection for private members of other classes: `CueSports` (`CueSettingsCheck.kt:103`, `:165`) and `HomePress.previous` (`ActivityTest.kt:293`).
+- **Files:** `app/src/androidTest/java/dev/plume/*.kt`, `MainActivity.kt`, `tools/focus-trace.sh`.
+- **Depends on:** nothing.
+- **Acceptance:**
+  - Smoke 4, 5 and 6 pass on the TV with the `main` build.
+  - The S8 baseline is saved: perf numbers and the golden focus trace. The trace has personal titles, so it stays outside git.
+  - `compileDebugAndroidTestKotlin` passes.
+
+### S8b: Apps row as a class
+
+- **Findings:** C1 (apps), N3 (`lastApp`), N4 (part), T2.
+- **Changes:**
+  - `home/AppRow.kt`: `class AppRow(a: MainActivity)` owns `appRow`, `lastApp`, `editing`, `grabbed`, `moveOnce`, `openedFrom` and `returnKey` (was `returnTo`). The 33 extensions become methods.
+  - New methods: `viewFor(key): View?` (the tile lookup from `homeViewFor`) and `first(): View?`.
+  - Callers change from `renderApps()` to `homeApps.render()`. This is about 70 call sites in `allapps/`, `home/HoldMenus.kt`, `home/Tiles.kt`, `home/TopBarEdit.kt`, `home/WatchRow.kt`, `remote/KeyPages.kt`, `settings/SettingsPanel.kt`, `wallpaper/` and `MainActivity.kt`.
+  - `home/TopBarEdit.kt` reads `editing` and `moveOnce` through `homeApps` until S8d.
+  - `settleRow` and `startApp` still read `a.watchRow` in this step. The step compiles, and S8c rewires them.
+  - Device tests: `ActivityTest.kt:258-271` reads `homeApps.returnKey` directly, with no reflection. `AppPicturesCheck.kt:180`, `:189` call `homeApps.render()`.
+- **Depends on:** S8a.
+- **Acceptance:**
+  - No `MainActivity` field holds apps-row state.
+  - `grep 'fun MainActivity\.' home/AppRow.kt` finds nothing.
+  - Smoke 1, 2, 3 and 4 pass. The perf gate and the focus trace pass.
+
+### S8c: Cards row as a class
+
+- **Findings:** C1 (cards), N3 (`lastCard`), N4 (part), T2.
+- **Changes:**
+  - `home/WatchRow.kt`: `class WatchRow(a: MainActivity)` owns `watchRow`, `watchTitle`, `watchScroll`, `titleAlpha`, `rowOut`, `lastCard`, `cardSources`, `cardCurrent`, `watchList`, `watchKey`, `switching`, `switchX`, `switchY`, `cardsPage` and `loading`. The 31 extensions become methods.
+  - New method `redraw()`: sets `watchKey = null`, then calls `showWatchNext(Cards(cardSources, cardCurrent, watchList))`. It replaces the two-line sequence at `settings/SettingsPanel.kt:278-279` and `wallpaper/WallpaperLoad.kt:167-168`.
+  - New methods `viewFor(key)` and `first()`. `viewFor` keeps today's side effect: it calls `addCardsTo(at)` to build a card that is not yet built (`home/HomeNav.kt:77`).
+  - `openStream` moves to `ui/Ui.kt`.
+  - Readers outside the file change to `homeCards.x`:
+    - `home/`: `HomeNav.kt`, `HomePages.kt`, `Ink.kt:61-62`, `Appearance.kt`, `HoldMenus.kt`, `AppRow.kt:350`.
+    - Other folders: `settings/Rows.kt:61-62`, `settings/SettingsPanel.kt:267-279`, `:345-355`, `allapps/RecentWindows.kt:183`.
+    - `MainActivity.kt:301-341` (view binds, focus and layout listeners), `:450`, `:484`, `:601`, `:1046-1056` (title pill, channel paging).
+  - The two `cardsMode()` stay: the member at `home/Watch.kt:230`, and the extension at `home/WatchRow.kt:213`, which becomes a method.
+- **Depends on:** S8b. `settleRow` reads `watchRow`, and cards call `startApp`.
+- **Acceptance:**
+  - No `MainActivity` field holds cards-row state.
+  - `grep 'fun MainActivity\.' home/WatchRow.kt` finds nothing.
+  - Smoke 2, 5 and 6 pass. The perf gate and the focus trace pass.
+
+### S8d: Top bar as a class
+
+- **Findings:** C3, N3 (`lastTop`), T2.
+- **Changes:**
+  - `git mv home/TopBarEdit.kt home/TopRow.kt`. `class TopRow(a: MainActivity)` owns `last` (was `lastTop`), `topTray`, `trayIcons`, `trayCount`, `trayName`, `trayHint`, `movingTop`, `topLive`, `topBefore`, `swapIn`, `swapOut`, `TOP_KEYS` and the `editing` getter (was `topEditing`, `MainActivity.kt:1090`). The extensions become methods.
+  - `home/TopBar.kt` (pure) does not change.
+  - New method `first(): View?`: `launcherSettings` if shown, else the first shown icon. This is today's fallback at `home/HomeNav.kt:25` and `home/TopBarEdit.kt:157`.
+  - `last` is a public `var`. The focus listener at `MainActivity.kt:362` writes it.
+  - `CueView` keeps its `MainActivity` constructor (C8). It writes `a.homeTop.last = cue` at `cue/CueView.kt:155`. It keeps the clear at `:308`: `if (a.homeTop.last === cue) a.homeTop.last = null`. The Cue pill keeps the top-bar focus slot (C7 is not in scope).
+  - Callers of `shownTop()`, `topEditing` and other top-bar methods:
+    - `MainActivity.kt:330`, `:347`, `:351`, `:470`, `:511`, `:595`, `:925`, `:1013`, `:1016`, `:1021`.
+    - `home/HoldMenus.kt:68`; `home/HomeNav.kt:25`, `:31-34`.
+    - `cue/CueView.kt:155`, `:307-308`, `:408`, `:604`, `:728`.
+  - `editing` (apps-row edit) and `moveOnce` stay in `AppRow`. `TopRow` reads them through `a.homeApps`.
+- **Depends on:** S8b. `pinnedInputs` and `togglePin` are `AppRow` methods.
+- **Acceptance:**
+  - No `MainActivity` field holds top-bar state.
+  - Smoke 1, 3 and 9 pass.
+  - Top bar edit mode works: move, add, remove, swap, undo.
+  - The focus trace passes.
+
+### S8e: Focus return and fallback
+
+- **Findings:** N4, N5.
+- **Changes:**
+  - `homeViewFor(key)` = `homeApps.viewFor(key) ?: homeCards.viewFor(key)`. It no longer reads `appRow` or `watchList`. The key format does not change.
+  - New function `homeFallback(preferred: View?): View?` in `home/HomeNav.kt`. It returns the preferred view if it is attached and visible. Else it returns `homeApps.first()`, then `homeCards.first()`, then `homeTop.first()`.
+  - Only the restore callers use `homeFallback`. Each caller passes today's target as `preferred`, so the default layout keeps today's focus:
+    - `MainActivity.kt:602` (Home key, first tile).
+    - `MainActivity.kt:1144` (close All apps, `allAppsButton`).
+    - `settings/SettingsPanel.kt:207` (close settings, `launcherSettings`).
+  - `homeNav` keeps its per-direction fallbacks (`home/HomeNav.kt:22-25`). Up goes to the top bar, Down goes to the title or the cards. A generic chain would change key behaviour. The only change: the top target is `homeTop.last ?: homeTop.first()`.
+  - When the cards row is hidden, `homeNav` behaves as today: `cards` is null (`home/HomeNav.kt:23`), and Down from the apps row stays.
+  - The apps-row wrap at `home/HomeNav.kt:41` stays. It is a row rule, not a fallback.
+- **Depends on:** S8b, S8c, S8d.
+- **Acceptance:**
+  - The golden focus trace is identical to the S8a trace.
+  - Smoke 1, 2, 7 and 8 pass: return to a tile, return to a card, close All apps, close settings.
+
+### S8f: Cross-feature refreshes (C4, only where necessary)
+
+- **Findings:** C4.
+- **Changes:**
+  - New `MainActivity.refreshHome()` holds the sequence at `wallpaper/WallpaperLoad.kt:163-169`: `applyTheme()`, clear `baked` and the glass tiles, `homeApps.render()`, `homeCards.redraw()`, `isl.style()`.
+  - `wallpaper/WallpaperLoad.kt:163-169` calls `refreshHome()`.
+  - `settings/SettingsPanel.kt` keeps its single-row calls, for example `homeApps.render()` after a row-size change. One row and one setting need no wrapper.
+  - Update `design/refactor-plan.md` ("Activity coupling left") and the status of `design/architecture-audit.md` with the S8 result.
+- **Depends on:** S8c.
+- **Acceptance:**
+  - Smoke 6 passes: glass Off, Frosted, Clear, and light/dark.
+  - `wallpaper/` makes no call into row internals.
+
+## 6. Verification gates
+
+**Every step:**
+
+- `./gradlew testDebugUnitTest lintDebug assembleRelease compileDebugAndroidTestKotlin` passes. Lint has 0 errors.
+- `tools/pr-rules.sh` passes.
+- APK size grows by no more than 2 KB for each step and 6 KB for S8 in total, against the S8a build.
+- `git diff --color-moved` shows mostly moved blocks.
+- Install the release APK on the TV and run the smoke tests that the step names (refactor plan smoke list).
+- Use the `hid` remote for Home. Check the focused node before each OK.
+
+**Perf gate** at S8b, S8c and S8d. Use the refactor plan method, in the same TV session as the S8a build:
+
+| Metric | Pass |
+|---|---|
+| App-row jank (median of 3) | ≤ S8a + 1 point |
+| TOTAL PSS after fresh start (median of 3) | ≤ S8a + 2 MB |
+| Warm start, `am start -W` HOME (median of 5) | ≤ S8a + 10 ms |
+
+**Golden focus trace** at S8b, S8c, S8d and S8e. The `tools/focus-trace.sh` output is identical to S8a. Lines for apps installed or removed since S8a are the only exception.
+
+**Review:** a Sonnet review of the branch before merge. A Codex review when the PR is marked ready.
+
+## 7. Risks
+
+| Risk | Control |
+|---|---|
+| A rebuild trigger stops reaching a row (package change, glass change, `recreate()`, icon pack). | Smoke 4 and 6 at S8b, S8c and S8f. Refactor plan review focus 3. |
+| Focus memory is lost after a rebuild. | Rows keep their fields across `render()`. Focus trace at each step. |
+| Code reads a row field before `ready`. | Design rule 5. The review checks each constructor and each lifecycle method. |
+| Device tests fail only at run time. | `compileDebugAndroidTestKotlin` in each step. Direct calls in place of reflection. |
+| About 70 call sites change in S8b. | Mechanical edit from compile errors (the S5/S6 mover pattern). No logic change. |
+
+## 8. Not in S8
+
+- Look values, ink fields and helpers, type scale (L1–L6, U1, U3).
+- Navigation as an ordered list of rows, key hooks (N1, N2, N8).
+- Layout XML, absent rows, row placement (C2, C5, C6).
+- Rebuild without `recreate()` (N6). Cache keys (R1, R2).
+- Settings, wallpaper, PIN, setup and update state (C9).
+- `dp` copies (U2), the `SnapScrollView` bypass (U4).
+
+## 9. Review result
+
+An independent Sonnet review checked about 30 references against the code. Verdict: ready with fixes. Applied:
+
+- `posters` and `posterIo` stay in `MainActivity`. Cue (`cue/CueView.kt:437-443`) and Recent apps (`allapps/RecentWindows.kt:118`) use them. This also keeps `onTrimMemory` safe before `ready`.
+- Wrong Cue references removed from S8c (`cue/CueView.kt:46` is an import, `:468` a local).
+- `watchInk`, `appsInk`, `iconInk`, `appsTitle` and `appScroll` stay in `MainActivity`.
+- Rule 3: the classes take `MainActivity`, with the shared members listed.
+- `topEditing` and the `shownTop()` callers added to S8d. The `lastTop` clear in `CueView` kept.
+- `redraw()` sets `watchKey = null`.
+- S8e: `homeFallback` only for restore callers. `homeNav` keeps its per-direction fallbacks. `viewFor` keeps the lazy card build.
+- The `returnTo` rename moved from S8a into the S8b move.
+- T2: the full list of reflection sites.
+- N4 marked as a deliberate partial.
+- Long sentences split.
