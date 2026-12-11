@@ -1,6 +1,6 @@
 # S8: Component independence plan
 
-> **Status:** draft for review. Plan only. No application code changed.
+> **Status:** implemented on branch `refactor/s8-components` (S8a–S8f). Results in section 10.
 > **Baseline:** `main` at `5511aa7c` (S6 complete). Line numbers refer to that commit.
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `tools/` or `design/`.
 > **Inputs:** `design/refactor-plan.md` (PR #346, branch `docs/refactor-plan`), `design/architecture-audit.md` (S7, PR #355, branch `docs/architecture-audit`).
@@ -230,3 +230,63 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 - T2: the full list of reflection sites.
 - N4 marked as a deliberate partial.
 - Long sentences split.
+
+## 10. Results
+
+All six steps are done on branch `refactor/s8-components`, one commit for each step. The commits are not merged.
+
+| Step | Commit | APK (B) |
+|---|---|---|
+| Baseline (`main` 5511aa7c) | — | 579,310 |
+| S8a: device tests, `returnKey`, focus trace script | `ec9dc774` | 579,310 |
+| S8b: `AppRow` class | `c71207c5` | 579,878 |
+| S8c: `WatchRow` class | `580920d1` | 580,474 |
+| S8d: `TopRow` class | `c2ac2d80` | 580,586 |
+| S8e: return keys, `homeFallback` | `69fe5a15` | 580,790 |
+| S8f: `refreshHome()` | `bba751aa` | 580,818 |
+
+Total APK growth: +1,508 B (budget 6 KB). Each step is below +2 KB.
+
+**Build gates (every step):** `compileDebugAndroidTestKotlin`, `testDebugUnitTest` and `assembleRelease` pass. Final: `lintDebug` has 0 errors. `tools/pr-rules.sh` has one warning: no `CHANGELOG.md` entry. Users see no change, so no entry is needed.
+
+**TV gates** (same TV, same session as the baseline):
+
+| Metric | Baseline | After S8d | Final (S8f) | Pass limit |
+|---|---|---|---|---|
+| App-row jank, median of 3 | 0.19 % | 0.19 % | 0.19 % | ≤ 1.19 % |
+| TOTAL PSS, median of 3 | 49,181 KB | 49,532 KB | 47,306 KB | ≤ 51,229 KB |
+| Warm start, median of 5 | 135 ms | 131 ms | 136 ms | ≤ 145 ms |
+| Golden focus trace (41 lines) | saved | identical | identical | identical |
+
+**Smoke tests (final build):**
+
+- Smoke 1 (Home focus, Up/Down between rows): pass.
+- Smoke 2, tile: open Alder, Home returns to the Alder tile. Pass.
+- Smoke 2, card: open the second card, Home returns to that card. Pass.
+- Smoke 7: All apps opens, Back closes it, focus returns to the All apps icon. Pass.
+- No crash and no ANR in logcat.
+
+**Not run:**
+
+- Smoke 4 (reorder, hide, HDMI pin) and smoke 6 (glass Off/Frosted/Clear, light/dark). They change the user's settings. The glass value is on a sub-page, and the plan did not cover that path. Smoke 4 and 6 are still open from T3. Run them once by hand before merge.
+- Smoke 3 (hold menus), 8 (settings pages), 9 (Cue timer), 10 (backup and restore).
+- Smoke 5 is partial. The cards row is present, but the title pill did not take focus on this TV (source mode is not "by title"), so the source switch was not tested.
+- Device tests (`ActivityTest`, `AppPicturesCheck`, `IconPacksCheck`, `CueSettingsCheck`): they compile, but did not run. No emulator or spare device is installed. A debug build must not go on the TV.
+- Weather text was not in the screen dump. The baseline did not check it either.
+
+**Final review (Sonnet):** merge-ready. Fixed in the step commits:
+
+- `TopRow.barIcon()` used `first()!!`. It now falls back to `launcherSettings`, as before, so it cannot crash.
+- Two comments in `refreshHome()` and `ui/Ui.kt` corrected.
+
+Accepted behaviour notes (default layout unchanged):
+
+- Home with an empty apps row now focuses the first card or top icon. Before, nothing was focused.
+- If the All apps icon is removed from the bar, closing All apps focuses the first tile. Before, focus was not set.
+- On the Home path, the cards scroll resets when focus does not return to the saved card. This is the same as before.
+
+**Differences from the plan:**
+
+- `decode` moved to `ui/Ui.kt` with `openStream`, because `decode` calls `openStream`, and Cue and Recent apps use `decode`.
+- `homeFallback` is a top-level function that takes the three rows. It is not a `MainActivity` extension (refactor plan rule 6).
+- `design/refactor-plan.md` and `design/architecture-audit.md` are on their own open branches (#346, #355), not on `main`. They are not updated here.
