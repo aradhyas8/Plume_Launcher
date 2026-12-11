@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.setup.homePopup
 import android.app.Activity
 import android.app.Instrumentation
 import android.accessibilityservice.AccessibilityService
