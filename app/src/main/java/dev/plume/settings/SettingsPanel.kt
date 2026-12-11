@@ -1,5 +1,15 @@
 package dev.plume.settings
 
+import dev.plume.setup.homeServiceOn
+import dev.plume.setup.toggleHomeButton
+import dev.plume.setup.isDefaultHome
+import dev.plume.setup.makeDefaultHome
+import dev.plume.setup.googleTv
+import dev.plume.setup.fireTv
+import dev.plume.setup.homeSetUp
+import dev.plume.setup.startHomeSetup
+import dev.plume.setup.homePopup
+import dev.plume.setup.previewHomeSetup
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable

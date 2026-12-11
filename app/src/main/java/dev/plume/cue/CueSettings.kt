@@ -1,5 +1,7 @@
 package dev.plume.cue
 
+import dev.plume.setup.fireTv
+import dev.plume.setup.homePopup
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable

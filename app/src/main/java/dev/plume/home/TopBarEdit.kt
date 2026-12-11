@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import dev.plume.setup.turnOnHomeButton
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Rect

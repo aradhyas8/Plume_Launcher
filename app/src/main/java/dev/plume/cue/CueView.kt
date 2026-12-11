@@ -1,5 +1,7 @@
 package dev.plume.cue
 
+import dev.plume.setup.homeSetUp
+import dev.plume.setup.homePopup
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Color

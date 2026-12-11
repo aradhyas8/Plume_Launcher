@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.setup.homePopup
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.cue.pickGames
 import android.app.Dialog
