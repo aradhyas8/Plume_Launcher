@@ -47,7 +47,7 @@ internal fun MainActivity.fireHold(v: View) {
 internal fun MainActivity.onHold(v: View) {
     val tag = v.tag as? String
     when {
-        recentAppsOpen -> if (tag != null && v.parent?.parent === recentWindowRow) recentMenu(v, tag)
+        recents.isOpen -> if (tag != null && v.parent?.parent === recentWindows.row) recents.menu(v, tag)
         allApps.visibility == View.VISIBLE && tag != null -> unlock { // grid: pin to the front of the row (unhiding it)
             putInRow(tag, true)
             saveOrder(listOf(tag) + sortedApps().map { it.pkg }.filter { it != tag })

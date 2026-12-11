@@ -1,20 +1,23 @@
 package dev.plume.allapps
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Rect
-import android.util.AttributeSet
-import android.util.LruCache
+import android.animation.ValueAnimator
+import android.view.Gravity
 import android.view.KeyEvent
-import android.widget.HorizontalScrollView
-import java.io.File
-import java.util.concurrent.Executors
-
-/** Focus changes center windows explicitly instead of letting the scroller jump to their edges. */
-class RecentWindowStrip(context: Context, attrs: AttributeSet?) : HorizontalScrollView(context, attrs) {
-    override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int = 0
-}
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import dev.plume.MainActivity
+import dev.plume.MainActivity.Companion.EASE
+import dev.plume.MainActivity.Companion.HDMI
+import dev.plume.R
+import dev.plume.home.animationsOn
+import dev.plume.home.holdMenu
+import dev.plume.home.ink
+import dev.plume.home.inkBehind
+import dev.plume.home.launch
+import dev.plume.home.sortedApps
+import dev.plume.ui.dp
+import java.lang.ref.WeakReference
 
 /**
  * Recent launches, not running tasks. The installed app list removes entries for apps that are gone. An app
@@ -23,9 +26,6 @@ class RecentWindowStrip(context: Context, attrs: AttributeSet?) : HorizontalScro
 internal fun <T> recentApps(items: List<T>, removed: (T) -> Long = { 0L }, opened: (T) -> Long): List<T> =
     items.map { it to opened(it) }.filter { it.second > 0 && it.second > removed(it.first) }
         .sortedByDescending { it.second }.take(12).map { it.first }
-
-/** The [keep] newest files by time; the rest are the ones to delete. */
-internal fun <T> overLimit(files: List<T>, keep: Int, time: (T) -> Long): List<T> = files.sortedByDescending(time).drop(keep)
 
 /** A second short release within the Home press interval opens the switcher. */
 internal class HomePress {
@@ -45,54 +45,109 @@ internal class HomePress {
 }
 
 /**
- * The last screen of up to [MAX] apps, captured by the Home service. Kept in memory and as small JPEGs in Plume's
- * no-backup folder, so they survive a restart of Plume but never leave the TV. The service and the home screen
- * run in one process and share this.
+ * Recent apps: whether it is open, where Back returns to, Clear all, Remove and the hold menu, and the Home double
+ * press that opens it. It shows in the All apps frame ([frame]) with its strip of [windows].
  */
-internal object RecentPreviews {
-    private const val MAX = 6
-    private val packageName = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
-    // By size: a 960 px capture is ~2 MB, so about four stay decoded; the files keep all six.
-    private val memory = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
-    private val io = Executors.newSingleThreadExecutor()
+internal class RecentApps(private val a: MainActivity, private val frame: AllApps, private val windows: RecentWindows) {
+    var isOpen = false
+        private set
 
-    private fun dir(c: Context) = File(c.noBackupFilesDir, "recent-previews")
-    private fun file(c: Context, pkg: String) = File(dir(c), "$pkg.jpg").takeIf { packageName.matches(pkg) }
+    /** Home pressed twice (Plume as the home app, without the Home service). */
+    val homePress = HomePress()
 
-    fun put(c: Context, pkg: String, bmp: Bitmap) {
-        val out = file(c, pkg) ?: return
-        memory.put(pkg, bmp)
-        io.execute {
-            out.parentFile?.mkdirs()
-            val tmp = File(out.path + ".tmp")
-            try {
-                tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                if (!tmp.renameTo(out)) tmp.delete()
-            } catch (_: java.io.IOException) {
-                tmp.delete()
-            }
-            for (old in overLimit(dir(c).listFiles { f -> f.name.endsWith(".jpg") }.orEmpty().toList(), MAX) { it.lastModified() }) old.delete()
+    /** Where Back returns: the view and its tag, so a rebuilt tile is found again. */
+    private var back: Pair<WeakReference<View>, String?>? = null
+
+    /** Clear all, small, at the end of the title's line. Made once. */
+    val clear by lazy {
+        a.pill(a.getString(R.string.recent_clear_all), small = true) { clearAll() }.also { button ->
+            frame.header.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = a.dp(48) })
+            button.nextFocusLeftId = button.id
+            button.nextFocusRightId = button.id
+            button.nextFocusUpId = button.id
         }
     }
 
-    // ponytail: decodes on the caller's thread (~10 ms per 960 px JPEG, at most six); move to io if it ever shows.
-    fun get(c: Context, pkg: String): Bitmap? = memory.get(pkg) ?: file(c, pkg)?.takeIf { it.isFile }
-        ?.let { BitmapFactory.decodeFile(it.path) }?.also { memory.put(pkg, it) }
-
-    fun remove(c: Context, pkg: String) {
-        memory.remove(pkg)
-        val f = file(c, pkg) ?: return
-        io.execute { f.delete() }
+    /** Open, or rebuild while open; [at] selects that window (after a Remove), else the one selected stays. */
+    fun open(at: Int = -1) {
+        val selected = if (isOpen) a.currentFocus?.tag else null
+        a.activeMenu?.dismiss()
+        a.setupDialog?.dismiss()
+        // Back from Recent apps returns focus to where it was (a menu is its own window: then its icon).
+        if (!isOpen) back = a.currentFocus?.let { WeakReference(it) to (it.tag as? String) }
+        val opening = !isOpen
+        isOpen = true
+        val list = recentApps(a.sortedApps().filter { !it.pkg.startsWith(HDMI) },
+            removed = { a.prefs.getLong("r_${it.pkg}", 0) }) { a.prefs.getLong("t_${it.pkg}", 0) }
+        clear.visibility = if (list.isNotEmpty()) View.VISIBLE else View.GONE
+        frame.frame(recent = true, empty = list.isEmpty())
+        windows.hide()
+        val focus = (selected as? String)?.takeIf { pkg -> list.any { it.pkg == pkg } }
+            ?: list.getOrNull(if (at >= 0) minOf(at, list.size - 1) else 0)?.pkg
+        windows.show(list, focus, opening, clear) { card, pkg, index -> remove(card, pkg, index) }
+        // The title and the empty text sit on the wallpaper: one colour picked against it once laid out (see fitInk).
+        val title = frame.title
+        val info = frame.info
+        a.allApps.post {
+            if (!isOpen) return@post
+            val color = a.inkBehind(listOf(title, if (list.isEmpty()) info else title))
+            for (v in listOf(title, info)) a.ink(v, color)
+        }
+        frame.reveal(recent = true)
+        val row = windows.row
+        val first = (row.getChildAt(if (at >= 0) minOf(at, row.childCount - 1) else 0) as? ViewGroup)?.getChildAt(0)
+        val target = selected?.let { row.findViewWithTag<View>(it) } ?: first ?: row.getChildAt(0) ?: info
+        target.requestFocus()
     }
 
-    fun clear(c: Context) {
-        memory.evictAll()
-        val d = dir(c)
-        io.execute { d.deleteRecursively() }
+    /** Off screen for All apps: no windows, no Clear all. */
+    fun hide() {
+        isOpen = false
+        windows.hide()
+        clear.visibility = View.GONE
     }
 
-    /** Low memory: drop the pictures in memory; the files stay. */
-    fun trim() = memory.evictAll()
+    /** Closed: returns where Back goes (null when Recent apps was not open). */
+    fun close(): Pair<WeakReference<View>, String?>? {
+        val to = back.takeIf { isOpen }
+        back = null
+        isOpen = false
+        windows.clear()
+        return to
+    }
+
+    /** Remove: the window fades and shrinks away, then the strip closes the gap from the next window. */
+    private fun remove(card: View, pkg: String, index: Int) {
+        forget(pkg)
+        val done = { open(at = index) }
+        if (!a.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) return done()
+        card.animate().alpha(0f).scaleX(SIDE_WINDOW).scaleY(SIDE_WINDOW).setDuration(180).setInterpolator(EASE)
+            .withEndAction { if (isOpen) done() }.start()
+    }
+
+    /**
+     * Hold OK on a recent window: open it, or take it off the list. No "Close app": Android 14 and newer don't let one
+     * app stop another, and on a Google TV with Android 12 killBackgroundProcesses was refused ("Invalid packageName").
+     */
+    fun menu(v: View, pkg: String) {
+        val app = a.sortedApps().firstOrNull { it.pkg == pkg } ?: return
+        val at = windows.indexOf(v)
+        a.holdMenu(v, listOf(
+            a.getString(R.string.recent_open) to { a.launch(app) },
+            a.getString(R.string.recent_remove) to { forget(pkg); open(at = at) },
+        ))
+    }
+
+    /** Off the list, with its saved picture, until it is opened again (see recentApps). */
+    private fun forget(pkg: String) {
+        a.prefs.edit().putLong("r_$pkg", System.currentTimeMillis()).apply()
+        RecentPreviews.remove(a, pkg)
+    }
+
+    private fun clearAll() {
+        for (pkg in windows.packages()) forget(pkg)
+        RecentPreviews.clear(a)
+        open()
+    }
 }
