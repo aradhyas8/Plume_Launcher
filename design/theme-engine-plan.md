@@ -32,7 +32,7 @@ Scope: Home screen only. S10 (component expansion), S11 (theme development and i
 | Manifest class names and preference keys do not change | refactor plan global constraints | New preferences use new keys. Existing keys keep their meaning. |
 | Canvas is 960 × 540 dp | `activity_main.xml:2` | Theme sizes use dp. No percent units. |
 | minSdk 26, targetSdk 36 | refactor plan | `LruCache`, `FocusFinder` and `Typeface.create` are available. |
-| APK budget 6 KB in total | refactor plan | About 1.9 KB remain. **Decision needed. Section 12.** |
+| Code growth: 2 KB per PR, 12 KB in total | refactor plan (6 KB), S9 decision (section 12) | 1,936 B of the 6 KB remained. S9 raises the total to 12 KB. Every PR reports the DEX delta and the total APK delta. |
 | Behaviour, look and timing stay identical per step | refactor plan | The default theme must reproduce today's Home. Every step has a pixel and focus gate. |
 | JVM tests cover pure code only | audit T4 | Parsing, resolution, order, placement and keys are pure and unit-tested. Views stay device-verified. |
 
@@ -513,7 +513,7 @@ Each PR:
 1. `./gradlew testDebugUnitTest` passes. The count only grows.
 2. `./gradlew lintDebug` has 0 errors.
 3. `sh tools/pr-rules.sh <base>` passes. No new library and no new permission.
-4. `./gradlew assembleRelease` builds. Report the delta against the base branch. The DEX delta must be ≤ 2 KB per PR, and the cumulative DEX delta must be ≤ the agreed budget (6 KB now; 12 KB if section 12 option 1 is approved). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
+4. `./gradlew assembleRelease` builds. Report two numbers against the base branch: the DEX delta and the total APK delta. The DEX delta must be ≤ 2 KB per PR and ≤ 12 KB cumulative against S0 (section 12). Theme assets have their own limit: ≤ 32 KB in total (section 5.5).
 5. The default Home passes the golden focus trace (`tools/focus-trace.sh`).
 6. Six Home screenshots (light and dark × glass Off/Frosted/Clear) match the baseline hashes, unless the step changes a visible value by design.
 
@@ -561,21 +561,30 @@ Known limitations:
 - The row classes still take `MainActivity` (audit C8).
 - `cards` supports only a horizontal row.
 
-## 12. Decision needed: APK budget
+## 12. Decision: APK budget (accepted)
 
-The refactor plan allows +6 KB in total against S0. S6 used +2,532 B and S8 +1,508 B. About 1.9 KB remain.
+The refactor plan allowed +6 KB in total against S0. S6 used +2,532 B and S8 +1,508 B. 1,936 B remained.
 
-The engine estimate is +3,500 to +5,500 B of DEX, plus packed theme JSON (about 6 KB for three packs). This exceeds the remaining budget.
+The engine estimate is +3,500 to +5,500 B of DEX, plus about 6 KB of packed theme JSON for three packs. That exceeded the remaining budget.
 
-Options:
+Considered:
 
-1. **Raise the total to 12 KB for S9** (recommended). The per-PR limit of 2 KB stays. CI reports the true delta on every PR.
-2. Cut the engine to `classic` only: no `rail`, no `wall`, no `column`/`grid` renderer. That saves about 2 KB and fails the objective "substantially different layouts". Not recommended.
-3. Drop the in-place rebuild (S9l) and keep `recreate()` on a theme switch. That saves about 600 B, keeps N6 open and loses focus on every switch. Not recommended.
+1. **Raise the total to 12 KB for S9.** Recommended and accepted.
+2. Cut the engine to `classic` only. Saves about 2 KB. Fails the objective "substantially different layouts". Rejected.
+3. Drop the in-place rebuild (S9l). Saves about 600 B. Keeps N6 open and loses focus on every switch. Rejected.
 
-The 2 KB per-PR limit applies to DEX. Theme JSON is data and has its own limit (≤ 32 KB in total), so a PR that adds two packs does not break the DEX rule.
+**Decision, 2026-12-11, accepted:**
 
-S9a–S9l are estimated at about 1 KB of DEX. S9m–S9q need the decision. Do not start S9m before the decision is recorded here.
+- The cumulative code growth budget rises from 6 KB to **12 KB** against S0.
+- The **2 KB per-PR** DEX growth limit stays.
+- The theme asset budget stays separate at **32 KB**.
+- Every PR reports **two numbers**: the DEX delta and the total APK delta.
+- All three layouts ship: `classic`, `rail`, `wall`.
+- The memory, startup and rendering gates do not change. No relaxation.
+
+This decision applies to S9 only. It changes no earlier gate on `main`.
+
+S9a–S9l are estimated at about 1 KB of DEX. The 12 KB ceiling covers S9m–S9q.
 
 ## 13. Review
 
