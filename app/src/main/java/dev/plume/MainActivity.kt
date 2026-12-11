@@ -26,6 +26,7 @@ import dev.plume.home.applyTheme
 import dev.plume.home.wantDark
 import dev.plume.home.fireHold
 import dev.plume.home.cardKey
+import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.homeViewFor
@@ -560,9 +561,10 @@ class MainActivity : Activity() {
         if (allApps.visibility == View.VISIBLE) closeAllApps()
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
         // or the tile or card is gone, Home starts again at the first tile.
-        if (back?.let { homeViewFor(it) }?.requestFocus() == true) return
-        homeCards.watchScroll.scrollTo(0, 0)
-        homeApps.appRow.getChildAt(0)?.requestFocus()
+        val target = back?.let { homeViewFor(it) }
+        val focus = homeFallback(target ?: homeApps.first(), homeApps, homeCards, homeTop)
+        if (focus == null || focus !== target) homeCards.watchScroll.scrollTo(0, 0) // not back on the card: cards start at the left
+        focus?.requestFocus()
     }
 
     @Deprecated("Home screen: Back only closes overlays")
@@ -1081,7 +1083,7 @@ class MainActivity : Activity() {
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow }
-        (again ?: findViewById(R.id.allAppsButton)).requestFocus() // back where it was opened from
+        homeFallback(again ?: findViewById(R.id.allAppsButton), homeApps, homeCards, homeTop)?.requestFocus() // back where it was opened from
     }
 
     @Volatile internal var aerialDownload: String? = null // the scene file being fetched, one at a time
