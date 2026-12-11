@@ -1,0 +1,562 @@
+package dev.plume.home
+
+import dev.plume.MainActivity.Companion.CARDS_AHEAD
+import dev.plume.MainActivity.Companion.WRITE_EPG
+import dev.plume.MainActivity.Companion.DARK_SURFACE
+import dev.plume.MainActivity.Companion.GRID_GAP
+import dev.plume.MainActivity.Companion.DECELERATE
+import dev.plume.MainActivity.Companion.TITLE_SLIDE_MS
+import dev.plume.MainActivity.Companion.CHEVRON
+import dev.plume.MainActivity.Companion.CARDS_ROWS
+import dev.plume.MainActivity.Companion.SLIDE_OUT_MS
+import dev.plume.MainActivity.Companion.ROW_SHOW
+import dev.plume.MainActivity.Companion.STAGGER_MS
+import dev.plume.MainActivity.Companion.POSTER_FADE_MS
+import dev.plume.MainActivity.Companion.GREYSCALE
+import dev.plume.MainActivity.Companion.INK_MARK
+import dev.plume.MainActivity.Companion.SLIDE
+import dev.plume.MainActivity.Companion.SWAP_OUT_MS
+import dev.plume.MainActivity.Companion.CARD_SLIDE_MS
+import dev.plume.MainActivity.Companion.TV_LISTINGS
+import dev.plume.MainActivity.Companion.FADING
+import android.animation.ValueAnimator
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.TransitionDrawable
+import android.net.Uri
+import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import dev.plume.MainActivity
+import dev.plume.R
+import dev.plume.home.App
+import dev.plume.home.BRAND_COLOURS
+import dev.plume.home.Cards
+import dev.plume.home.LOGOS
+import dev.plume.home.Prog
+import dev.plume.home.ShowRows
+import dev.plume.home.Watch
+import dev.plume.home.fitInk
+import dev.plume.home.hideKey
+import dev.plume.home.ink
+import dev.plume.home.startApp
+import dev.plume.home.style
+import dev.plume.ui.CrossfadeLabel
+import dev.plume.ui.dp
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+
+
+internal fun MainActivity.refreshWatchNext() {
+    if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
+        android.util.Log.w("Plume", "continue watching: no $TV_LISTINGS")
+        showWatchNext(Cards(emptyList(), null, emptyList()))
+        return
+    }
+    io.execute {
+        val cards = try {
+            watchData.query(apps)
+        } catch (e: Exception) {
+            android.util.Log.w("Plume", "continue watching failed ($e)")
+            Cards(emptyList(), null, emptyList())
+        }
+        ui.post { if (!isDestroyed) showWatchNext(cards) }
+    }
+}
+
+/**
+ * Apps that can feed Continue Watching: anything allowed to write TV listings, plus anything
+ * actually publishing now. Built from installed apps each time, so new apps appear on their own.
+ */
+internal fun MainActivity.watchSources(): List<App> = apps.filter { a ->
+    a.pkg in watchData.publishingPkgs || try {
+        packageManager.getPackageInfo(a.pkg, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.contains(WRITE_EPG) == true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+}.sortedBy { it.label.lowercase() }
+
+/** The bottom row's name: the user's own, else the one channel on, else Continue Watching. */
+internal fun MainActivity.rowName() = prefs.getString("row_name", null).orEmpty().ifEmpty { watchData.autoRowName ?: getString(R.string.continue_watching) }
+
+/** By title with at least two sources: the title is a pill you can select. */
+internal fun MainActivity.canCycle() = cardsMode() == ShowRows.BY_TITLE && cardSources.size > 1
+
+/** By title: Left or Right on the title shows the next or the previous source. */
+internal fun MainActivity.cycleSource(d: Int) {
+    switchX = d; switchY = 0
+    switchTo(ShowRows.beside(cardSources.map { it.key }, cardCurrent?.key, d) ?: return) // stops at the ends, as the arrows show
+}
+
+/** Per channel: Down on a card shows the next row (+1), Up the one before (-1). False when there is none that way. */
+internal fun MainActivity.pageSource(d: Int): Boolean {
+    switchX = 0; switchY = d
+    switchTo(ShowRows.beside(cardSources.map { it.key }, cardCurrent?.key, d) ?: return false)
+    return true
+}
+
+internal fun MainActivity.switchTo(key: String) {
+    prefs.edit().putString("cards_src", key).apply()
+    switching = true
+    // The title answers the key at once; the cards follow when the new list is read.
+    cardSources.firstOrNull { it.key == key }?.let { cardCurrent = it; showTitle(fade = true) }
+    refreshWatchNext()
+}
+
+/** What the row is called: its own name when mixed, else the source on show; Per channel adds an arrow to each other row. */
+internal fun MainActivity.rowTitle(): String {
+    val cur = cardCurrent
+    if (cardsMode() == ShowRows.MIXED || cur == null) return rowName()
+    return cur.title
+}
+
+/**
+ * Split by source, the row has one title: the source on show, then a counter (dots up to five sources, "2 / 7" past that).
+ * By title it can be selected: a glass chip that fits the name, with the arrows after the name. The chip's start edge
+ * never moves, so the name sits on the grid edge, where the plain title sits, for every source.
+ */
+internal fun MainActivity.setUpTitle() {
+    watchTitle.isFocusable = false
+    watchTitle.isSingleLine = true
+    watchTitle.compoundDrawablePadding = dp(8)
+    watchTitle.setOnFocusChangeListener { _, focused ->
+        watchTitle.chip = focused
+        watchTitle.animate().alpha(if (focused) 1f else titleAlpha).setDuration(160).start()
+        showTitle()
+    }
+    (watchTitle.parent as ViewGroup).clipChildren = false // the chip can shrink past the label's new width
+}
+
+/** Change the title without interrupting the row's visibility or focus animations. */
+internal fun MainActivity.showTitle(fade: Boolean = false) {
+    val cycle = canCycle()
+    watchTitle.isFocusable = cycle
+    val ink = watchTitle.currentTextColor
+    watchTitle.chipColor = if (Color.luminance(ink) > 0.5f) 0x38FFFFFF else 0x24000000
+    val at = cardSources.indexOfFirst { it.key == cardCurrent?.key }
+    // Arrows only while selected, one for each way that has another source, both after the name (left one on the left, as
+    // the remote's keys), so the chip's start edge stays in one place for every source.
+    val ids = listOfNotNull(R.drawable.ms_chevron_left.takeIf { at > 0 }, R.drawable.ms_chevron_right.takeIf { at in 0 until cardSources.size - 1 })
+    val c = dp(CHEVRON)
+    val arrows = if (!cycle || ids.isEmpty()) null else LayerDrawable(ids.map { getDrawable(it)!!.mutate().apply { setTint(ink) } }.toTypedArray()).apply {
+        ids.indices.forEach { setLayerSize(it, c, c); setLayerGravity(it, Gravity.LEFT or Gravity.TOP); setLayerInset(it, it * (c + dp(4)), 0, 0, 0) }
+        setBounds(0, 0, ids.size * c + (ids.size - 1) * dp(4), c)
+        alpha = if (watchTitle.isFocused) 255 else 0
+    }
+    watchTitle.setCompoundDrawablesRelative(null, null, arrows, null)
+    val side = if (cycle) dp(12) else 0
+    watchTitle.setPaddingRelative(side, dp(4), side, dp(4))
+    val lp = watchTitle.layoutParams as LinearLayout.LayoutParams
+    val start = -side
+    if (lp.marginStart != start) { lp.marginStart = start; watchTitle.layoutParams = lp }
+    val room = ((resources.displayMetrics.widthPixels - dp(96)) * 2 / 3).toFloat()
+    val name = TextUtils.ellipsize(rowTitle(), watchTitle.paint, room, TextUtils.TruncateAt.END)
+    val text: CharSequence = if (cardsMode() == ShowRows.MIXED || cardSources.size < 2 || at < 0) name else {
+        val count = if (cardSources.size <= 5) cardSources.indices.joinToString(" ") { if (it == at) "●" else "○" }
+            else "${at + 1} / ${cardSources.size}"
+        SpannableStringBuilder(name).append("   ").also {
+            val from = it.length
+            it.append(count)
+            if (cardSources.size <= 5) it.setSpan(android.text.style.RelativeSizeSpan(0.75f), from, it.length, 0)
+            it.setSpan(ForegroundColorSpan((ink and 0xFFFFFF) or (0x99 shl 24)), from, it.length, 0)
+        }
+    }
+    val shift = dp(16).toFloat()
+    watchTitle.change(text, if (fade) TITLE_SLIDE_MS else 0, offsetX = switchX * shift, offsetY = switchY * shift)
+}
+
+/** We can't delete another app's Watch Next row, so hiding is a local filter. */
+internal fun MainActivity.hideWatch(p: Prog) {
+    val hidden = prefs.getStringSet("hidden_watch", emptySet())!! + hideKey(p.pkg, p.title)
+    prefs.edit().putStringSet("hidden_watch", hidden).apply()
+    toast(getString(R.string.hidden_from_cw))
+    refreshWatchNext()
+}
+
+/** Small source-app mark for the details line: its logo when we have one (brand colour with colour icons), else its icon (greyscale unless colour). */
+internal fun MainActivity.sourceIcon(pkg: String?): Drawable? {
+    if (pkg == null) return null
+    val colour = cwColour()
+    val tint = BRAND_COLOURS[pkg]?.takeIf { colour } ?: watchInk // a mark without its brand colour goes with the card's text
+    LOGOS[pkg]?.takeIf { !it.second }?.let { return getDrawable(it.first)!!.mutate().apply { setTint(tint) } }
+    return try {
+        packageManager.getApplicationIcon(pkg).mutate().apply { if (!colour) colorFilter = GREYSCALE }
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+}
+
+internal fun MainActivity.cardsMode() = watchData.cardsMode()
+
+internal fun MainActivity.showWatchNext(cards: Cards) {
+    val list = cards.list
+    val key = ShowRows.stamp(cards.sources.map { it.key to it.title }, cards.current?.key, list.map { "${it.title}/${it.sub}/${it.progress}/${it.image}" })
+    if (key == watchKey) { // unchanged: keep views (and focus) as they are, just fill in missing posters
+        retryPosters()
+        return
+    }
+    // Another source of the same row: the title and the cards stay where they are and change their content.
+    val inPlace = switching && watchRow.childCount > 0 && list.isNotEmpty() && cardCurrent != null
+    switching = false
+    watchKey = key
+    watchList = list
+    cardSources = cards.sources
+    cardCurrent = cards.current
+    for (uri in cards.ahead) if (posters.get(uri) == null && loading.add(uri)) posterIo.execute {
+        try { decode(uri)?.let { posters.put(uri, it) } } catch (e: Exception) { android.util.Log.w("TvHome", "poster failed: $uri ($e)") } finally { loading.remove(uri) }
+    }
+    if (cardsPage) pickCardsRows((settingsList.indexOfChild(currentFocus) - 1).coerceIn(0, CARDS_ROWS.size - 1)) // child 0 is the note
+    if (inPlace) { // no wait for posters: each one fades in on its card when it is there
+        showTitle(fade = true)
+        swapCards()
+        return
+    }
+    showTitle()
+    val focusedAt = watchRow.indexOfChild(currentFocus?.parent as? View)
+    val focusedKey = (currentFocus?.getTag(R.id.watchRow) as? Prog)?.let { cardKey(it) } // the same show, whatever place it has now
+    watchRow.removeAllViews()
+    placeRow(animate = false)
+    // ~16 ms per card here and only four show at once: the first four now, the next four on the next frame.
+    addCardsTo(3)
+    watchRow.post { fitInk() }
+    ui.post { if (watchKey == key) addCardsTo(CARDS_AHEAD - 1) } // unless a newer list replaced this one
+    if (focusedAt >= 0) {
+        val at = watchList.indexOfFirst { cardKey(it) == focusedKey }.takeIf { it >= 0 } ?: focusedAt.coerceAtMost(watchList.size - 1)
+        addCardsTo(at) // the card may be past the first ones that are built
+        ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: appRow.getChildAt(0))?.requestFocus()
+    }
+}
+
+/** "always", "down" (hidden until Down reaches it) or "never". */
+internal fun MainActivity.rowShow() = prefs.getString("row_show", "always")!!.takeIf { it in ROW_SHOW } ?: "always"
+
+/** While the bottom row is hidden, the app row drops into its space (true) or stays where it is. */
+internal fun MainActivity.rowDrops() = prefs.getBoolean("row_drop", false)
+
+/** "Icons" in the shows row: source marks in colour (true) or monochrome, apart from the app row's icon style. */
+internal fun MainActivity.cwColour() = prefs.getBoolean("cw_colour", false)
+
+/**
+ * Puts the bottom row and the app row where "Show row" wants them. Both rows are built once and only
+ * slide (translationY on a layer), so the move costs no layout or redraw, even on a slow TV.
+ */
+internal fun MainActivity.placeRow(animate: Boolean) {
+    val show = rowShow()
+    val has = watchList.isNotEmpty()
+    val keepSpace = show != "always" && !rowDrops() // "Stays put": the apps keep their place, even with no shows
+    // With no shows, an invisible stand-in card holds the row's height, so the apps don't fall to the bottom.
+    if (!has && keepSpace && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), false))
+    else if (!has && !keepSpace && watchRow.childCount > 0) watchRow.removeAllViews()
+    val vis = when {
+        !has -> if (keepSpace) View.INVISIBLE else View.GONE
+        show == "never" -> if (rowDrops()) View.GONE else View.INVISIBLE // invisible keeps its space
+        else -> View.VISIBLE
+    }
+    if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
+    val hidden = show == "down" && has && !rowOut
+    // From where the app row sits above the bottom row to where it would sit without it.
+    val drop = (watchScroll.bottom - appScroll.bottom).toFloat().coerceAtLeast(0f)
+    val appY = if (hidden && rowDrops()) drop else 0f
+    val rowY = if (!hidden) 0f else if (rowDrops()) drop else dp(24).toFloat()
+    fun move(v: View, y: Float, a: Float) {
+        if (v.translationY == y && v.alpha == a) return // a layer for a view that doesn't move only costs frames
+        if (animate) v.animate().translationY(y).alpha(a).setDuration(250).setInterpolator(DECELERATE).start()
+        else { v.animate().cancel(); v.translationY = y; v.alpha = a }
+    }
+    move(appsTitle, appY, appsTitle.alpha)
+    move(appScroll, appY, 1f)
+    move(watchTitle, rowY, if (hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha)
+    move(watchScroll, rowY, if (hidden) 0f else 1f)
+    // The rows are layers: they move and fade without a layout, so the frost has to be told to follow them.
+    glass.kick(if (animate) 320 else 0)
+}
+
+/**
+ * Cards exist up to index [last] only: the four on screen and the four after them, more as focus moves on.
+ * Every card costs drawing time on each frame of the home screen (20 dropped ~6% of frames on the test
+ * TV, 8 about 2%), on screen or not, so the rest of the list waits until focus gets near.
+ */
+internal fun MainActivity.addCardsTo(last: Int) {
+    while (watchRow.childCount <= minOf(last, watchList.size - 1)) {
+        watchRow.addView(watchCard(watchList[watchRow.childCount], watchRow.childCount > 0))
+    }
+}
+
+/**
+ * Four posters across, each two apps-row columns wide. Progress sits on the artwork's bottom edge;
+ * title and details (source, episode, time left) go underneath.
+ */
+internal fun MainActivity.watchCard(p: Prog, gapBefore: Boolean): View {
+    val gap = dp(GRID_GAP)
+    val w = (resources.displayMetrics.widthPixels - dp(96) - gap * 3) / 4
+    val col = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        clipChildren = false
+        layoutParams = LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            if (gapBefore) marginStart = gap
+        }
+    }
+    val img = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setBackgroundColor(if (dark) DARK_SURFACE else 0xFFDDE1E5.toInt())
+    }
+    // Long titles scroll while their poster is focused instead of staying cut off.
+    val title = TextView(this).apply {
+        text = p.title
+        textSize = 14f
+        setPadding(0, dp(6), 0, 0)
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END // MARQUEE while focused
+        marqueeRepeatLimit = -1
+        ink(this, watchInk)
+        // TextView widens its clip by the shadow, so a scrolling title would show past the card's sides.
+        addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.clipBounds = Rect(0, -dp(4), r - l, b - t + dp(4)) }
+    }
+    val frame = FrameLayout(this)
+    // The poster fills the card, so frost under it would never show and would only cost work on every frame.
+    style(frame, dp(8), card = true, lift = 1.1f, frost = false) { focused ->
+        title.isSelected = focused
+        title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+        if (focused) {
+            lastCard = frame
+            addCardsTo(watchRow.indexOfChild(col) + CARDS_AHEAD)
+        }
+    }
+    frame.addView(img, MATCH_PARENT, MATCH_PARENT)
+    frame.setOnClickListener { (frame.getTag(R.id.watchRow) as? Prog)?.let { open(it) } }
+    // 2:1 keeps logos and badges that providers bake into 16:9 art.
+    col.addView(frame, LinearLayout.LayoutParams(w, w / 2))
+    // Thin bar under the poster, card width. Kept (invisible) when there's no progress so titles line up.
+    col.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        max = 100
+        progressDrawable = progressBarDrawable(watchInk)
+    }, LinearLayout.LayoutParams(w, dp(3)).apply { topMargin = dp(8) })
+    col.addView(title)
+    col.addView(TextView(this).apply {
+        text = p.sub
+        textSize = 12f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        ink(this, watchInk)
+        alpha = 0.8f
+        setPadding(0, dp(2), 0, 0)
+        compoundDrawablePadding = dp(6)
+    })
+    bindCard(col, p)
+    return col
+}
+
+/**
+ * Keep the card and focus in place. Text and posters crossfade together.
+ */
+internal fun MainActivity.bindCard(col: ViewGroup, p: Prog, fade: Boolean = false, delay: Long = 0) {
+    val frame = col.getChildAt(0) as ViewGroup
+    val img = frame.getChildAt(0) as ImageView
+    val bar = col.getChildAt(1) as ProgressBar
+    val title = col.getChildAt(2) as TextView
+    val sub = col.getChildAt(3) as TextView
+    frame.setTag(R.id.watchRow, p) // holding OK hides it (see onHold)
+    frame.contentDescription = p.title
+    val icon = sourceIcon(p.pkg)
+    bar.setProgress(p.progress, fade && ValueAnimator.areAnimatorsEnabled())
+    bar.visibility = if (p.progress > 0) View.VISIBLE else View.INVISIBLE
+    val slide = fade && ValueAnimator.areAnimatorsEnabled()
+    val dx = switchX * dp(SLIDE).toFloat()
+    val dy = switchY * dp(SLIDE).toFloat()
+    fun swap(v: View, rest: Float, after: Long, set: () -> Unit) = if (slide) slideSwap(v, rest, delay + after, dx, dy, set) else set()
+    swap(title, 1f, 0) { title.text = p.title }
+    swap(sub, 0.8f, 20) {
+        sub.text = p.sub
+        icon?.setBounds(0, 0, dp(12), dp(12))
+        sub.setCompoundDrawablesRelative(icon, null, null, null)
+        // A plain mark (not the app's own icon, not in brand colour) follows the text, as fitInk tints it.
+        sub.tag = if (LOGOS[p.pkg]?.second == false && (!cwColour() || BRAND_COLOURS[p.pkg] == null)) INK_MARK else null
+        if (sub.tag == INK_MARK) icon?.setTint(watchInk)
+        // Split by source, a card without details keeps their space, or the row would change height with the source.
+        sub.visibility = if (p.sub.isNotEmpty() || icon != null) View.VISIBLE else if (cardsMode() == ShowRows.MIXED) View.GONE else View.INVISIBLE
+    }
+    if (!slide || img.getTag(R.id.poster_loaded) == p.image) loadPoster(img, p.image)
+    else swap(img, 1f, 0) {
+        // Out of sight now: put the new poster in at once (no crossfade from the old one), or the empty card to fade into.
+        val bmp = p.image?.let { posters.get(it) }
+        if (bmp != null) { img.tag = p.image; img.setTag(R.id.poster_loaded, p.image); img.setImageDrawable(BitmapDrawable(resources, bmp)) }
+        else { img.setImageDrawable(ColorDrawable(Color.TRANSPARENT)); img.setTag(R.id.poster_loaded, null); loadPoster(img, p.image) }
+    }
+}
+
+/**
+ * [v] moves out against the key's direction and fades, [set] changes its content while it is out of sight, then it comes in
+ * from the other side to [rest] alpha. These are view properties, so the GPU moves what is drawn and nothing is drawn again
+ * on each frame. The card frame clips the poster, so the card stays still and only its picture moves.
+ */
+internal fun MainActivity.slideSwap(v: View, rest: Float, delay: Long, dx: Float, dy: Float, set: () -> Unit) {
+    v.animate().cancel()
+    v.animate().translationX(-dx).translationY(-dy).alpha(0f).setStartDelay(delay).setDuration(SLIDE_OUT_MS)
+        .setInterpolator(android.view.animation.AccelerateInterpolator()).withEndAction {
+            set()
+            v.translationX = dx; v.translationY = dy
+            v.animate().translationX(0f).translationY(0f).alpha(rest).setStartDelay(0).setDuration(CARD_SLIDE_MS - SLIDE_OUT_MS)
+                .setInterpolator(CrossfadeLabel.EASE).withEndAction(null).start()
+        }.start()
+}
+
+/**
+ * Another source of the same row: the cards that are there change their content in place (title, poster, progress), the
+ * ones the new source has more of fade in and the ones it has fewer of fade out. Nothing slides and the row keeps its place.
+ */
+internal fun MainActivity.swapCards() {
+    for (i in watchRow.childCount - 1 downTo 0) if (watchRow.getChildAt(i).tag == FADING) watchRow.removeViewAt(i)
+    val kept = minOf(watchRow.childCount, watchList.size)
+    // A new source starts at its first show, at the start of the row.
+    if (watchRow.hasFocus()) (watchRow.getChildAt(0) as ViewGroup).getChildAt(0).requestFocus()
+    (watchScroll as? android.widget.HorizontalScrollView)?.smoothScrollTo(0, 0)
+    // Only the cards on screen move, left to right; the ones past them change at once.
+    for (i in 0 until kept) bindCard(watchRow.getChildAt(i) as ViewGroup, watchList[i], fade = i < 4, delay = i * STAGGER_MS)
+    for (i in watchRow.childCount - 1 downTo kept) {
+        val col = watchRow.getChildAt(i)
+        if (col.hasFocus()) (watchRow.getChildAt(kept - 1) as ViewGroup).getChildAt(0).requestFocus()
+        col.tag = FADING
+        col.animate().alpha(0f).setDuration(SWAP_OUT_MS).withEndAction { watchRow.removeView(col) }.start()
+    }
+    val before = watchRow.childCount
+    addCardsTo(3)
+    for (i in before until watchRow.childCount) watchRow.getChildAt(i).apply { alpha = 0f; animate().alpha(1f).setStartDelay(i * STAGGER_MS).setDuration(CARD_SLIDE_MS).start() }
+    placeRow(animate = false)
+    watchRow.post { fitInk() }
+    val key = watchKey
+    ui.post { if (watchKey == key) addCardsTo(CARDS_AHEAD - 1) }
+}
+
+/** [ink] fills it; the track is a faint version on the same side, light behind white and dark behind near-black. */
+internal fun MainActivity.progressBarDrawable(ink: Int = fg): Drawable {
+    fun bar(color: Int) = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(color) }
+    return LayerDrawable(arrayOf(
+        bar(if (Color.luminance(ink) > 0.5f) 0x40FFFFFF else 0x26000000),
+        ClipDrawable(bar(ink), Gravity.START, ClipDrawable.HORIZONTAL),
+    )).apply {
+        setId(0, android.R.id.background)
+        setId(1, android.R.id.progress)
+    }
+}
+
+internal fun MainActivity.open(p: Prog) {
+    prefs.edit().putLong("t_${p.pkg}", System.currentTimeMillis()).apply()
+    val from = currentFocus?.takeIf { it.getTag(R.id.watchRow) is Prog }
+    try {
+        startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
+    } catch (e: Exception) {
+        p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { startApp(it, from) }
+    }
+}
+
+internal fun MainActivity.loadPoster(v: ImageView, uri: String?) {
+    v.tag = uri // a load still on its way for the show this card had finds another uri here and drops its picture
+    if (uri == null) {
+        v.setImageDrawable(null)
+        v.setTag(R.id.poster_loaded, null)
+        return
+    }
+    if (v.getTag(R.id.poster_loaded) == uri) return
+    posters.get(uri)?.let { showPoster(v, uri, it); return }
+    if (!loading.add(uri)) return // already on its way: posterArrived fills this card when it lands
+    posterIo.execute {
+        val bmp = try {
+            decode(uri)
+        } catch (e: Exception) {
+            android.util.Log.w("TvHome", "poster failed: $uri ($e)") // retried by retryPosters()
+            null
+        } finally {
+            loading.remove(uri)
+        } ?: return@execute
+        posters.put(uri, bmp)
+        ui.post { posterArrived(uri) }
+    }
+}
+
+/** A poster is in the cache: each card that wants it shows it, whichever load fetched it. */
+internal fun MainActivity.posterArrived(uri: String) {
+    if (isDestroyed) return
+    val bmp = posters.get(uri) ?: return
+    for (i in 0 until watchRow.childCount) {
+        val img = ((watchRow.getChildAt(i) as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.getChildAt(0) as? ImageView ?: continue
+        if (img.tag == uri) showPoster(img, uri, bmp)
+    }
+}
+
+internal fun MainActivity.showPoster(v: ImageView, uri: String, bmp: Bitmap) {
+    if (v.getTag(R.id.poster_loaded) == uri) return
+    v.setTag(R.id.poster_loaded, uri)
+    val next = BitmapDrawable(resources, bmp)
+    val old = v.drawable.let { if (it is TransitionDrawable) it.getDrawable(1) else it }
+    if (old == null || !ValueAnimator.areAnimatorsEnabled()) {
+        v.setImageDrawable(next)
+        return
+    }
+    val fade = TransitionDrawable(arrayOf(old, next)).apply { isCrossFadeEnabled = true }
+    v.setImageDrawable(fade)
+    // TransitionDrawable does not apply the system duration scale; match the text's ValueAnimator.
+    val duration = (POSTER_FADE_MS * Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)).toLong()
+    fade.startTransition(duration.toInt())
+    ui.postDelayed({ if (!isDestroyed && v.drawable === fade) v.setImageDrawable(next) }, duration)
+}
+
+/** Cards whose poster never arrived (offline, server timeout) try again; loaded ones are left alone. */
+internal fun MainActivity.retryPosters() {
+    for (i in 0 until watchRow.childCount) {
+        val img = ((watchRow.getChildAt(i) as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.getChildAt(0) as? ImageView ?: continue
+        if (img.tag != img.getTag(R.id.poster_loaded)) loadPoster(img, img.tag as? String)
+    }
+}
+
+/** Downsample to card size in RGB_565 so a dozen posters stay around 1-2 MB. */
+/** At least [wide] px across (halved while it stays that wide); [config] RGB_565 for small cards, ARGB for large art. */
+internal fun MainActivity.decode(uri: String, wide: Int = dp(220), config: Bitmap.Config = Bitmap.Config.RGB_565): Bitmap? {
+    val bytes = openStream(uri).use { it.readBytes() }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= wide) sample *= 2
+    val opts = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = config
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+}
+
+internal fun MainActivity.openStream(uri: String): InputStream =
+    if (uri.startsWith("http")) {
+        (URL(uri).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5000
+            readTimeout = 5000
+        }.inputStream
+    } else {
+        contentResolver.openInputStream(Uri.parse(uri)) ?: throw IOException("no stream for $uri")
+    }
+
+// ---------- shared view bits ----------
