@@ -199,9 +199,12 @@ Measured on `main` at `3d702abb`, 2026-12-10.
 | Step | Branch / PR | Commits | Result |
 |---|---|---|---|
 | S0 | `docs/refactor-plan` / #346 | see this PR | build numbers recorded; TV numbers and `design/focus-trace-s0.txt` pending (TV offline) |
+| S1 | `refactor/s1-folders` / #347 (draft) | 3e5bce5c | 311 tests pass; lint 0 errors; release APK 576,794 B (+40 B); `pr-rules.sh` pass. TV smoke list and trace pending (TV offline). Not merged. |
 
 Rulings made during execution:
 
 - S0 TV parts are blocked by hardware, not failed. S1 has no perf gate, so S1 goes ahead as a draft PR. Its smoke list and trace comparison run on the TV, against an S0 build in the same session, before merge.
 - Open PRs #262 and #313 are not merged or closed. They get a rebase after S1 merges (the plan allows this).
+- S1: `lint-baseline.xml` paths for 3 entries follow their moved files, so lint output stays the same as on `main`.
+- S1: tests whose subject stays in `MainActivity.kt` (for example `InkTest`, `PinTest`) stay in `dev.plume` until their subject moves.
 - The progress record lives in this file (the user asked for the plan to be the single source of truth), not in a separate ledger.
