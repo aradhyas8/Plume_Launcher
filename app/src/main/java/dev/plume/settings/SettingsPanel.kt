@@ -1,5 +1,13 @@
 package dev.plume.settings
 
+import dev.plume.screensaver.galleryOn
+import dev.plume.screensaver.screensaverName
+import dev.plume.screensaver.photoScreensaver
+import dev.plume.screensaver.aerialScreensaverOn
+import dev.plume.screensaver.pickScreensaver
+import dev.plume.screensaver.screensaverDelayName
+import dev.plume.screensaver.pickScreensaverDelay
+import dev.plume.screensaver.testScreensaver
 import dev.plume.remote.keysSummary
 import dev.plume.remote.pickKeys
 import dev.plume.setup.homeServiceOn

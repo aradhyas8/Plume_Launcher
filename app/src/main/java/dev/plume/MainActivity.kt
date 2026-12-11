@@ -1,7 +1,11 @@
 package dev.plume
 
+import dev.plume.screensaver.downloadPaintings
+import dev.plume.screensaver.galleryOn
+import dev.plume.screensaver.photoScreensaver
+import dev.plume.screensaver.aerialScreensaverOn
+import dev.plume.screensaver.startScreensaver
 import dev.plume.setup.ensureHomeService
-import dev.plume.setup.fireTv
 import dev.plume.setup.fakeSetup
 import dev.plume.setup.homeSetUp
 import dev.plume.setup.startHomeSetup
@@ -48,7 +52,6 @@ import android.app.Dialog
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -111,11 +114,6 @@ import dev.plume.cue.weatherIcon
 import dev.plume.home.IconPacks
 import dev.plume.home.ShowRows
 import dev.plume.remote.Remap
-import dev.plume.screensaver.AERIAL_SCREENSAVER
-import dev.plume.screensaver.SCREENSAVER_DELAYS
-import dev.plume.screensaver.aerialFiles
-import dev.plume.screensaver.aerialScenes
-import dev.plume.screensaver.saveScreensaverDelay
 import dev.plume.settings.SettingsTransfer
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.FittingLabel
@@ -131,9 +129,7 @@ import dev.plume.wallpaper.PackPhoto
 import dev.plume.wallpaper.PhotoWallpaperSurface
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.UploadServer
-import dev.plume.wallpaper.VideoScene
 import dev.plume.wallpaper.VideoWallpaper
-import dev.plume.wallpaper.downloadVideoScene
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import dev.plume.home.ICON_STYLE_KEYS
 import dev.plume.home.App
@@ -158,7 +154,6 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import org.json.JSONObject
 import dev.plume.wallpaper.packDir
@@ -176,11 +171,8 @@ import dev.plume.wallpaper.photoEvery
 import dev.plume.wallpaper.photoAtKey
 import dev.plume.wallpaper.refreshShows
 import dev.plume.wallpaper.nextPhoto
-import dev.plume.wallpaper.wallpaperName
-import dev.plume.wallpaper.wallpaperDir
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
-import dev.plume.wallpaper.pickFolder
 import dev.plume.wallpaper.text2
 import dev.plume.settings.unlock
 import dev.plume.settings.openLauncherSettings
@@ -1190,260 +1182,9 @@ class MainActivity : Activity() {
         (again ?: findViewById(R.id.allAppsButton)).requestFocus() // back where it was opened from
     }
 
-    // ---------- screensaver ----------
-    // Gallery on: remember whatever screensaver was set (Aerial Views here) and switch to ours.
-    // Gallery off: put that one back. Needs the adb-granted WRITE_SECURE_SETTINGS, like the Home service.
-
-    private fun gallery() = ComponentName(this, GalleryDream::class.java).flattenToString()
-
-    private fun currentScreensaver() = Settings.Secure.getString(contentResolver, "screensaver_components").orEmpty()
-
-    internal fun galleryOn() = currentScreensaver() == gallery()
-
-    internal fun screensaverName(component: String = currentScreensaver()): String {
-        val pkg = ComponentName.unflattenFromString(component)?.packageName ?: return getString(R.string.off)
-        return try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
-        } catch (e: PackageManager.NameNotFoundException) {
-            getString(R.string.system_default)
-        }
-    }
-
-    /** The folder the Gallery screensaver shows instead of paintings, or null for paintings. */
-    internal fun photoScreensaver() = prefs.getString("ss_folder", null)?.takeIf { it != AERIAL_SCREENSAVER }
-
-    internal fun aerialScreensaverOn() = galleryOn() && prefs.getString("ss_folder", null) == AERIAL_SCREENSAVER
-
-    internal fun pickScreensaver(focus: Int = 0) {
-        val paintings = galleryOn() && photoScreensaver() == null && !aerialScreensaverOn()
-        val photos = galleryOn() && photoScreensaver() != null
-        val other = if (galleryOn()) prefs.getString("prev_screensaver", "").orEmpty() else currentScreensaver()
-        showPage(getString(R.string.screensaver), listOf(
-            page(getString(R.string.gallery_paintings), if (paintings) CHOSEN else if (downloading) getString(R.string.downloading) else PAINTINGS_MB) {
-                useGallery(null)
-                pickScreensaver(0)
-            },
-            page(getString(R.string.aerial_views), if (aerialScreensaverOn()) CHOSEN else aerialFiles(this).size.let { resources.getQuantityString(R.plurals.n_scenes, it, it) }) {
-                pickAerialScenes()
-            },
-            page(getString(R.string.your_photos), if (photos) "${wallpaperName(photoScreensaver()!!)} $CHOSEN" else "") {
-                pickFolder({ pickScreensaver(2) }) { choice ->
-                    useGallery(choice)
-                    pickScreensaver(2)
-                }
-            },
-            page(screensaverName(other), if (galleryOn()) "" else CHOSEN) {
-                if (galleryOn()) stopGallery()
-                pickScreensaver(3)
-            },
-        ), focus) { renderSettings(R.string.screensaver) }
-    }
-
-    @Volatile private var aerialDownload: String? = null // the scene file being fetched, one at a time
-
-    /**
-     * Aerial Views: turn it on, then the Apple scenes. A scene on disk (from here or from the video wallpaper)
-     * plays at once; selecting it offers Remove. A scene not on disk downloads into the shared wallpaper folder.
-     */
-    private fun pickAerialScenes(focus: Int = 0) {
-        val dir = wallpaperDir() ?: return
-        val onDisk = aerialFiles(this)
-        val mb = onDisk.sumOf { it.length() } / (1024 * 1024)
-        val rows = listOf(
-            page(getString(R.string.use_aerial_views), if (aerialScreensaverOn()) CHOSEN else resources.getQuantityString(R.plurals.aerial_on_disk, onDisk.size, onDisk.size, mb)) {
-                if (onDisk.isEmpty()) toast(getString(R.string.aerial_download_first), long = true)
-                else useGallery(AERIAL_SCREENSAVER)
-                pickAerialScenes(0)
-            },
-        ) + aerialScenes(this).groupBy { it.category }.entries.sortedByDescending { it.value.size }.mapIndexed { i, (kind, list) ->
-            val have = list.count { File(dir, it.file).isFile }
-            page(kind, "${resources.getQuantityString(R.plurals.n_scenes, list.size, list.size)}${if (have > 0) " · $have ✓" else ""}  ›") {
-                pickAerialKind(kind, list.sortedBy { it.name }) { pickAerialScenes(i + 1) }
-            }
-        }
-        showPage(getString(R.string.aerial_views), rows, focus) { pickScreensaver(1) }
-    }
-
-    /** One kind of Apple scene for the screensaver: OK downloads a scene, or offers to remove one that is on the TV. */
-    private fun pickAerialKind(kind: String, scenes: List<VideoScene>, focus: Int = 0, back: () -> Unit) {
-        val dir = wallpaperDir() ?: return
-        showPage(kind, scenes.mapIndexed { i, scene ->
-            val file = File(dir, scene.file)
-            val value = when {
-                aerialDownload == scene.file -> getString(R.string.downloading)
-                file.isFile -> "${file.length() / (1024 * 1024)} MB"
-                else -> ""
-            }
-            page(scene.name, value) {
-                if (file.isFile) removeAerialScene(scene, file) { pickAerialKind(kind, scenes, i, back) }
-                else downloadAerialScene(scene, file) { pickAerialKind(kind, scenes, i, back) }
-            }
-        }, focus, crumb = getString(R.string.aerial_views)) { back() }
-    }
-
-    private fun removeAerialScene(scene: VideoScene, file: File, back: () -> Unit) {
-        showPage(scene.name, listOf(page(getString(R.string.delete)) {
-            val choice = "video:${file.name}"
-            // The wallpaper still uses it: keep it, or Home would lose its picture.
-            if (choice == prefs.getString("wp_light", null) || choice == prefs.getString("wp_dark", null)) {
-                toast(getString(R.string.aerial_in_use), long = true)
-            } else {
-                file.delete()
-                if (aerialScreensaverOn() && aerialFiles(this).isEmpty()) stopGallery()
-            }
-            back()
-        })) { back() }
-    }
-
-    private fun downloadAerialScene(scene: VideoScene, file: File, back: () -> Unit) {
-        if (aerialDownload != null) return toast(getString(R.string.downloading))
-        aerialDownload = scene.file
-        back()
-        io.execute {
-            val ok = downloadVideoScene(scene, file, AtomicBoolean(false)) {}
-            ui.post {
-                aerialDownload = null
-                if (isDestroyed) return@post
-                if (!ok) toast(getString(R.string.video_download_failed), long = true)
-                if (settingsScrim.visibility == View.VISIBLE) back()
-            }
-        }
-    }
-
-    /** Gallery on, with paintings ([folder] null, downloaded first if needed) or a folder of photos. */
-    private fun useGallery(folder: String?) {
-        prefs.edit().putString("ss_folder", folder).apply()
-        if (folder == null && !paintingsReady(this)) return downloadPaintings { useGallery(null) }
-        if (folder != null) paintingsDir(this).deleteRecursively() // not needed for photos: give the space back
-        if (galleryOn()) return
-        if (checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED) {
-            // Without the adb permission Plume can't switch it itself; Android's own list has getString(R.string.gallery).
-            toast(getString(R.string.choose_gallery_hint), long = true, system = true)
-            return openScreensaverSettings()
-        }
-        prefs.edit().putString("prev_screensaver", currentScreensaver()).apply()
-        Settings.Secure.putString(contentResolver, "screensaver_components", gallery())
-        Settings.Secure.putInt(contentResolver, "screensaver_enabled", 1)
-    }
-
-    /** Back to whatever screensaver was set before Gallery. */
-    private fun stopGallery() {
-        if (checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED) return openScreensaverSettings()
-        Settings.Secure.putString(contentResolver, "screensaver_components", prefs.getString("prev_screensaver", "") ?: "")
-        paintingsDir(this).deleteRecursively() // another screensaver is in charge: give the space back
-    }
-
-    private fun readDreamSetting(key: String): String? = if (key == Settings.System.SCREEN_OFF_TIMEOUT)
-        Settings.System.getString(contentResolver, key) else Settings.Secure.getString(contentResolver, key)
-
-    internal fun screensaverDelayName(): String {
-        if (readDreamSetting("screensaver_enabled") == "0") return getString(R.string.never)
-        val key = if (fireTv() && readDreamSetting("contextual_screen_off_timeout") != null)
-            "contextual_screen_off_timeout" else Settings.System.SCREEN_OFF_TIMEOUT
-        val ms = readDreamSetting(key)?.toLongOrNull() ?: return ""
-        if (ms <= 0 || ms % 60_000 != 0L) return ""
-        val minutes = (ms / 60_000).toInt()
-        return resources.getQuantityString(R.plurals.screensaver_minutes, minutes, minutes)
-    }
-
-    internal fun pickScreensaverDelay() {
-        if (checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED) {
-            val hint = label(getString(R.string.screensaver_delay_permission) + "\n\nadb shell pm grant $packageName $WRITE_SECURE", 14f)
-                .apply { maxLines = 8; ellipsize = null }
-            return showPage(getString(R.string.screensaver_timing),
-                listOf(page(getString(R.string.act_settings), "") { openScreensaverSettings() }), top = hint) {
-                renderSettings(R.string.screensaver_timing)
-            }
-        }
-        val choices = SCREENSAVER_DELAYS
-        val current = screensaverDelayName()
-        showPage(getString(R.string.screensaver_timing), choices.map { minutes ->
-            val name = if (minutes == 0) getString(R.string.never)
-                else resources.getQuantityString(R.plurals.screensaver_minutes, minutes, minutes)
-            page(name, if (name == current) CHOSEN else "") {
-                try {
-                    saveScreensaverDelay(minutes, fireTv(), { readDreamSetting(it) }) { key, value ->
-                        if (key == Settings.System.SCREEN_OFF_TIMEOUT) Settings.System.putString(contentResolver, key, value)
-                        else Settings.Secure.putString(contentResolver, key, value)
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.w("Plume", "Could not save screensaver timing", e)
-                    toast(getString(R.string.screensaver_delay_failed), long = true)
-                }
-                pickScreensaverDelay()
-            }
-        } + page(getString(R.string.act_settings), "") { openScreensaverSettings() },
-            maxOf(0, choices.indexOfFirst { minutes ->
-                current == if (minutes == 0) getString(R.string.never)
-                    else resources.getQuantityString(R.plurals.screensaver_minutes, minutes, minutes)
-            })) { renderSettings(R.string.screensaver_timing) }
-    }
-
-    /** Android's screensaver settings (timing, sleep): plain Android TV and Google TV name them differently. */
-    private fun openScreensaverSettings() {
-        returnTo(R.string.screensaver_timing)
-        for (action in listOf(Settings.ACTION_DREAM_SETTINGS, "com.google.android.tv.settings.ambient")) {
-            try {
-                return startActivity(Intent(action))
-            } catch (e: Exception) {
-            }
-        }
-        openSettings(Settings.ACTION_SETTINGS)
-    }
+    @Volatile internal var aerialDownload: String? = null // the scene file being fetched, one at a time
 
     @Volatile internal var downloading = false
-
-    /**
-     * Fetches the Gallery paintings into a temporary folder and only swaps it in once every file arrived,
-     * so a dropped connection never leaves a half-filled Gallery behind.
-     */
-    private fun downloadPaintings(then: () -> Unit) =
-        download(PAINTINGS_URL, PAINTING_FILES, paintingsDir(this), getString(R.string.downloading_paintings, PAINTINGS_MB), R.string.paintings_failed) { ok ->
-            if (ok) then()
-            if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.screensaver)
-        }
-
-    /** Fetches [files] from [url] into [dir], all or nothing; [done] runs on the UI thread with whether they all arrived. */
-    private fun download(url: String, files: List<String>, dir: File, start: String, failed: Int, done: (Boolean) -> Unit) {
-        if (downloading) return
-        downloading = true
-        toast(start)
-        Thread {
-            val part = File(dir.path + ".part").apply { deleteRecursively(); mkdirs() }
-            val ok = try {
-                for (f in files) openStream(url + f).use { input ->
-                    File(part, f).outputStream().use { input.copyTo(it) }
-                }
-                dir.deleteRecursively()
-                part.renameTo(dir)
-            } catch (e: Exception) {
-                android.util.Log.w("Plume", "download from $url failed ($e)")
-                part.deleteRecursively()
-                false
-            }
-            ui.post {
-                if (isDestroyed) return@post
-                downloading = false
-                if (!ok) toast(getString(failed), long = true)
-                done(ok)
-            }
-        }.start()
-    }
-
-    internal fun testScreensaver() {
-        returnTo(R.string.test_screensaver, dream = !galleryOn())
-        startScreensaver()
-    }
-
-    /** Plume previews its own content; other screensavers use the system entry point. */
-    private fun startScreensaver() {
-        if (galleryOn()) return startActivity(Intent(this, GalleryPreview::class.java))
-        try {
-            startActivity(Intent(Intent.ACTION_MAIN).setClassName("com.android.systemui", "com.android.systemui.Somnambulator"))
-        } catch (e: Exception) {
-            toast(getString(R.string.cant_dream))
-        }
-    }
 
     // ---------- updates (GitHub releases) ----------
     // Checked once a day from the home screen; a new version is announced once, then waits in settings.
