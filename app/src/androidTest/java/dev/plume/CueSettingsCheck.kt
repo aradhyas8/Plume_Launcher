@@ -99,7 +99,6 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         }
     }
 
-    private fun field(name: String) = MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
     private fun sportsField(name: String) = CueSports::class.java.getDeclaredField(name).apply { isAccessible = true }
 
     private fun checkTimerPage(activity: MainActivity) = runner.runOnMainSync {
@@ -162,7 +161,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         val savedShown = shown.get(CueSports)
         val savedApp = app.get(CueSports)
         val now = System.currentTimeMillis()
-        val constructor = Class.forName("dev.plume.CueSports\$Shown").declaredConstructors.single().apply { isAccessible = true }
+        val constructor = Class.forName("dev.plume.cue.CueSports\$Shown").declaredConstructors.single().apply { isAccessible = true }
         fun game(id: String, state: String) = SportsGame(id, "football/nfl", now, state, state == "post", "", "",
             SportsSide("a", "A", "Alpha", "1", null), SportsSide("b", "B", "Beta", "0", null))
         try {
@@ -248,12 +247,12 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         // The emulator uses its own transport; this peer never contacts the host or the user's TV.
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 3_000
-            val endpoint = field("cueAdbEndpoint")
-            val saved = endpoint.get(activity)
+            val endpoint = activity::cueAdbEndpoint
+            val saved = endpoint.get()
             try {
                 runner.runOnMainSync {
                     check(saved == InetSocketAddress("127.0.0.1", 5555))
-                    endpoint.set(activity, server.localSocketAddress)
+                    endpoint.set(server.localSocketAddress as InetSocketAddress)
                 }
                 for (mode in 0..3) {
                     runner.runOnMainSync { activity.cueGrantHere() }
@@ -262,7 +261,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
                         lateinit var socket: Socket
                         lateinit var dialog: Dialog
                         runner.runOnMainSync {
-                            socket = field("cueAdbSocket").get(activity) as Socket
+                            socket = activity.cueAdbSocket as Socket
                             dialog = activity.setupDialog!!
                             when (mode) {
                                 0 -> activity.setupDialog!!.cancel() // Back uses Dialog.cancel().
@@ -278,8 +277,8 @@ class CueSettingsCheck(private val runner: Instrumentation) {
                         check(worker?.isAlive != true)
                         runner.waitForIdleSync()
                         runner.runOnMainSync {
-                            check(field("cueAdbSocket").get(activity) == null)
-                            check(field("cueAdbDialog").get(activity) == null)
+                            check(activity.cueAdbSocket == null)
+                            check(activity.cueAdbDialog == null)
                             when (mode) {
                                 2 -> check(activity.setupDialog?.isShowing == true)
                                 3 -> {
@@ -295,7 +294,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
                     }
                 }
             } finally {
-                runner.runOnMainSync { endpoint.set(activity, saved) }
+                runner.runOnMainSync { endpoint.set(saved) }
             }
         }
     }
