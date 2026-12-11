@@ -46,7 +46,7 @@ internal fun MainActivity.fitInk() {
     val top = layout.clock.inkViews
     val topInk = inkBehind(top)
     for (v in top) ink(v, topInk, fade = true)
-    val icons = layout.topIcons.values.toList()
+    val icons = topIcons()
     iconInk = inkBehind(icons)
     for (v in icons) {
         if (!v.isFocused) v.setColorFilter(iconInk)

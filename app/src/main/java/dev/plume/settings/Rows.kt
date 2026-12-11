@@ -55,7 +55,7 @@ internal fun MainActivity.areaBounds(area: Int?): RectF? {
         // Past the edges by the window's corner radius, so the round corners fall off screen and no corner stays dim.
         AREA_ALL -> return RectF(0f, 0f, settingsScrim.width.toFloat(), settingsScrim.height.toFloat()).apply { inset(-dp(16).toFloat(), -dp(16).toFloat()) }
         AREA_CLOCK -> listOfNotNull<View>(layout.clock.column)
-        AREA_APPS -> listOf(findViewById(R.id.appScroll))
+        AREA_APPS -> listOfNotNull<View>(layout.appScroll)
         // "On Down" hides the row by sliding it out, still VISIBLE, so isShown below can't tell.
         AREA_SHOWS -> if (homeCards.rowShow() == "down" && !homeCards.rowOut) return null
             else listOf(findViewById(R.id.watchTitle), findViewById<View>(R.id.watchScroll))
