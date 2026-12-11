@@ -22,13 +22,7 @@ import dev.plume.home.AppPictures
 import dev.plume.home.Prog
 import dev.plume.home.hideWatch
 import dev.plume.home.open
-import dev.plume.home.pinnedInputs
-import dev.plume.home.putInRow
-import dev.plume.home.renderApps
 import dev.plume.home.rimCard
-import dev.plume.home.saveOrder
-import dev.plume.home.sortedApps
-import dev.plume.home.startEdit
 import dev.plume.home.tile
 import dev.plume.ui.dp
 import dev.plume.wallpaper.UploadServer
@@ -60,13 +54,13 @@ internal fun MainActivity.onHold(v: View) {
     when {
         recents.isOpen -> if (tag != null && v.parent?.parent === recentWindows.row) recents.menu(v, tag)
         allApps.visibility == View.VISIBLE && tag != null -> unlock { // grid: pin to the front of the row (unhiding it)
-            putInRow(tag, true)
-            saveOrder(listOf(tag) + sortedApps().map { it.pkg }.filter { it != tag })
+            homeApps.putInRow(tag, true)
+            homeApps.saveOrder(listOf(tag) + homeApps.sortedApps().map { it.pkg }.filter { it != tag })
             closeAllApps()
-            appRow.getChildAt(0)?.requestFocus() // show the app just pinned
+            homeApps.appRow.getChildAt(0)?.requestFocus() // show the app just pinned
         }
         v.parent === wifi.parent -> topMenu(v)
-        v.parent === appRow -> appMenu(v)
+        v.parent === homeApps.appRow -> appMenu(v)
         v.getTag(R.id.watchRow) is Prog -> watchMenu(v, v.getTag(R.id.watchRow) as Prog)
         v === isl.cue -> isl.hold()
     }
@@ -80,17 +74,17 @@ internal fun MainActivity.appMenu(v: View) {
         getString(R.string.unlock_to_edit) to { unlock { v.requestFocus(); appMenu(v) } },
     ))
     holdMenu(v, listOfNotNull(
-        getString(R.string.move) to { startEdit(grab = v, once = true) },
+        getString(R.string.move) to { homeApps.startEdit(grab = v, once = true) },
         if (pkg.startsWith(HDMI)) null else getString(R.string.change_app_picture) to {
             appPictures(pkg, v.contentDescription.toString())
         },
         getString(R.string.remove_from_row) to {
-            val i = appRow.indexOfChild(v)
+            val i = homeApps.appRow.indexOfChild(v)
             // An input just unpins: it is in the Sources list anyway, so there is nothing to hide.
-            if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", pinnedInputs() - pkg).apply()
-            else putInRow(pkg, false)
-            renderApps()
-            appRow.getChildAt(minOf(i, appRow.childCount - 1))?.requestFocus()
+            if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", homeApps.pinnedInputs() - pkg).apply()
+            else homeApps.putInRow(pkg, false)
+            homeApps.renderApps()
+            homeApps.appRow.getChildAt(minOf(i, homeApps.appRow.childCount - 1))?.requestFocus()
             toast(getString(R.string.removed_from_row))
         },
         if (pkg.startsWith(HDMI)) null else getString(R.string.app_info) to {
@@ -117,13 +111,13 @@ internal fun MainActivity.appPictures(pkg: String, name: String) {
         page(getString(R.string.reset_app_picture)) {
             unlock {
                 AppPictures.reset(this, pkg)
-                renderApps()
+                homeApps.renderApps()
                 appPictures(pkg, name)
             }
         },
     ), crumb = name) {
         closeLauncherSettings()
-        (0 until appRow.childCount).map { appRow.getChildAt(it) }.firstOrNull { it.tag == pkg }?.requestFocus()
+        (0 until homeApps.appRow.childCount).map { homeApps.appRow.getChildAt(it) }.firstOrNull { it.tag == pkg }?.requestFocus()
     }
 }
 
@@ -142,7 +136,7 @@ internal fun MainActivity.uploadAppPicture(pkg: String, name: String, banner: Bo
             if (!saved) return@UploadServer null
             ui.post {
                 if (!active.get() || isDestroyed) return@post
-                renderApps()
+                homeApps.renderApps()
                 status.text = getString(R.string.app_picture_added)
             }
             name

@@ -18,7 +18,6 @@ import dev.plume.home.applyTheme
 import dev.plume.home.decode
 import dev.plume.home.fitInk
 import dev.plume.home.open
-import dev.plume.home.renderApps
 import dev.plume.home.showWatchNext
 import dev.plume.home.style
 import dev.plume.home.wantDark
@@ -163,7 +162,7 @@ internal fun MainActivity.applyGlass() {
         applyTheme()
         baked.clear()
         glass.clearTiles()
-        renderApps()
+        homeApps.renderApps()
         watchKey = null
         showWatchNext(Cards(cardSources, cardCurrent, watchList))
         isl.style()

@@ -49,8 +49,6 @@ import dev.plume.cue.CueWeather
 import dev.plume.home.Cards
 import dev.plume.home.ClockFormat
 import dev.plume.home.Sun
-import dev.plume.home.alignRow
-import dev.plume.home.animationsOn
 import dev.plume.home.cardsMode
 import dev.plume.home.channelKey
 import dev.plume.home.channelOn
@@ -59,24 +57,16 @@ import dev.plume.home.clockSize
 import dev.plume.home.cwColour
 import dev.plume.home.fitInk
 import dev.plume.home.homeFocusable
-import dev.plume.home.iconStyle
 import dev.plume.home.inRow
 import dev.plume.home.keys
 import dev.plume.home.manualCity
 import dev.plume.home.open
-import dev.plume.home.pickRowApps
 import dev.plume.home.placeRow
 import dev.plume.home.refreshWatchNext
-import dev.plume.home.renderApps
-import dev.plume.home.rowAlign
 import dev.plume.home.rowDrops
-import dev.plume.home.rowHiddenSet
 import dev.plume.home.rowName
-import dev.plume.home.rowNames
 import dev.plume.home.rowShow
-import dev.plume.home.rowSize
 import dev.plume.home.showWatchNext
-import dev.plume.home.startEdit
 import dev.plume.home.style
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
@@ -221,10 +211,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val weather = prefs.getString("weather", "off")!!
     val unit = if (weather == "off") prefs.getString("wx_unit", "c")!! else weather
     val cwOff = prefs.getStringSet("cw_off", emptySet())!!.count { pkg -> apps.any { it.pkg == pkg } } // uninstalled ones don't count
-    val rowHidden = rowHiddenSet().let { set -> apps.count { !inRow(it.pkg, set, it.extra) } }
+    val rowHidden = homeApps.rowHiddenSet().let { set -> apps.count { !inRow(it.pkg, set, it.extra) } }
     val chFlip = prefs.getStringSet("ch_flip", emptySet())!!
     val channelsOn = (if (WATCH_NEXT in chFlip) 0 else 1) + watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
-    val names = rowNames()
+    val names = homeApps.rowNames()
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
         R.string.clock_size to { d ->
@@ -240,8 +230,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.clock_style)
         },
         R.string.icon_style to { d ->
-            prefs.edit().putString("icon_style", ICON_STYLES.keys.toList().step(iconStyle(), d)).apply()
-            renderApps()
+            prefs.edit().putString("icon_style", ICON_STYLES.keys.toList().step(homeApps.iconStyle(), d)).apply()
+            homeApps.renderApps()
             renderSettings(R.string.icon_style)
         },
         R.string.theme to { d ->
@@ -249,18 +239,18 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             recreate() // colours are applied once per activity; reopen the panel after
         },
         R.string.row_size to { d ->
-            prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(rowSize(), d)).apply()
-            renderApps()
+            prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(homeApps.rowSize(), d)).apply()
+            homeApps.renderApps()
             renderSettings(R.string.row_size)
         },
         R.string.row_position to { d ->
-            prefs.edit().putString("row_align", ROW_ALIGN.keys.toList().step(rowAlign(), d)).apply()
-            alignRow()
+            prefs.edit().putString("row_align", ROW_ALIGN.keys.toList().step(homeApps.rowAlign(), d)).apply()
+            homeApps.alignRow()
             renderSettings(R.string.row_position)
         },
         R.string.app_names to { d ->
             prefs.edit().putString("names", listOf("focus", "always", "never").step(names, d)).apply()
-            renderApps()
+            homeApps.renderApps()
             renderSettings(R.string.app_names)
         },
         R.string.show_row to { d ->
@@ -303,7 +293,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         },
     )
     val rows = linkedMapOf<Int, Triple<String, String, () -> Unit>>(
-        R.string.edit_apps_row to Triple(getString(R.string.edit_apps_row), "") { closeLauncherSettings(); startEdit(grab = null) },
+        R.string.edit_apps_row to Triple(getString(R.string.edit_apps_row), "") { closeLauncherSettings(); homeApps.startEdit(grab = null) },
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
         },
@@ -311,8 +301,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
             steps[R.string.glass]!!(1)
         },
-        R.string.app_animations to Triple(getString(R.string.app_animations), toggle(animationsOn())) {
-            prefs.edit().putBoolean("app_anim", !animationsOn()).apply()
+        R.string.app_animations to Triple(getString(R.string.app_animations), toggle(homeApps.animationsOn())) {
+            prefs.edit().putBoolean("app_anim", !homeApps.animationsOn()).apply()
             renderSettings(R.string.app_animations)
         },
         R.string.folder_photo_changes to Triple(getString(R.string.folder_photo_changes), getString(PHOTO_EVERY[photoEvery()]!!)) { pickPhotoEvery() },
@@ -320,23 +310,23 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             if (ShowsWall.CHOICE in listOf(currentWallpaper(false), currentWallpaper(true))) getString(R.string.n_on, wpSourceList().count { wpSourceOn(it.first) }) else "") { pickWpSources() },
         R.string.sort_apps to Triple(getString(R.string.sort_apps), if (sort == "manual") getString(R.string.manual) else getString(R.string.most_used)) {
             prefs.edit().putString("sort", if (sort == "manual") "usage" else "manual").apply()
-            renderApps()
+            homeApps.renderApps()
             renderSettings(R.string.sort_apps)
         },
-        R.string.apps_in_row to Triple(getString(R.string.apps_in_row), if (rowHidden == 0) getString(R.string.all) else getString(R.string.n_of_m, apps.size - rowHidden, apps.size)) { pickRowApps() },
-        R.string.row_position to Triple(getString(R.string.row_position), getString(ROW_ALIGN[rowAlign()]!!.first)) {
+        R.string.apps_in_row to Triple(getString(R.string.apps_in_row), if (rowHidden == 0) getString(R.string.all) else getString(R.string.n_of_m, apps.size - rowHidden, apps.size)) { homeApps.pickRowApps() },
+        R.string.row_position to Triple(getString(R.string.row_position), getString(ROW_ALIGN[homeApps.rowAlign()]!!.first)) {
             steps[R.string.row_position]!!(1)
         },
         R.string.app_names to Triple(getString(R.string.app_names), mapOf("focus" to getString(R.string.on_focus), "always" to getString(R.string.always), "never" to getString(R.string.never))[names]!!) {
             steps[R.string.app_names]!!(1)
         },
-        R.string.icon_style to Triple(getString(R.string.icon_style), getString(ICON_STYLES.getValue(iconStyle()))) {
+        R.string.icon_style to Triple(getString(R.string.icon_style), getString(ICON_STYLES.getValue(homeApps.iconStyle()))) {
             steps[R.string.icon_style]!!(1)
         },
         R.string.icon_pack to Triple(getString(R.string.icon_pack),
             if (prefs.getString("icon_pack", null) == null) getString(R.string.icon_pack_default)
             else iconPack?.label ?: getString(R.string.icon_pack_unavailable)) { pickIconPack() },
-        R.string.row_size to Triple(getString(R.string.row_size), getString(ROW_SIZES.getValue(rowSize()).first)) {
+        R.string.row_size to Triple(getString(R.string.row_size), getString(ROW_SIZES.getValue(homeApps.rowSize()).first)) {
             steps[R.string.row_size]!!(1)
         },
         R.string.restore_hidden to Triple(getString(R.string.restore_hidden), if (hidden == 0) getString(R.string.none_hidden) else resources.getQuantityString(R.plurals.show_again, hidden, hidden)) {

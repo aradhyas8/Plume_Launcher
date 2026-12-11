@@ -1,7 +1,6 @@
 package dev.plume
 
 import dev.plume.home.appPictures
-import dev.plume.home.renderApps
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
@@ -176,7 +175,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 if (!banner) {
                     for (style in listOf("mono", "colour")) {
                         prefs.edit().putString("icon_style", style).commit()
-                        runOnMainSync { app.renderApps() }
+                        runOnMainSync { app.homeApps.renderApps() }
                         val image = (tile() as ViewGroup).getChildAt(0) as ImageView
                         check((image.drawable.colorFilter != null) == (style == "mono")) { "Uploaded icon ignored $style style" }
                     }
@@ -185,7 +184,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 check(app.upload == null) { "Done left the server running" }
             }
             prefs.edit().putString("icon_style", "banner").commit()
-            runOnMainSync { app.renderApps() }
+            runOnMainSync { app.homeApps.renderApps() }
             check(tile() is FrameLayout) { "Custom banner did not use the banner tile" }
             runOnMainSync { list.getChildAt(2).performClick() }
             check(listOf(false, true).none { AppPictures.file(targetContext, pkg, it).exists() }) { "Reset left custom pictures" }

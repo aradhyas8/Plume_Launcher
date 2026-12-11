@@ -1,6 +1,5 @@
 package dev.plume
 
-import dev.plume.home.startApp
 import dev.plume.setup.homePopup
 import android.app.Activity
 import android.app.Instrumentation
@@ -266,7 +265,7 @@ class ActivityTest : Instrumentation() {
             try {
                 runOnMainSync {
                     (activity as MainActivity).returnKey = "previous"
-                    activity.startApp(Intent("dev.plume.test.PROTECTED"), null)
+                    activity.homeApps.startApp(Intent("dev.plume.test.PROTECTED"), null)
                     check(activity.returnKey == "previous") { "Failed launch changed return focus" }
                     check(targetContext.getString(R.string.cant_open_app) in texts(activity.window.decorView)) {
                         "Missing app launch error"

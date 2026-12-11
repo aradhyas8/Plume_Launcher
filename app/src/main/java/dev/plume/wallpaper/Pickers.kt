@@ -34,7 +34,6 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.Prog
 import dev.plume.home.Watch
-import dev.plume.home.animationsOn
 import dev.plume.home.appName
 import dev.plume.home.channelKey
 import dev.plume.home.ink
@@ -478,7 +477,7 @@ internal fun MainActivity.wallpaperTile(tile: Tile, forDark: Boolean, chosen: Bo
                 frame.animate().cancel()
                 val scale = if (focused) 1.06f else 1f
                 frame.animate().scaleX(scale).scaleY(scale).alpha(if (focused) 1f else .87f)
-                    .setDuration(if (animationsOn()) 120 else 0).start()
+                    .setDuration(if (homeApps.animationsOn()) 120 else 0).start()
                 translationZ = if (focused) dp(5).toFloat() else 0f
             }
         }

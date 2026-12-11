@@ -7,7 +7,6 @@ import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.MainActivity.Companion.HDMI
 import dev.plume.R
 import dev.plume.home.keys
-import dev.plume.home.sortedApps
 import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
@@ -76,7 +75,7 @@ internal fun MainActivity.pickAction(id: String, hold: Boolean) {
 
 internal fun MainActivity.pickApp(id: String, hold: Boolean, now: String) {
     // Every input counts, with or without a signal: sortedApps() has only the ones pinned to the row.
-    showPage(getString(R.string.key_open_app), (sources + sortedApps().filter { !it.pkg.startsWith(HDMI) }).map { a ->
+    showPage(getString(R.string.key_open_app), (sources + homeApps.sortedApps().filter { !it.pkg.startsWith(HDMI) }).map { a ->
         val action = if (a.pkg.startsWith(HDMI)) "hdmi:" + a.pkg.removePrefix(HDMI) else "app:" + a.pkg
         page(a.label, if (action == now) CHOSEN else "") { setAction(id, hold, action) }
     }) { pickAction(id, hold) }
