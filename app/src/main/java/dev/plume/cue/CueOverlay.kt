@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
 import dev.plume.R
+import dev.plume.home.DARK_TEXT
 import dev.plume.home.prefersDark
 
 /** The one shell line that gives Cue both accesses: notification access and drawing over other apps. */
@@ -115,7 +116,7 @@ internal object CueOverlay {
         val v = root ?: return
         val it = item ?: return
         val dark = prefersDark(c.getSharedPreferences("home", Context.MODE_PRIVATE))
-        val ink = if (dark) MainActivity.DARK_TEXT else 0xFF111214.toInt()
+        val ink = if (dark) DARK_TEXT else 0xFF111214.toInt()
         v.background = GradientDrawable().apply {
             cornerRadius = dp(c, CUE_ROUND).toFloat()
             setColor(if (dark) 0xF21B1C20.toInt() else 0xF2F5F5F7.toInt())
