@@ -14,7 +14,7 @@ import dev.plume.PAINTINGS_MB
 import dev.plume.PAINTINGS_URL
 import dev.plume.PAINTING_FILES
 import dev.plume.R
-import dev.plume.home.openStream
+import dev.plume.ui.openStream
 import dev.plume.paintingsDir
 import dev.plume.paintingsReady
 import dev.plume.settings.page

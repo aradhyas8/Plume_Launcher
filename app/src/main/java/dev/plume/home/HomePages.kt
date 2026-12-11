@@ -20,18 +20,12 @@ import dev.plume.home.ShowRows
 import dev.plume.home.Watch
 import dev.plume.home.appName
 import dev.plume.home.applyClockFormats
-import dev.plume.home.cardsMode
 import dev.plume.home.channelKey
 import dev.plume.home.channelOn
 import dev.plume.home.clockPattern
 import dev.plume.home.fitInk
 import dev.plume.home.keys
 import dev.plume.home.manualCity
-import dev.plume.home.open
-import dev.plume.home.refreshWatchNext
-import dev.plume.home.showTitle
-import dev.plume.home.showWatchNext
-import dev.plume.home.watchSources
 import dev.plume.ui.dp
 import java.net.URLEncoder
 import java.util.Calendar
@@ -201,14 +195,14 @@ internal fun MainActivity.searchCity(query: String) {
 // ---------- continue watching (Android TV Watch Next) ----------
 
 internal fun MainActivity.pickWatchSources() {
-    val sources = watchSources()
+    val sources = homeCards.watchSources()
     if (sources.isEmpty()) {
         toast(getString(R.string.no_cw_apps))
         return
     }
     toggles(getString(R.string.cw_apps), sources.map { it.label to it.pkg }, "cw_off", getString(R.string.on), getString(R.string.off)) {
-        watchKey = null
-        refreshWatchNext()
+        homeCards.watchKey = null
+        homeCards.refreshWatchNext()
         renderSettings(R.string.cw_apps)
     }
 }
@@ -217,12 +211,12 @@ internal fun MainActivity.pickRowName() {
     val field = textField(prefs.getString("row_name", null).orEmpty(), watchData.autoRowName ?: getString(R.string.continue_watching),
         InputType.TYPE_TEXT_FLAG_CAP_WORDS, EditorInfo.IME_ACTION_DONE) { name ->
         prefs.edit().putString("row_name", name).apply()
-        showTitle()
+        homeCards.showTitle()
         renderSettings(R.string.row_name)
     }
     val auto = page(getString(R.string.automatic), if (prefs.getString("row_name", null).isNullOrEmpty()) CHOSEN else "") {
         prefs.edit().remove("row_name").apply()
-        showTitle()
+        homeCards.showTitle()
         renderSettings(R.string.row_name)
     }
     // Opens on Automatic, so the keyboard only comes up when you go Up to the box to type.
@@ -239,8 +233,8 @@ internal fun MainActivity.pickChannels() {
         channels.map { (_, p, n) -> (if (n == app(p)) n else "${app(p)} · $n") to channelKey(p, n) }.sortedBy { it.first.lowercase() }
     val startsOff = channels.filter { (_, p, n) -> !channelOn(n, channelKey(p, n), emptySet()) }.map { (_, p, n) -> channelKey(p, n) }.toSet()
     toggles(getString(R.string.cw_channels), items, "ch_flip", getString(R.string.on), getString(R.string.off), startsOff = startsOff) {
-        watchKey = null
-        refreshWatchNext()
+        homeCards.watchKey = null
+        homeCards.refreshWatchNext()
         renderSettings(R.string.cw_channels)
     }
 }
@@ -249,19 +243,19 @@ internal fun MainActivity.pickChannels() {
  * The Rows page: one line for each way to group the shows, to select (not a value to step through). The picked one has a
  * tick, and the help line under the list says what it does and which keys to press.
  */
-internal fun MainActivity.pickCardsRows(focusAt: Int = CARDS_ROWS.keys.indexOf(cardsMode())) {
-    val current = cardsMode()
+internal fun MainActivity.pickCardsRows(focusAt: Int = CARDS_ROWS.keys.indexOf(homeCards.cardsMode())) {
+    val current = homeCards.cardsMode()
     val help = mapOf(ShowRows.MIXED to R.string.help_cards_mixed, ShowRows.BY_TITLE to R.string.help_cards_title, ShowRows.PER_CHANNEL to R.string.help_cards_each)
     val rows = CARDS_ROWS.map { (mode, name) ->
         page(getString(name), if (mode == current) CHOSEN else "") {
             prefs.edit().putString("cards_rows", mode).apply()
-            watchKey = null
-            refreshWatchNext()
+            homeCards.watchKey = null
+            homeCards.refreshWatchNext()
             pickCardsRows()
         }
     }
     // Split by source with one source only, the row looks like Mixed: say so, or the choice seems to do nothing.
-    val note = getString(R.string.cards_rows_note) + if (current != ShowRows.MIXED && cardSources.size == 1) " " + getString(R.string.cards_rows_one) else ""
+    val note = getString(R.string.cards_rows_note) + if (current != ShowRows.MIXED && homeCards.cardSources.size == 1) " " + getString(R.string.cards_rows_one) else ""
     showPage(getString(R.string.cards_rows), rows, focusAt, styles = CARDS_ROWS.keys.map { RowStyle(help = getString(help.getValue(it))) },
         top = label(note, 15f).apply {
             maxLines = 5
@@ -269,6 +263,6 @@ internal fun MainActivity.pickCardsRows(focusAt: Int = CARDS_ROWS.keys.indexOf(c
         }) {
         renderSettings(R.string.cards_rows)
     }
-    cardsPage = true // the sources are known a moment after a choice: the note is drawn again then (see showWatchNext)
-    pageExit = { cardsPage = false }
+    homeCards.cardsPage = true // the sources are known a moment after a choice: the note is drawn again then (see showWatchNext)
+    pageExit = { homeCards.cardsPage = false }
 }

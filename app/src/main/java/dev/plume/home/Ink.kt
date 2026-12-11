@@ -58,13 +58,13 @@ internal fun MainActivity.fitInk() {
     appsInk = inkBehind(apps + findViewById<View>(R.id.appScroll))
     for (v in apps) ink(v, appsInk, fade = true)
     ink(findViewById(R.id.rowLabel), appsInk, fade = true)
-    val cols = (0 until watchRow.childCount).map { watchRow.getChildAt(it) as ViewGroup }
-    val watch = listOf(watchTitle) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
+    val cols = (0 until homeCards.watchRow.childCount).map { homeCards.watchRow.getChildAt(it) as ViewGroup }
+    val watch = listOf(homeCards.watchTitle) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
     watchInk = inkBehind(watch)
     for (v in watch) ink(v, watchInk, fade = true)
     // The progress bar and the source mark go with the card's text.
     for (col in cols) for (i in 0 until col.childCount) when (val v = col.getChildAt(i)) {
-        is ProgressBar -> v.progressDrawable = progressBarDrawable(watchInk)
+        is ProgressBar -> v.progressDrawable = homeCards.progressBarDrawable(watchInk)
         is TextView -> if (v.tag == INK_MARK) v.compoundDrawablesRelative[0]?.setTint(watchInk)
     }
 }

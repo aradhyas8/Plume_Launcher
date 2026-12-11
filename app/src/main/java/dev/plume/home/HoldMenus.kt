@@ -20,8 +20,6 @@ import dev.plume.R
 import dev.plume.home.App
 import dev.plume.home.AppPictures
 import dev.plume.home.Prog
-import dev.plume.home.hideWatch
-import dev.plume.home.open
 import dev.plume.home.rimCard
 import dev.plume.home.tile
 import dev.plume.ui.dp
@@ -172,7 +170,7 @@ internal fun MainActivity.uninstall(pkg: String) {
 /** Hold OK on a Continue Watching card: hide the show, or open its app rather than the episode. */
 internal fun MainActivity.watchMenu(v: View, p: Prog) {
     holdMenu(v, listOfNotNull(
-        if (locked()) null else getString(R.string.remove_from_cw) to { hideWatch(p) },
+        if (locked()) null else getString(R.string.remove_from_cw) to { homeCards.hideWatch(p) },
         if (!locked()) null else getString(R.string.unlock_to_edit) to { unlock { v.requestFocus(); watchMenu(v, p) } },
         p.pkg?.let { pkg ->
             getString(R.string.open_app) to {

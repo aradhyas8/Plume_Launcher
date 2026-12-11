@@ -43,11 +43,9 @@ import dev.plume.cuePosition
 import dev.plume.cueTime
 import dev.plume.home.BRAND_COLOURS
 import dev.plume.home.LOGOS
-import dev.plume.home.cwColour
-import dev.plume.home.decode
+import dev.plume.ui.decode
 import dev.plume.home.holdMenu
 import dev.plume.home.shownTop
-import dev.plume.home.sourceIcon
 import dev.plume.home.ink
 import dev.plume.home.style
 import dev.plume.ui.dp
@@ -465,7 +463,7 @@ internal class CueView(private val a: MainActivity) {
         val logo = pkg?.let { LOGOS[it] }?.takeIf { !it.second }
         findViewById<ImageView>(R.id.cueApp).apply {
             visibility = if (open && music) View.VISIBLE else View.GONE
-            setImageDrawable(if (!music || pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply { setTint(BRAND_COLOURS[pkg]?.takeIf { cwColour() } ?: ink) } else sourceIcon(pkg))
+            setImageDrawable(if (!music || pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply { setTint(BRAND_COLOURS[pkg]?.takeIf { homeCards.cwColour() } ?: ink) } else homeCards.sourceIcon(pkg))
         }
         findViewById<EqBars>(R.id.cueEq).apply {
             visibility = if (!open && music) View.VISIBLE else View.GONE

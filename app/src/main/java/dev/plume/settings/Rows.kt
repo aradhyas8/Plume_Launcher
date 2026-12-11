@@ -22,7 +22,6 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.cue.CueView
 import dev.plume.home.ink
-import dev.plume.home.rowShow
 import dev.plume.home.style
 import dev.plume.ui.OptionArt
 import dev.plume.ui.dp
@@ -58,7 +57,7 @@ internal fun MainActivity.areaBounds(area: Int?): RectF? {
         AREA_CLOCK -> listOf(findViewById<View>(R.id.clock).parent as View)
         AREA_APPS -> listOf(findViewById(R.id.appScroll))
         // "On Down" hides the row by sliding it out, still VISIBLE, so isShown below can't tell.
-        AREA_SHOWS -> if (rowShow() == "down" && !rowOut) return null
+        AREA_SHOWS -> if (homeCards.rowShow() == "down" && !homeCards.rowOut) return null
             else listOf(findViewById(R.id.watchTitle), findViewById<View>(R.id.watchScroll))
         else -> return null
     }.filter { it.isShown && it.height > 0 }

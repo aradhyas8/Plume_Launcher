@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.Prog
-import dev.plume.home.addCardsTo
 import dev.plume.home.tile
 
 
@@ -20,10 +19,9 @@ import dev.plume.home.tile
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     fun alive(x: View?) = x?.takeIf { it.isAttachedToWindow }
     val apps = alive(homeApps.lastApp)?.takeIf { it.parent === homeApps.appRow } ?: homeApps.appRow.getChildAt(0)
-    val cards = if (watchScroll.visibility != View.VISIBLE) null
-        else alive(lastCard) ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
+    val cards = homeCards.first()
     val top = alive(lastTop) ?: findViewById(R.id.launcherSettings)
-    val title = watchTitle.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
+    val title = homeCards.watchTitle.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
     val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
     return when {
         v === isl.cue -> isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
@@ -41,18 +39,18 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (homeApps.appRow.indexOfChild(v) == homeApps.appRow.childCount - 1) homeApps.appRow.getChildAt(0) else null
             else -> null
         }
-        v === watchTitle -> when (key) {
+        v === homeCards.watchTitle -> when (key) {
             KeyEvent.KEYCODE_DPAD_UP -> apps ?: top
             KeyEvent.KEYCODE_DPAD_DOWN -> cards ?: v
             else -> null
         }
         v.getTag(R.id.watchRow) is Prog -> {
-            val i = watchRow.indexOfChild(v.parent as View)
+            val i = homeCards.watchRow.indexOfChild(v.parent as View)
             when (key) {
                 KeyEvent.KEYCODE_DPAD_UP -> title ?: apps ?: top
                 KeyEvent.KEYCODE_DPAD_DOWN -> v
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (i == 0) v else null
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == watchRow.childCount - 1) v else null
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == homeCards.watchRow.childCount - 1) v else null
                 else -> null
             }
         }
@@ -72,9 +70,5 @@ internal fun MainActivity.focusKey(v: View?): String? = (v?.getTag(R.id.watchRow
 
 /** The tile or card that [key] names, with the cards built up to it; null when it left the rows (uninstalled, hidden, off the list). */
 internal fun MainActivity.homeViewFor(key: String): View? {
-    homeApps.viewFor(key)?.let { return it }
-    val at = watchList.indexOfFirst { cardKey(it) == key }
-    if (at < 0) return null
-    addCardsTo(at)
-    return (watchRow.getChildAt(at) as? ViewGroup)?.getChildAt(0)
+    return homeApps.viewFor(key) ?: homeCards.viewFor(key)
 }

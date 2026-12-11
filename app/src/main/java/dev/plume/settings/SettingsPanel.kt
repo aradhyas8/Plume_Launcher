@@ -49,24 +49,15 @@ import dev.plume.cue.CueWeather
 import dev.plume.home.Cards
 import dev.plume.home.ClockFormat
 import dev.plume.home.Sun
-import dev.plume.home.cardsMode
 import dev.plume.home.channelKey
 import dev.plume.home.channelOn
 import dev.plume.home.clockFace
 import dev.plume.home.clockSize
-import dev.plume.home.cwColour
 import dev.plume.home.fitInk
 import dev.plume.home.homeFocusable
 import dev.plume.home.inRow
 import dev.plume.home.keys
 import dev.plume.home.manualCity
-import dev.plume.home.open
-import dev.plume.home.placeRow
-import dev.plume.home.refreshWatchNext
-import dev.plume.home.rowDrops
-import dev.plume.home.rowName
-import dev.plume.home.rowShow
-import dev.plume.home.showWatchNext
 import dev.plume.home.style
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
@@ -254,19 +245,18 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.app_names)
         },
         R.string.show_row to { d ->
-            prefs.edit().putString("row_show", ROW_SHOW.keys.toList().step(rowShow(), d)).apply()
-            placeRow(animate = false)
+            prefs.edit().putString("row_show", ROW_SHOW.keys.toList().step(homeCards.rowShow(), d)).apply()
+            homeCards.placeRow(animate = false)
             renderSettings(R.string.show_row)
         },
         R.string.apps_when_hidden to { _ ->
-            prefs.edit().putBoolean("row_drop", !rowDrops()).apply()
-            placeRow(animate = false)
+            prefs.edit().putBoolean("row_drop", !homeCards.rowDrops()).apply()
+            homeCards.placeRow(animate = false)
             renderSettings(R.string.apps_when_hidden)
         },
         R.string.show_icons to { _ ->
-            prefs.edit().putBoolean("cw_colour", !cwColour()).apply()
-            watchKey = null // rebuild the cards with the new source icons
-            showWatchNext(Cards(cardSources, cardCurrent, watchList))
+            prefs.edit().putBoolean("cw_colour", !homeCards.cwColour()).apply()
+            homeCards.redraw() // rebuild the cards with the new source icons
             renderSettings(R.string.show_icons)
         },
         R.string.isl_idle to { d ->
@@ -331,19 +321,19 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         },
         R.string.restore_hidden to Triple(getString(R.string.restore_hidden), if (hidden == 0) getString(R.string.none_hidden) else resources.getQuantityString(R.plurals.show_again, hidden, hidden)) {
             prefs.edit().remove("hidden_watch").apply()
-            watchKey = null
-            refreshWatchNext()
+            homeCards.watchKey = null
+            homeCards.refreshWatchNext()
             renderSettings(R.string.restore_hidden)
         },
         R.string.cw_apps to Triple(getString(R.string.cw_apps), if (cwOff == 0) getString(R.string.all_on) else getString(R.string.n_off, cwOff)) { pickWatchSources() },
         R.string.cw_channels to Triple(getString(R.string.cw_channels), getString(R.string.n_on, channelsOn)) { pickChannels() },
-        R.string.row_name to Triple(getString(R.string.row_name), rowName()) { pickRowName() },
-        R.string.show_icons to Triple(getString(R.string.show_icons), getString(if (cwColour()) R.string.colour else R.string.monochrome)) {
+        R.string.row_name to Triple(getString(R.string.row_name), homeCards.rowName()) { pickRowName() },
+        R.string.show_icons to Triple(getString(R.string.show_icons), getString(if (homeCards.cwColour()) R.string.colour else R.string.monochrome)) {
             steps[R.string.show_icons]!!(1)
         },
-        R.string.show_row to Triple(getString(R.string.show_row), getString(ROW_SHOW.getValue(rowShow()))) { steps[R.string.show_row]!!(1) },
-        R.string.cards_rows to Triple(getString(R.string.cards_rows), getString(CARDS_ROWS.getValue(cardsMode()))) { pickCardsRows() },
-        R.string.apps_when_hidden to Triple(getString(R.string.apps_when_hidden), getString(if (rowDrops()) R.string.moves_down else R.string.stays_put)) {
+        R.string.show_row to Triple(getString(R.string.show_row), getString(ROW_SHOW.getValue(homeCards.rowShow()))) { steps[R.string.show_row]!!(1) },
+        R.string.cards_rows to Triple(getString(R.string.cards_rows), getString(CARDS_ROWS.getValue(homeCards.cardsMode()))) { pickCardsRows() },
+        R.string.apps_when_hidden to Triple(getString(R.string.apps_when_hidden), getString(if (homeCards.rowDrops()) R.string.moves_down else R.string.stays_put)) {
             steps[R.string.apps_when_hidden]!!(1)
         },
         R.string.clock_size to Triple(getString(R.string.clock_size), getString(CLOCK_SIZES.getValue(clockSize()))) {
@@ -486,7 +476,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
         // "When hidden" only means something once the row can hide.
-        Triple(R.string.bottom_row, "${rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { rowShow() != "always" },
+        Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { homeCards.rowShow() != "always" },
             R.string.row_name, R.string.show_icons, R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
             listOf(R.string.clock_style, R.string.clock_size, R.string.date_format, R.string.time_format,
