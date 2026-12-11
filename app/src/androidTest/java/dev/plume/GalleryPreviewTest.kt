@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.screensaver.testScreensaver
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
@@ -37,7 +38,7 @@ class GalleryPreviewTest(private val runner: Instrumentation) {
                 removeMonitor(monitor)
                 monitor = addMonitor(GalleryPreview::class.java.name, null, false)
                 runOnMainSync {
-                    MainActivity::class.java.getDeclaredMethod("testScreensaver").apply { isAccessible = true }.invoke(launcher)
+                    (launcher as MainActivity).testScreensaver()
                 }
                 preview = checkNotNull(monitor.waitForActivityWithTimeout(3_000)) { "Plume preview did not start" }
                 val shown = preview!!

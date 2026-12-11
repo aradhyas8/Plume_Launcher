@@ -1,5 +1,7 @@
 package dev.plume
 
+import dev.plume.home.appPictures
+import dev.plume.home.renderApps
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
@@ -144,9 +146,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
             val order = (0 until row.childCount).map { row.getChildAt(it).tag }
             val list = app.findViewById<ViewGroup>(R.id.settingsList)
             val upload = MainActivity::class.java.getDeclaredField("upload").apply { isAccessible = true }
-            val pictures = MainActivity::class.java.getDeclaredMethod("appPictures", String::class.java, String::class.java).apply { isAccessible = true }
-            val render = MainActivity::class.java.getDeclaredMethod("renderApps").apply { isAccessible = true }
-            runOnMainSync { tile().requestFocus(); pictures.invoke(app, pkg, name) }
+            runOnMainSync { tile().requestFocus(); app.appPictures(pkg, name) }
             await { app.findViewById<TextView>(R.id.settingsTitle).text.toString() == targetContext.getString(R.string.change_app_picture) }
             for (banner in listOf(false, true)) {
                 val file = AppPictures.file(targetContext, pkg, banner)
@@ -177,7 +177,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 if (!banner) {
                     for (style in listOf("mono", "colour")) {
                         prefs.edit().putString("icon_style", style).commit()
-                        runOnMainSync { render.invoke(app) }
+                        runOnMainSync { app.renderApps() }
                         val image = (tile() as ViewGroup).getChildAt(0) as ImageView
                         check((image.drawable.colorFilter != null) == (style == "mono")) { "Uploaded icon ignored $style style" }
                     }
@@ -186,18 +186,18 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 check(upload.get(app) == null) { "Done left the server running" }
             }
             prefs.edit().putString("icon_style", "banner").commit()
-            runOnMainSync { render.invoke(app) }
+            runOnMainSync { app.renderApps() }
             check(tile() is FrameLayout) { "Custom banner did not use the banner tile" }
             runOnMainSync { list.getChildAt(2).performClick() }
             check(listOf(false, true).none { AppPictures.file(targetContext, pkg, it).exists() }) { "Reset left custom pictures" }
             runOnMainSync { app.onBackPressed() }
             check(app.currentFocus?.tag == pkg) { "Closing the page lost the app selection" }
             prefs.edit().putString("lock_pin", hashPin("1234")).commit()
-            runOnMainSync { pictures.invoke(app, pkg, name); list.getChildAt(0).performClick() }
+            runOnMainSync { app.appPictures(pkg, name); list.getChildAt(0).performClick() }
             check(app.findViewById<TextView>(R.id.settingsTitle).text.toString() == targetContext.getString(R.string.enter_pin))
             check(upload.get(app) == null) { "Locked layout started an upload" }
             prefs.edit().remove("lock_pin").commit()
-            runOnMainSync { pictures.invoke(app, pkg, name); list.getChildAt(0).performClick() }
+            runOnMainSync { app.appPictures(pkg, name); list.getChildAt(0).performClick() }
             check(upload.get(app) != null)
             runOnMainSync { app.finish() }
             await { app.isDestroyed }

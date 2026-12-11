@@ -1,5 +1,9 @@
 package dev.plume
 
+import dev.plume.cue.cueGrantHere
+import dev.plume.cue.pickCueTimer
+import dev.plume.cue.pickLeagueGames
+import dev.plume.cue.pickTeams
 import dev.plume.setup.homePopup
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.cue.pickGames
@@ -97,13 +101,11 @@ class CueSettingsCheck(private val runner: Instrumentation) {
 
     private fun field(name: String) = MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
     private fun sportsField(name: String) = CueSports::class.java.getDeclaredField(name).apply { isAccessible = true }
-    private fun call(activity: MainActivity, name: String) =
-        MainActivity::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(activity)
 
     private fun checkTimerPage(activity: MainActivity) = runner.runOnMainSync {
         val rows = activity.findViewById<ViewGroup>(R.id.settingsList)
         val title = activity.findViewById<TextView>(R.id.settingsTitle)
-        call(activity, "pickCueTimer")
+        activity.pickCueTimer()
         check(hasText(rows.getChildAt(0), activity.getString(R.string.isl_timer)))
         check(hasText(rows.getChildAt(1), activity.getString(R.string.isl_stopwatch)))
         check(rows.getChildAt(0).performClick())
@@ -119,9 +121,12 @@ class CueSettingsCheck(private val runner: Instrumentation) {
     }
 
     private fun pick(activity: MainActivity, method: String, list: List<CueSports.Team>? = null, focus: Int = 0) {
-        MainActivity::class.java.getDeclaredMethod(method, CueSports.League::class.java, Int::class.javaPrimitiveType,
-            List::class.java, Function0::class.java).apply { isAccessible = true }
-            .invoke(activity, CueSports.LEAGUES.first(), focus, list, { activity.pickGames() })
+        val league = CueSports.LEAGUES.first()
+        when (method) {
+            "pickTeams" -> activity.pickTeams(league, focus, list) { activity.pickGames() }
+            "pickLeagueGames" -> activity.pickLeagueGames(league, focus, null) { activity.pickGames() }
+            else -> error("unknown page $method")
+        }
     }
 
     private fun checkLetterJumps(activity: MainActivity) = runner.runOnMainSync {
@@ -251,7 +256,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
                     endpoint.set(activity, server.localSocketAddress)
                 }
                 for (mode in 0..3) {
-                    runner.runOnMainSync { call(activity, "cueGrantHere") }
+                    runner.runOnMainSync { activity.cueGrantHere() }
                     server.accept().use { peer ->
                         peer.soTimeout = 3_000
                         lateinit var socket: Socket
