@@ -363,7 +363,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val show = rowShow()
             val has = watchList.isNotEmpty()
-            val place = ShowRows.placement(show, has, rowDrops(), rowOut)
+            val drops = rowDrops()
+            val place = ShowRows.placement(show, has, drops, rowOut)
             // With no shows and "Stays put", a spacer measured from a card holds the row's height, so the apps don't fall to the bottom.
             if (place.spacer) {
                 if (watchRow.childCount == 0) watchRow.addView(spaceHolder())
@@ -379,10 +380,11 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
             val hidden = place.hidden
-            // From where the app row sits above the bottom row to where it would sit without it.
-            val drop = (watchScroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
-            val appY = if (hidden && rowDrops()) drop else 0f
-            val rowY = if (!hidden) 0f else if (rowDrops()) drop else dp(24).toFloat()
+            // The cards block's own span: title and scroller with their margins, equal to the old cross-row difference without reading the app row.
+            fun margins(v: View) = (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { it.topMargin + it.bottomMargin } ?: 0
+            val span = (watchTitle.height + watchScroll.height + margins(watchTitle) + margins(watchScroll)).toFloat().coerceAtLeast(0f)
+            val drop = ShowRows.drop(show, has, drops, rowOut, span, dp(24).toFloat())
+            val appY = if (hidden && drops) drop else 0f
             fun move(v: View, y: Float, alphaTo: Float) {
                 if (v.translationY == y && v.alpha == alphaTo) return // a layer for a view that doesn't move only costs frames
                 if (animate) v.animate().translationY(y).alpha(alphaTo).setDuration(250).setInterpolator(DECELERATE).start()
@@ -390,8 +392,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             layout.appsTitle?.let { move(it, appY, it.alpha) }
             layout.appScroll?.let { move(it, appY, 1f) }
-            move(watchTitle, rowY, if (hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha)
-            move(watchScroll, rowY, if (hidden) 0f else 1f)
+            move(watchTitle, drop, if (hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha)
+            move(watchScroll, drop, if (hidden) 0f else 1f)
             // The rows are layers: they move and fade without a layout, so the frost has to be told to follow them.
             glass.kick(if (animate) 320 else 0)
         }

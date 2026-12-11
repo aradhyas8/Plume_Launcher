@@ -60,6 +60,13 @@ internal object ShowRows {
     }
 
     /**
+     * The cards row's translationY: its own [span] while it drops into the app row's place, the small [lift]
+     * while it only slides out, and zero while it is in place.
+     */
+    fun drop(show: String, has: Boolean, drops: Boolean, out: Boolean, span: Float, lift: Float) =
+        if (!placement(show, has, drops, out).hidden) 0f else if (drops) span else lift
+
+    /**
      * What a refresh is compared on to know the row changed: the sources (key and name, in order), the one on show and its cards.
      * One source replacing another leaves their number and the cards on show as they were, but it changes what the row can switch to.
      */

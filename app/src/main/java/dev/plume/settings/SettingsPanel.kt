@@ -133,7 +133,7 @@ import dev.plume.MainActivity.Companion.ROW_ART
 import dev.plume.MainActivity.Companion.WRITE_SECURE
 import dev.plume.MainActivity.Companion.SECTION_ICONS
 import dev.plume.MainActivity.Companion.WALLPAPER_CARD
-import dev.plume.MainActivity.Companion.AREA_ALL
+import dev.plume.home.Area
 import dev.plume.MainActivity.Companion.DECELERATE
 
 // ---------- launcher settings panel (top-bar button; the Settings tile is Android's) ----------
@@ -560,7 +560,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             else Triple(R.string.finish_setup, page(getString(R.string.finish_setup), "›") { closeLauncherSettings(); startHomeSetup() },
                 RowStyle(R.drawable.ms_home, getString(R.string.finish_setup_value), help = getString(R.string.help_finish_setup)))) +
         Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
-            RowStyle(thumb = wall to dark, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = true)) +
+            RowStyle(thumb = wall to dark, help = getString(R.string.help_wallpaper), area = Area.ALL, hero = true)) +
         group(R.string.group_home_screen) +
         listOf(R.string.section_style, R.string.section_app_row, R.string.bottom_row, R.string.section_clock_weather, R.string.isl_section, R.string.section_screensaver).map(sectionRow) +
         group(R.string.group_tv) +
