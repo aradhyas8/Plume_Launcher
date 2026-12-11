@@ -38,6 +38,9 @@ import dev.plume.cueIdle
 import dev.plume.cuePick
 import dev.plume.cuePosition
 import dev.plume.cueTime
+import dev.plume.home.BRAND_COLOURS
+import dev.plume.home.LOGOS
+import dev.plume.home.style
 import dev.plume.ui.dp
 import dev.plume.ui.meanColour
 
@@ -443,10 +446,10 @@ internal class CueView(private val a: MainActivity) {
             if (music) accent and 0xFFFFFF or 0x59000000 else ink and 0xFFFFFF or 0x2E000000)
         // The music's mark as the Shows row shows it: a plain mark in the ink, or its brand colour with Colour on.
         val pkg = media?.packageName
-        val logo = pkg?.let { MainActivity.LOGOS[it] }?.takeIf { !it.second }
+        val logo = pkg?.let { LOGOS[it] }?.takeIf { !it.second }
         findViewById<ImageView>(R.id.cueApp).apply {
             visibility = if (open && music) View.VISIBLE else View.GONE
-            setImageDrawable(if (!music || pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply { setTint(MainActivity.BRAND_COLOURS[pkg]?.takeIf { cwColour() } ?: ink) } else sourceIcon(pkg))
+            setImageDrawable(if (!music || pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply { setTint(BRAND_COLOURS[pkg]?.takeIf { cwColour() } ?: ink) } else sourceIcon(pkg))
         }
         findViewById<EqBars>(R.id.cueEq).apply {
             visibility = if (!open && music) View.VISIBLE else View.GONE
