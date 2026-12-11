@@ -1,8 +1,8 @@
 package dev.plume.settings
 
 import android.content.SharedPreferences
-import dev.plume.ICON_STYLE_KEYS
-import dev.plume.inRow
+import dev.plume.home.ICON_STYLE_KEYS
+import dev.plume.home.inRow
 import java.lang.reflect.Proxy
 import org.junit.Assert.*
 import org.junit.Test

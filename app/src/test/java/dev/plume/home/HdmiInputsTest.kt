@@ -1,4 +1,4 @@
-package dev.plume
+package dev.plume.home
 
 import dev.plume.remote.Remap
 import org.junit.Assert.assertEquals
