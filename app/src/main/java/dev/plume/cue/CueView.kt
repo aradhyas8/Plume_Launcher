@@ -43,6 +43,7 @@ import dev.plume.home.LOGOS
 import dev.plume.home.cwColour
 import dev.plume.home.decode
 import dev.plume.home.holdMenu
+import dev.plume.home.shownTop
 import dev.plume.home.sourceIcon
 import dev.plume.home.ink
 import dev.plume.home.style
