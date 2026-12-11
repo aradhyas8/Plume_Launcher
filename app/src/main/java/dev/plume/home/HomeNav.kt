@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import dev.plume.MainActivity
 import dev.plume.R
+import dev.plume.theme.Items
 
 
 /**
@@ -24,17 +25,21 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     val at = groups.indexOfFirst { it.owns(v) }
     if (at < 0) return null
     val group = groups[at]
+    // The app the key moves to inside the apps, on whatever axis they are laid out; null everywhere else, and at an
+    // edge, where the arrow goes on to the group above or below (a column's Down at its last tile reaches the cards).
+    val inside = homeApps.step(v, key)
     return when (key) {
-        KeyEvent.KEYCODE_DPAD_UP -> if (at == 0) v else groups[at - 1].entry ?: v
+        KeyEvent.KEYCODE_DPAD_UP -> inside ?: if (at == 0) v else groups[at - 1].entry ?: v
         KeyEvent.KEYCODE_DPAD_DOWN -> {
             // The top bar's Down has always skipped the cards title: the apps row, else the cards row.
             val next = if (group.id == NavOrder.TOP) groups.firstOrNull { it.id == NavOrder.APPS }
                 ?: groups.firstOrNull { it.id == NavOrder.CARDS } else groups.getOrNull(at + 1)
-            next?.entry ?: v
+            inside ?: next?.entry ?: v
         }
         KeyEvent.KEYCODE_DPAD_LEFT -> when (group.id) {
             NavOrder.TOP -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
-            NavOrder.APPS -> if (homeApps.host?.indexOfChild(v) == 0) v else null
+            NavOrder.APPS -> if (homeApps.items != Items.ROW) inside ?: v
+                else if (homeApps.host?.indexOfChild(v) == 0) v else null
             NavOrder.CARDS -> {
                 val row = homeCards.host // no row to compare against: the card is its own edge
                 if (row == null || row.indexOfChild(v.parent as View) == 0) v else null
@@ -43,7 +48,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         }
         KeyEvent.KEYCODE_DPAD_RIGHT -> when (group.id) {
             NavOrder.TOP -> if (v.id == homeTop.shownTop().last()) v else null
-            NavOrder.APPS -> {
+            NavOrder.APPS -> if (homeApps.items != Items.ROW) inside ?: v else {
                 val row = homeApps.host
                 if (row != null && row.indexOfChild(v) == row.childCount - 1) row.getChildAt(0) else null
             }

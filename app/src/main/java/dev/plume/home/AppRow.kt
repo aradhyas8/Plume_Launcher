@@ -37,6 +37,7 @@ import dev.plume.home.sortApps
 import dev.plume.home.style
 import dev.plume.home.tile
 import dev.plume.remote.Remap
+import dev.plume.theme.Items
 import dev.plume.ui.FittingLabel
 import dev.plume.ui.ancestor
 import dev.plume.ui.dp
@@ -45,7 +46,95 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import dev.plume.settings.renderSettings
 
-class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
+/**
+ * Where a key moves the tile at [at] in [count] tiles laid out as [items], with [perRow] across, or -1 when the key
+ * does not move inside the apps (an edge, or an axis this layout does not use). A row wraps on Right and stays on
+ * Left; a column steps Up/Down and stops at both ends; a grid steps one cell sideways, keeps its column vertically,
+ * and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
+ */
+internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1): Int {
+    if (at !in 0 until count) return -1
+    val n = perRow.coerceAtLeast(1)
+    return when (key) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> when {
+            items == Items.ROW -> if (at == 0) -1 else at - 1
+            items == Items.GRID && at % n > 0 -> at - 1
+            else -> -1
+        }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> when {
+            items == Items.ROW -> if (at == count - 1) 0 else at + 1
+            items == Items.GRID && at % n < n - 1 && at < count - 1 -> at + 1
+            else -> -1
+        }
+        KeyEvent.KEYCODE_DPAD_UP -> when {
+            items == Items.COLUMN -> if (at == 0) -1 else at - 1
+            items == Items.GRID && at >= n -> at - n
+            else -> -1
+        }
+        KeyEvent.KEYCODE_DPAD_DOWN -> when {
+            items == Items.COLUMN -> if (at == count - 1) -1 else at + 1
+            items == Items.GRID && at + n < count -> at + n
+            else -> -1
+        }
+        else -> -1
+    }
+}
+
+/**
+ * The home apps. [items] is the axis: the classic one row, a column, or a grid of [perRow] tiles filled in reading
+ * order. [perRow] is null by default: a row then reads the `row_size` preference, so the classic Home keeps its eight
+ * (or six, or four) tiles. Tiles stay direct children of [host] in a row or a column; a grid adds one horizontal
+ * row per [perRow] tiles, and the flat index below reads through them.
+ */
+internal class AppRow(
+    private val a: MainActivity,
+    internal val host: LinearLayout?,
+    internal val items: Items = Items.ROW,
+    internal val perRow: Int? = null,
+) {
+    /** Tiles across: the layout's own count; without one, the `row_size` preference for a row and 4 for a grid. */
+    internal fun across() = perRow?.takeIf { it > 0 } ?: if (items == Items.ROW) rowTiles() else 4
+
+    /** How many tiles the apps hold: the host's children, or every grid row's children. */
+    internal fun tileCount(): Int {
+        val h = host ?: return 0
+        if (items != Items.GRID) return h.childCount
+        var n = 0
+        for (i in 0 until h.childCount) n += (h.getChildAt(i) as? ViewGroup)?.childCount ?: 0
+        return n
+    }
+
+    /** The tile at flat reading-order [at], across the grid's rows. */
+    internal fun tileAt(at: Int): View? {
+        val h = host ?: return null
+        if (items != Items.GRID) return h.getChildAt(at)
+        var i = at
+        for (r in 0 until h.childCount) {
+            val row = h.getChildAt(r) as? ViewGroup ?: continue
+            if (i < row.childCount) return row.getChildAt(i)
+            i -= row.childCount
+        }
+        return null
+    }
+
+    /** The flat reading-order place of [v], or -1 when it is not a tile. */
+    internal fun indexOf(v: View): Int {
+        val h = host ?: return -1
+        if (items != Items.GRID) return h.indexOfChild(v)
+        var n = 0
+        for (r in 0 until h.childCount) {
+            val row = h.getChildAt(r) as? ViewGroup ?: continue
+            val i = row.indexOfChild(v)
+            if (i >= 0) return n + i
+            n += row.childCount
+        }
+        return -1
+    }
+
+    /** The tile [key] moves focus to inside the apps, or null when it stays at the group's edge or leaves it. */
+    internal fun step(v: View, key: Int): View? =
+        appStep(indexOf(v), key, tileCount(), items, across()).takeIf { it >= 0 }?.let { tileAt(it) }
+
     internal var lastApp: View? = null
     internal var editing = false
     internal var grabbed: View? = null
@@ -54,11 +143,11 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
 
     /** The app tile whose tag is [key], or null. */
     internal fun viewFor(key: String): View? {
-        val appRow = host ?: return null
-        return (0 until appRow.childCount).map { appRow.getChildAt(it) }.firstOrNull { it.tag == key }
+        val h = host ?: return null
+        return (0 until tileCount()).firstNotNullOfOrNull { tileAt(it)?.takeIf { v -> v.tag == key } }
     }
 
-    internal fun first(): View? = host?.getChildAt(0)
+    internal fun first(): View? = tileAt(0)
 
     /** HDMI inputs pinned to the home row by hand (hold OK in the Sources list): shown with or without a signal. */
     internal fun pinnedInputs() = with(a) { prefs.getStringSet("inputs_pinned", emptySet())!! }
@@ -119,24 +208,38 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
             // Rebuilds can happen in the background (an app or HDMI device added); only take focus if the row had it.
             // First fill after a cold start: Android already gave the default focus to the top bar's first icon.
             val firstFill = appRow.childCount == 0 && currentFocus?.parent === layout.topBar
-            val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
+            val takeFocus = currentFocus == null || currentFocus?.let { it.parent === appRow || indexOf(it) >= 0 } == true || firstFill
             val gap = dp(look.space.gridGap)
-            val width = rowTileWidth()
+            val across = across()
+            val width = rowTileWidth(across)
             val tileH = if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
             // centre stays where the card row's is, between the clock and Continue Watching. A taller row (Large,
             // Largest) grows upward only, or it would cover Continue Watching's title.
-            layout.appScroll?.apply {
+            if (items == Items.ROW) layout.appScroll?.apply {
                 (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(-24) + maxOf(0, dp(76) - tileH) / 2
                 requestLayout()
             }
             appRow.removeAllViews()
+            appRow.orientation = if (items == Items.ROW) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             val hidden = rowHiddenSet()
             val tiles = sortedApps().filter { inRow(it.pkg, hidden, it.extra) }.map { appTile(it, labeled = false) }
             if (tiles.isEmpty()) return showNames()
+            var band: LinearLayout? = null
             tiles.forEachIndexed { i, t ->
                 t.id = View.generateViewId()
-                appRow.addView(t, LinearLayout.LayoutParams(width, tileH).apply { if (i > 0) marginStart = gap })
+                when (items) {
+                    Items.ROW -> appRow.addView(t, LinearLayout.LayoutParams(width, tileH).apply { if (i > 0) marginStart = gap })
+                    Items.COLUMN -> appRow.addView(t, LinearLayout.LayoutParams(gridWidth(), tileH).apply { if (i > 0) topMargin = gap })
+                    Items.GRID -> {
+                        if (i % across == 0) {
+                            band = LinearLayout(appRow.context).apply { orientation = LinearLayout.HORIZONTAL }
+                            appRow.addView(band, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = gap })
+                        }
+                        band!!.addView(t, LinearLayout.LayoutParams(width, tileH).apply { if (i % across != 0) marginStart = gap })
+                    }
+                }
                 val own = t.onFocusChangeListener
                 t.setOnFocusChangeListener { v, focused ->
                     own.onFocusChange(v, focused)
@@ -145,7 +248,10 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
                 }
             }
             showNames()
-            alignRow()
+            if (items == Items.ROW) alignRow() else (appRow.parent as? View)?.let {
+                (it.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.START
+                it.requestLayout()
+            }
             if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
             if (!prefs.getBoolean("tip_move", false)) {
                 prefs.edit().putBoolean("tip_move", true).apply()
@@ -201,6 +307,11 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     internal fun showNames() {
         with(a) {
             val row = layout.nameRow ?: return
+            if (items != Items.ROW) { // a column or grid has no strip under it: its labels belong in the tile
+                row.visibility = View.GONE
+                layout.rowLabel?.visibility = View.GONE
+                return
+            }
             val names = rowNames()
             val always = names == "always"
             row.visibility = if (always) View.VISIBLE else View.GONE
@@ -224,6 +335,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     internal fun showRowLabel(v: View, focused: Boolean) {
         with(a) {
             val label = layout.rowLabel as? FittingLabel ?: return
+            if (items != Items.ROW) return // the shared label sits under a row only (see showNames)
             if (rowNames() == "always") { // the names under every tile: only the selected tile's name scrolls, if it is too wide
                 val names = layout.nameRow ?: return
                 val at = host?.indexOfChild(v) ?: return
