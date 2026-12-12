@@ -93,6 +93,13 @@ number was written before the tree existed; a swap rebuilds the rows, re-applies
 - A focus trace started after the settings panel reports the panel's icon as the top-bar entry; the trace
   must start from a fresh process.
 
+## Independent review
+
+GLM 5.3 Flash read the merge commit `1b364443` cold, with no Gradle and no device, and reported **no
+defect**: own-span drop, `Area`/`viewsFor`, `HomeRef`/`rebuildHome`, the apps `ROW`/`COLUMN`/`GRID` paths,
+the `GlassSpec` mapping and its fallbacks, the null-title path and `applyPack`'s rollback order all match
+the plan. A different model family than the one that wrote the merge.
+
 ## Open risks
 
 - `UploadServerTest` fails intermittently on a socket; it passes alone and on rerun. Recorded, not fixed.
