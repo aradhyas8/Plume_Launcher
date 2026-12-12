@@ -16,6 +16,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 ## Unreleased
 
+- **Theme packs.** Select **Plume settings → Style → Theme pack** to change the Home layout. Plume Classic keeps the current Home. Rail puts the apps in a left column.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 
 ## 1.8
