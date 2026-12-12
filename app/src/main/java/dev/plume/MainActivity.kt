@@ -1216,7 +1216,8 @@ class MainActivity : Activity() {
         } catch (failure: Exception) {
             if (replaced) {
                 runCatching {
-                    root.removeView(next)
+                    // A failed commit may leave `next` detached; never let the removal abort the rollback.
+                    next?.let { if (it.parent === root) root.removeView(it) }
                     layout = old
                     themeLoad = oldTheme
                     homeApps = oldApps
