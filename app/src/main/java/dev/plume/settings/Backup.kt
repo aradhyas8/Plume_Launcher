@@ -6,6 +6,8 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.ui.label
 import dev.plume.home.loadApps
+import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.THEME_PACK
 
 internal fun MainActivity.showBackup() {
     showPage(getString(R.string.backup), listOf(
@@ -44,18 +46,28 @@ internal fun MainActivity.transferSettings(load: Boolean) {
             val file = SettingsTransfer.file(this)
             val list = loadApps(packageManager, packageName)
             val extras = list.filter { it.extra }.map { it.pkg }.toSet()
-            if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras)
-            else SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
-            file.path
+            val pack = if (load) {
+                val settings = SettingsTransfer.load(file)
+                SettingsTransfer.restore(prefs, settings, extras)
+                settings[THEME_PACK] as? String ?: CLASSIC_PACK
+            } else {
+                SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
+                null
+            }
+            file.path to pack
         }
         ui.post {
             transferringSettings = false
             if (isDestroyed) return@post
-            result.onSuccess { path ->
-                if (load) {
+            result.onSuccess { (path, pack) ->
+                if (pack != null) {
                     prefs.edit().remove("reopen_settings").remove("return_settings").remove("return_dream").apply()
-                    rebuildHome()
                     closeLauncherSettings()
+                    if (pack == themeLoad.pack && pack == prefs.getString(THEME_PACK, CLASSIC_PACK)) rebuildHome()
+                    else if (!applyPack(pack).success) {
+                        toast(getString(R.string.theme_pack_failed))
+                        rebuildHome()
+                    }
                 } else showPage(getString(R.string.save_settings), listOf(
                     page(getString(R.string.done), "") { showBackup() },
                 ), top = label(getString(R.string.settings_saved, path), 14f, look).apply { maxLines = 12; ellipsize = null }) {

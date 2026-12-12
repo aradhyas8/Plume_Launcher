@@ -186,7 +186,7 @@ internal fun MainActivity.closeLauncherSettings() {
     pageBack = null
     settingsScrim.visibility = View.GONE
     homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
-    val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)
+    val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: layout.topIcons[R.id.launcherSettings]
     (if (allApps.visibility == View.VISIBLE) back else homeFallback(back, homeApps, homeCards, homeTop))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
     if (updateTheme) rebuildHome()
@@ -236,6 +236,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.row_size to { d ->
             prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(homeApps.rowSize(), d)).apply()
             homeApps.renderApps()
+            if (homeCards.cardSizeFollowsRow()) homeCards.redraw()
             renderSettings(R.string.row_size)
         },
         R.string.row_position to { d ->

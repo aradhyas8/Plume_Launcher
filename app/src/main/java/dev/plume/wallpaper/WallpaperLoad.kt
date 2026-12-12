@@ -99,7 +99,7 @@ internal fun MainActivity.glassStyle() = GlassStyle.of(prefs.getString("glass_st
  * to blur (that fails on TVs that play video on a hardware overlay, and redrawing costs frames): it gets a tint.
  */
 internal fun MainActivity.glassLook() = GlassLook(glassStyle(), dark, Backdrop.of(currentWallpaper()), prefs.getInt("glass_hue", GLASS_GREY),
-    coloured = prefs.getString("theme", null) == "wallpaper")
+    coloured = prefs.getString("theme", null) == "wallpaper", specs = themeLoad.theme?.styles?.glass)
 
 /** Glass needs something behind it: with a plain background the tiles stay as they are. */
 internal fun MainActivity.glassActive() = glassLook().active != null
@@ -126,7 +126,7 @@ internal fun MainActivity.styleGlass(g: GlassDrawable, round: Float, flatRight: 
 }
 
 internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == GlassStyle.FROSTED) surfaceBlur
-    else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, GlassStyle.FROSTED.radius, dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
+    else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, (look.glass.specs?.frosted?.radius ?: GlassStyle.FROSTED.radius), dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
 
 /**
  * Brings everything glass paints in line with [glassLook] and [glassPixels]. Call it whenever the style, the theme
@@ -139,17 +139,17 @@ internal fun MainActivity.applyGlass(refreshRows: Boolean = true) {
     // The layer's own values first: cheap, and a new screen (a theme change) has none yet even when the look
     // matches what its tiles were built for.
     glass.lens = look.lens
-    glass.grain = look.active?.grain == true
-    glass.edge = look.active?.edge ?: 0
-    glass.shade = look.active?.shade ?: 0
+    glass.grain = look.activeSpec?.grain == true
+    glass.edge = look.activeSpec?.edge ?: 0
+    glass.shade = look.activeSpec?.shade ?: 0
     if (look.active != GlassStyle.CLEAR) sharpPixels = null // 2 MB, kept only for Clear
     if (was != null && was.first == look && was.second === px) return
     glassShown = look to px
     val shown = px?.takeIf { look.active != null }
     glass.setSharp(sharpPixels?.takeIf { look.active == GlassStyle.CLEAR }, io)
-    glass.setBlur(shown?.let { glassBlur(it, look.active!!.radius, look.dark) })
-    val frost = if (look.active == GlassStyle.CLEAR) 4 else GlassStyle.FROSTED.radius
-    surfaceBlur = if (look.active?.radius == frost) glass.blur
+    glass.setBlur(shown?.let { glassBlur(it, look.activeSpec!!.radius, look.dark) })
+    val frost = if (look.active == GlassStyle.CLEAR) 4 else look.activeSpec?.radius ?: GlassStyle.FROSTED.radius
+    surfaceBlur = if (look.activeSpec?.radius == frost) glass.blur
         else shown?.let { Bitmap.createBitmap(glassBlur(it, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())

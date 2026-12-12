@@ -12,7 +12,6 @@ import android.text.SpannableString
 import android.text.style.BulletSpan
 import android.text.style.StyleSpan
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.plume.ApkProvider
 import dev.plume.MainActivity
@@ -148,7 +147,7 @@ internal fun MainActivity.notesUnseen(): Boolean {
 
 /** A dot on the Plume settings icon while an update waits or its notes are unread. */
 internal fun MainActivity.updateBadge() {
-    val icon = findViewById<ImageView>(R.id.launcherSettings)
+    val icon = layout.topIcons[R.id.launcherSettings] ?: return
     icon.overlay.clear()
     if (availableUpdate() == null && !notesUnseen()) return
     val size = dp(9)

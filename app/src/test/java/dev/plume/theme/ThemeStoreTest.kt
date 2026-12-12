@@ -45,6 +45,14 @@ class ThemeStoreTest {
         assertTrue(load.reason.orEmpty(), "broken" in load.reason.orEmpty())
     }
 
+    @Test fun selectingAMissingPackDoesNotReadAFallback() {
+        val reads = mutableListOf<String>()
+        val (theme, reason) = readPack("missing") { id -> reads.add(id); read(id) }
+        assertEquals(listOf("missing"), reads)
+        assertNull(theme)
+        assertTrue(reason.orEmpty().contains("is missing"))
+    }
+
     @Test fun storedPackSurvivesAReadWriteRoundTrip() {
         val prefs = mutableMapOf<String, String>()
         assertEquals(CLASSIC_PACK, themePack { prefs[it] })

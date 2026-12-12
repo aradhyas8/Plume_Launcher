@@ -11,6 +11,8 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
 import android.view.View
+import dev.plume.theme.Glass
+import dev.plume.theme.GlassSpec
 import java.lang.ref.WeakReference
 
 /**
@@ -136,6 +138,8 @@ internal enum class GlassStyle(
     FROSTED("frosted", 0x38, 0x6B, 0.35f, 0x55, 5, 1f, true, 0x33, 0x1A),
     CLEAR("clear", 0x0D, 0x20, 0.25f, 0x40, 2, 1.1f, false, 0x59, 0x26);
 
+    val spec = GlassSpec(tintRest, tintLit, dim, scrim, radius, lens, grain, edge, shade)
+
     companion object {
         /** The style a stored choice means; null is off. Before the choice, Glass was a switch ([oldOn]). */
         fun of(stored: String?, oldOn: Boolean): GlassStyle? = when (stored) {
@@ -176,7 +180,7 @@ internal fun vivid(hue: Int, dark: Boolean): Int {
  * for off); [hue] is the wallpaper's mean colour, which tints the glass. [coloured] (the Wallpaper theme): the panels
  * and the settings' accents take that colour, [vivid]; tiles keep the thin tint.
  */
-internal data class GlassLook(val style: GlassStyle?, val dark: Boolean, val backdrop: Backdrop, val hue: Int = GLASS_GREY, val coloured: Boolean = false) {
+internal data class GlassLook(val style: GlassStyle?, val dark: Boolean, val backdrop: Backdrop, val hue: Int = GLASS_GREY, val coloured: Boolean = false, val specs: Glass? = null) {
     /**
      * The style that shows: none on a plain background, which has nothing behind it. Clear needs a still picture: a
      * video moves, so the sharp still under a tile would not match it; there it is Frosted, whose heavy blur of the
@@ -188,13 +192,18 @@ internal data class GlassLook(val style: GlassStyle?, val dark: Boolean, val bac
         else -> style
     }
 
-    val lens: Float get() = active?.lens ?: 1f
+    val activeSpec: GlassSpec? get() = when (active) {
+        null -> null
+        GlassStyle.FROSTED -> specs?.frosted ?: GlassStyle.FROSTED.spec
+        GlassStyle.CLEAR -> specs?.clear ?: GlassStyle.CLEAR.spec
+    }
+    val lens: Float get() = activeSpec?.lens ?: 1f
 
     /** A tile's tint, at rest or [lit]: 0 with glass off. */
-    fun tile(lit: Boolean): Int = active?.let {
+    fun tile(lit: Boolean): Int = activeSpec?.let {
         // Dark tint makes a focused tile darker, not brighter: on Clear and in the Wallpaper theme focus keeps the rest
         // tint and shows by its light (sheen, rim, glint) and lift instead.
-        val more = lit && !(dark && (coloured || it == GlassStyle.CLEAR))
+        val more = lit && !(dark && (coloured || active == GlassStyle.CLEAR))
         // Tiles keep the thin tint in the Wallpaper theme too: one vivid colour over every tile hid the colour of the
         // picture under each one, so a busy photo turned the whole row one flat colour.
         glassHue(hue, dark, (if (more) it.tintLit else it.tintRest) * (if (dark) 9 else 8) / 8)
@@ -525,6 +534,12 @@ internal class GlassLayer(context: Context) : View(context) {
 
     fun remove(v: View) {
         tiles.removeAll { it.view.get().let { t -> t == null || t === v } }
+        invalidate()
+    }
+
+    fun discardDetachedTiles() {
+        tiles.removeAll { it.view.get()?.isAttachedToWindow != true }
+        cacheVersion++
         invalidate()
     }
 

@@ -22,6 +22,12 @@ import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
 import dev.plume.home.HomeLayout
 import dev.plume.home.buildHome
+import dev.plume.home.slot
+import dev.plume.theme.Component
+import dev.plume.theme.Items
+import dev.plume.theme.PackResult
+import dev.plume.theme.Theme
+import dev.plume.theme.readPack
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
@@ -126,6 +132,8 @@ import dev.plume.home.fetchWeather
 import dev.plume.home.hdmiInputs
 import dev.plume.home.loadApps
 import dev.plume.home.CardSource
+import dev.plume.home.Cards
+import dev.plume.ui.SnapScrollView
 import dev.plume.home.Prog
 import dev.plume.ui.dp
 import dev.plume.ui.label
@@ -195,7 +203,7 @@ class MainActivity : Activity() {
     private var iconPackStamp = ""
     internal var holdFired = false
     /** The applied style's values; every Home view reads them (see [Look], [lookOf]). Light with no glass until the first apply. */
-    internal var look = lookOf(false)
+    internal var look = lookOf(null, false)
     internal val dark get() = look.dark
     internal val fg get() = look.fg
     internal val ground get() = look.ground
@@ -270,21 +278,19 @@ class MainActivity : Activity() {
         }
         ready = true
         setContentView(R.layout.activity_main)
-        themeLoad = loadThemePack(prefs.getString(THEME_PACK, null)) { id ->
-            assets.open("themes/$id/theme.json").use { it.readBytes() }
-        }
+        themeLoad = loadThemePack(prefs.getString(THEME_PACK, null), ::readPackAsset)
         val root = findViewById<FrameLayout>(R.id.root)
         glass = GlassLayer(this)
-        buildHome(root, glass, themeLoad.theme?.layout)
+        val at = root.indexOfChild(findViewById(R.id.allApps))
+        root.addView(glass, at, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(buildHome(this, themeLoad.theme?.layout), at + 1)
         layout = HomeLayout(this, root)
         videoWallpaper = VideoWallpaper(layout.videoWallpaper,
             { layout.wallpaper.alpha = 0f },
             { layout.wallpaper.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
-        for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
-        homeApps = AppRow(this, layout.appRow)
-        homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
-        homeTop = TopRow(this, layout.topBar, layout.topIcons)
         allApps = layout.allApps ?: findViewById(R.id.allApps)
+        allApps.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
+        pointHomeRows(themeLoad.theme)
         // A new install starts with the light theme and Frosted glass.
         val info = packageManager.getPackageInfo(packageName, 0)
         if (info.firstInstallTime == info.lastUpdateTime && !prefs.contains("wp_light") && !prefs.contains("wp_dark"))
@@ -313,46 +319,12 @@ class MainActivity : Activity() {
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
-            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now === homeCards.title)
+            if (swappingPack) return@addOnGlobalFocusChangeListener
+            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog,
+                onTitle = now != null && now === homeCards.title)
             if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
         }
-        homeCards.scroll?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (top != oldTop || bottom != oldBottom) homeCards.placeRow(animate = false) // the drop is measured from the layout
-        }
-
-        // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
-        for ((id, action) in listOf<Pair<Int, () -> Unit>>(
-            R.id.wifi to { unlock { openSettings(Settings.ACTION_WIFI_SETTINGS) } },
-            R.id.sourcesButton to { layout.topIcons[R.id.sourcesButton]?.let { homeTop.showSources(it) } },
-            R.id.allAppsButton to { openAllApps() },
-            R.id.systemSettings to { unlock { openSettings(Settings.ACTION_SETTINGS) } },
-            R.id.launcherSettings to { unlock { openLauncherSettings() } },
-            R.id.powerButton to { homeTop.powerDialog() },
-            R.id.timerButton to { layout.topIcons[R.id.timerButton]?.let { isl.menu(it) } },
-            R.id.recentsButton to { openAllApps(recent = true) },
-            R.id.screensaverButton to { startScreensaver() },
-        )) layout.topIcons[id]?.apply {
-            setColorFilter(fg)
-            val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL }
-            // Lit, the icon sits on its ring, so it takes the theme colour; otherwise it's on the wallpaper (see fitInk).
-            // Under the ring, the icon's shadow (see iconShadow); empty until fitInk.
-            background = LayerDrawable(arrayOf(ColorDrawable(Color.TRANSPARENT), ring))
-            setOnFocusChangeListener { v, focused ->
-                if (focused) homeTop.last = v
-                (background as LayerDrawable).getDrawable(0).alpha = if (focused) 0 else 255 // on its disc it needs none
-                // With glass a lit icon sits on a glass disc: the frost, its light and the wallpaper's tint.
-                val disc = glassActive()
-                ring.setColor(if (!focused) 0 else if (disc) glassLook().tile(lit = true) else if (dark) look.cardLit[0] else Color.WHITE)
-                if (focused && disc) glass.add(v, v.width / 2f) else glass.remove(v)
-                if (disc) glass.kick(260) // the disc grows with the icon
-                setColorFilter(if (focused) fg else iconInk)
-                animate().scaleX(if (focused) 1.15f else 1f).scaleY(if (focused) 1.15f else 1f)
-                    .setDuration(160).setInterpolator(DECELERATE).start()
-            }
-            setOnClickListener { action() }
-            setOnLongClickListener { if (!holdFired) fireHold(this); true } // hold OK: edit the bar
-        }
-        isl.setUp()
+        bindHomeViews()
         if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false) || fakeSetup(intent)) {
             // An explicit drawer request takes priority over setup and update cards.
         } else if (prefs.getBoolean("reopen_settings", false)) {
@@ -796,7 +768,7 @@ class MainActivity : Activity() {
             }
         }
 
-        private val scrimAlpha get() = glassLook().active?.scrim ?: SCRIM_ALPHA
+        private val scrimAlpha get() = glassLook().activeSpec?.scrim ?: SCRIM_ALPHA
 
         override fun draw(c: Canvas) {
             val dim = scrimAlpha shl 24
@@ -959,8 +931,18 @@ class MainActivity : Activity() {
         )
     }
 
+    private var menuSettingsHeld = false
+
     private fun routeKey(e: KeyEvent): Boolean {
         if (!ready) return super.dispatchKeyEvent(e)
+        if (e.keyCode == KeyEvent.KEYCODE_SETTINGS || (e.keyCode == KeyEvent.KEYCODE_MENU &&
+                (e.repeatCount > 0 || menuSettingsHeld))) {
+            if (e.action == KeyEvent.ACTION_DOWN && (e.repeatCount == 0 || !menuSettingsHeld)) {
+                menuSettingsHeld = e.keyCode == KeyEvent.KEYCODE_MENU
+                if (settingsScrim.visibility != View.VISIBLE) unlock { openLauncherSettings() }
+            } else if (e.action == KeyEvent.ACTION_UP) menuSettingsHeld = false
+            return true
+        }
         photoPreview?.let { preview ->
             val released = e.action == KeyEvent.ACTION_UP && !e.isCanceled
             return when (e.keyCode) {
@@ -1063,6 +1045,195 @@ class MainActivity : Activity() {
         if (recent) return recents.open(at)
         recents.hide()
         allAppsScreen.open()
+    }
+
+    private fun readPackAsset(id: String): ByteArray? = try {
+        assets.open("themes/$id/theme.json").use { input ->
+            val bytes = ByteArray(dev.plume.theme.ThemeRules.MAX_FILE + 1)
+            var size = 0
+            while (size < bytes.size) {
+                val n = input.read(bytes, size, bytes.size - size)
+                if (n < 0) break
+                size += n
+            }
+            bytes.copyOf(size)
+        }
+    } catch (_: java.io.FileNotFoundException) {
+        null
+    }
+
+    private fun pointHomeRows(theme: Theme?) {
+        val apps = theme?.layout?.slot(Component.APPS)
+        val cards = theme?.layout?.slot(Component.CARDS)
+        val fixedApps = apps?.perRow?.takeIf { it.pref == null }?.count
+        homeApps = AppRow(this, layout.appRow, apps?.items ?: Items.ROW, fixedApps)
+        homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll,
+            cards?.show?.takeIf { it.pref == null }?.mode, cards?.perRow)
+        homeTop = TopRow(this, layout.topBar, layout.topIcons)
+    }
+
+    private fun bindHomeViews() {
+        for (v in listOfNotNull(layout.appScroll, layout.watchScroll)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
+        homeCards.scroll?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (top != oldTop || bottom != oldBottom) homeCards.placeRow(animate = false) // the drop is measured from the layout
+        }
+
+        // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
+        for ((id, action) in listOf<Pair<Int, () -> Unit>>(
+            R.id.wifi to { unlock { openSettings(Settings.ACTION_WIFI_SETTINGS) } },
+            R.id.sourcesButton to { layout.topIcons[R.id.sourcesButton]?.let { homeTop.showSources(it) } },
+            R.id.allAppsButton to { openAllApps() },
+            R.id.systemSettings to { unlock { openSettings(Settings.ACTION_SETTINGS) } },
+            R.id.launcherSettings to { unlock { openLauncherSettings() } },
+            R.id.powerButton to { homeTop.powerDialog() },
+            R.id.timerButton to { layout.topIcons[R.id.timerButton]?.let { isl.menu(it) } },
+            R.id.recentsButton to { openAllApps(recent = true) },
+            R.id.screensaverButton to { startScreensaver() },
+        )) layout.topIcons[id]?.apply {
+            setColorFilter(fg)
+            val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+            // Lit, the icon sits on its ring, so it takes the theme colour; otherwise it's on the wallpaper (see fitInk).
+            // Under the ring, the icon's shadow (see iconShadow); empty until fitInk.
+            background = LayerDrawable(arrayOf(ColorDrawable(Color.TRANSPARENT), ring))
+            setOnFocusChangeListener { v, focused ->
+                if (focused) homeTop.last = v
+                (background as LayerDrawable).getDrawable(0).alpha = if (focused) 0 else 255 // on its disc it needs none
+                // With glass a lit icon sits on a glass disc: the frost, its light and the wallpaper's tint.
+                val disc = glassActive()
+                ring.setColor(if (!focused) 0 else if (disc) glassLook().tile(lit = true) else if (dark) look.cardLit[0] else Color.WHITE)
+                if (focused && disc) glass.add(v, v.width / 2f) else glass.remove(v)
+                if (disc) glass.kick(260) // the disc grows with the icon
+                setColorFilter(if (focused) fg else iconInk)
+                animate().scaleX(if (focused) 1.15f else 1f).scaleY(if (focused) 1.15f else 1f)
+                    .setDuration(160).setInterpolator(DECELERATE).start()
+            }
+            setOnClickListener { action() }
+            setOnLongClickListener { if (!holdFired) fireHold(this); true } // hold OK: edit the bar
+        }
+        isl.setUp()
+    }
+
+    private var swappingPack = false
+
+    /** Picker entry: reject without falling back to a different pack or writing a preference. Runs on Home's UI thread. */
+    internal fun applyPack(id: String): PackResult {
+        if (!ready || recreating || isFinishing || isDestroyed || swappingPack || Looper.myLooper() != Looper.getMainLooper())
+            return PackResult(false, "Home is not ready")
+        val started = SystemClock.uptimeMillis()
+        val (theme, rejection) = readPack(id, ::readPackAsset)
+        val parsed = SystemClock.uptimeMillis()
+        var built = parsed
+        fun result(reason: String?): PackResult {
+            val now = SystemClock.uptimeMillis()
+            android.util.Log.i("plume-theme", "parse ${parsed - started} ms build ${built - parsed} ms swap ${now - built} ms ($id)")
+            return PackResult(reason == null, reason)
+        }
+        if (theme == null) return result(rejection ?: "Theme is invalid")
+        val old = layout
+        val root = old.root
+        val at = root.indexOfChild(old.content)
+        val oldLook = look
+        val oldTheme = themeLoad
+        val oldApps = homeApps
+        val oldCards = homeCards
+        val oldTop = homeTop
+        val oldPanelFrom = panelFrom
+        val oldFocus = currentFocus
+        val ref = focusRef(oldFocus)
+        val panelRef = focusRef(oldPanelFrom)
+        val appX = old.appScroll?.scrollX ?: 0
+        val appY = old.appScroll?.scrollY ?: 0
+        val cardX = old.watchScroll?.scrollX ?: 0
+        val cardY = old.watchScroll?.scrollY ?: 0
+        val rowOut = oldCards.rowOut
+        val previousPref = prefs.getString(THEME_PACK, null)
+        var writing = false
+        var replaced = false
+        var next: ViewGroup? = null
+        fun restoreScroll() {
+            val apps = layout.appScroll
+            if (apps is SnapScrollView) apps.restoreScroll(appX, appY) else apps?.scrollTo(appX, appY)
+            (layout.watchScroll as? SnapScrollView)?.restoreScroll(cardX, cardY)
+        }
+        fun measureContent(v: ViewGroup) {
+            v.measure(View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY))
+        }
+        swappingPack = true
+        try {
+            val content = buildHome(this, theme.layout)
+            next = content
+            measureContent(content)
+            check(at >= 0 && content.measuredWidth > 0 && content.measuredHeight > 0) { "Home has no measured area" }
+            val views = HomeLayout(this, root, content)
+            built = SystemClock.uptimeMillis()
+            // The whole swap runs before the next frame. Never detach a wallpaper surface or an overlay.
+            content.visibility = old.content.visibility
+            content.descendantFocusability = old.content.descendantFocusability
+            replaced = true
+            root.removeViewAt(at)
+            root.addView(content, at)
+            layout = views
+            themeLoad = ThemeLoad(theme, id)
+            pointHomeRows(theme)
+            baked.clear()
+            applyTheme()
+            bindHomeViews()
+            homeTop.applyTopBar()
+            val net = getSystemService(ConnectivityManager::class.java)
+            showNet(net?.getNetworkCapabilities(net.activeNetwork))
+            homeCards.setUpTitle()
+            homeCards.rowOut = ShowRows.slidesIn(homeCards.rowShow(), ref?.group == "cards", ref?.group == "cards.title")
+            homeApps.renderApps(restoreFocus = false, fromEdit = oldApps)
+            homeCards.showWatchNext(Cards(oldCards.cardSources, oldCards.cardCurrent, oldCards.watchList))
+            isl.style()
+            showWeather()
+            updateFeatured()
+            applyGlass(refreshRows = false)
+            check(homeApps.first() != null || homeTop.first() != null || homeCards.first() != null) { "Home has no focus target" }
+            val preferred = homeViewFor(ref)
+            // Cards are built lazily. Retain enough children to restore the old viewport even when apps has focus.
+            homeCards.addCardsTo((oldCards.host?.childCount ?: 0) - 1)
+            val backToPanel = homeViewFor(panelRef)
+            panelFrom = backToPanel ?: oldPanelFrom?.takeIf { it.isAttachedToWindow }
+            measureContent(content)
+            content.layout(old.content.left, old.content.top, old.content.right, old.content.bottom)
+            updateBadge()
+            if (oldFocus == null || ref != null) homeFallback(preferred, homeApps, homeCards, homeTop)?.requestFocus()
+            restoreScroll()
+            fitInk()
+            writing = true
+            check(prefs.edit().putString(THEME_PACK, id).commit()) { "Cannot save theme_pack" }
+        } catch (failure: Exception) {
+            if (replaced) {
+                runCatching {
+                    root.removeView(next)
+                    layout = old
+                    themeLoad = oldTheme
+                    homeApps = oldApps
+                    homeCards = oldCards
+                    homeTop = oldTop
+                    panelFrom = oldPanelFrom
+                    if (old.content.parent == null) root.addView(old.content, at)
+                    baked.clear()
+                    applyTheme(oldLook)
+                    homeCards.rowOut = rowOut
+                    homeCards.placeRow(animate = false)
+                    oldFocus?.requestFocus()
+                    restoreScroll()
+                    isl.style()
+                    applyGlass(refreshRows = false)
+                    fitInk()
+                }.onFailure { android.util.Log.e("plume-theme", "Theme rollback failed", it) }
+            }
+            if (writing && !prefs.edit().putString(THEME_PACK, previousPref).commit())
+                android.util.Log.e("plume-theme", "Could not restore theme_pack on disk")
+            return result(failure.message ?: "Theme failed")
+        } finally {
+            if (replaced) glass.discardDetachedTiles()
+            swappingPack = false
+        }
+        return result(null)
     }
 
     private var pendingRebuild: Pending? = null

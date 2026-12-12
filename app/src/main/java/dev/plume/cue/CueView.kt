@@ -74,13 +74,13 @@ internal class CueView(private val a: MainActivity) {
     // pick which thing shows), the music's progress bar (Left and Right seek) and the shown thing's buttons. An alert
     // opens it for a few seconds by itself, without taking focus. Only on the home screen: Plume draws over no app.
     private val cue get() = checkNotNull(a.layout.cue)
-    val cueTop by lazy { cue.findViewById<View>(R.id.cueTop) }
-    val cueMore by lazy { cue.findViewById<View>(R.id.cueMore) }
-    val cueChips by lazy { cue.findViewById<LinearLayout>(R.id.cueChips) }
-    val cueArt by lazy { cue.findViewById<ImageView>(R.id.cueArt) }
-    val cueArt2 by lazy { cue.findViewById<ImageView>(R.id.cueArt2) }
-    val cueActions by lazy { cue.findViewById<LinearLayout>(R.id.cueActions) }
-    val cueBar by lazy { cue.findViewById<CueBar>(R.id.cueProgress) }
+    val cueTop get() = cue.findViewById<View>(R.id.cueTop)
+    val cueMore get() = cue.findViewById<View>(R.id.cueMore)
+    val cueChips get() = cue.findViewById<LinearLayout>(R.id.cueChips)
+    val cueArt get() = cue.findViewById<ImageView>(R.id.cueArt)
+    val cueArt2 get() = cue.findViewById<ImageView>(R.id.cueArt2)
+    val cueActions get() = cue.findViewById<LinearLayout>(R.id.cueActions)
+    val cueBar get() = cue.findViewById<CueBar>(R.id.cueProgress)
 
     enum class CueRow { MARKS, BAR, ACTIONS }
 
@@ -140,6 +140,8 @@ internal class CueView(private val a: MainActivity) {
 
     fun MainActivity.setUpCue() {
         val cue = layout.cue ?: return
+        cueWant = null
+        cueOpen = false
         styleCue()
         cue.setOnClickListener { cueOk() }
     }
@@ -304,7 +306,7 @@ internal class CueView(private val a: MainActivity) {
         cueList = cueAll(now)
         ui.removeCallbacks(cueTick)
         if (cueList.isEmpty()) {
-            if (cue.isFocused) findViewById<View?>(homeTop.shownTop().first())?.requestFocus()
+            if (cue.isFocused) (homeTop.first() ?: homeApps.first() ?: homeCards.first())?.requestFocus()
             if (homeTop.last === cue) homeTop.last = null
             cue.visibility = View.GONE
             cueOpen = false
@@ -349,7 +351,9 @@ internal class CueView(private val a: MainActivity) {
         for (v in listOf(cueTop, cueMore, cueChips)) v.animate().cancel()
         cueChips.animate().alpha(0f).setStartDelay(0).setDuration(70).start()
         cueMore.animate().alpha(0f).setStartDelay(0).setDuration(70).start()
+        val view = layout.cue
         cueTop.animate().alpha(0f).setStartDelay(0).setDuration(70).withEndAction {
+            if (layout.cue !== view) return@withEndAction
             val want = cueWant ?: return@withEndAction
             cueWant = null
             reshapeCue(want)
@@ -555,6 +559,7 @@ internal class CueView(private val a: MainActivity) {
     }
 
     fun MainActivity.showProgress() {
+        if (layout.cue == null) return
         val c = media ?: return
         val s = c.playbackState
         val length = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L

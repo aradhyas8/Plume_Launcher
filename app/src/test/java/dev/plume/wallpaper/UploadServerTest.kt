@@ -31,6 +31,9 @@ class UploadServerTest {
                 return try {
                     connection.connectTimeout = 5_000
                     connection.readTimeout = 5_000
+                    // A fresh connection per request: the server is a hand-rolled responder and does not promise
+                    // keep-alive, so a reused socket reads as an abort on Windows.
+                    connection.setRequestProperty("Connection", "close")
                     if (data != null) {
                         connection.requestMethod = "POST"
                         connection.doOutput = true

@@ -1,5 +1,6 @@
 package dev.plume.ui
 
+import dev.plume.theme.Theme
 import java.util.Objects
 
 internal const val DARK_TEXT = 0xFFF5F5F5.toInt()
@@ -10,6 +11,7 @@ internal const val DARK_BG = 0xFF000000.toInt() // home ground, settings panel, 
 internal data class Face(
     val clockSize: Int = 48, val dateSize: Int = 15, val weatherSize: Int = 15, val featuredSize: Int = 15,
     val appsTitleSize: Int = 15, val rowTitleSize: Int = 14, val tileLabelSize: Int = 13,
+    val clockFace: String = "light", val appsTitleFace: String = "medium",
 )
 
 /** Gaps in dp: between tiles, and between rows. */
@@ -72,24 +74,33 @@ internal data class Look(
  * The one place a style's values are resolved: the mode and the glass on the screen give the palette, and the rest is
  * the theme's own type, gaps, corners and focus. Light with no glass before the first theme applies.
  */
-internal fun lookOf(dark: Boolean, glass: GlassLook = GlassLook(null, false, Backdrop.PLAIN)): Look {
+internal fun lookOf(theme: Theme?, dark: Boolean, glass: GlassLook = GlassLook(null, false, Backdrop.PLAIN)): Look {
     // The glass carries the mode it was resolved for: its tints depend on it, and a look must not mix two modes.
-    val g = glass.copy(dark = dark)
+    val g = glass.copy(dark = dark, specs = theme?.styles?.glass)
+    val styles = theme?.styles
+    val palette = if (dark) styles?.dark else styles?.light
+    val lightGlass = !dark && g.active != null
     return Look(
         dark = dark,
         glass = g,
-        fg = if (dark) DARK_TEXT else 0xFF111214.toInt(),
-        ground = if (dark) DARK_BG else 0xFFF3F5F7.toInt(),
+        fg = palette?.text ?: if (dark) DARK_TEXT else 0xFF111214.toInt(),
+        ground = palette?.ground ?: if (dark) DARK_BG else 0xFFF3F5F7.toInt(),
         // Without glass the cards are nearly solid, so Off looks clearly different from glass: dark ones are rimCard()s
         // at 90%, light ones grey at 94%, and focus lifts them to 95% and 100%.
         // Over a blur the light tiles need less colour of their own (43% at rest, 75% selected; Clear is lighter).
-        cardRest = if (dark) intArrayOf(0xE60B0B0B.toInt(), 0xE6040404.toInt())
-        else if (g.active != null) IntArray(2) { g.tile(lit = false) } else intArrayOf(0xF0E2E5E9.toInt(), 0xF0D8DCE1.toInt()),
-        cardLit = if (dark) intArrayOf(0xF2141414.toInt(), 0xF2070707.toInt())
-        else if (g.active != null) IntArray(2) { g.tile(lit = true) } else intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()),
+        cardRest = if (lightGlass) IntArray(2) { g.tile(lit = false) } else palette?.cardRest?.toIntArray()
+            ?: if (dark) intArrayOf(0xE60B0B0B.toInt(), 0xE6040404.toInt()) else intArrayOf(0xF0E2E5E9.toInt(), 0xF0D8DCE1.toInt()),
+        cardLit = if (lightGlass) IntArray(2) { g.tile(lit = true) } else palette?.cardLit?.toIntArray()
+            ?: if (dark) intArrayOf(0xF2141414.toInt(), 0xF2070707.toInt()) else intArrayOf(-1, -1),
         // Dark mode reads as cards because their edge catches light, brightest along the top: white at 9%, 4%, 22% and 9%.
-        rimTop = 0x17FFFFFF, rimSide = 0x0AFFFFFF, rimTopLit = 0x38FFFFFF, rimSideLit = 0x17FFFFFF,
-        sheenTop = 0x40FFFFFF, sheenBottom = 0x00FFFFFF,
-        bannerDim = 0.3f, // black laid over a colour banner at rest, so the selected one stands out
+        rimTop = palette?.rimTop ?: 0x17FFFFFF, rimSide = palette?.rimSide ?: 0x0AFFFFFF,
+        rimTopLit = palette?.rimTopLit ?: 0x38FFFFFF, rimSideLit = palette?.rimSideLit ?: 0x17FFFFFF,
+        sheenTop = palette?.sheenTop ?: 0x40FFFFFF, sheenBottom = palette?.sheenBottom ?: 0x00FFFFFF,
+        bannerDim = palette?.bannerDim ?: 0.3f,
+        type = styles?.type?.let { Face(it.clockSize, it.dateSize, it.weatherSize, it.featuredSize,
+            it.appsTitleSize, it.rowTitleSize, it.tileLabelSize, it.clockFace, it.appsTitleFace) } ?: Face(),
+        space = styles?.space?.let { Space(it.gridGap, it.rowGap) } ?: Space(),
+        shape = styles?.shape?.let { Shape(it.tileRadius, it.cardRadius, it.pillRadius, it.panelRadius) } ?: Shape(),
+        focus = styles?.focus?.let { Focus(it.lift, it.rise, it.duration.toLong(), it.sheenAlpha) } ?: Focus(),
     )
 }

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The top-bar component only. The pack decides where it sits and whether it exists. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView
+        android:id="@+id/wifi"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:contentDescription="@string/network_settings"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_wifi" />
+
+    <ImageView
+        android:id="@+id/sourcesButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/sources"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_sources"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/allAppsButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/all_apps"
+        android:focusable="true"
+        android:padding="9dp"
+        android:src="@drawable/ic_apps" />
+
+    <ImageView
+        android:id="@+id/systemSettings"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/settings"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_settings" />
+
+    <ImageView
+        android:id="@+id/launcherSettings"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/plume_settings"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_tune" />
+
+    <!-- Timers and the stopwatch, shown on Cue. -->
+    <ImageView
+        android:id="@+id/timerButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/isl_timers"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ms_timer"
+        android:visibility="gone" />
+
+    <!-- Hidden until it is added from the top bar's menu. -->
+    <ImageView
+        android:id="@+id/powerButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/act_power"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_power"
+        android:visibility="gone" />
+    <!-- Plume's Recent apps. Hidden until it is added from the top bar's menu. -->
+    <ImageView
+        android:id="@+id/recentsButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/recent_apps"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_history"
+        android:visibility="gone" />
+    <!-- Starts the screensaver now. Hidden until it is added from the top bar's menu. -->
+    <ImageView
+        android:id="@+id/screensaverButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/screensaver"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ms_bedtime"
+        android:visibility="gone" />
+</merge>

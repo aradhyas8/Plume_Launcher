@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import android.text.TextUtils.TruncateAt
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -33,29 +32,17 @@ import dev.plume.ui.SnapScrollView
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal fun buildHome(root: FrameLayout, glass: View, node: Node?) = with(root.context) {
-    val content = when (node?.type) {
-        null, NodeType.SPACER -> column().apply { node?.let { addNode(it) } }
+/** Builds the content only. The Activity owns the wallpaper, glass and overlays. */
+internal fun buildHome(context: Context, node: Node?): ViewGroup = with(context) {
+    when (node?.type) {
+        null, NodeType.SPACER -> column().apply { unclip(); node?.let { addNode(it) } }
         else -> container(node)
-    }.apply { id = R.id.content }
-    val photo = SurfaceView(this).apply {
-        id = R.id.photoWallpaper
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        visibility = View.GONE
-    }
-    val wallpaper = ImageView(this).apply {
-        id = R.id.wallpaper
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        scaleType = ImageView.ScaleType.CENTER_CROP
-    }
-    // The shell starts with video; photo goes behind it and glass sits between the still and the content.
-    root.addView(photo, 0, fullFrame())
-    root.addView(wallpaper, 2, fullFrame())
-    root.addView(glass, 3, fullFrame())
-    root.addView(content, 4, fullFrame())
+    }.apply { id = R.id.content; layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT) }
 }
 
-private fun fullFrame() = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+internal fun Node.slot(component: Component): Node? =
+    if (this.component == component) this else children.firstNotNullOfOrNull { it.slot(component) }
+
 private fun Context.px(dp: Int) = dimensionPixels(dp, resources.displayMetrics.density)
 private fun dimensionPixels(dp: Int, density: Float): Int = when {
     dp == 0 -> 0
@@ -201,24 +188,7 @@ private fun TextView.face(viewId: Int, sp: Int, family: String = "sans-serif") {
 }
 
 private fun Line.topIcons() {
-    topIcon(R.id.wifi, R.string.network_settings, R.drawable.ic_wifi)
-    topIcon(R.id.sourcesButton, R.string.sources, R.drawable.ic_sources, hidden = true)
-    topIcon(R.id.allAppsButton, R.string.all_apps, R.drawable.ic_apps, padding = 9)
-    topIcon(R.id.systemSettings, R.string.settings, R.drawable.ic_settings)
-    topIcon(R.id.launcherSettings, R.string.plume_settings, R.drawable.ic_tune)
-    topIcon(R.id.timerButton, R.string.isl_timers, R.drawable.ms_timer, hidden = true)
-    topIcon(R.id.powerButton, R.string.act_power, R.drawable.ic_power, hidden = true)
-    topIcon(R.id.recentsButton, R.string.recent_apps, R.drawable.ic_history, hidden = true)
-    topIcon(R.id.screensaverButton, R.string.screensaver, R.drawable.ms_bedtime, hidden = true)
-}
-
-private fun Line.topIcon(viewId: Int, desc: Int, icon: Int, hidden: Boolean = false, padding: Int = 8) = with(context) {
-    addView(ImageView(this).apply {
-        id = viewId; contentDescription = getString(desc); isFocusable = true; setImageResource(icon)
-        val p = px(padding)
-        setPadding(p, p, p, p)
-        if (hidden) visibility = View.GONE
-    }, line(px(36), px(36)).apply { if (viewId != R.id.wifi) marginStart = px(8) })
+    LayoutInflater.from(context).inflate(R.layout.home_top_icons, this)
 }
 
 private fun Context.cueBlock(node: Node) = column().apply {

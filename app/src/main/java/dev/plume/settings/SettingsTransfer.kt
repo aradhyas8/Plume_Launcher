@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.AtomicFile
 import dev.plume.home.ClockFormat
+import dev.plume.theme.THEME_PACK
+import dev.plume.theme.ThemeRules
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -31,7 +33,9 @@ internal object SettingsTransfer {
     private val switches = setOf("glass", "colour_icons", "app_anim", "row_drop", "cw_colour", "geo_manual", "extras_moved", "all_apps_mobile")
     private val clockFormats = ClockFormat.entries.associateBy { it.key }
     private val keys = choices.keys + switches + clockFormats.keys + setOf("order", "row_hidden", "row_extras", "row_apps", "cw_off", "row_name", "top_bar",
-        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack")
+        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack", THEME_PACK)
+    // The UI restores theme_pack through applyPack, after the new Home successfully commits.
+    private val restoreKeys = (keys - THEME_PACK) + setOf("geo_time", "wx_time")
     private val pkg = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
 
     @Suppress("DEPRECATION")
@@ -57,6 +61,7 @@ internal object SettingsTransfer {
                     value
                 }
                 key in switches -> { require(value is Boolean) { "Invalid $key" }; value }
+                key == THEME_PACK -> { require(value is String && ThemeRules.ID.matches(value)) { "Invalid $key" }; value }
                 key == "icon_pack" -> { require(value is String && value.length <= 255 && pkg.matches(value)) { "Invalid $key" }; value }
                 key in clockFormats -> {
                     require(value is String && clockFormats.getValue(key).accepts(value)) { "Invalid $key" }
@@ -162,10 +167,11 @@ internal object SettingsTransfer {
                 off - extras + ((extras intersect sourceApps) - off)
             }
         valid["extras_moved"] = true
-        val before = prefs.all.filterKeys { it in keys || it == "geo_time" || it == "wx_time" }
+        valid.remove(THEME_PACK)
+        val before = prefs.all.filterKeys { it in restoreKeys }
         fun write(values: Map<String, *>): Boolean {
             val edit = prefs.edit()
-            (keys + setOf("geo_time", "wx_time")).forEach { edit.remove(it) }
+            restoreKeys.forEach { edit.remove(it) }
             for ((key, value) in values) when (value) {
                 is String -> edit.putString(key, value)
                 is Boolean -> edit.putBoolean(key, value)

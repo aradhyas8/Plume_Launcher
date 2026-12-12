@@ -19,6 +19,8 @@ internal fun themePack(read: (String) -> String?): String =
 /** Stores the chosen pack. Section 5.7 writes this only after a swap commits without throwing. */
 internal fun setThemePack(write: (String) -> Unit, id: String) = write(id)
 
+internal data class PackResult(val success: Boolean, val reason: String? = null)
+
 /**
  * Loads the pack named by [stored] (null or blank means classic) through [read], which returns its
  * theme.json or null when the file is absent. A missing, unreadable or invalid pack is caught and
@@ -35,7 +37,7 @@ internal fun loadThemePack(stored: String?, read: (String) -> ByteArray?): Theme
 }
 
 /** One pack, parsed and validated. A failure is a message, never an exception. */
-private fun readPack(id: String, read: (String) -> ByteArray?): Pair<Theme?, String?> {
+internal fun readPack(id: String, read: (String) -> ByteArray?): Pair<Theme?, String?> {
     if (!ThemeRules.ID.matches(id)) return null to "Theme pack \"$id\" is not a valid id"
     val bytes = try {
         read(id)

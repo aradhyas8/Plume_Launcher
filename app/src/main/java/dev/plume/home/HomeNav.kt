@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import dev.plume.MainActivity
 import dev.plume.R
+import dev.plume.theme.Items
 
 
 /**
@@ -24,17 +25,21 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     val at = groups.indexOfFirst { it.owns(v) }
     if (at < 0) return null
     val group = groups[at]
+    // The app the key moves to inside the apps, on whatever axis they are laid out; null everywhere else, and at an
+    // edge, where the arrow goes on to the group above or below (a column's Down at its last tile reaches the cards).
+    val inside = homeApps.step(v, key)
     return when (key) {
-        KeyEvent.KEYCODE_DPAD_UP -> if (at == 0) v else groups[at - 1].entry ?: v
+        KeyEvent.KEYCODE_DPAD_UP -> inside ?: if (at == 0) v else groups[at - 1].entry ?: v
         KeyEvent.KEYCODE_DPAD_DOWN -> {
             // The top bar's Down has always skipped the cards title: the apps row, else the cards row.
             val next = if (group.id == NavOrder.TOP) groups.firstOrNull { it.id == NavOrder.APPS }
                 ?: groups.firstOrNull { it.id == NavOrder.CARDS } else groups.getOrNull(at + 1)
-            next?.entry ?: v
+            inside ?: next?.entry ?: v
         }
         KeyEvent.KEYCODE_DPAD_LEFT -> when (group.id) {
             NavOrder.TOP -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
-            NavOrder.APPS -> if (homeApps.host?.indexOfChild(v) == 0) v else null
+            NavOrder.APPS -> if (homeApps.items != Items.ROW) inside ?: v
+                else if (homeApps.host?.indexOfChild(v) == 0) v else null
             NavOrder.CARDS -> {
                 val row = homeCards.host // no row to compare against: the card is its own edge
                 if (row == null || row.indexOfChild(v.parent as View) == 0) v else null
@@ -43,7 +48,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         }
         KeyEvent.KEYCODE_DPAD_RIGHT -> when (group.id) {
             NavOrder.TOP -> if (v.id == homeTop.shownTop().last()) v else null
-            NavOrder.APPS -> {
+            NavOrder.APPS -> if (homeApps.items != Items.ROW) inside ?: v else {
                 val row = homeApps.host
                 if (row != null && row.indexOfChild(v) == row.childCount - 1) row.getChildAt(0) else null
             }
@@ -59,7 +64,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
 
 /** Overlays (All apps, launcher settings) sit on top of the home rows; keep focus from slipping behind them. */
 internal fun MainActivity.homeFocusable(on: Boolean) {
-    layout.content.descendantFocusability =
+    findViewById<ViewGroup>(R.id.content).descendantFocusability =
         if (on) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
 }
 
@@ -69,12 +74,14 @@ internal fun MainActivity.focusKey(v: View?): String? = (v?.getTag(R.id.watchRow
 
 internal fun MainActivity.focusRef(v: View?): HomeRef? {
     v ?: return null
+    if (v === layout.cue) return HomeRef("cue", "cue")
     val group = NavGroups(this).groups().firstOrNull { it.owns(v) } ?: return null
     val key = if (group.id == NavOrder.TOP || group.id == NavOrder.TITLE) v.id.toString() else focusKey(v) ?: return null
     return HomeRef(group.id, key)
 }
 
 internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = when (ref?.group) {
+    "cue" -> layout.cue
     NavOrder.APPS -> homeApps.viewFor(ref.key)
     NavOrder.CARDS -> homeCards.viewFor(ref.key)
     NavOrder.TOP -> layout.topIcons.values.firstOrNull { it.id.toString() == ref.key }

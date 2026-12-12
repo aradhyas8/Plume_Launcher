@@ -62,6 +62,8 @@ import dev.plume.home.fitInk
 import dev.plume.home.hideKey
 import dev.plume.home.ink
 import dev.plume.home.style
+import dev.plume.theme.PerRow
+import dev.plume.theme.ShowMode
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.decode
 import dev.plume.ui.dp
@@ -70,7 +72,14 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, internal val title: CrossfadeLabel?, internal val scroll: View?) {
+internal class WatchRow(
+    private val a: MainActivity,
+    internal val host: LinearLayout?,
+    internal val title: CrossfadeLabel?,
+    internal val scroll: View?,
+    private val show: ShowMode? = null,
+    private val perRow: PerRow? = null,
+) {
     internal val titleAlpha = title?.alpha ?: 1f // the row title's own alpha from the layout, read before placeRow fades it
     internal var rowOut = false // "Show row: On Down": the bottom row has focus, so it's slid in
     internal var lastCard: View? = null
@@ -128,7 +137,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                     android.util.Log.w("Plume", "continue watching failed ($e)")
                     Cards(emptyList(), null, emptyList())
                 }
-                ui.post { if (!isDestroyed) showWatchNext(cards) }
+                ui.post { if (!isDestroyed) homeCards.showWatchNext(cards) }
             }
         }
     }
@@ -179,7 +188,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal fun key(e: KeyEvent, confirm: Boolean): Boolean {
         with(a) {
             val f = currentFocus
-            if (f === title && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (title != null && f === title && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
                 if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
                 return true
             }
@@ -338,15 +347,22 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             if (focusedAt >= 0) {
                 val at = watchList.indexOfFirst { cardKey(it) == focusedKey }.takeIf { it >= 0 } ?: focusedAt.coerceAtMost(watchList.size - 1)
                 addCardsTo(at) // the card may be past the first ones that are built
-                ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: homeApps.host?.getChildAt(0))?.requestFocus()
+                ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: homeApps.first())?.requestFocus()
             }
         }
     }
 
     /** "always", "down" (hidden until Down reaches it) or "never". */
-    internal fun rowShow() = with(a) { prefs.getString("row_show", "always")!!.takeIf { it in ROW_SHOW } ?: "always" }
+    internal fun rowShow() = when (show) {
+        ShowMode.ALWAYS -> "always"
+        ShowMode.DOWN -> "down"
+        ShowMode.NEVER -> "never"
+        null -> a.prefs.getString("row_show", "always")?.takeIf { it in ROW_SHOW } ?: "always"
+    }
 
     /** While the bottom row is hidden, the app row drops into its space (true) or stays where it is. */
+    internal fun cardSizeFollowsRow() = perRow?.pref != null
+
     internal fun rowDrops() = with(a) { prefs.getBoolean("row_drop", false) }
 
     /** "Icons" in the shows row: source marks in colour (true) or monochrome, apart from the app row's icon style. */
@@ -359,7 +375,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal fun placeRow(animate: Boolean) {
         val watchRow = host ?: return
         val watchScroll = scroll ?: return
-        val watchTitle = title ?: return
+        val watchTitle = title
         with(a) {
             val show = rowShow()
             val has = watchList.isNotEmpty()
@@ -377,7 +393,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 ShowRows.Vis.HELD -> View.INVISIBLE // invisible keeps its space
                 ShowRows.Vis.GONE -> View.GONE
             }
-            if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
+            watchTitle?.visibility = vis
+            watchScroll.visibility = vis
             val hidden = place.hidden
             // From where the app row sits above the bottom row to where it would sit without it.
             val drop = (watchScroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
@@ -390,7 +407,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             layout.appsTitle?.let { move(it, appY, it.alpha) }
             layout.appScroll?.let { move(it, appY, 1f) }
-            move(watchTitle, rowY, if (hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha)
+            watchTitle?.let { move(it, rowY, if (hidden) 0f else if (it.isFocused) 1f else titleAlpha) }
             move(watchScroll, rowY, if (hidden) 0f else 1f)
             // The rows are layers: they move and fade without a layout, so the frost has to be told to follow them.
             glass.kick(if (animate) 320 else 0)
@@ -440,7 +457,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal fun watchCard(p: Prog, gapBefore: Boolean): View {
         with(a) {
             val gap = dp(look.space.gridGap)
-            val w = (gridWidth() - gap * 3) / 4
+            val across = if (cardSizeFollowsRow()) homeApps.rowTiles() else perRow?.count ?: 4
+            val w = ((gridWidth() - gap * (across - 1)) / across).coerceAtLeast(1)
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
@@ -466,7 +484,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             val frame = FrameLayout(this)
             // The poster fills the card, so frost under it would never show and would only cost work on every frame.
-            style(frame, dp(8), card = true, lift = 1.1f, frost = false) { focused ->
+            style(frame, dp(look.shape.cardRadius), card = true, lift = 1.1f, frost = false) { focused ->
                 title.isSelected = focused
                 title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
                 if (focused) {
