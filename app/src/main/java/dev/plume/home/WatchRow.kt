@@ -4,7 +4,6 @@ import dev.plume.MainActivity.Companion.CARDS_AHEAD
 import dev.plume.MainActivity.Companion.WRITE_EPG
 import dev.plume.MainActivity.Companion.DARK_SURFACE
 import dev.plume.MainActivity.Companion.GRID_GAP
-import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.MainActivity.Companion.TITLE_SLIDE_MS
 import dev.plume.MainActivity.Companion.CHEVRON
 import dev.plume.MainActivity.Companion.CARDS_ROWS
@@ -326,8 +325,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal fun cwColour() = with(a) { prefs.getBoolean("cw_colour", false) }
 
     /**
-     * Puts the bottom row and the app row where "Show row" wants them. Both rows are built once and only
-     * slide (translationY on a layer), so the move costs no layout or redraw, even on a slow TV.
+     * Puts the bottom row where "Show row" wants it. The row is built once and only slides (translationY
+     * on a layer), so the move costs no layout or redraw, even on a slow TV. The app row's drop into the
+     * row's place is the layout's business: [settleAppsRow] moves it here, from the same call.
      */
     internal fun placeRow(animate: Boolean) {
         val watchRow = host ?: return
@@ -336,30 +336,20 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val show = rowShow()
             val has = watchList.isNotEmpty()
-            val keepSpace = show != "always" && !rowDrops() // "Stays put": the apps keep their place, even with no shows
+            val place = ShowRows.placement(show, has, rowDrops(), rowOut)
             // With no shows, an invisible stand-in card holds the row's height, so the apps don't fall to the bottom.
-            if (!has && keepSpace && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), false))
-            else if (!has && !keepSpace && watchRow.childCount > 0) watchRow.removeAllViews()
-            val vis = when {
-                !has -> if (keepSpace) View.INVISIBLE else View.GONE
-                show == "never" -> if (rowDrops()) View.GONE else View.INVISIBLE // invisible keeps its space
-                else -> View.VISIBLE
+            if (!has && place.spacer && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), false))
+            else if (!has && !place.spacer && watchRow.childCount > 0) watchRow.removeAllViews()
+            val vis = when (place.vis) {
+                ShowRows.Vis.GONE -> View.GONE
+                ShowRows.Vis.HELD -> View.INVISIBLE // invisible keeps its space
+                ShowRows.Vis.SHOWN -> View.VISIBLE
             }
             if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
-            val hidden = show == "down" && has && !rowOut
-            // From where the app row sits above the bottom row to where it would sit without it.
-            val drop = (watchScroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
-            val appY = if (hidden && rowDrops()) drop else 0f
-            val rowY = if (!hidden) 0f else if (rowDrops()) drop else dp(24).toFloat()
-            fun move(v: View, y: Float, alphaTo: Float) {
-                if (v.translationY == y && v.alpha == alphaTo) return // a layer for a view that doesn't move only costs frames
-                if (animate) v.animate().translationY(y).alpha(alphaTo).setDuration(250).setInterpolator(DECELERATE).start()
-                else { v.animate().cancel(); v.translationY = y; v.alpha = alphaTo }
-            }
-            layout.appsTitle?.let { move(it, appY, it.alpha) }
-            layout.appScroll?.let { move(it, appY, 1f) }
-            move(watchTitle, rowY, if (hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha)
-            move(watchScroll, rowY, if (hidden) 0f else 1f)
+            val rowY = ShowRows.drop(show, has, rowDrops(), rowOut, dropSpan(), dp(24).toFloat())
+            watchTitle.rowSlide(rowY, if (place.hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha, animate)
+            watchScroll.rowSlide(rowY, if (place.hidden) 0f else 1f, animate)
+            settleAppsRow(animate)
             // The rows are layers: they move and fade without a layout, so the frost has to be told to follow them.
             glass.kick(if (animate) 320 else 0)
         }
