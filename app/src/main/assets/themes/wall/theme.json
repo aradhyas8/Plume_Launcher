@@ -35,8 +35,7 @@
         { "component": "topBar", "gravity": "end" },
         { "component": "cue", "gravity": "top|center" }
       ]},
-      { "component": "apps", "items": "grid", "perRow": 6, "weight": 1 },
-      { "component": "cards", "items": "row", "perRow": 6, "title": true, "show": "down" }
+      { "component": "apps", "items": "grid", "perRow": 6, "weight": 1 }
     ]
   }
 }

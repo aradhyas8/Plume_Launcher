@@ -392,8 +392,8 @@ internal class WatchRow(
             }
             val vis = when (place.vis) {
                 ShowRows.Vis.SHOWN -> View.VISIBLE
-                // A pack that asks for "down" hides the row completely, so the row above gets the space; a user preference keeps it.
-                ShowRows.Vis.HELD -> if (show != null) View.GONE else View.INVISIBLE
+                // Invisible keeps the row's space: "Stays put" is what the classic layout expects.
+                ShowRows.Vis.HELD -> View.INVISIBLE
                 ShowRows.Vis.GONE -> View.GONE
             }
             watchTitle?.visibility = vis
