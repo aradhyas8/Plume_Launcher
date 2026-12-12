@@ -40,6 +40,9 @@ internal fun autoDark(place: Pair<Double, Double>?, now: Long, hour: Int) =
 
 internal fun MainActivity.wantDark() = prefersDark(prefs)
 
+/** A pack that omits an option ignores that preference (plan 5.5); an unloaded pack keeps today's behaviour. */
+internal fun MainActivity.option(o: dev.plume.theme.Option) = themeLoad.theme?.let { o in it.options } ?: true
+
 /** The clock's digits only: the date keeps the system font, which has every language's month names. */
 internal fun MainActivity.clockFace(): Typeface = when (
     if (themeLoad.theme?.options?.contains(Option.CLOCK_FACE) != false) prefs.getString("clock_style", "light")

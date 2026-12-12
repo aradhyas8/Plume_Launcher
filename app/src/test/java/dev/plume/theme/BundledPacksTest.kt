@@ -33,9 +33,17 @@ class BundledPacksTest {
         assertTrue("assets/themes is $bytes B, over the 32 KB asset budget", bytes <= 32 * 1024)
     }
 
-    /** classic, rail and wall are the three the plan ships. */
-    @Test fun classicRailAndWallArePresent() {
-        assertEquals(listOf("classic", "rail", "wall"), packs().map { it.name })
+    /** classic and rail are the two the plan ships in this release; wall waits on the vertical-scroll fix. */
+    @Test fun classicAndRailArePresent() {
+        assertEquals(listOf("classic", "rail"), packs().map { it.name })
+    }
+
+    /** The wall pack is kept beside the plan, so it cannot rot silently while it is held back. */
+    @Test fun theHeldBackWallPackStillParses() {
+        val file = listOf(File("design/theme-packs/wall.json"), File("../design/theme-packs/wall.json"), File("app/../design/theme-packs/wall.json")).first { it.exists() }
+        val parsed = ThemeFile.parse(file.readBytes(), "wall")
+        assertEquals(0, parsed.dropped)
+        assertTrue(parsed.theme.layout.hasFocusable())
     }
 
     private fun Node.hasFocusable(): Boolean =

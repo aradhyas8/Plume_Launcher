@@ -199,7 +199,9 @@ private fun Context.cueBlock(node: Node) = column().apply {
 
 private fun Line.addHomeRow(node: Node, apps: Boolean, size: Size, weight: Float) = with(context) {
     val horizontal = !apps || node.items == Items.ROW
-    val scroll = if (horizontal) SnapScrollView(this, null) else ScrollView(this).apply { clipChildren = false }
+    // A vertical scroller clips its content: a grid that scrolls must not draw over the clock above it.
+    val scroll = if (horizontal) SnapScrollView(this, null) else ScrollView(this)
+    if (!horizontal) scroll.clipChildren = true
     scroll.id = if (apps) R.id.appScroll else R.id.watchScroll
     scroll.clipToPadding = false
     scroll.isHorizontalScrollBarEnabled = false

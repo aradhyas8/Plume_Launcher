@@ -357,13 +357,14 @@ internal class WatchRow(
         ShowMode.ALWAYS -> "always"
         ShowMode.DOWN -> "down"
         ShowMode.NEVER -> "never"
-        null -> a.prefs.getString("row_show", "always")?.takeIf { it in ROW_SHOW } ?: "always"
+        null -> if (!a.option(dev.plume.theme.Option.ROW_SHOW)) "always"
+        else a.prefs.getString("row_show", "always")?.takeIf { it in ROW_SHOW } ?: "always"
     }
 
     /** While the bottom row is hidden, the app row drops into its space (true) or stays where it is. */
     internal fun cardSizeFollowsRow() = perRow?.pref != null
 
-    internal fun rowDrops() = with(a) { prefs.getBoolean("row_drop", false) }
+    internal fun rowDrops() = a.option(dev.plume.theme.Option.ROW_DROP) && with(a) { prefs.getBoolean("row_drop", false) }
 
     /** "Icons" in the shows row: source marks in colour (true) or monochrome, apart from the app row's icon style. */
     internal fun cwColour() = with(a) { prefs.getBoolean("cw_colour", false) }
@@ -391,7 +392,8 @@ internal class WatchRow(
             }
             val vis = when (place.vis) {
                 ShowRows.Vis.SHOWN -> View.VISIBLE
-                ShowRows.Vis.HELD -> View.INVISIBLE // invisible keeps its space
+                // A pack that asks for "down" hides the row completely, so the row above gets the space; a user preference keeps it.
+                ShowRows.Vis.HELD -> if (show != null) View.GONE else View.INVISIBLE
                 ShowRows.Vis.GONE -> View.GONE
             }
             watchTitle?.visibility = vis

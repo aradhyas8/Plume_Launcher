@@ -188,7 +188,7 @@ internal class AppRow(
      * Every app, logo only, on the same 8-column grid as the Continue Watching cards (one card = two
      * tiles), so 8 show at once and the row scrolls for the rest. All apps and Settings are in the top bar.
      */
-    internal fun rowAlign() = with(a) { prefs.getString("row_align", "left")!!.takeIf { it in ROW_ALIGN } ?: "left" }
+    internal fun rowAlign() = with(a) { if (!option(dev.plume.theme.Option.ROW_ALIGN)) "left" else prefs.getString("row_align", "left")!!.takeIf { it in ROW_ALIGN } ?: "left" }
 
     /**
      * A row shorter than the screen sits left, centred or right. A longer row always starts at the left:
@@ -269,7 +269,7 @@ internal class AppRow(
     }
 
     /** Home row names: "focus" (under the focused tile only), "always" (in every tile) or "never". */
-    internal fun rowNames() = with(a) { prefs.getString("names", "focus")!! }
+    internal fun rowNames() = with(a) { if (!option(dev.plume.theme.Option.APP_NAMES)) "focus" else prefs.getString("names", "focus")!! }
 
     /** "mono", "colour" or "banner". The old on/off "colour_icons" decides until a style has been picked. */
     internal fun iconStyle() = with(a) { iconStyleOf(prefs.getString("icon_style", null), prefs.getBoolean("colour_icons", false)) }
@@ -280,7 +280,7 @@ internal class AppRow(
     internal fun deepen(c: Int) = with(a) { Color.rgb((Color.red(c) * 0.6f).toInt(), (Color.green(c) * 0.6f).toInt(), (Color.blue(c) * 0.6f).toInt()) }
 
     /** "standard", "large" or "largest": how big the home row's tiles and banners are. */
-    internal fun rowSize() = with(a) { prefs.getString("row_size", "standard")!!.takeIf { it in ROW_SIZES } ?: "standard" }
+    internal fun rowSize() = with(a) { if (!option(dev.plume.theme.Option.ROW_SIZE)) "standard" else prefs.getString("row_size", "standard")!!.takeIf { it in ROW_SIZES } ?: "standard" }
 
     internal fun rowTiles() = with(a) { ROW_SIZES.getValue(rowSize()).second }
 
