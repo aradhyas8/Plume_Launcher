@@ -4,6 +4,9 @@ Reference numbers for every gate in `design/theme-engine-v2-plan.md`. Recorded o
 `lushan-NF` TV (Android 12, 1920 × 1080). Each row says **Measured** (with the command or tool that
 produced it) or **Unverified** (not run, and why).
 
+Scope: the reduced validation approved on 2026-12-12 — 3 starts each, 3 jank runs, one stable PSS
+measurement, 3 switches per method. §7 lists what moved to T2a and T4.
+
 ## 1. Repository state — Measured
 
 | Item | Value |
@@ -98,42 +101,75 @@ The 12 component ids of `§4.5`, with their boxes at 1920 × 1080 (identical in 
 The three ids the tool also compares are `root` and `content` (both `[0,0][1920,1080]`) and `wallpaper`
 (`[0,0][1920,1080]`). These boxes are the fixtures `NextBoxTest` (T2a) must reproduce.
 
-## 5. Start, jank and PSS — Unverified
+## 5. Start, jank and PSS — Measured
 
-Not measured. No number is guessed and none is carried over from another build.
+Cold and warm use the device clock: the launch command's `date +%s%3N`, then the logcat `-v epoch`
+stamp of the first `T0TIME frame` line (temporary `Log.i`, not committed). The TV's `am start -W`
+cannot be used: see the finding at the end of this section.
 
-The method agreed for the next session, and one finding that changes it:
+| Measure | Values | Median |
+|---|---|---|
+| Cold start, `main`, 3 runs | 323, 305, 316 ms | **316 ms** |
+| Warm start, `main`, 3 runs | 100, 99, 90 ms | **99 ms** |
+| Jank, `main`, 3 runs, 19 keys 0.15 s apart | 1.11, 0.81, 1.67 % | **1.11 %** |
+| Fresh PSS, `main`, cold, panel closed | 50,141 kB stable (two samples equal) | **50,141 kB** |
+| Fresh PSS, #363, cold, panel closed | 47,430 kB stable | **47,430 kB** |
 
-- **Finding (Measured).** `am start -W` **does not** report `TotalTime`/`ThisTime` on this TV when
-  Plume's task already exists: every call answers "Activity not started, its current task has been
-  brought to the front" with a constant `WaitTime ≈ 3,000 ms`. `am start -a MAIN -c HOME -W` does not
-  reach Plume at all: it resolves to `com.google.android.apps.tv.launcherx`. The S0…S8 warm-start
-  numbers (131–155 ms) therefore cannot be reproduced with that command on this TV today.
-- **Method.** Time from the launch, taken on the device (`date +%s%3N`), to the first drawn frame
-  logged by a temporary `Log.i` in `MainActivity` (not committed), read back from
-  `logcat -v epoch`. Cold: `am force-stop`, 3 s, restore `HomeOverride`, launch. Warm: Settings in
-  front, 3 s, launch. Both medians of 5. Jank: `dumpsys gfxinfo reset`, keys 0.15 s apart in one
-  device-side loop, the `Janky frames` line, median of 3. The instrumentation is written and was built
-  successfully; only the run is outstanding.
+Fresh object counts, both builds, Home in front with the panel closed: `Activities` 1, `ViewRootImpl` 1,
+`Views` 164, `AppContexts` 7, `Threads` 35 (`main`) / 34 (#363).
 
-## 6. §5 switching — runs deferred
+The S0–S8 jank numbers (0.19–0.38 %) used a different key pattern, so **1.11 % is this method's own
+baseline**, not a regression against them.
 
-Run R (`main` `08d0d9a4`, 10 dark ↔ light flips) and run I (#363 `24a77c98`, 10 `classic` ↔ `rail`
-switches) are **Unverified**. Without them §5 cannot name a method, so the decision is open.
+**Finding (Measured).** `am start -W` does **not** report `TotalTime`/`ThisTime` on this TV when
+Plume's task already exists: every call answers "Activity not started, its current task has been
+brought to the front" with a constant `WaitTime ≈ 3,000 ms`. `am start -a MAIN -c HOME -W` does not
+reach Plume at all: it resolves to `com.google.android.apps.tv.launcherx`. The S0…S8 warm-start
+numbers (131–155 ms) therefore cannot be reproduced with that command here.
 
-What is known, from the S9 sessions and **not** re-measured here:
+**Finding (Measured).** `kill -10 <pid>` **does** collect on this TV: `Dalvik Heap` fell 11,932 →
+11,132 kB on the run below, so the plan's "Unverified" GC question is answered yes. Every object count
+in §6 is taken after that signal.
 
-- in-place switch time 267–454 ms per switch (D9);
-- +24 MB PSS after switching, gate 2 failed (D8);
-- neither number was taken with the T0 instrumentation.
+## 6. §5 switching — Measured, neither method passes
 
-**Provisional recommendation: R (`recreate()`), Unverified.** It reuses the platform's teardown, needs
-about 30 lines against 119 plus rollback and drain, and the only known hazard
-(`ClassCastException` from saved view state) is closed by `setSaveFromParentEnabled(false)` on
-`content`. This is an argument from code and from S9's numbers, not from a T0 measurement. If run R
-shows a switch over 500 ms or a PSS leak, the recommendation changes.
+Three consecutive switches per build, same session, release builds, panel closed before the post-run
+read. Time = tap → first drawn frame. Memory = after a SIGUSR1 GC.
 
-## 7. Next step
+| Measure | Limit | R `recreate()` on `main` | I in place on #363 |
+|---|---|---|---|
+| Switch times | ≤ 500 ms each | 252, 250, 244 ms — **pass** | 573, 502, 527 ms — **fail** (an earlier run: 584, 539, 614) |
+| `Activities` | 1 | **4 — fail** | 1 — pass |
+| `Views` | ≤ fresh + 5 % (172) | **822 — fail** | 252 — fail |
+| `Threads` | = fresh | 35 = 35 — pass | 35 vs 34 — fail |
+| PSS after the switches | ≤ fresh + 2 MB | 50,141 → 90,097 kB, **+40 MB — fail** | 47,430 → 56,118 kB, **+8.7 MB — fail** |
+| `AppContexts` | (recorded) | 22 (fresh 7) | 26 (fresh 7) |
 
-Run R and I with `tools/mem-objects.sh` and the two measurement scripts, then fill §5 and §6 and name
-the method. Until then T1a does not start.
+**R leaks one Activity per flip.** It is not the instrumentation: the same three flips on the
+uninstrumented release build left `Activities: 4` and PSS 53 → 86.6 MB. The retention survives the
+SIGUSR1 GC and 60 s of idle, so the old Activities are strongly reachable. Per-flip growth is
+15–17 MB. The Java heap is **not** the holder: `Dalvik Heap` rose only 8,472 → 11,104 kB, so the
+retention is views and contexts.
+
+**I is slower than the 120 ms gate would allow and retains views and contexts.** `Activities` returns
+to 1 — the swap is clean at that level — but `Views` 252 (fresh 164) and `AppContexts` 26 (fresh 7)
+say the old pack's views and contexts are still held.
+
+**Decision: neither passes, so no switching PR.** The plan's branch for this case applies: find the
+holder, fix it in its own PR, then measure again. Both builds hold views for a different reason, and
+the R case is the more serious one because it holds a whole Activity.
+
+**Deferred, as approved on 2026-12-12:** the 10-switch stress runs, the heap-dump analysis, and the
+60 fps switch recording are T4 work. This PR does not choose a method; the recommendation stays
+provisional and unfixed.
+
+## 7. Deferred by the approved reduction
+
+| Test | Now |
+|---|---|
+| 41-step navigation trace | before T2a |
+| 10-switch stress (R and I) | T4 |
+| Heap dump and the holder analysis | T4 |
+| 60 fps recording of one switch | T4 |
+| Full six-state compare between builds | from T2b |
+
