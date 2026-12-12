@@ -5,7 +5,7 @@ integration branch. A PR to `main` is open. Nothing is shipped.
 
 ## Where the work lives
 
-- **`refactor/s9-engine`** — the integration branch, tip `41226e81`. Everything below is merged.
+- **`refactor/s9-engine`** — the integration branch, tip `bf8fb345`. Everything below is merged.
 - `main` holds S9a only, through `08d0d9a4`.
 - Batch worktrees under `.worktrees/` are safe to delete once their branch is in the integration branch.
 
@@ -25,9 +25,9 @@ integration branch. A PR to `main` is open. Nothing is shipped.
 | B8 | S9n | `1b364443` | Home built from the pack; `applyPack` with rollback |
 | — | S9p | `a192fe56` | Theme pack row in Settings, wired to `applyPack` |
 | — | fix | `60dbddb4` | pack options gate the row preferences; `wall` held back |
-| — | docs | `41226e81` | report and CHANGELOG at the measured state |
+| — | docs | `bf8fb345` | report and CHANGELOG at the measured state |
 
-## Measured at the tip (`41226e81`)
+## Measured at the tip (`bf8fb345`)
 
 - Unit suite: **404 tests, 0 failures**. Lint: **0 errors**. `pr-rules.sh main`: pass.
 - `classes.dex` 542,164 → **618,256 B (+74.3 KB)**; APK 581,358 → **621,431 B (+40.1 KB)**;
@@ -57,7 +57,7 @@ integration branch. A PR to `main` is open. Nothing is shipped.
 ## Resuming
 
 ```
-cd C:/Users/aradhya/tv-launcher/.worktrees/intg   # refactor/s9-engine, tip 41226e81
+cd C:/Users/aradhya/tv-launcher/.worktrees/intg   # refactor/s9-engine, tip bf8fb345
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 sh tools/theme-shots.sh capture <dir> && python3 tools/pixel-diff.py s9a-base6 <dir>
 ```
