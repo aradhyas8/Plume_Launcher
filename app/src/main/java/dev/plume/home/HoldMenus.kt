@@ -79,7 +79,7 @@ internal fun MainActivity.appMenu(v: View) {
         getString(R.string.remove_from_row) to {
             val i = homeApps.host?.indexOfChild(v) ?: -1
             // An input just unpins: it is in the Sources list anyway, so there is nothing to hide.
-            if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", homeApps.pinnedInputs() - pkg).apply()
+            if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", pinnedInputs() - pkg).apply()
             else homeApps.putInRow(pkg, false)
             homeApps.renderApps()
             homeApps.host?.let { row -> row.getChildAt(minOf(i, row.childCount - 1))?.requestFocus() }

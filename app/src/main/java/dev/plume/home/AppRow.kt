@@ -60,9 +60,6 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
 
     internal fun first(): View? = host?.getChildAt(0)
 
-    /** HDMI inputs pinned to the home row by hand (hold OK in the Sources list): shown with or without a signal. */
-    internal fun pinnedInputs() = with(a) { prefs.getStringSet("inputs_pinned", emptySet())!! }
-
     /** The apps, and the inputs pinned to the row: the entries the row and All apps are made of. */
     internal fun listed(): List<App> = with(a) { apps + sources.filter { it.pkg in pinnedInputs() } }
 
@@ -78,16 +75,6 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
                 .putStringSet("row_hidden", hidden.filterNot { it.startsWith(HDMI) }.toSet())
                 .putBoolean("inputs_moved", true)
                 .apply()
-        }
-    }
-
-    internal fun togglePin(src: App) {
-        with(a) {
-            val pinned = pinnedInputs()
-            val on = src.pkg !in pinned
-            prefs.edit().putStringSet("inputs_pinned", if (on) pinned + src.pkg else pinned - src.pkg).apply()
-            renderApps()
-            Toast.makeText(a, getString(if (on) R.string.input_added else R.string.input_removed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -117,8 +104,9 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
             val appRow = host ?: return
             val focusedTag = currentFocus?.tag
             // Rebuilds can happen in the background (an app or HDMI device added); only take focus if the row had it.
-            // First fill after a cold start: Android already gave the default focus to the top bar's first icon.
-            val firstFill = appRow.childCount == 0 && currentFocus?.parent === layout.topBar
+            // First fill after a cold start: nothing in the content holds focus yet; Android gave the default focus to
+            // the top bar's first icon.
+            val firstFill = appRow.childCount == 0 && layout.content?.hasFocus() != true
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
             val gap = dp(GRID_GAP)
             val width = rowTileWidth()
@@ -364,48 +352,14 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
         }
     }
 
-    internal fun launch(app: App) {
-        with(a) {
-            prefs.edit().putInt("n_" + app.pkg, prefs.getInt("n_" + app.pkg, 0) + 1).putLong("t_" + app.pkg, System.currentTimeMillis()).apply()
-            if (prefs.getString("sort", "manual") == "usage") appsDirty = true
-            val from = currentFocus?.takeIf { it.tag == app.pkg } // the tile that was pressed, not one a remote key opened it from
-            try {
-                if (app.pkg.startsWith(HDMI)) {
-                    Remap.openInput(a, app.pkg.removePrefix(HDMI))
-                    returnKey = focusKey(from)
-                } else startApp(app.launch, from)
-            } catch (e: Exception) {
-                (packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: packageManager.getLaunchIntentForPackage(app.pkg))?.let { startApp(it, from) }
-            }
-        }
-    }
-
     internal fun animationsOn() = with(a) { prefs.getBoolean("app_anim", true) }
-
-    /** Starts an app. With [from] and the animations on, the app opens out of that tile and the row settles on return. */
-    internal fun startApp(intent: Intent, from: View?) {
-        with(a) {
-            val source = from?.takeIf { animationsOn() && it.isAttachedToWindow && it.width > 0 }
-            val options = source?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
-            try {
-                startActivity(intent, options)
-            } catch (_: SecurityException) {
-                toast(getString(R.string.cant_open_app))
-                return
-            }
-            openedFrom = source?.let { WeakReference(it) }
-            returnKey = focusKey(from)
-        }
-    }
 
     /**
      * Back from an app: the row of the tile it came from settles in, a little larger and dimmer at first. It settles
      * around that tile when it is on screen, and around the middle of the row's window when Home has moved the row.
      */
-    internal fun settleRow(tile: View) {
+    internal fun settleRow(tile: View, row: ViewGroup) {
         with(a) {
-            // A Continue watching card sits in a column of its own: the row is the one that holds the columns.
-            val row = (if (tile.getTag(R.id.watchRow) is Prog) homeCards.host else tile.parent) as? ViewGroup ?: return
             row.animate().cancel()
             val at = Rect(0, 0, tile.width, tile.height)
             row.offsetDescendantRectToMyCoords(tile, at) // the tile's place in the row, whatever sits between them

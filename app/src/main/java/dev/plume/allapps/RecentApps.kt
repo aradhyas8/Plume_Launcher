@@ -13,6 +13,7 @@ import dev.plume.R
 import dev.plume.home.holdMenu
 import dev.plume.home.ink
 import dev.plume.home.inkBehind
+import dev.plume.home.launch
 import dev.plume.ui.dp
 import java.lang.ref.WeakReference
 
@@ -131,7 +132,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         val app = a.homeApps.sortedApps().firstOrNull { it.pkg == pkg } ?: return
         val at = windows.indexOf(v)
         a.holdMenu(v, listOf(
-            a.getString(R.string.recent_open) to { a.homeApps.launch(app) },
+            a.getString(R.string.recent_open) to { a.launch(app) },
             a.getString(R.string.recent_remove) to { forget(pkg); open(at = at) },
         ))
     }

@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,8 +11,14 @@ import android.graphics.drawable.Drawable
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
+import android.view.View
+import android.widget.Toast
 import dev.plume.R
+import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.HDMI
+import dev.plume.home.focusKey
+import dev.plume.remote.Remap
+import java.lang.ref.WeakReference
 
 private const val TV_SETTINGS = "com.android.tv.settings"
 
@@ -159,3 +166,50 @@ internal fun hdmiInputs(context: Context): List<App> = try {
 internal fun appName(pm: PackageManager, label: Map<String, String>, p: String): String? = label[p] ?: try {
     pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString()
 } catch (e: PackageManager.NameNotFoundException) { null }
+
+/**
+ * Starts an app. With [from] and the animations on, the app opens out of that tile and the row settles
+ * on return ([openedFrom] and [returnKey], both the activity's).
+ */
+internal fun MainActivity.startApp(intent: Intent, from: View?) {
+    val source = from?.takeIf { homeApps.animationsOn() && it.isAttachedToWindow && it.width > 0 }
+    val options = source?.let { ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle() }
+    try {
+        startActivity(intent, options)
+    } catch (_: SecurityException) {
+        toast(getString(R.string.cant_open_app))
+        return
+    }
+    openedFrom = source?.let { WeakReference(it) }
+    returnKey = focusKey(from)
+}
+
+/**
+ * Opens an app from a tile or a list: the usage is counted, an HDMI port goes to the input player, and
+ * anything else starts as [startApp] does.
+ */
+internal fun MainActivity.launch(app: App) {
+    prefs.edit().putInt("n_" + app.pkg, prefs.getInt("n_" + app.pkg, 0) + 1).putLong("t_" + app.pkg, System.currentTimeMillis()).apply()
+    if (prefs.getString("sort", "manual") == "usage") appsDirty = true
+    val from = currentFocus?.takeIf { it.tag == app.pkg } // the tile that was pressed, not one a remote key opened it from
+    try {
+        if (app.pkg.startsWith(HDMI)) {
+            Remap.openInput(this, app.pkg.removePrefix(HDMI))
+            returnKey = focusKey(from)
+        } else startApp(app.launch, from)
+    } catch (e: Exception) {
+        (packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: packageManager.getLaunchIntentForPackage(app.pkg))?.let { startApp(it, from) }
+    }
+}
+
+/** HDMI inputs pinned to the home row by hand (hold OK in the Sources list): shown with or without a signal. */
+internal fun MainActivity.pinnedInputs() = prefs.getStringSet("inputs_pinned", emptySet())!!
+
+/** Pins or unpins an input and redraws the row it may be in. */
+internal fun MainActivity.togglePin(src: App) {
+    val pinned = pinnedInputs()
+    val on = src.pkg !in pinned
+    prefs.edit().putStringSet("inputs_pinned", if (on) pinned + src.pkg else pinned - src.pkg).apply()
+    homeApps.renderApps()
+    Toast.makeText(this, getString(if (on) R.string.input_added else R.string.input_removed), Toast.LENGTH_SHORT).show()
+}
