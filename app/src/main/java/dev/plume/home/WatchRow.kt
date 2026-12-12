@@ -310,7 +310,14 @@ internal class WatchRow(
     internal fun cardsMode() = with(a) { watchData.cardsMode() }
 
     internal fun showWatchNext(cards: Cards) {
-        val watchRow = host ?: return
+        // A layout with no cards row (the wall) still keeps the data: an in-place theme switch hands it
+        // to the next layout's row, and an empty hand-off would hide that row until the next refresh.
+        val watchRow = host ?: run {
+            watchList = cards.list
+            cardSources = cards.sources
+            cardCurrent = cards.current
+            return
+        }
         with(a) {
             val list = cards.list
             val key = ShowRows.stamp(cards.sources.map { it.key to it.title }, cards.current?.key, list.map { "${it.title}/${it.sub}/${it.progress}/${it.image}" })
