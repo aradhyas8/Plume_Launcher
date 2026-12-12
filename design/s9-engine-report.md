@@ -52,7 +52,8 @@ the switch path.
 
 Gate 6 detail: in all six states the only differing rect is `x 1584..1640 y 66..119` — the sources icon
 box, 1,908 px of 2,073,600 (0.092 %), every channel delta ≤ 7/255, red unchanged. Bounds and glyph are
-identical. Every other pixel of S9 is byte-identical to the S9a baseline.
+identical. A second, independent capture of the merged tree (`s9-merged`) reproduces the same 1,908 px in
+the same rect. Every other pixel of S9 is byte-identical to the S9a baseline.
 
 ## Theme switch, measured
 
