@@ -61,7 +61,7 @@ internal fun MainActivity.onHold(v: View) {
         v.parent === layout.topBar -> homeTop.topMenu(v)
         v.parent === homeApps.host -> appMenu(v)
         v.getTag(R.id.watchRow) is Prog -> watchMenu(v, v.getTag(R.id.watchRow) as Prog)
-        v === isl.cue -> isl.hold()
+        v === layout.cue -> isl.hold()
     }
 }
 

@@ -55,7 +55,7 @@ internal fun MainActivity.fitInk() {
     appsInk = inkBehind(apps + listOfNotNull(layout.appScroll))
     for (v in apps) ink(v, appsInk, fade = true)
     layout.rowLabel?.let { ink(it, appsInk, fade = true) }
-    val cols = homeCards.host?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()
+    val cols = homeCards.host?.let { row -> (0 until row.childCount).mapNotNull { row.getChildAt(it) as? ViewGroup } }.orEmpty()
     val watch = listOfNotNull(homeCards.title) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
     watchInk = inkBehind(watch)
     for (v in watch) ink(v, watchInk, fade = true)
@@ -97,7 +97,7 @@ internal fun MainActivity.iconShadow(v: ImageView) {
  */
 internal fun MainActivity.inkBehind(views: List<View>): Int {
     val t = wpFrames.firstOrNull() ?: return fg
-    val wall = findViewById<View>(R.id.wallpaper)
+    val wall = layout.wallpaper
     val at = IntArray(2)
     wall.getLocationInWindow(at)
     val (wx, wy) = at[0] to at[1]

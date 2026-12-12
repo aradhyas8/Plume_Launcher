@@ -520,13 +520,13 @@ internal class PhotoPreview(
 
 internal fun MainActivity.previewPhotoChoice(forDark: Boolean, choice: String, photos: List<String>, selected: Set<Long> = emptySet(), back: () -> Unit) {
     if (photos.isEmpty() || photoPreview != null) return
-    val root = findViewById<FrameLayout>(R.id.root)
+    val root = layout.root ?: return
     val layer = ImageView(this).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         visibility = View.INVISIBLE
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
-    root.addView(layer, root.indexOfChild(findViewById<View>(R.id.content)), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    root.addView(layer, root.indexOfChild(layout.content), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     val controls = label("", 15f, look).apply {
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
@@ -575,7 +575,7 @@ internal fun MainActivity.showPhotoPreview(preview: PhotoPreview) {
 internal fun MainActivity.finishPhotoPreview(apply: Boolean, returnToPicker: Boolean = true) {
     val preview = photoPreview ?: return
     photoPreview = null
-    val root = findViewById<FrameLayout>(R.id.root)
+    val root = layout.root ?: return
     root.removeView(preview.layer)
     root.removeView(preview.controls)
     settingsScrim.animate().alpha(1f).setDuration(180).start()
@@ -711,7 +711,7 @@ internal fun MainActivity.downloadVideo(forDark: Boolean, item: VideoScene, file
 
 internal fun MainActivity.previewVideo(forDark: Boolean, file: File, back: () -> Unit) {
     videoWallpaper.pause()
-    findViewById<ImageView>(R.id.wallpaper).alpha = 1f
+    layout.wallpaper.alpha = 1f
     val preview = VideoView(this).apply {
         layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(182)).apply {
             setMargins(dp(14), dp(4), dp(14), dp(14))

@@ -68,6 +68,12 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
         super.scrollTo(x, y)
     }
 
+    /** A restored viewport must win even if focus just started a glide to this same position. */
+    internal fun restoreScroll(x: Int, y: Int) {
+        glide.cancel()
+        scrollTo(x, y)
+    }
+
     companion object {
         /** How far a row scrolled to [at] must move so [left]..[right] fits its padded area of width [inner]. */
         fun snapDelta(left: Int, right: Int, at: Int, padLeft: Int, inner: Int): Int {

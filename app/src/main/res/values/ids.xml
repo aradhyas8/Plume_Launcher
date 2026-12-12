@@ -1,3 +1,17 @@
 <resources>
     <item name="poster_loaded" type="id" />
+    <item name="content" type="id" />
+    <item name="clock" type="id" />
+    <item name="date" type="id" />
+    <item name="weather" type="id" />
+    <item name="featured" type="id" />
+    <item name="cue" type="id" />
+    <item name="appsTitle" type="id" />
+    <item name="appScroll" type="id" />
+    <item name="appRow" type="id" />
+    <item name="rowLabel" type="id" />
+    <item name="nameRow" type="id" />
+    <item name="watchTitle" type="id" />
+    <item name="watchScroll" type="id" />
+    <item name="watchRow" type="id" />
 </resources>

@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BakedKeyTest {
-    private val look = lookOf(true, GlassLook(FROSTED, true, Backdrop.PICTURE))
+    private val look = lookOf(null, true, GlassLook(FROSTED, true, Backdrop.PICTURE))
     private val rev = 4
     private val radius = 8
 
@@ -33,7 +33,7 @@ class BakedKeyTest {
     }
 
     @Test fun anIdenticalLookKeepsItsKey() {
-        val other = lookOf(true, GlassLook(FROSTED, true, Backdrop.PICTURE))
+        val other = lookOf(null, true, GlassLook(FROSTED, true, Backdrop.PICTURE))
         assertEquals(sheenKey(look, rev, radius), sheenKey(other, rev, radius))
         assertEquals(cardBakeKey(look, rev, radius, lit = true), cardBakeKey(other, rev, radius, lit = true))
         assertEquals(rimBakeKey(look, rev, radius, true, false, false), rimBakeKey(other, rev, radius, true, false, false))

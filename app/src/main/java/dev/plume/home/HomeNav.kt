@@ -20,8 +20,8 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     fun entryOf(id: String) = groups.firstOrNull { it.id == id }?.entry
     val apps = entryOf(NavOrder.APPS)
     val cards = entryOf(NavOrder.CARDS)
-    val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
-    if (v === isl.cue) return isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
+    val isle = layout.cue?.takeIf { it.visibility == View.VISIBLE }
+    if (v === isle) return isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
     val at = groups.indexOfFirst { it.owns(v) }
     if (at < 0) return null
     val group = groups[at]
@@ -74,12 +74,14 @@ internal fun MainActivity.focusKey(v: View?): String? = (v?.getTag(R.id.watchRow
 
 internal fun MainActivity.focusRef(v: View?): HomeRef? {
     v ?: return null
+    if (v === layout.cue) return HomeRef("cue", "cue")
     val group = NavGroups(this).groups().firstOrNull { it.owns(v) } ?: return null
     val key = if (group.id == NavOrder.TOP || group.id == NavOrder.TITLE) v.id.toString() else focusKey(v) ?: return null
     return HomeRef(group.id, key)
 }
 
 internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = when (ref?.group) {
+    "cue" -> layout.cue
     NavOrder.APPS -> homeApps.viewFor(ref.key)
     NavOrder.CARDS -> homeCards.viewFor(ref.key)
     NavOrder.TOP -> layout.topIcons.values.firstOrNull { it.id.toString() == ref.key }

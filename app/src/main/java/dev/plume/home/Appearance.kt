@@ -15,7 +15,9 @@ import dev.plume.home.prefersDark
 import dev.plume.home.rimCard
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
+import dev.plume.theme.Option
 import dev.plume.ui.GLASS_GREY
+import dev.plume.ui.Look
 import dev.plume.ui.lookOf
 import java.util.Calendar
 import dev.plume.wallpaper.glassLook
@@ -39,13 +41,17 @@ internal fun autoDark(place: Pair<Double, Double>?, now: Long, hour: Int) =
 internal fun MainActivity.wantDark() = prefersDark(prefs)
 
 /** The clock's digits only: the date keeps the system font, which has every language's month names. */
-internal fun MainActivity.clockFace(): Typeface = when (prefs.getString("clock_style", "light")) {
+internal fun MainActivity.clockFace(): Typeface = when (
+    if (themeLoad.theme?.options?.contains(Option.CLOCK_FACE) != false) prefs.getString("clock_style", "light")
+    else look.type.clockFace
+) {
     "bold" -> Typeface.create("sans-serif", Typeface.BOLD) // strong on busy wallpapers
     "serif" -> resources.getFont(R.font.clock_serif) // Fraunces, OFL
     else -> Typeface.create("sans-serif-light", Typeface.NORMAL)
 }
 
-internal fun MainActivity.clockSize() = CLOCK_SIZES.keys.first { it.toString() == prefs.getString("clock_size", "48") }
+internal fun MainActivity.clockSize() = if (themeLoad.theme?.options?.contains(Option.CLOCK_SIZE) != false)
+    CLOCK_SIZES.keys.firstOrNull { it.toString() == prefs.getString("clock_size", "48") } ?: 48 else look.type.clockSize
 
 internal fun MainActivity.clockPattern(format: ClockFormat) = prefs.getString(format.key, null)?.takeIf(format::accepts)
 
@@ -56,13 +62,25 @@ internal fun MainActivity.applyClockFormats() {
 }
 
 /** The one assignment of [look]: the mode and the glass on screen give every colour, and the theme its type and shape. */
-internal fun MainActivity.applyTheme() {
-    val next = lookOf(wantDark(), glassLook())
-    if (next != look) { look = next; lookRev++ }
+internal fun MainActivity.applyTheme(resolved: Look = lookOf(themeLoad.theme, wantDark(), glassLook())) {
+    if (resolved != look) { look = resolved; lookRev++ }
     layout.root?.setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
     allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null) Color.TRANSPARENT else ground)
     layout.clock.applyType(clockSize(), clockFace())
+    layout.clock.date?.textSize = look.type.dateSize.toFloat()
+    layout.clock.weather?.textSize = look.type.weatherSize.toFloat()
+    layout.clock.featured?.textSize = look.type.featuredSize.toFloat()
+    layout.appsTitle?.apply {
+        textSize = look.type.appsTitleSize.toFloat()
+        typeface = when (look.type.appsTitleFace) {
+            "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+            "bold" -> Typeface.create("sans-serif", Typeface.BOLD)
+            else -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+    }
+    layout.watchTitle?.textSize = look.type.rowTitleSize.toFloat()
+    layout.rowLabel?.textSize = look.type.tileLabelSize.toFloat()
     applyClockFormats()
     for (v in layout.clock.inkViews + listOfNotNull(layout.appsTitle, layout.watchTitle, layout.allAppsTitle, layout.rowLabel)) v.setTextColor(fg)
     iconInk = fg

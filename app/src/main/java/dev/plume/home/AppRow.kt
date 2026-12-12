@@ -92,8 +92,10 @@ internal class AppRow(
     internal val items: Items = Items.ROW,
     internal val perRow: Int? = null,
 ) {
-    /** Tiles across: the layout's own count; without one, the `row_size` preference for a row and 4 for a grid. */
-    internal fun across() = perRow?.takeIf { it > 0 } ?: if (items == Items.ROW) rowTiles() else 4
+    /** Tiles across: a column is one wide; otherwise the node's own count (when it is a real one), or the `row_size`
+     * preference for a row and 4 for a grid. */
+    internal fun across() = if (items == Items.COLUMN) 1 else
+        perRow?.takeIf { it > 0 } ?: if (items == Items.ROW) rowTiles() else 4
 
     /** How many tiles the apps hold: the host's children, or every grid row's children. */
     internal fun tileCount(): Int {
@@ -135,6 +137,7 @@ internal class AppRow(
     internal fun step(v: View, key: Int): View? =
         appStep(indexOf(v), key, tileCount(), items, across()).takeIf { it >= 0 }?.let { tileAt(it) }
 
+    private val appBottomMargin = (a.layout.appScroll?.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin ?: 0
     internal var lastApp: View? = null
     internal var editing = false
     internal var grabbed: View? = null
@@ -143,7 +146,6 @@ internal class AppRow(
 
     /** The app tile whose tag is [key], or null. */
     internal fun viewFor(key: String): View? {
-        val h = host ?: return null
         return (0 until tileCount()).firstNotNullOfOrNull { tileAt(it)?.takeIf { v -> v.tag == key } }
     }
 
@@ -193,15 +195,16 @@ internal class AppRow(
      * centred, the scroller would push its first tiles out of reach.
      */
     internal fun alignRow() {
+        if (items != Items.ROW) return
         with(a) {
             val content = host?.parent as? View ?: return
             (content.layoutParams as FrameLayout.LayoutParams).gravity =
-                if (appTileCount() > rowTiles()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
+                if (appTileCount() > across()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
             content.requestLayout()
         }
     }
 
-    internal fun renderApps() {
+    internal fun renderApps(restoreFocus: Boolean = true, fromEdit: AppRow? = null) {
         with(a) {
             val appRow = host ?: return
             val focusedTag = currentFocus?.tag
@@ -212,18 +215,22 @@ internal class AppRow(
             val gap = dp(look.space.gridGap)
             val across = across()
             val width = rowTileWidth(across)
-            val tileH = if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
+            val tileH = if (items == Items.COLUMN) dp(76) else if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
             // centre stays where the card row's is, between the clock and Continue Watching. A taller row (Large,
             // Largest) grows upward only, or it would cover Continue Watching's title.
             if (items == Items.ROW) layout.appScroll?.apply {
-                (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(-24) + maxOf(0, dp(76) - tileH) / 2
+                (layoutParams as LinearLayout.LayoutParams).bottomMargin = appBottomMargin + maxOf(0, dp(76) - tileH) / 2
                 requestLayout()
             }
             appRow.removeAllViews()
             appRow.orientation = if (items == Items.ROW) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             val hidden = rowHiddenSet()
-            val tiles = sortedApps().filter { inRow(it.pkg, hidden, it.extra) }.map { appTile(it, labeled = false) }
+            val edit = fromEdit?.takeIf { it.editing && items == Items.ROW }
+            val listed = sortedApps().filter { inRow(it.pkg, hidden, it.extra) }
+            val order = edit?.let { row -> (0 until row.tileCount()).mapNotNull { row.tileAt(it)?.tag as? String } }
+            val ordered = if (order == null) listed else listed.sortedBy { order.indexOf(it.pkg).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
+            val tiles = ordered.map { appTile(it, labeled = items == Items.COLUMN || (items == Items.GRID && rowNames() == "always")) }
             if (tiles.isEmpty()) return showNames()
             var band: LinearLayout? = null
             tiles.forEachIndexed { i, t ->
@@ -252,7 +259,8 @@ internal class AppRow(
                 (it.layoutParams as FrameLayout.LayoutParams).gravity = Gravity.START
                 it.requestLayout()
             }
-            if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
+            if (edit != null) startEdit(viewFor(edit.grabbed?.tag as? String ?: ""), edit.moveOnce, restoreFocus = false)
+            if (restoreFocus && takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
             if (!prefs.getBoolean("tip_move", false)) {
                 prefs.edit().putBoolean("tip_move", true).apply()
                 toast(getString(R.string.tip_move), long = true)
@@ -281,12 +289,12 @@ internal class AppRow(
      * area they fill. Before the first layout neither is known and the screen formula is, as it always was.
      */
     internal fun gridWidth() = with(a) {
-        layout.appScroll?.let { it.width - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
+        layout.appScroll?.let { maxOf(it.width, it.measuredWidth) - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
             ?: (resources.displayMetrics.widthPixels - dp(96))
     }
 
     /** Width of a home row tile: [across] of them fill the row, eight at Standard size. */
-    internal fun rowTileWidth(across: Int = rowTiles()) = (gridWidth() - a.dp(a.look.space.gridGap) * (across - 1)) / across
+    internal fun rowTileWidth(across: Int = across()) = ((gridWidth() - a.dp(a.look.space.gridGap) * (across - 1)) / across).coerceAtLeast(1)
 
     /** How much bigger the row's tiles are than at Standard size: their height and the space around the mark grow with it. */
     internal fun rowScale() = with(a) { rowTileWidth().toFloat() / rowTileWidth(ROW_TILES) }
@@ -321,7 +329,7 @@ internal class AppRow(
             val appRow = host ?: return
             for (i in 0 until appRow.childCount) {
                 val t = appRow.getChildAt(i)
-                row.addView(fittingLabel(t.contentDescription.toString(), 13f, look).apply {
+                row.addView(fittingLabel(t.contentDescription.toString(), look.type.tileLabelSize.toFloat(), look).apply {
                     gravity = Gravity.CENTER
                     alpha = if (dark) 0.85f else 1f
                     ink(this, appsInk)
@@ -375,15 +383,16 @@ internal class AppRow(
             }
         } }
 
-    internal fun appTileCount() = with(a) { host?.childCount ?: 0 }
+    internal fun appTileCount() = tileCount()
 
-    internal fun startEdit(grab: View?, once: Boolean = false) {
+    internal fun startEdit(grab: View?, once: Boolean = false, restoreFocus: Boolean = true) {
+        if (items != Items.ROW || host == null) return
         with(a) {
             editing = true
             moveOnce = once
             layout.appsTitle?.text = if (once) getString(R.string.moving_hint) else getString(R.string.editing_hint)
             layout.appsTitle?.visibility = View.VISIBLE
-            (grab ?: host?.getChildAt(0))?.requestFocus()
+            if (restoreFocus) (grab ?: first())?.requestFocus()
             setGrabbed(grab)
         }
     }

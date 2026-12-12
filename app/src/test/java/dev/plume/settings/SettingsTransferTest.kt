@@ -8,6 +8,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SettingsTransferTest {
+    @Test fun packIdRoundTripsWithoutChangingTheAppearanceMode() {
+        val settings = mapOf("theme_pack" to "classic-copy", "theme" to "dark", "row_show" to "down")
+        assertEquals(settings, SettingsTransfer.decode(SettingsTransfer.encode(settings)))
+        assertThrows(IllegalArgumentException::class.java) {
+            SettingsTransfer.validate(mapOf("theme_pack" to "../classic"))
+        }
+    }
+
     @Test fun exportsOnlyPortablePreferencesAndAppIds() {
         val result = SettingsTransfer.portable(mapOf(
             "theme" to "dark", "row_name" to "My shows", "lock_pin" to "secret", "setup_shown" to true,

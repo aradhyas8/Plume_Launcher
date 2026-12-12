@@ -102,7 +102,7 @@ internal fun MainActivity.glassSpec() = glassSpecOf(prefs.getString("glass_style
  * to blur (that fails on TVs that play video on a hardware overlay, and redrawing costs frames): it gets a tint.
  */
 internal fun MainActivity.glassLook() = GlassLook(glassSpec(), dark, Backdrop.of(currentWallpaper()), prefs.getInt("glass_hue", GLASS_GREY),
-    coloured = prefs.getString("theme", null) == "wallpaper")
+    coloured = prefs.getString("theme", null) == "wallpaper", specs = themeLoad.theme?.styles?.glass)
 
 /** Glass needs something behind it: with a plain background the tiles stay as they are. */
 internal fun MainActivity.glassActive() = glassLook().active != null
@@ -120,7 +120,7 @@ internal fun MainActivity.glassSurface(round: Float, flatRight: Boolean = false)
 internal fun MainActivity.styleGlass(g: GlassDrawable, round: Float, flatRight: Boolean = false) {
     g.round = round
     g.flatRight = flatRight
-    g.ref = findViewById(R.id.root) // the wallpaper the blur shows, also for a menu in its own window
+    g.ref = layout.root // the wallpaper the blur shows, also for a menu in its own window
     g.wash = glassLook().wash()
     g.highlight = if (dark) 0x26FFFFFF else 0x66FFFFFF
     g.setBlur(surfaceBlur)
@@ -129,7 +129,7 @@ internal fun MainActivity.styleGlass(g: GlassDrawable, round: Float, flatRight: 
 }
 
 internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == FROSTED) surfaceBlur
-    else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, FROSTED.radius, dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
+    else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, glassLook().activeSpec?.radius ?: FROSTED.radius, dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
 
 /**
  * Brings everything glass paints in line with [glassLook] and [glassPixels]. Call it whenever the style, the theme
@@ -137,22 +137,22 @@ internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == FRO
  */
 internal fun MainActivity.applyGlass(refreshRows: Boolean = true) {
     val was = glassShown
-    val look = lookOf(wantDark(), glassLook())
+    val look = lookOf(themeLoad.theme, wantDark(), glassLook())
     val px = glassPixels
     // The layer's own values first: cheap, and a new screen (a theme change) has none yet even when the look
     // matches what its tiles were built for.
     glass.lens = look.glass.lens
-    glass.grain = look.glass.active?.grain == true
-    glass.edge = look.glass.active?.edge ?: 0
-    glass.shade = look.glass.active?.shade ?: 0
+    glass.grain = look.glass.activeSpec?.grain == true
+    glass.edge = look.glass.activeSpec?.edge ?: 0
+    glass.shade = look.glass.activeSpec?.shade ?: 0
     if (look.glass.active != CLEAR) sharpPixels = null // 2 MB, kept only for Clear
     if (was != null && was.first == look && was.second === px) return
     glassShown = look to px
     val shown = px?.takeIf { look.glass.active != null }
     glass.setSharp(sharpPixels?.takeIf { look.glass.active == CLEAR }, io)
-    glass.setBlur(shown?.let { glassBlur(it, look.glass.active!!.radius, look.dark) })
-    val frost = if (look.glass.active == CLEAR) 4 else FROSTED.radius
-    surfaceBlur = if (look.glass.active?.radius == frost) glass.blur
+    glass.setBlur(shown?.let { glassBlur(it, look.glass.activeSpec!!.radius, look.dark) })
+    val frost = if (look.glass.active == CLEAR) 4 else look.glass.activeSpec?.radius ?: FROSTED.radius
+    surfaceBlur = if (look.glass.activeSpec?.radius == frost) glass.blur
         else shown?.let { Bitmap.createBitmap(glassBlur(it, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
@@ -193,7 +193,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         }
         return
     }
-    val view = findViewById<ImageView>(R.id.wallpaper)
+    val view = layout.wallpaper
     if (resumed && choice == Bing.CHOICE) Bing.refresh(applicationContext, prefs)
     val video = choice.startsWith("video:")
     val slideshow = choice.startsWith("folder:")

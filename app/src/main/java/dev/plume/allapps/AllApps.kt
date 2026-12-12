@@ -124,7 +124,7 @@ internal class AllApps(private val a: MainActivity) {
         a.allApps.visibility = View.VISIBLE
         // Glass shows the wallpaper here, so the home screen under the grid has to go; without glass the opaque
         // background covers it anyway.
-        a.findViewById<View>(R.id.content).visibility = if (recent || a.glassActive()) View.INVISIBLE else View.VISIBLE
+        a.layout.content.visibility = if (recent || a.glassActive()) View.INVISIBLE else View.VISIBLE
         a.homeFocusable(false)
     }
 }
