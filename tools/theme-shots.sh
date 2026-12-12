@@ -117,8 +117,14 @@ to_style() { # the Style page: Theme, Glass, Open from tile
     panel_open
     if centre Theme >/dev/null 2>&1; then return 0; fi # the theme step reopened it here
     tap_text Style
-    dump
-    centre Theme >/dev/null 2>&1 || die "the Style page is not reachable"
+    i=0
+    while [ $i -lt 5 ]; do # the Style page can take a few seconds to draw on the TV
+        dump
+        centre Theme >/dev/null 2>&1 && return 0
+        sleep 1
+        i=$((i + 1))
+    done
+    die "the Style page is not reachable"
 }
 
 to_overview() { # the first page, where the Style row reads "Dark · Frosted"
@@ -134,15 +140,17 @@ to_overview() { # the first page, where the Style row reads "Dark · Frosted"
     die "the settings overview is not reachable"
 }
 
-summary() { # the Style row's own text on the settings overview, e.g. "Dark · Frosted"
+summary() { # the Style row's text, "Dark · Plume Classic · Frosted", printed as "Dark · Frosted"
     dump
     python3 - "$WORKW/ui.xml" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
-pat = re.compile(r"^(Light|Dark|Wallpaper|Auto) · (Off|Frosted|Clear)$")
+# The pack name sits between theme and glass since S9; older builds show only the two.
+pat = re.compile(r"^(Light|Dark|Wallpaper|Auto) · (?:[^·]+ · )?(Off|Frosted|Clear)$")
 for m in re.finditer(r'text="([^"]*)"', xml):
-    if pat.match(m.group(1)): # the Cue pill's "A  ·  B" never matches these words
-        print(m.group(1))
+    s = pat.match(m.group(1)) # the Cue pill's "A  ·  B" never matches these words
+    if s:
+        print("%s · %s" % s.groups())
         break
 PY
 }
@@ -288,10 +296,22 @@ capture)
     anim=$($adb shell settings get global animator_duration_scale | tr -d '\r')
     win=$($adb shell settings get global window_animation_scale | tr -d '\r')
     trans=$($adb shell settings get global transition_animation_scale | tr -d '\r')
+    put_back() { # "null" means the TV never had a value: delete it rather than store the word
+        for kv in "animator_duration_scale=$anim" "window_animation_scale=$win" "transition_animation_scale=$trans"; do
+            k=${kv%%=*}; v=${kv#*=}
+            if [ "$v" = null ] || [ -z "$v" ]; then $adb shell settings delete global "$k" >/dev/null 2>&1
+            else $adb shell settings put global "$k" "$v"; fi
+        done
+        say "animation scales put back"
+    }
+    # The EXIT trap runs on every way out: done, die, set -e, and a signal (timeout sends TERM,
+    # Ctrl-C sends INT), because the signal traps exit and so fire it. It is set before the first change.
+    trap 'trap - EXIT; put_back; rm -rf "$WORK"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
     $adb shell settings put global animator_duration_scale 0
     $adb shell settings put global window_animation_scale 0
     $adb shell settings put global transition_animation_scale 0
-    trap "$adb shell settings put global animator_duration_scale $anim; $adb shell settings put global window_animation_scale $win; $adb shell settings put global transition_animation_scale $trans; rm -rf \"$WORK\"" EXIT
     started=$(date +%s)
     on_home
     : > "$dir/hashes.txt"
