@@ -6,6 +6,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.plume.MainActivity
+import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.R
 import dev.plume.ui.CrossfadeLabel
 
@@ -33,4 +34,37 @@ internal class HomeLayout(a: MainActivity) {
     val watchScroll: View? = a.findViewById(R.id.watchScroll)
     val watchRow: LinearLayout? = a.findViewById(R.id.watchRow)
     val watchTitle: CrossfadeLabel? = a.findViewById(R.id.watchTitle)
+}
+
+/**
+ * One Home layer's move: translationY to [y] and alpha to [alphaTo], animated (250 ms, decelerate) or
+ * snapped. The rows are layers: they move and fade without a layout, so a move costs no redraw, even on
+ * a slow TV.
+ */
+internal fun View.rowSlide(y: Float, alphaTo: Float, animate: Boolean) {
+    if (translationY == y && alpha == alphaTo) return // a layer that doesn't move only costs frames
+    if (animate) animate().translationY(y).alpha(alphaTo).setDuration(250).setInterpolator(DECELERATE).start()
+    else { animate().cancel(); translationY = y; alpha = alphaTo }
+}
+
+/**
+ * How far the app row falls into the cards row's place: the column's space from the app scroller's bottom
+ * to the cards scroller's bottom. The layout owns both rows' geometry (T1b), so the rows ask here instead
+ * of measuring each other.
+ */
+internal fun MainActivity.dropSpan(): Float {
+    val scroll = layout.watchScroll ?: return 0f
+    return (scroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
+}
+
+/**
+ * Puts the app row where "Show row" wants it: dropped into the cards row's place while that row is slid
+ * out and "Apps when hidden" says drop, else back in its own place. The layout moves its own children
+ * (T1b); the cards row no longer reaches into the app row.
+ */
+internal fun MainActivity.settleAppsRow(animate: Boolean) {
+    val place = ShowRows.placement(homeCards.rowShow(), homeCards.watchList.isNotEmpty(), homeCards.rowDrops(), homeCards.rowOut)
+    val y = if (place.hidden && homeCards.rowDrops()) dropSpan() else 0f
+    layout.appsTitle?.let { it.rowSlide(y, it.alpha, animate) }
+    layout.appScroll?.let { it.rowSlide(y, 1f, animate) }
 }

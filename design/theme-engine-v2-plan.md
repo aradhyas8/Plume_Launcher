@@ -676,6 +676,13 @@ needs it.
 - Home is pressed with the `hid` remote, and the focused node is checked before OK.
 - A focus trace starts from a fresh process.
 
+**Testing policy (2026-12-12, user decision): risk-based.** Every PR runs unit tests, lint, the build,
+an independent code review and targeted device tests for the changed functionality only. Comprehensive
+benchmarks and regression sweeps (pixel sweeps, the full start/jank/PSS suite, long navigation traces)
+run only at major architecture milestones and at final validation (T5b). A gate that cannot produce
+honest evidence on this setup (for example a pixel hash that cannot reproduce across sessions) is
+recorded as deferred with its reason, not faked with reasoning.
+
 ### T0a — Preserve S9 (no PR)
 
 1. Push `24a77c98` to `origin/refactor/s9-engine` (D10).
@@ -749,6 +756,20 @@ needs it.
   - **Fallback:** the parent column animates its children's `translationY`. That code belongs to the
     container, so components still do not reference each other.
 - **Rollback:** revert.
+- **Revision (2026-12-12, approved): the fallback shipped, not the `LayoutTransition`.** The
+  `GONE↔VISIBLE` flips a `LayoutTransition` animates are snap paths on main (cold start, settings
+  changes), so animating them would change behaviour; and the animated drop keeps the row `VISIBLE` at
+  alpha 0, because focus must be able to enter it — that is how "Show row: On Down" reveals the row.
+  So `placeRow` keeps its own visibility, spacer, lift and fade, and the app row's drop moved to the
+  container: `HomeLayout.settleAppsRow`/`dropSpan` move the app row, and the row asks the layout for the
+  span instead of naming `appsTitle`/`appScroll`. `ShowRows.placement`/`drop()` are recovered from S9
+  with the span as a parameter the layout supplies. **Deferred (risk-based testing, 2026-12-12):** the
+  six-state pixel compare (the T0 hashes do not reproduce across sessions — the wallpaper rotates
+  daily; the honest compare needs both builds in one session), the 60 fps slide recording (the TV's
+  `screenrecord` caps below 60 fps) and the 20-pair Down/Up jank run. Kept: the drop/reveal/conceal
+  cycle, launch-from-card, return-from-app, pin-from-Sources and first focus on the TV, the 12-id
+  geometry check against the T0 table, and the §9 start/jank/PSS gates. The pixel sweep returns at the
+  next milestone and at T5b.
 
 ### T2a — Navigation
 
