@@ -1263,6 +1263,8 @@ class MainActivity : Activity() {
         }
         val target = ref ?: focusRef(currentFocus)
         val appX = layout.appScroll?.scrollX ?: 0
+        // Apps scroll vertically (a plain ScrollView) unless the theme puts them in a row.
+        val appY = layout.appScroll?.scrollY ?: 0
         val cardX = layout.watchScroll?.scrollX ?: 0
         applyTheme()
         baked.clear()
@@ -1275,7 +1277,7 @@ class MainActivity : Activity() {
         fitInk()
         showWeather()
         homeFallback(homeViewFor(target), homeApps, homeCards, homeTop)?.requestFocus()
-        layout.appScroll?.scrollTo(appX, 0)
+        layout.appScroll?.scrollTo(appX, appY)
         layout.watchScroll?.scrollTo(cardX, 0)
     }
 
