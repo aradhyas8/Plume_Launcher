@@ -35,6 +35,35 @@ limit protected against is still absent: no interface, base class, DI, event bus
 dependency. The cost is a parser with limits, a validator, a store, `Look`, `GlassSpec`, `HomeBuilder` and
 the switch path.
 
+## Where the growth lives
+
+An independent DeepSeek V4.1 Flash High pass over `08d0d9a4..HEAD` (4,096 added lines, 2,479 in
+`main/java`; release is R8 full mode, so dead code is already stripped). Tests (+920 lines) never ship.
+
+1. **The parser and validator** — `ThemeFile.kt` +448, `ThemeRules.kt` +146; 74 call sites pass a key and a
+   hand-written path, 270 distinct literals in `theme/`. The document is walked four times.
+2. **The same value model twice** — `theme.Face/Space/Shape/Focus/GlassSpec` and `ui.*` are identical; 17-field
+   `Look` copy/equals and `toSpec()` keep both live.
+3. **Enum scaffolding** — 10 enums, each with `$values`, `values()` clone, `valueOf` and name strings, plus a
+   `WhenMappings` array per `when` site.
+4. **`HomeBuilder` replaces XML with code** — +247 lines; the 310-line XML was never dex, so this is net new.
+5. **The apps row rework** — `home/` net +606, dense lambdas (84 sites in `AppRow`, 100 in `WatchRow`).
+6. **The switch path** — `applyPack` alone is 119 lines; preference key literals now live in three places.
+
+Five simple reductions were ranked; together they save **4–6 KB, 6–8 % of the growth**:
+
+| Change | Est. | Risk |
+|---|---|---|
+| One `GlassSpec` (parse into `ui.GlassSpec`, drop `toSpec()`) | 0.6–0.9 KB | trivial |
+| Build the JSON path in the reader instead of 60 dotted literals | 0.8–1.2 KB | low |
+| Delete `theme.Space/Shape/Focus/Face`, keep the `ui` types | 1.0–1.6 KB | medium |
+| Collapse the single-use enums into constants | 1.0–1.8 KB | medium |
+| `Option`: one `when (key) -> pref`, no key column | 0.4–0.6 KB | low |
+
+**No simple change recovers 74 KB.** At ~30 B per line of live Kotlin this delta is the size of the
+feature, not a leak. The reductions are recorded, not applied: they are a later cleanup, and each one
+touches code that is now verified on the TV.
+
 ## Gates at this tip
 
 | Gate | Result |
@@ -76,10 +105,10 @@ number was written before the tree existed; a swap rebuilds the rows, re-applies
   `row_drop` from the TV even when the pack did not declare those options, so a `show = "down"` pack
   shifted the apps row into the hidden row's space. One `option()` gate covers them now; `classic`
   declares all nine and is unchanged.
-- **`wall` is held back.** Its grid viewport measures 506 px while its content measures 924 px, and the
-  content paints outside the viewport — over the clock and past the bottom edge. The pack stays at
-  `design/theme-packs/wall.json` with a test that it still parses. The fix belongs in the vertical-scroll
-  path, not in the pack.
+- **`wall` ships as an apps-only wall.** Its pack asked for a cards row on Down, but the engine keeps that
+  row's space (classic "Stays put"), so the grid got 509 px for 924 px of tiles and drew outside. A pack's
+  own `down` needs an overlay that takes no space and still takes focus — a later step. Six columns, four
+  rows, the whole screen, the clock clear; verified on the TV.
 - **The focus shape needs a fresh reference.** The stored `reference-focus.txt` was taken before B4–B10a,
   so its tile bounds and top-bar entry no longer describe this tip.
 
@@ -109,7 +138,8 @@ the plan. A different model family than the one that wrote the merge.
 
 ## Open items
 
-1. Size the vertical scroller to its weighted space, then re-run the D-pad reach test for `wall`.
+1. A pack's own `show: "down"`: make the row an overlay that takes no space and still takes focus.
 2. Take a fresh 41-step focus trace from this tip and store it as the reference.
-3. Find or accept the sources-icon pixel delta (1,908 px, invisible).
+3. Find or accept the sources-icon pixel delta (1,908 px, AA edges only, Δ ≤ 16/255, invisible).
 4. Inject the gate 14 throws on the device.
+5. Apply the five DEX reductions above in a later cleanup (4–6 KB).
