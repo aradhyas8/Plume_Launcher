@@ -1,11 +1,16 @@
 """Compare the Home geometry of two uiautomator dumps: id -> bounds, one line each, sorted.
 
-usage: python3 geom.py a/ui.xml b/ui.xml
-Prints "PASS" when every id keeps its exact rect, else the differing lines.
-Text is ignored (the clock ticks); only resource ids and rects are compared.
+usage: python3 tools/home-geometry.py a/ui.xml b/ui.xml
+Prints PASS when every compared id keeps its exact rect, else the differing lines.
+
+Text is ignored (the clock ticks) and the Cue pill is not compared: its width follows the title it
+is showing, so a different track between two runs moves it by a pixel or two. tools/pixel-diff.py
+masks the same ids, so nothing is lost by leaving them out here.
 """
 import re
 import sys
+
+LIVE = {"cue", "cueTop", "cueArt", "cueText", "cueTitle", "cueEq"}
 
 
 def rects(path):
@@ -15,12 +20,13 @@ def rects(path):
         tag = node.group(0)
         rid = re.search(r'resource-id="[^"]*/([^"]+)"', tag)
         b = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', tag)
-        if not rid or not b:
+        if not rid or not b or rid.group(1) in LIVE:
             continue
         key = rid.group(1)
-        # the same id can repeat (cue holds several children with their own ids): keep every rect
+        # the same id can repeat: keep every rect
         out.setdefault(key, []).append(tuple(int(v) for v in b.groups()))
-    return {k: sorted(v) for k, v in out.items()}
+        out[key] = sorted(out[key])
+    return out
 
 
 a = rects(sys.argv[1])
