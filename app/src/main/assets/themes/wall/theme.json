@@ -1,0 +1,42 @@
+{
+  "schema": 1, "engine": 1, "id": "wall", "name": "Wall",
+  "options": ["appNames"],
+  "styles": {
+    "palette": {
+      "light": { "ground": "#F3F5F7", "text": "#111214",
+                 "cardRest": ["#F0E2E5E9", "#F0D8DCE1"], "cardLit": ["#FFFFFFFF", "#FFFFFFFF"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 },
+      "dark":  { "ground": "#000000", "text": "#F5F5F5",
+                 "cardRest": ["#E60B0B0B", "#E6040404"], "cardLit": ["#F2141414", "#F2070707"],
+                 "rimTop": "#17FFFFFF", "rimTopLit": "#38FFFFFF",
+                 "rimSide": "#0AFFFFFF", "rimSideLit": "#17FFFFFF",
+                 "sheenTop": "#40FFFFFF", "sheenBottom": "#00FFFFFF", "bannerDim": 0.3 }
+    },
+    "type":  { "clockSize": 38, "clockFace": "bold", "dateSize": 13,
+               "weatherSize": 13, "featuredSize": 13, "appsTitleSize": 13,
+               "appsTitleFace": "medium", "rowTitleSize": 13, "tileLabelSize": 12 },
+    "space": { "gridGap": 14, "rowGap": 14 },
+    "shape": { "tileRadius": 12, "cardRadius": 12, "pillRadius": 24, "panelRadius": 22 },
+    "focus": { "lift": 1.1, "rise": 2, "duration": 160, "sheenAlpha": 0.25 },
+    "glass": {
+      "frosted": { "tintRest": 56, "tintLit": 107, "dim": 0.35, "scrim": 85,
+                   "radius": 5, "lens": 1.0, "grain": true, "edge": 51, "shade": 26 },
+      "clear":   { "tintRest": 13, "tintLit": 32, "dim": 0.25, "scrim": 64,
+                   "radius": 2, "lens": 1.1, "grain": false, "edge": 89, "shade": 38 }
+    }
+  },
+  "layout": {
+    "type": "column", "padding": [24, 40, 24, 40],
+    "children": [
+      { "type": "dock", "anchor": "top", "size": "wrap", "children": [
+        { "component": "clock", "gravity": "start" },
+        { "component": "topBar", "gravity": "end" },
+        { "component": "cue", "gravity": "top|center" }
+      ]},
+      { "component": "apps", "items": "grid", "perRow": 6, "weight": 1 },
+      { "component": "cards", "items": "row", "perRow": 6, "title": true, "show": "down" }
+    ]
+  }
+}
