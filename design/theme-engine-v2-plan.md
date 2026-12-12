@@ -478,8 +478,10 @@ Per switch:
 After the 10th switch, force a GC, then record the values below.
 
 The GC is forced with `adb shell kill -10 <pid>`: ART's signal catcher runs a collection on SIGUSR1.
-This is **Unverified** on this TV. T0 first checks that the Java heap shrinks after the signal. If it does
-not, T0 uses `am dumpheap`, which also collects first.
+**Measured in T0: refused.** The shell user cannot signal an app's process (`Operation not permitted`),
+and `am dumpheap` fails because the release build is not debuggable, so T0 recorded the counts after a
+settle and says so. A forced collection needs a debuggable build; T4 decides whether that or the
+10-switch trend serves the gate.
 
 Record:
 - `dumpsys meminfo` Objects: `Activities`, `Views`, `ViewRootImpl`, `AppContexts`;

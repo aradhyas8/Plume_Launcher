@@ -320,7 +320,10 @@ capture)
         say "taking $name"
         set_state "$theme" "$glass"
         shot "$name"
-        hashes "$dir/$name" | sed "s/^/$name /" >> "$dir/hashes.txt"
+        # Through a file, not a pipe: `hashes | sed` would report sed's status under set -e and a
+        # failed shot would be skipped in silence, with the run still claiming six shots.
+        hashes "$dir/$name" > "$WORK/hashes.txt" || die "$name: the hashes failed"
+        sed "s/^/$name /" "$WORK/hashes.txt" >> "$dir/hashes.txt"
     done; done
     say "took 6 shots in $(( $(date +%s) - started )) s, hashes in $dir/hashes.txt"
     cat "$dir/hashes.txt"
@@ -333,7 +336,8 @@ hash)
     else
         for d in "$dir"/*/; do
             [ -f "$d/frame1.raw" ] || continue
-            hashes "${d%/}" | sed "s|^|$(basename "$d") |" >> "$dir/hashes.txt"
+            hashes "${d%/}" > "$WORK/hashes.txt" || die "$(basename "$d"): the hashes failed"
+            sed "s|^|$(basename "$d") |" "$WORK/hashes.txt" >> "$dir/hashes.txt"
         done
     fi
     cat "$dir/hashes.txt"

@@ -99,7 +99,10 @@ The 12 component ids of `§4.5`, with their boxes at 1920 × 1080 (identical in 
 | `watchRow` | `[96,703][1856,1016]` |
 
 The three ids the tool also compares are `root` and `content` (both `[0,0][1920,1080]`) and `wallpaper`
-(`[0,0][1920,1080]`). These boxes are the fixtures `NextBoxTest` (T2a) must reproduce.
+(`[0,0][1920,1080]`). `content` appears twice in a dump and counts once, which is why 15 keys come from
+16 rows. `home-geometry.py` skips only the `cue*` ids, so a `featured` view would be compared too; this
+wallpaper and theme show none, so it is not among the 15. These boxes are the fixtures `NextBoxTest`
+(T2a) must reproduce.
 
 ## 5. Start, jank and PSS — Measured
 
@@ -127,14 +130,18 @@ brought to the front" with a constant `WaitTime ≈ 3,000 ms`. `am start -a MAIN
 reach Plume at all: it resolves to `com.google.android.apps.tv.launcherx`. The S0…S8 warm-start
 numbers (131–155 ms) therefore cannot be reproduced with that command here.
 
-**Finding (Measured).** `kill -10 <pid>` **does** collect on this TV: `Dalvik Heap` fell 11,932 →
-11,132 kB on the run below, so the plan's "Unverified" GC question is answered yes. Every object count
-in §6 is taken after that signal.
+**Finding (Measured).** **No forced collection is possible here.** `adb shell kill -10 <pid>` answers
+`Operation not permitted` — the shell user cannot signal an app's process — and `am dumpheap` fails
+for the same reason: `run-as dev.plume` reports `package not debuggable`. The plan's fallback therefore
+does not apply on a release build. Every object count below is taken **after a settle, not after a
+collection**, and a heap that happened to fall between two reads is not evidence of one.
+`tools/mem-objects.sh` reports exactly that and refuses to print "GC ran".
 
 ## 6. §5 switching — Measured, neither method passes
 
 Three consecutive switches per build, same session, release builds, panel closed before the post-run
-read. Time = tap → first drawn frame. Memory = after a SIGUSR1 GC.
+read. Time = tap → first drawn frame. Memory = after the last switch plus a 3 s settle; no forced
+collection was available (§5).
 
 | Measure | Limit | R `recreate()` on `main` | I in place on #363 |
 |---|---|---|---|
@@ -146,9 +153,10 @@ read. Time = tap → first drawn frame. Memory = after a SIGUSR1 GC.
 | `AppContexts` | (recorded) | 22 (fresh 7) | 26 (fresh 7) |
 
 **R leaks one Activity per flip.** It is not the instrumentation: the same three flips on the
-uninstrumented release build left `Activities: 4` and PSS 53 → 86.6 MB. The retention survives the
-SIGUSR1 GC and 60 s of idle, so the old Activities are strongly reachable. Per-flip growth is
-15–17 MB. The Java heap is **not** the holder: `Dalvik Heap` rose only 8,472 → 11,104 kB, so the
+uninstrumented release build left `Activities: 4` and PSS 53 → 86.6 MB. The retention survives 60 s of
+idle with no collection, so the old Activities are strongly reachable. PSS rose to 67,571, 84,980 and
+93,106 kB after the three flips and settled at 90,097 kB with the panel closed: **+40 MB** against the
+fresh 50,141 kB. The Java heap is **not** the holder: `Dalvik Heap` rose only 8,472 → 9,954 kB, so the
 retention is views and contexts.
 
 **I is slower than the 120 ms gate would allow and retains views and contexts.** `Activities` returns

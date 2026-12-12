@@ -7,3 +7,5 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+# gate.sh keeps the evidence of a failed run here; a passing run still leaves its logs
+.gate-failures/
