@@ -97,6 +97,20 @@ the same rect. Every other pixel of S9 is byte-identical to the S9a baseline.
 Parse and build beat the plan (≤ 10 ms, ≤ 30 ms). **Swap misses the 120 ms target by 3–4×.** The plan's
 number was written before the tree existed; a swap rebuilds the rows, re-applies glass and restores focus.
 
+**Gate 1 applies to every switch, not the median.** The plan (theme-engine-plan.md, measurement table)
+gives "parse ≤ 10 ms, build ≤ 30 ms, swap ≤ 120 ms" with no statistic. The same table says "median" for
+jank and warm start, so the switch limits are read per log line. Two cold-start runs on 2026-12-12 (rail
+first, then wall first, 9 switches each, `86eff7c8`) gave parse 3–6 ms and build 14–29 ms on all 18 lines.
+Swap was 267–454 ms on all 18 lines, so every switch misses 120 ms. The 33 ms build seen on 2026-12-11
+was the first wall build of that process. It did not recur in either cold run, so it fits a one-time
+cold-code cost, not a steady one. The limits are unchanged.
+
+**Gate 3 uses the "Janky frames:" line at 0.15 s key spacing.** The S0 build (`3d702abb`) on the same TV,
+same session, gives 0.19 / 0.19 / 0.19 % on that line with one `adb shell` loop at 0.15 s per key (~530
+frames). This matches the S0 baseline exactly. With separate `adb` calls 0.5 s apart (~1,090 frames), S0
+gives 3.31 % and the tip gives the same, so 0.5 s spacing measures the method, not the build. The tip
+measures 0.19 / 0.19 / 0.19 % with the S0 method.
+
 ## Deviations, with reasons
 
 - **One commit per batch, not per step.** Each message names its steps and what each did.
