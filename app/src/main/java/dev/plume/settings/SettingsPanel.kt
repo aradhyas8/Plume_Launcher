@@ -71,6 +71,10 @@ import dev.plume.ui.DARK_BG
 import dev.plume.ui.dp
 import dev.plume.ui.glassKey
 import dev.plume.ui.panelShadow
+import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.selectableThemePack
+import dev.plume.theme.themePack
+import dev.plume.theme.themePacks
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.currentWallpaper
@@ -202,6 +206,13 @@ internal fun MainActivity.closeLauncherSettings() {
  */
 internal fun MainActivity.renderSettings(at: Int = 0) {
     val theme = prefs.getString("theme", "light")!!
+    // The bundled packs the Theme pack row switches between; an invalid one is listed but cannot be chosen.
+    val packs = themePacks(assets.list("themes")?.toList().orEmpty()) { id ->
+        assets.open("themes/$id/theme.json").use { it.readBytes() }
+    }
+    val chosenPack = themePack { prefs.getString(it, null) }
+    val packName = selectableThemePack(chosenPack, packs)?.name
+        ?: packs.firstOrNull { it.id == CLASSIC_PACK }?.name.orEmpty()
     val sort = prefs.getString("sort", "manual")!!
     val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size
     val weather = prefs.getString("weather", "off")!!
@@ -234,6 +245,14 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
             rebuildHome()
             renderSettings(R.string.theme)
+        },
+        R.string.theme_pack to { d ->
+            val valid = packs.filter { it.valid }
+            if (valid.isNotEmpty()) {
+                val pack = selectableThemePack(valid.map { it.id }.step(chosenPack, d), valid) ?: valid.first()
+                if (!applyPack(pack.id).success) toast(getString(R.string.theme_pack_failed))
+                renderSettings(R.string.theme_pack)
+            }
         },
         R.string.row_size to { d ->
             prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(homeApps.rowSize(), d)).apply()
@@ -293,6 +312,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.edit_apps_row to Triple(getString(R.string.edit_apps_row), "") { closeLauncherSettings(); homeApps.startEdit(grab = null) },
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
+        },
+        R.string.theme_pack to Triple(getString(R.string.theme_pack), packName) {
+            steps[R.string.theme_pack]!!(1)
         },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
@@ -478,8 +500,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
     // In the order things sit on the home screen, top to bottom, then the TV itself.
     val sections = listOf(
-        Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · ${getString(glassName())}",
-            listOf(R.string.theme, R.string.glass, R.string.app_animations)),
+        Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · ${packName} · ${getString(glassName())}",
+            listOf(R.string.theme, R.string.theme_pack, R.string.glass, R.string.app_animations)),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
         // "When hidden" only means something once the row can hide.

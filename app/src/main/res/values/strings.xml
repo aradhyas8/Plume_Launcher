@@ -71,6 +71,7 @@
     <string name="done">Done</string>
     <string name="edit_apps_row">Rearrange apps</string>
     <string name="theme">Theme</string>
+    <string name="theme_pack">Theme pack</string>
     <string name="theme_pack_failed">Theme failed, previous one kept</string>
     <string name="app_animations">Open from tile</string>
     <string name="glass">Glass</string>
