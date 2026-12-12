@@ -459,7 +459,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
         with(a) {
             if (!hasSources()) return
             popupMenu(anchor, below = true) { dismiss ->
-                val pinned = homeApps.pinnedInputs()
+                val pinned = pinnedInputs()
                 val native = cvteSourcePanel?.let { panel ->
                     settingsRow(getString(R.string.tv_sources), "") { dismiss(); openCvteSources(panel) }
                 }
@@ -468,8 +468,8 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
                         if (src.offline) getString(R.string.no_signal) else null,
                         if (src.pkg in pinned) getString(R.string.in_row) else null,
                     ).joinToString(" · ")
-                    rowIcon(settingsRow(src.label, state) { dismiss(); homeApps.launch(src) }, src.icon).also { row ->
-                        row.setOnLongClickListener { dismiss(); unlock { homeApps.togglePin(src) }; true } // hold OK: in or out of the home row
+                    rowIcon(settingsRow(src.label, state) { dismiss(); launch(src) }, src.icon).also { row ->
+                        row.setOnLongClickListener { dismiss(); unlock { togglePin(src) }; true } // hold OK: in or out of the home row
                     }
                 }
                 val hint = if (hdmi.isEmpty()) null else label(getString(R.string.sources_hint), 12f).apply {

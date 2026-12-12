@@ -21,6 +21,7 @@ import dev.plume.MainActivity.Companion.EASE
 import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.R
 import dev.plume.home.App
+import dev.plume.home.launch
 import dev.plume.ui.decode
 import dev.plume.home.style
 import dev.plume.ui.dp
@@ -196,7 +197,7 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
                     setMargins(inset, 0, inset, inset)
                 })
                 a.style(this, a.dp(14), card = true)
-                setOnClickListener { a.homeApps.launch(app) }
+                setOnClickListener { a.launch(app) }
             }
             window.id = View.generateViewId()
             window.tag = app.pkg

@@ -392,7 +392,13 @@ class MainActivity : Activity() {
         val allAppsRequested = allAppsIntent(intent) || recentAppsRequested
         if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
         returnKey = null // back by another way than Home: the next Home starts again at the first tile
-        openedFrom?.get()?.let { tile -> ui.post { if (tile.isAttachedToWindow) homeApps.settleRow(tile) } }
+        openedFrom?.get()?.let { tile ->
+            ui.post {
+                // A Continue watching card sits in a column of its own: the row is the one that holds the columns.
+                val row = (if (tile.getTag(R.id.watchRow) is Prog) homeCards.host else tile.parent) as? ViewGroup
+                if (tile.isAttachedToWindow && row != null) homeApps.settleRow(tile, row)
+            }
+        }
         openedFrom = null
         ensureHomeService()
         if (!recentAppsRequested) homeSetupResumed()

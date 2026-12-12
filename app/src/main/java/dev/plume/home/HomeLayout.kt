@@ -15,6 +15,8 @@ import dev.plume.ui.CrossfadeLabel
  */
 internal class HomeLayout(a: MainActivity) {
     val root: ViewGroup? = a.findViewById(R.id.root)
+    /** The Home content: everything a theme places. Focus inside it tells a first fill from a rebuild. */
+    val content: ViewGroup? = a.findViewById(R.id.content)
     val wallpaper: View? = a.findViewById(R.id.wallpaper)
     val allApps: View? = a.findViewById(R.id.allApps)
     val allAppsTitle: TextView? = a.findViewById(R.id.allAppsTitle)

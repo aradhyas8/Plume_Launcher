@@ -79,3 +79,6 @@ internal fun homeFallback(preferred: View?, apps: AppRow, cards: WatchRow, top: 
     fun usable(v: View?) = v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable }
     return usable(preferred) ?: usable(apps.first()) ?: usable(cards.first()) ?: usable(top.first())
 }
+
+/** The same fallback, for a row that does not hold the other rows and so cannot name them. */
+internal fun MainActivity.homeFallback(preferred: View?): View? = homeFallback(preferred, homeApps, homeCards, homeTop)

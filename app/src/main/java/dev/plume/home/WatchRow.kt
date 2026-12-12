@@ -309,7 +309,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             if (focusedAt >= 0) {
                 val at = watchList.indexOfFirst { cardKey(it) == focusedKey }.takeIf { it >= 0 } ?: focusedAt.coerceAtMost(watchList.size - 1)
                 addCardsTo(at) // the card may be past the first ones that are built
-                ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0) ?: homeApps.host?.getChildAt(0))?.requestFocus()
+                ((watchRow.getChildAt(at) as? LinearLayout)?.getChildAt(0)).let { card ->
+                    a.homeFallback(card)?.requestFocus()
+                }
             }
         }
     }
@@ -557,9 +559,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             prefs.edit().putLong("t_${p.pkg}", System.currentTimeMillis()).apply()
             val from = currentFocus?.takeIf { it.getTag(R.id.watchRow) is Prog }
             try {
-                homeApps.startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
+                startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
             } catch (e: Exception) {
-                p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { homeApps.startApp(it, from) }
+                p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { startApp(it, from) }
             }
         }
     }

@@ -88,7 +88,7 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
         addView(pic, MATCH_PARENT, MATCH_PARENT)
         addView(dim, MATCH_PARENT, MATCH_PARENT)
         tag = a.pkg
-        setOnClickListener { homeApps.launch(a) }
+        setOnClickListener { launch(a) }
     }
     style(col, dp(8), card = false, lift = 1.12f) { focused ->
         if (!grey) dim.animate().alpha(if (focused) 0f else BANNER_DIM).setDuration(160).start()
@@ -115,7 +115,7 @@ internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boole
         if (labeled || bannerRow || AppPictures.read(this, a.pkg, banner = false) == null) {
             val drawable = homeApps.customIcon(a.pkg) ?: packed
             if (!homeApps.colourIcons()) drawable.colorFilter = GREYSCALE
-            return tile(a.label.takeIf { labeled }, drawable, false, a.pkg) { homeApps.launch(a) }
+            return tile(a.label.takeIf { labeled }, drawable, false, a.pkg) { launch(a) }
                 .apply { contentDescription = a.label }
         }
     }
@@ -130,21 +130,21 @@ internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boole
     // and grey squares. HDMI tiles keep the plain mark.
     val onColour = !labeled && isBannerStyle(homeApps.iconStyle()) && !a.pkg.startsWith(HDMI)
     val t = when {
-        custom != null -> tile(name, custom, false, a.pkg) { homeApps.launch(a) }
+        custom != null -> tile(name, custom, false, a.pkg) { launch(a) }
         a.pkg.startsWith(HDMI) -> tile(name, a.icon, true, a.pkg,
-            tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { homeApps.launch(a) }
+            tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { launch(a) }
         logo != null -> tile(name.takeIf { !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
             wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else (dp(14) * homeApps.rowScale()).toInt(),
-            tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { homeApps.launch(a) }
+            tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { launch(a) }
             .also { if (onColour) BRAND_COLOURS[a.pkg]?.let { c -> it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(c)) } }
         else -> cachedGlyph(a)?.let { g ->
             val accent = cachedAccent(a)
-            tile(name, g, true, a.pkg, tint = if (onColour && accent != null) Color.WHITE else if (colour) accent else null) { homeApps.launch(a) }
+            tile(name, g, true, a.pkg, tint = if (onColour && accent != null) Color.WHITE else if (colour) accent else null) { launch(a) }
                 .also { if (onColour && accent != null) it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(accent)) }
         }
-            ?: if (colour || onColour) tile(name, a.icon.constantState?.newDrawable(resources) ?: a.icon, false, a.pkg) { homeApps.launch(a) }
+            ?: if (colour || onColour) tile(name, a.icon.constantState?.newDrawable(resources) ?: a.icon, false, a.pkg) { launch(a) }
             // A copy: greying the shared icon itself would keep it grey after switching to colour.
-            else tile(name, (a.icon.constantState?.newDrawable(resources) ?: a.icon).mutate().apply { colorFilter = GREYSCALE }, false, a.pkg) { homeApps.launch(a) }
+            else tile(name, (a.icon.constantState?.newDrawable(resources) ?: a.icon).mutate().apply { colorFilter = GREYSCALE }, false, a.pkg) { launch(a) }
     }
     t.contentDescription = a.label
     return t
