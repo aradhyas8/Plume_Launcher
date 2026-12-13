@@ -75,7 +75,9 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             if (view.isShown && view.isFocusable && view.width > 0 && view.height > 0) {
                 val bounds = Rect().also(view::getDrawingRect)
                 decor.offsetDescendantRectToMyCoords(view, bounds)
-                check(screen.contains(bounds)) { "Focusable ${view.idString()} left the visible screen: $bounds" }
+                // A scroll container legitimately extends past the viewport; only leaf focusables must fit.
+                val scrolls = view.canScrollVertically(-1) || view.canScrollVertically(1)
+                check(scrolls || screen.contains(bounds)) { "Focusable ${view.idString()} left the visible screen: $bounds" }
                 focusables++
             }
         }
