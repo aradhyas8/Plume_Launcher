@@ -55,6 +55,7 @@ import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.openLauncherSettings
 import dev.plume.settings.textField
 import dev.plume.settings.showPage
+import java.lang.ref.WeakReference
 import dev.plume.settings.page
 
 /** Cue is never narrower than this (dp): with less room beside the clock and the icons it opens below the bar. */
@@ -108,9 +109,15 @@ internal class CueView(private val a: MainActivity) {
     var artSharp: Bitmap? = null
     var artTone: Pair<Bitmap, Int>? = null // the art's mean colour, worked out once per picture
     var media: MediaController? = null
-    val mediaSessions by lazy { a.getSystemService(MediaSessionManager::class.java) }
+    // Application context, and a listener that reaches the screen only weakly: the framework wraps the
+    // listener with this manager's context, and a failed binder add orphans that wrapper in the service
+    // with both held (T4a heap dump). Application context + weak reach leave nothing screen-bound to hold.
+    val mediaSessions by lazy { a.applicationContext.getSystemService(MediaSessionManager::class.java) }
     val mediaAccess by lazy { ComponentName(a, MediaListener::class.java) }
-    val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { a.pickMedia(it.orEmpty()) }
+    // Weak CueView captured in a local, never `this`: the listener object itself must not reach the screen.
+    val sessionsChanged = WeakReference(this).let { me ->
+        MediaSessionManager.OnActiveSessionsChangedListener { me.get()?.run { a.pickMedia(it.orEmpty()) } }
+    }
     val mediaChanged = object : MediaController.Callback() {
         override fun onMetadataChanged(m: MediaMetadata?) = a.refreshMedia()
         override fun onPlaybackStateChanged(s: PlaybackState?) = a.refreshMedia()
