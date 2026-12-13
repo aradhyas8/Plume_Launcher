@@ -4,9 +4,9 @@ CI is tiered so most changes never need the physical TV.
 | Tier | Workflow | When | Blocking? |
 |---|---|---|---|
 | 1 Core | pr.yml | every PR | yes: rules, unit tests, lint, release build, APK-size delta |
-| 2 UI integration | ui-integration.yml | PRs touching app/src/main or androidTest | advisory: must be green before a release, not before merge |
+| 2 UI integration | ui-integration.yml | every PR; the emulator runs only when the app changed | yes: required check for app changes; reports skipped (green, never pending) otherwise |
 | 3 Performance | performance.yml | weekly schedule + manual | advisory report; APK size hard regression fails |
-| 4 Release | release.yml | v* tags + manual | yes: full regression, APK/AAB, manifest, artifact checks |
+| 4 Release | release.yml | v* tags + manual | yes: full regression, UI regression, APK/AAB, manifest, artifact checks |
 
 Mandatory before asking for review: `sh tools/gate.sh` locally (unit tests, lint, release build, pr-rules).
 
