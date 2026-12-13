@@ -1,5 +1,10 @@
 package dev.plume.theme
 
+import dev.plume.ui.Face
+import dev.plume.ui.Focus
+import dev.plume.ui.Shape
+import dev.plume.ui.Space
+import dev.plume.ui.Style
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -9,7 +14,7 @@ import org.json.JSONTokener
 internal class ThemeException(message: String) : IllegalArgumentException(message)
 
 /** A parsed pack. [id] must match the pack's folder. */
-internal data class Pack(val id: String, val name: String, val layout: Node)
+internal data class Pack(val id: String, val name: String, val layout: Node, val style: Style = Style())
 
 /** The value sets a pack may use, single-sourced from the app's own settings constants. */
 internal data class Vocab(
@@ -44,10 +49,10 @@ internal object ThemeFile {
 
     val ID = Regex("[a-z][a-zA-Z0-9-]{0,31}")
 
-    private val TOP_KEYS = setOf("schema", "id", "name", "layout")
+    private val TOP_KEYS = setOf("schema", "id", "name", "layout", "style")
     private val COMMON_KEYS = setOf("type", "component", "id", "children", "width", "height", "weight", "padding", "margin", "gravity")
     private val NODE_KEYS = COMMON_KEYS + setOf(
-        "size", "face", "order", "items", "columns", "rowSize", "align", "names", "show", "rows", "drop", "title",
+        "size", "face", "order", "items", "columns", "rowSize", "align", "names", "show", "rows", "drop", "title", "lock",
     )
     private val REQUIRED = setOf(Component.APPS, Component.CARDS, Component.TOP_BAR)
 
@@ -115,7 +120,48 @@ internal object ThemeFile {
             walk(tree) { each -> if (each.show == ShowMode.DOWN) down++ }
             if (down > 1) fail("At most one component may use show \"down\"")
             if (components.none { it in REQUIRED }) fail("Theme needs at least one of apps, cards or topBar")
-            return Pack(id, name, tree)
+            val style = given(root, "style", "style")?.let { readStyle(objectAt(it, "style")) } ?: Style()
+            return Pack(id, name, tree, style)
+        }
+
+        private fun objectAt(raw: Any, path: String) = raw as? JSONObject ?: fail("$path must be an object")
+
+        private fun readStyle(json: JSONObject): Style {
+            keys(json, "style.", setOf("type", "space", "shape", "focus"))
+            fun group(key: String, vararg allowed: String): JSONObject {
+                val path = "style.$key"
+                val group = given(json, key, path)?.let { objectAt(it, path) } ?: JSONObject()
+                keys(group, "$path.", allowed.toSet())
+                return group
+            }
+            fun JSONObject.clamped(group: String, key: String, default: Int, range: IntRange): Int {
+                val path = "style.$group.$key"
+                return given(this, key, path)?.let { integer(it, path).coerceIn(range) } ?: default
+            }
+            val type = group("type", "dateSize", "weatherSize", "featuredSize", "appsTitleSize", "rowTitleSize", "tileLabelSize")
+            val space = group("space", "gridGap")
+            val shape = group("shape", "tileRadius", "cardRadius")
+            val focus = group("focus", "lift", "rise", "duration")
+            fun sp(key: String, default: Int) = type.clamped("type", key, default, 8..48)
+            val liftPath = "style.focus.lift"
+            val lift = given(focus, "lift", liftPath)?.let {
+                val value = (it as? Number)?.toDouble()?.takeIf(Double::isFinite) ?: fail("$liftPath must be a number")
+                value.coerceIn(1.0, 1.25).toFloat()
+            }
+            return Style(
+                type = Face().run {
+                    Face(sp("dateSize", dateSize), sp("weatherSize", weatherSize), sp("featuredSize", featuredSize),
+                        sp("appsTitleSize", appsTitleSize), sp("rowTitleSize", rowTitleSize), sp("tileLabelSize", tileLabelSize))
+                },
+                space = Space().run { Space(space.clamped("space", "gridGap", gridGap, 0..32)) },
+                shape = Shape().run {
+                    Shape(shape.clamped("shape", "tileRadius", tileRadius, 0..32), shape.clamped("shape", "cardRadius", cardRadius, 0..32))
+                },
+                focus = Focus().run {
+                    Focus(lift ?: this.lift, focus.clamped("focus", "rise", rise, 0..16),
+                        focus.clamped("focus", "duration", duration.toInt(), 0..500).toLong())
+                },
+            )
         }
 
         /** Reads one node. [key] is the path with a trailing dot, empty for the root. */
@@ -218,15 +264,15 @@ internal object ThemeFile {
                 Component.CUE -> emptySet()
             }
             for (other in json.keys()) {
-                if (other in NODE_KEYS && other !in COMMON_KEYS && other !in allowed) {
+                if (other in NODE_KEYS && other !in COMMON_KEYS && other !in allowed && other != "lock") {
                     fail("${key}$other is not a property of ${component.storedName}")
                 }
             }
             val built = Node(
                 component = component, name = name, width = width, height = height, weight = weight,
-                margin = margin, gravity = gravity,
+                margin = margin, gravity = gravity, parent = parent,
             )
-            return when (component) {
+            val configured = when (component) {
                 Component.CLOCK -> built.copy(
                     clockSize = clockSize(json, "${key}size"),
                     clockFace = clockFace(json, "${key}face"),
@@ -241,6 +287,18 @@ internal object ThemeFile {
                     built
                 }
             }
+            val locks = given(json, "lock", "${key}lock") ?: return configured
+            val array = locks as? JSONArray ?: fail("${key}lock must be an array of property names")
+            val result = mutableSetOf<Prop>()
+            for (i in 0 until array.length()) {
+                val lockPath = "${key}lock[$i]"
+                val name = string(array.opt(i), lockPath)
+                val prop = Prop.entries.firstOrNull { it.jsonKey == name && it.appliesTo(configured) }
+                    ?: fail("$lockPath is not a user setting for ${component.storedName}")
+                if (prop.themeValue(configured) == null) fail("$lockPath requires ${key}$name to be set")
+                if (!result.add(prop)) fail("$lockPath repeats \"$name\"")
+            }
+            return configured.copy(locks = result)
         }
 
         private fun apps(json: JSONObject, key: String, parent: NodeType?, node: Node): Node {

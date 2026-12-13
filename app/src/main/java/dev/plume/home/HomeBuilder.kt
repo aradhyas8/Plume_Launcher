@@ -9,12 +9,15 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
 import dev.plume.R
 import dev.plume.theme.Component
 import dev.plume.theme.Horizontal
+import dev.plume.theme.Items
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
 import dev.plume.theme.Pack
@@ -54,7 +57,7 @@ internal object HomeBuilder {
                 clipToPadding = false
             }
             NodeType.SPACER -> View(ctx)
-            null -> componentBlock(ctx, node.component!!)
+            null -> componentBlock(ctx, node)
         }
         view.layoutParams = layoutParams(ctx, node, parent)
         if (node.type == NodeType.ROW || node.type == NodeType.COLUMN || node.type == NodeType.STACK) {
@@ -118,9 +121,7 @@ internal object HomeBuilder {
     }
 
     // Component blocks: the views and sizes activity_main.xml used to declare, built in code.
-    // shortcut: non-row apps items render the row block, the only layout AppRow supports; upgrade with T5a packs.
-
-    private fun componentBlock(ctx: Context, component: Component): View = when (component) {
+    private fun componentBlock(ctx: Context, node: Node): View = when (node.component!!) {
         Component.CLOCK -> clockBlock(ctx)
         Component.TOP_BAR -> LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -129,7 +130,10 @@ internal object HomeBuilder {
             clipToPadding = false
             LayoutInflater.from(ctx).inflate(R.layout.home_top_icons, this, true)
         }
-        Component.APPS -> appsBlock(ctx)
+        Component.APPS -> when (node.items) {
+            Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns ?: 1)
+            else -> appsBlock(ctx)
+        }
         Component.CARDS -> cardsBlock(ctx)
         Component.CUE -> LinearLayout(ctx).apply {
             id = R.id.cue
@@ -241,6 +245,28 @@ internal object HomeBuilder {
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ctx.dp(20)).apply { topMargin = ctx.dp(4) })
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         })
+    }
+
+    private fun verticalAppsBlock(ctx: Context, columns: Int): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        clipChildren = false
+        clipToPadding = false
+        addView(text(ctx, "sans-serif-medium", 15f).apply {
+            id = R.id.appsTitle
+            visibility = View.GONE
+        })
+        addView(ScrollView(ctx).apply {
+            id = R.id.appScroll
+            clipToPadding = false
+            isVerticalScrollBarEnabled = false
+            setPadding(ctx.dp(8), ctx.dp(8), ctx.dp(8), ctx.dp(8))
+            addView(GridLayout(ctx).apply {
+                id = R.id.appRow
+                columnCount = columns
+                clipChildren = false
+                clipToPadding = false
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun cardsBlock(ctx: Context): View = LinearLayout(ctx).apply {

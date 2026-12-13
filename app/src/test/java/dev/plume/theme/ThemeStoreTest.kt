@@ -1,0 +1,118 @@
+package dev.plume.theme
+
+import java.io.IOException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ThemeStoreTest {
+    private val vocab = ThemeFileTest.VOCAB
+    private val classicBytes by lazy { ThemeFileTest.classicFile().readBytes() }
+    private val railBytes = """
+        {"schema":1,"id":"rail","name":"Rail","layout":{
+            "type":"column","children":[{"component":"apps","width":"fill"}]
+        }}
+    """.trimIndent().encodeToByteArray()
+
+    private fun readClassic(id: String): ByteArray? = classicBytes.takeIf { id == CLASSIC_PACK }
+
+    @Test fun absentOrBlankSelectionLoadsBundledClassic() {
+        for (stored in listOf(null, "", "  ")) {
+            val load = loadThemePack(stored, vocab, ::readClassic)
+            assertEquals(CLASSIC_PACK, load.pack)
+            assertEquals(CLASSIC_PACK, load.theme?.id)
+            assertNull(load.reason)
+        }
+    }
+
+    @Test fun validSelectionLoadsWithoutReadingClassic() {
+        val load = loadThemePack("rail", vocab) { id ->
+            assertEquals("rail", id)
+            railBytes
+        }
+        assertEquals("rail", load.pack)
+        assertEquals("rail", load.theme?.id)
+        assertNull(load.reason)
+    }
+
+    @Test fun missingSelectionFallsBackAndStoredIdCanBeRetried() {
+        val prefs = mapOf(THEME_PACK to "rail")
+        val fallback = loadThemePack(prefs[THEME_PACK], vocab, ::readClassic)
+        assertClassicFallback(fallback, "is missing")
+
+        val retry = loadThemePack(prefs[THEME_PACK], vocab) { id ->
+            assertEquals("rail", id)
+            railBytes
+        }
+        assertEquals("rail", retry.theme?.id)
+        assertNull(retry.reason)
+    }
+
+    @Test fun invalidIdIsRejectedBeforeReading() {
+        val load = loadThemePack("../rail", vocab) { id ->
+            assertEquals(CLASSIC_PACK, id)
+            classicBytes
+        }
+        assertClassicFallback(load, "is not a valid id")
+    }
+
+    @Test fun unreadableSelectionFallsBackToClassic() {
+        val load = loadThemePack("rail", vocab) { id ->
+            if (id == "rail") throw IOException("test read failure")
+            readClassic(id)
+        }
+        assertClassicFallback(load, "is unreadable: test read failure")
+    }
+
+    @Test fun invalidSelectionFallsBackToClassic() {
+        val load = loadThemePack("rail", vocab) { id ->
+            // A valid document with the wrong ID is still invalid for this folder.
+            assertTrue(id == "rail" || id == CLASSIC_PACK)
+            classicBytes
+        }
+        assertClassicFallback(load, "is invalid")
+    }
+
+    @Test fun readingOnePackDoesNotTryClassic() {
+        val (pack, reason) = readPack("rail", vocab) { id ->
+            assertEquals("rail", id)
+            null
+        }
+        assertNull(pack)
+        assertTrue(reason.orEmpty(), "is missing" in reason.orEmpty())
+    }
+
+    @Test fun classicFailureIsReturnedWithoutRetryingIt() {
+        val reads = mutableListOf<String>()
+        val load = loadThemePack(CLASSIC_PACK, vocab) { id ->
+            reads.add(id)
+            null
+        }
+        assertEquals(listOf(CLASSIC_PACK), reads)
+        assertEquals(CLASSIC_PACK, load.pack)
+        assertNull(load.theme)
+        assertTrue(load.reason.orEmpty(), "is missing" in load.reason.orEmpty())
+    }
+
+    @Test fun failedFallbackReportsBothFailures() {
+        val reads = mutableListOf<String>()
+        val load = loadThemePack("rail", vocab) { id ->
+            reads.add(id)
+            if (id == CLASSIC_PACK) throw IOException("test read failure")
+            null
+        }
+        assertEquals(listOf("rail", CLASSIC_PACK), reads)
+        assertEquals(CLASSIC_PACK, load.pack)
+        assertNull(load.theme)
+        val reason = load.reason.orEmpty()
+        assertTrue(reason, "\"rail\" is missing" in reason)
+        assertTrue(reason, "\"classic\" is unreadable: test read failure" in reason)
+    }
+
+    private fun assertClassicFallback(load: ThemeLoad, expectedReason: String) {
+        assertEquals(CLASSIC_PACK, load.pack)
+        assertEquals(CLASSIC_PACK, load.theme?.id)
+        assertTrue(load.reason.orEmpty(), expectedReason in load.reason.orEmpty())
+    }
+}

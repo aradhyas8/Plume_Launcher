@@ -113,4 +113,37 @@ internal data class Node(
     val rows: String? = null,
     val drop: Boolean? = null,
     val title: Boolean? = null,
+    val parent: NodeType? = null,
+    val locks: Set<Prop> = emptySet(),
 )
+
+/** The component properties that also have global user preferences. */
+internal enum class Prop(val component: Component, val jsonKey: String, val prefKey: String, val classic: String) {
+    CLOCK_SIZE(Component.CLOCK, "size", "clock_size", "48"),
+    CLOCK_FACE(Component.CLOCK, "face", "clock_style", "light"),
+    TOP_ORDER(Component.TOP_BAR, "order", "top_bar", "wifi,sources,apps,system,plume,timer"),
+    ROW_SIZE(Component.APPS, "rowSize", "row_size", "standard"),
+    ROW_ALIGN(Component.APPS, "align", "row_align", "left"),
+    NAMES(Component.APPS, "names", "names", "focus"),
+    CARDS_SHOW(Component.CARDS, "show", "row_show", "always"),
+    CARDS_ROWS(Component.CARDS, "rows", "cards_rows", "mixed"),
+    CARDS_DROP(Component.CARDS, "drop", "row_drop", "false");
+
+    fun themeValue(node: Node?) = when (this) {
+        CLOCK_SIZE -> node?.clockSize?.toString()
+        CLOCK_FACE -> node?.clockFace
+        TOP_ORDER -> node?.order?.joinToString(",")
+        ROW_SIZE -> node?.rowSize
+        ROW_ALIGN -> node?.align
+        NAMES -> node?.names
+        CARDS_SHOW -> node?.show?.storedName
+        CARDS_ROWS -> node?.rows
+        CARDS_DROP -> node?.drop?.toString()
+    }
+
+    fun appliesTo(node: Node?): Boolean = node != null && node.component == component && when (this) {
+        ROW_SIZE, ROW_ALIGN -> node.items == Items.ROW || node.items == null
+        CARDS_DROP -> node.parent == NodeType.ROW || node.parent == NodeType.COLUMN
+        else -> true
+    }
+}

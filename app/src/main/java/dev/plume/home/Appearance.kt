@@ -1,5 +1,7 @@
 package dev.plume.home
 
+import dev.plume.theme.Prop
+import dev.plume.MainActivity.Companion.CLOCK_STYLES
 import dev.plume.MainActivity.Companion.CLOCK_SIZES
 import android.content.SharedPreferences
 import android.graphics.Color
@@ -39,13 +41,16 @@ internal fun autoDark(place: Pair<Double, Double>?, now: Long, hour: Int) =
 internal fun MainActivity.wantDark() = prefersDark(prefs)
 
 /** The clock's digits only: the date keeps the system font, which has every language's month names. */
-internal fun MainActivity.clockFace(): Typeface = when (prefs.getString("clock_style", "light")) {
+internal fun MainActivity.clockFace(): Typeface = when (clockStyle()) {
     "bold" -> Typeface.create("sans-serif", Typeface.BOLD) // strong on busy wallpapers
     "serif" -> resources.getFont(R.font.clock_serif) // Fraunces, OFL
     else -> Typeface.create("sans-serif-light", Typeface.NORMAL)
 }
 
-internal fun MainActivity.clockSize() = CLOCK_SIZES.keys.first { it.toString() == prefs.getString("clock_size", "48") }
+internal fun MainActivity.clockStyle() = value(Prop.CLOCK_FACE).takeIf { it in CLOCK_STYLES } ?: Prop.CLOCK_FACE.classic
+
+internal fun MainActivity.clockSize() = value(Prop.CLOCK_SIZE).toIntOrNull()?.takeIf { it in CLOCK_SIZES }
+    ?: Prop.CLOCK_SIZE.classic.toInt()
 
 internal fun MainActivity.clockPattern(format: ClockFormat) = prefs.getString(format.key, null)?.takeIf(format::accepts)
 
@@ -57,7 +62,7 @@ internal fun MainActivity.applyClockFormats() {
 
 /** The one assignment of [look]: the mode and the glass on screen give every colour, and the theme its type and shape. */
 internal fun MainActivity.applyTheme() {
-    val next = lookOf(wantDark(), glassLook())
+    val next = lookOf(wantDark(), glassLook(), homePack.style)
     if (next != look) { look = next; lookRev++ }
     layout.root?.setBackgroundColor(ground)
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.

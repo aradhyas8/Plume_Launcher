@@ -583,14 +583,14 @@ internal class CueView(private val a: MainActivity) {
     }
 
     /** The remote's arrows while Cue is selected: rows with Up and Down, cells with Left and Right. */
-    fun MainActivity.cueKey(key: Int, below: View?): View? {
+    fun MainActivity.cueKey(key: Int, below: () -> View?): View? {
         val item = cueItem ?: return null
         val rows = cueRows(item)
         val row = rows.getOrNull(cueRowAt)
         val size = when (row) { CueRow.MARKS -> cueList.size; CueRow.BAR -> 1; CueRow.ACTIONS -> item.actions.size; null -> 0 }
         when (key) {
             KeyEvent.KEYCODE_DPAD_UP -> if (cueRowAt > 0) moveCueRow(-1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (cueRowAt < rows.size - 1) moveCueRow(1) else return below ?: cue
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (cueRowAt < rows.size - 1) moveCueRow(1) else return below() ?: cue
             KeyEvent.KEYCODE_DPAD_LEFT -> when {
                 row == CueRow.BAR -> seekBy(-1)
                 cueCol > 0 -> { cueCol--; cueMoved(row) }
@@ -750,7 +750,7 @@ internal class CueView(private val a: MainActivity) {
     fun setUp() = a.setUpCue()
     fun start() = a.cueStart()
     fun stop() = a.cueStop()
-    fun key(key: Int, below: View?) = a.cueKey(key, below)
+    fun key(key: Int, below: () -> View?) = a.cueKey(key, below)
     fun ok() = a.cueOk()
     fun menu(anchor: View) = a.timerMenu(anchor)
     fun hold() = a.cueHoldMenu()

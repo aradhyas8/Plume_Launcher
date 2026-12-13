@@ -1,5 +1,8 @@
 package dev.plume.home
 
+import dev.plume.theme.Component
+import dev.plume.theme.Prop
+import dev.plume.theme.NodeType
 import dev.plume.MainActivity.Companion.CARDS_AHEAD
 import dev.plume.MainActivity.Companion.WRITE_EPG
 import dev.plume.MainActivity.Companion.DARK_SURFACE
@@ -85,6 +88,10 @@ internal fun watchStep(at: Int, key: Int, count: Int): Int {
 }
 
 class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, internal val title: CrossfadeLabel?, internal val scroll: View?) {
+    private val cardsNode = a.component(Component.CARDS)
+    internal val overlay = cardsNode?.parent == NodeType.STACK
+    internal var revealedFrom: String? = null
+    internal var revealedFromCue = false
     internal val titleAlpha = title?.alpha ?: 1f // the row title's own alpha from the layout, read before placeRow fades it
     internal var rowOut = false // "Show row: On Down": the bottom row has focus, so it's slid in
     internal var lastCard: View? = null
@@ -141,10 +148,10 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
 
     /** §4.5's cards row: its title and its cards, entered by the Q4 rule, with the cards' own Up/Down and edges. */
     internal fun stop() = Stop<View>(
-        id = "cards",
-        box = { viewBox(scroll)?.takeIf { watchList.isNotEmpty() } },
+        id = a.component(Component.CARDS)?.name ?: "cards",
+        box = { viewBox(scroll)?.takeIf { watchList.isNotEmpty() && !(overlay && rowShow() == "down" && !rowOut) } },
         // Q4, the one rule of any theme: from the apps row it lands on the title when that can take focus, else on a card.
-        entry = { from -> if (from == APPS_ID) titleOrNull() ?: first() else first() },
+        entry = { from -> if (from == a.component(Component.APPS)?.name) titleOrNull() ?: first() else first() },
         owns = { v -> v === title || v.getTag(R.id.watchRow) is Prog },
         step = { v, key -> step(v, key) },
         edge = { v, key ->
@@ -202,6 +209,10 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
 
     /** By title with at least two sources: the title is a pill you can select. */
     internal fun canCycle() = with(a) { cardsMode() == ShowRows.BY_TITLE && cardSources.size > 1 }
+
+    // A pack can hide the row heading while By title still needs the same view as a source switcher.
+    private fun titleVisibility(rowVisibility: Int) =
+        if (cardsNode?.title == false && !canCycle()) View.GONE else rowVisibility
 
     /** By title: Left or Right on the title shows the next or the previous source. */
     internal fun cycleSource(d: Int) {
@@ -265,6 +276,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val cycle = canCycle()
             watchTitle.isFocusable = cycle
+            scroll?.let { watchTitle.visibility = titleVisibility(it.visibility) }
             val ink = watchTitle.currentTextColor
             watchTitle.chipColor = if (Color.luminance(ink) > 0.5f) 0x38FFFFFF else 0x24000000
             val at = cardSources.indexOfFirst { it.key == cardCurrent?.key }
@@ -372,10 +384,10 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     }
 
     /** "always", "down" (hidden until Down reaches it) or "never". */
-    internal fun rowShow() = with(a) { prefs.getString("row_show", "always")!!.takeIf { it in ROW_SHOW } ?: "always" }
+    internal fun rowShow() = with(a) { value(Prop.CARDS_SHOW).takeIf { it in ROW_SHOW } ?: "always" }
 
     /** While the bottom row is hidden, the app row drops into its space (true) or stays where it is. */
-    internal fun rowDrops() = with(a) { prefs.getBoolean("row_drop", false) }
+    internal fun rowDrops() = with(a) { value(Prop.CARDS_DROP).toBoolean() }
 
     /** "Icons" in the shows row: source marks in colour (true) or monochrome, apart from the app row's icon style. */
     internal fun cwColour() = with(a) { prefs.getBoolean("cw_colour", false) }
@@ -392,7 +404,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val show = rowShow()
             val has = watchList.isNotEmpty()
-            val place = ShowRows.placement(show, has, rowDrops(), rowOut)
+            val place = ShowRows.placement(show, has, overlay || rowDrops(), rowOut)
             // With no shows, an invisible stand-in card holds the row's height, so the apps don't fall to the bottom.
             if (!has && place.spacer && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), false))
             else if (!has && !place.spacer && watchRow.childCount > 0) watchRow.removeAllViews()
@@ -401,8 +413,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 ShowRows.Vis.HELD -> View.INVISIBLE // invisible keeps its space
                 ShowRows.Vis.SHOWN -> View.VISIBLE
             }
-            if (watchScroll.visibility != vis) { watchTitle.visibility = vis; watchScroll.visibility = vis }
-            val rowY = ShowRows.drop(show, has, rowDrops(), rowOut, dropSpan(), dp(24).toFloat())
+            watchScroll.visibility = if (overlay && place.hidden) View.GONE else vis
+            watchTitle.visibility = titleVisibility(watchScroll.visibility)
+            val rowY = if (overlay) 0f else ShowRows.drop(show, has, rowDrops(), rowOut, dropSpan(), dp(24).toFloat())
             watchTitle.rowSlide(rowY, if (place.hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha, animate)
             watchScroll.rowSlide(rowY, if (place.hidden) 0f else 1f, animate)
             settleAppsRow(animate)

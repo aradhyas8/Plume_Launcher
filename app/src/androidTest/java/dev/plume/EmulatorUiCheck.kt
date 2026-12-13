@@ -12,11 +12,23 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import dev.plume.home.AppRow
+import dev.plume.home.CardSource
 import dev.plume.home.HomeBuilder
+import dev.plume.home.WatchRow
+import dev.plume.home.editable
+import dev.plume.home.findComponent
 import dev.plume.home.prefersDark
+import dev.plume.home.swapChildren
+import dev.plume.home.value
+import dev.plume.theme.Component
+import dev.plume.theme.Prop
 import dev.plume.theme.ThemeFile
 import dev.plume.theme.Vocab
+import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.dp
 import java.util.concurrent.atomic.AtomicReference
 
@@ -32,7 +44,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "pm grant ${targetContext.packageName} android.permission.READ_TV_LISTINGS")).use { it.readBytes() }
         val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
-        val saved = listOf("theme", "setup_shown", "top_bar").associateWith { prefs.all[it] }
+        val saved = listOf("theme", "setup_shown", "top_bar", "order", "sort").associateWith { prefs.all[it] }
         try {
             prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
             val activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
@@ -44,6 +56,9 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 checkHomeBuilder(activity)
                 val rebuilt = checkThemeRecreation(activity)
                 checkRestore(activity, rebuilt)
+                // These checks edit the live Home, so run them after the recreation assertions.
+                checkReorderConsistency(rebuilt)
+                checkGridPacks(rebuilt)
             } finally {
                 runOnMainSync { if (!activity.isDestroyed) activity.finish() }
                 waitForIdleSync()
@@ -238,6 +253,151 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         Log.i("HomeBuilderCheck", timings)
         check(parseMs.all { it <= 10 }) { "Parse exceeded 10 ms: $parseMs" }
         check(buildMs.all { it < 1000 }) { "Build blew the sanity budget: $buildMs" }
+    }
+
+    /**
+     * T3: column/grid apps items build their vertical containers, a locked theme default beats the stored
+     * pref (and hides the setting), an unlocked theme value is the default, and a non-adjacent grid swap
+     * keeps child order (the saved order) and visual reading order identical.
+     */
+    private fun checkGridPacks(activity: MainActivity) = runner.runOnMainSync {
+        val vocab = Vocab(
+            topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
+            rowSizes = setOf("standard", "large", "largest"), rowAligns = setOf("left", "centre", "right"),
+            clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
+            cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"))
+        fun pack(json: String) = ThemeFile.parse(json.toByteArray(), "classic", vocab)
+
+        val grid = pack("""{"schema":1,"id":"classic","name":"T","style":{"type":{"dateSize":20}},
+            "layout":{"type":"column","children":[
+              {"component":"clock","size":60,"face":"serif","lock":["face"]},
+              {"component":"topBar","order":["wifi","apps","system","plume","timer","recents"]},
+              {"component":"apps","items":"grid","columns":3,"width":320,"height":200},
+              {"component":"cards","width":"fill","title":false,"rows":"title","lock":["rows"]}]}}""")
+        check(grid.style.type.dateSize == 20) { "Style block did not reach the ui types: ${grid.style}" }
+        val clock = checkNotNull(grid.layout.findComponent(Component.CLOCK)) { "Grid pack lost its clock" }
+        check(Prop.CLOCK_FACE.value(clock, "light") == "serif") { "Locked face did not beat the stored pref" }
+        check(!Prop.CLOCK_FACE.editable(clock)) { "Locked face stayed editable" }
+        check(Prop.CLOCK_SIZE.value(clock, null) == "60") { "Theme clock size was not the default" }
+        val gridHome = HomeBuilder.buildHome(activity, grid)
+        val gridRow = checkNotNull(gridHome.findViewById<View>(R.id.appRow)) { "Grid apps row missing" }
+        check(gridRow is GridLayout && gridRow.columnCount == 3) { "Grid items did not build a 3-column grid: $gridRow" }
+        val gridScroll = gridHome.findViewById<View>(R.id.appScroll)
+        check(gridScroll is ScrollView) { "Grid apps did not build a vertical scroller" }
+        val homePackField = MainActivity::class.java.getDeclaredField("homePack").apply { isAccessible = true }
+        val savedPack = homePackField.get(activity)
+        homePackField.set(activity, grid)
+        try {
+            val apps = AppRow(activity, gridRow, gridScroll)
+            val initialWidth = apps.rowTileWidth(3)
+            repeat(3) { index ->
+                gridRow.addView(View(activity), GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(index)).apply {
+                    width = initialWidth
+                    height = 20
+                })
+            }
+            val width = activity.window.decorView.width
+            val height = activity.window.decorView.height
+            gridHome.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            gridHome.layout(0, 0, width, height)
+            val measuredWidth = apps.rowTileWidth(3)
+            check(measuredWidth > 0 && measuredWidth != initialWidth && (0 until gridRow.childCount).all {
+                gridRow.getChildAt(it).layoutParams.width == measuredWidth
+            }) { "Grid tiles did not resize from $initialWidth to $measuredWidth after viewport layout" }
+
+            val title = gridHome.findViewById<CrossfadeLabel>(R.id.watchTitle)
+            val cardsScroll = gridHome.findViewById<View>(R.id.watchScroll).apply { visibility = View.VISIBLE }
+            val cards = WatchRow(activity, gridHome.findViewById(R.id.watchRow), title, cardsScroll)
+            cards.showTitle()
+            check(title.visibility == View.GONE) { "Pack did not hide the cards heading" }
+            cards.cardSources = listOf(CardSource("first", "First"), CardSource("second", "Second"))
+            cards.cardCurrent = cards.cardSources.first()
+            cards.showTitle()
+            check(title.visibility == View.VISIBLE && title.isFocusable) { "Hidden heading also hid the source selector" }
+
+            val savedOrder = activity.prefs.getString("top_bar", null)
+            activity.prefs.edit().remove("top_bar").apply()
+            try {
+                activity.homeTop.startTopEdit(checkNotNull(activity.homeTop.first()))
+                check(activity.homeTop.editing) { "Top-bar editor did not open" }
+                activity.homeTop.endTopEdit()
+                check(!activity.prefs.contains("top_bar")) { "Opening the editor saved a top-bar override" }
+            } finally {
+                activity.homeTop.endTopEdit()
+                activity.prefs.edit().putString("top_bar", savedOrder).apply()
+            }
+        } finally {
+            homePackField.set(activity, savedPack)
+        }
+
+        val column = pack("""{"schema":1,"id":"classic","name":"T",
+            "layout":{"type":"column","children":[
+              {"component":"apps","items":"column","width":"fill","height":300},
+              {"component":"cards","width":"fill"}]}}""")
+        val columnHome = HomeBuilder.buildHome(activity, column)
+        val columnRow = checkNotNull(columnHome.findViewById<View>(R.id.appRow)) { "Column apps row missing" }
+        check(columnRow is GridLayout && columnRow.columnCount == 1) { "Column items did not build a 1-column grid: $columnRow" }
+        check(columnHome.findViewById<View>(R.id.appScroll) is ScrollView) { "Column apps did not build a vertical scroller" }
+
+        // The swap behind a grabbed tile move, non-adjacent: indices 1 and 4 of a 3-column grid.
+        val tiles = (0 until 6).map { i ->
+            View(activity).apply {
+                tag = i.toString()
+                layoutParams = GridLayout.LayoutParams(GridLayout.spec(i / 3), GridLayout.spec(i % 3))
+                    .apply { width = 10; height = 10 }
+            }
+        }
+        val gridLayout = GridLayout(activity).apply { columnCount = 3; tiles.forEach { addView(it) } }
+        swapChildren(gridLayout, 1, 4)
+        val childOrder = (0 until gridLayout.childCount).map { gridLayout.getChildAt(it).tag }
+        check(childOrder == listOf("0", "4", "2", "3", "1", "5")) { "Swap changed child order wrongly: $childOrder" }
+        val spec = View.MeasureSpec.makeMeasureSpec(30, View.MeasureSpec.EXACTLY)
+        gridLayout.measure(spec, spec); gridLayout.layout(0, 0, 30, 20)
+        val visual = (0 until gridLayout.childCount).map { gridLayout.getChildAt(it) }
+            .sortedWith(compareBy<View> { it.top }.thenBy { it.left }).map { it.tag }
+        check(visual == childOrder) { "Visual order $visual differs from saved/child order $childOrder after swap" }
+    }
+
+    /** Live row reorder: after grabbed moves and endEdit, the saved order, child order and left-to-right bounds agree. */
+    private fun checkReorderConsistency(activity: MainActivity) = runner.runOnMainSync {
+        val apps = activity.homeApps
+        if (apps.appTileCount() < 3) {
+            Log.i("ReorderCheck", "Skipped: only ${apps.appTileCount()} app tiles")
+            return@runOnMainSync
+        }
+        val row = checkNotNull(apps.host) { "App row host missing" }
+        val first = checkNotNull(apps.first()) { "App row has no first tile" }
+        fun move(keyCode: Int) = apps.editKey(KeyEvent(KeyEvent.ACTION_DOWN, keyCode), confirm = false)
+        apps.startEdit(first)
+        try {
+            move(KeyEvent.KEYCODE_DPAD_RIGHT)
+            move(KeyEvent.KEYCODE_DPAD_RIGHT)
+            check(row.getChildAt(2) === first) { "Grabbed tile did not land two places right" }
+            apps.endEdit()
+            val childOrder = (0 until row.childCount).map { row.getChildAt(it).tag as String }
+            val saved = activity.prefs.getString("order", "")!!.split(",").filter { it.isNotEmpty() }
+            check(saved == childOrder + saved.filter { it !in childOrder }) { "Saved order $saved differs from child order $childOrder" }
+            val decor = activity.window.decorView
+            val wSpec = View.MeasureSpec.makeMeasureSpec(decor.width, View.MeasureSpec.EXACTLY)
+            val hSpec = View.MeasureSpec.makeMeasureSpec(decor.height, View.MeasureSpec.EXACTLY)
+            decor.measure(wSpec, hSpec); decor.layout(0, 0, decor.width, decor.height)
+            var previousRight = -1
+            for (index in 0 until row.childCount) {
+                val tile = row.getChildAt(index)
+                check(tile.left >= previousRight) { "Visual order broke at child $index: left=${tile.left} after $previousRight" }
+                previousRight = tile.right
+            }
+            val firstLp = row.getChildAt(0).layoutParams
+            check(firstLp is LinearLayout.LayoutParams && firstLp.marginStart == 0) { "First tile kept a leading margin: $firstLp" }
+        } finally {
+            // Put the tile and the saved order back, so the recreation checks after this one see the row they expect.
+            apps.startEdit(first)
+            move(KeyEvent.KEYCODE_DPAD_LEFT)
+            move(KeyEvent.KEYCODE_DPAD_LEFT)
+            check(row.getChildAt(0) === first) { "Grabbed tile did not land back first" }
+            apps.endEdit()
+        }
     }
 
     private fun walk(view: View, visit: (View) -> Unit) {

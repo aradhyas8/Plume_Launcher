@@ -15,6 +15,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.plume.HomeOverride
+import dev.plume.theme.Component
+import dev.plume.theme.Prop
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.ui.secondary
@@ -82,7 +84,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
 
     /** §4.5's top bar: its Left edge reaches the Cue pill when it is on screen, and its ends otherwise keep focus. */
     internal fun stop() = Stop<View>(
-        id = "topBar",
+        id = a.component(Component.TOP_BAR)?.name ?: "topBar",
         box = { viewBox(bar)?.takeIf { shownTop().isNotEmpty() } },
         entry = { entry() },
         owns = { v -> v.parent === bar },
@@ -103,7 +105,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
         with(a) {
             val all = TOP_KEYS.values.toList()
             // Power, Recent apps and Screensaver are not on the bar until someone adds them.
-            return keys(TopBar.parse(prefs.getString("top_bar", null), all, all - setOf("power", "recents", "screensaver"), "plume"))
+            return keys(TopBar.parse(value(Prop.TOP_ORDER), all, all - setOf("power", "recents", "screensaver"), "plume"))
         }
     }
 
@@ -138,7 +140,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
 
     internal fun saveTopOrder(order: List<Int>) {
         with(a) {
-            prefs.edit().putString("top_bar", order.joinToString(",") { TOP_KEYS.getValue(it) }).apply()
+            setValue(Prop.TOP_ORDER, keyList(order).joinToString(","))
         }
     }
 
@@ -173,7 +175,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
     /** Hold OK on a top-bar icon: edit the bar right there. With a PIN set, Plume asks for it first. */
     internal fun topMenu(v: View) {
         with(a) {
-            if (editing) return
+            if (editing || !editable(Prop.TOP_ORDER)) return
             if (locked()) return unlock {
                 if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
                 v.requestFocus()
@@ -185,10 +187,10 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
 
     internal fun startTopEdit(v: View) {
         with(a) {
+            if (!editable(Prop.TOP_ORDER)) return
             val shown = shownTop()
-            // Icons past the limit leave the saved list, so the panel offers them again. Sources with no input keeps its place.
+            // Offer icons past the limit in the panel. Sources with no input keeps its place.
             topLive = topOrder().filter { it in shown || it == R.id.sourcesButton && !hasSources() }
-            saveTopOrder(topLive)
             val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
             val panel = menuSurface()
             panel.orientation = LinearLayout.VERTICAL
@@ -318,7 +320,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
             val v = movingTop ?: return
             movingTop = null
             lift(v, false)
-            saveTopOrder(topLive)
+            if (topLive != topBefore) saveTopOrder(topLive)
             topSays(v.id)
         }
     }

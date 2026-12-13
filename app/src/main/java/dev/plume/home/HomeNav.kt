@@ -107,8 +107,20 @@ private fun focusDir(key: Int) = when (key) {
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     val stops = listOf(homeApps.stop(), homeCards.stop(), homeTop.stop())
-    // The Cue pill is not one of the boxes: it keeps its own keys, and rule 5 is how focus enters it.
-    if (v === isl.cue) return isl.key(key, homeApps.entry() ?: homeCards.first())
+    val cue = isl.cue
+    val cards = stops[1].takeIf { homeCards.overlay && homeCards.rowShow() == "down" && homeCards.watchList.isNotEmpty() }
+    val hidden = cards?.takeUnless { homeCards.rowOut }
+    fun reveal(stop: Stop<View>, from: String?): View? {
+        homeCards.revealedFrom = from
+        homeCards.revealedFromCue = v === cue
+        homeCards.rowOut = true
+        homeCards.placeRow(animate = false)
+        return stop.entry(from.orEmpty())
+    }
+    // Cue owns its keys until Down leaves its bottom control.
+    if (v === cue) return isl.key(key) {
+        homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
+    }
     val owner = stops.firstOrNull { it.owns(v) }
     // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
     // But the glide can leave the focused tile entirely outside for a moment (SnapScrollView lets focus run a whole row
@@ -116,8 +128,12 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     // of reaching the rows below. The viewport itself is then the best evidence of where focus is, so stand it in.
     val box = owner?.box()
     val src = viewBox(v)?.clipped(box) ?: box
-    // Classic has no show:"down" component yet (T2b), so the flow only ever names a view to focus here.
-    return navFlow(stops, v, key, src).view
+    val revealed = cards?.takeIf { homeCards.rowOut }
+    return when (val move = navFlow(stops, v, key, src, revealed, homeCards.revealedFrom, hidden)) {
+        is Nav.Reveal -> reveal(move.stop, owner?.id)
+        is Nav.Unreveal -> move.view ?: homeFallback(cue.takeIf { homeCards.revealedFromCue }, homeApps, homeCards, homeTop)
+        else -> move.view
+    }
 }
 
 /** [v]'s bounds in window coordinates; null when it cannot be seen or has no area (GONE, INVISIBLE, not shown, 0 px). */

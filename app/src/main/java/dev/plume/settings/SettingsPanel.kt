@@ -53,6 +53,11 @@ import dev.plume.home.channelKey
 import dev.plume.home.homeFallback
 import dev.plume.home.channelOn
 import dev.plume.home.clockFace
+import dev.plume.home.clockStyle
+import dev.plume.home.setValue
+import dev.plume.theme.Component
+import dev.plume.theme.Prop
+import dev.plume.home.component
 import dev.plume.home.clockSize
 import dev.plume.home.fitInk
 import dev.plume.home.homeFocusable
@@ -212,13 +217,13 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
         R.string.clock_size to { d ->
-            prefs.edit().putString("clock_size", CLOCK_SIZES.keys.toList().step(clockSize(), d).toString()).apply()
+            setValue(Prop.CLOCK_SIZE, CLOCK_SIZES.keys.toList().step(clockSize(), d).toString())
             layout.clock.time?.textSize = clockSize().toFloat()
             layout.clock.time?.post { fitInk() } // the clock now covers other pixels
             renderSettings(R.string.clock_size)
         },
         R.string.clock_style to { d ->
-            prefs.edit().putString("clock_style", CLOCK_STYLES.keys.toList().step(prefs.getString("clock_style", "light")!!, d)).apply()
+            setValue(Prop.CLOCK_FACE, CLOCK_STYLES.keys.toList().step(clockStyle(), d))
             layout.clock.time?.typeface = clockFace()
             layout.clock.time?.post { fitInk() } // the clock now covers other pixels
             renderSettings(R.string.clock_style)
@@ -233,27 +238,27 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             recreate() // colours are applied once per activity; reopen the panel after
         },
         R.string.row_size to { d ->
-            prefs.edit().putString("row_size", ROW_SIZES.keys.toList().step(homeApps.rowSize(), d)).apply()
+            setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(homeApps.rowSize(), d))
             homeApps.renderApps()
             renderSettings(R.string.row_size)
         },
         R.string.row_position to { d ->
-            prefs.edit().putString("row_align", ROW_ALIGN.keys.toList().step(homeApps.rowAlign(), d)).apply()
+            setValue(Prop.ROW_ALIGN, ROW_ALIGN.keys.toList().step(homeApps.rowAlign(), d))
             homeApps.alignRow()
             renderSettings(R.string.row_position)
         },
         R.string.app_names to { d ->
-            prefs.edit().putString("names", listOf("focus", "always", "never").step(names, d)).apply()
+            setValue(Prop.NAMES, listOf("focus", "always", "never").step(names, d))
             homeApps.renderApps()
             renderSettings(R.string.app_names)
         },
         R.string.show_row to { d ->
-            prefs.edit().putString("row_show", ROW_SHOW.keys.toList().step(homeCards.rowShow(), d)).apply()
+            setValue(Prop.CARDS_SHOW, ROW_SHOW.keys.toList().step(homeCards.rowShow(), d))
             homeCards.placeRow(animate = false)
             renderSettings(R.string.show_row)
         },
         R.string.apps_when_hidden to { _ ->
-            prefs.edit().putBoolean("row_drop", !homeCards.rowDrops()).apply()
+            setValue(Prop.CARDS_DROP, (!homeCards.rowDrops()).toString())
             homeCards.placeRow(animate = false)
             renderSettings(R.string.apps_when_hidden)
         },
@@ -342,7 +347,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.clock_size to Triple(getString(R.string.clock_size), getString(CLOCK_SIZES.getValue(clockSize()))) {
             steps[R.string.clock_size]!!(1)
         },
-        R.string.clock_style to Triple(getString(R.string.clock_style), getString(CLOCK_STYLES.getValue(prefs.getString("clock_style", "light")!!))) {
+        R.string.clock_style to Triple(getString(R.string.clock_style), getString(CLOCK_STYLES.getValue(clockStyle()))) {
             steps[R.string.clock_style]!!(1)
         },
         R.string.date_format to clockFormatRow(R.string.date_format, ClockFormat.DATE),
@@ -500,10 +505,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
                 R.string.recent_previews.takeIf { Build.VERSION.SDK_INT >= 30 && !fireTv() },
                 R.string.section_keys, R.string.setup_home)),
     )
-    val section = sections.firstOrNull { at in it.third }
+    val section = sections.firstOrNull { at in it.third && showPropertyRow(at) }
     if (section != null) {
         lastSettings = section.first
-        val keys = section.third
+        val keys = section.third.filter(::showPropertyRow)
         // What Auto does today, and that Clear needs a still picture (see GlassLook.active), go in those rows' help.
         val help = { k: Int ->
             when {
@@ -552,7 +557,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     }
     val sectionRow = { key: Int ->
         val (k, value, keys) = sections.first { it.first == key }
-        Triple(k, page(getString(k), "›") { renderSettings(keys[0]) }, RowStyle(SECTION_ICONS[k], value, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
+        Triple(k, page(getString(k), "›") { renderSettings(keys.first(::showPropertyRow)) }, RowStyle(SECTION_ICONS[k], value, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
     }
     val group = { text: Int -> Triple(-1, page(getString(text)) {}, RowStyle(header = true)) }
     val wall = currentWallpaper()
@@ -563,7 +568,13 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
             RowStyle(thumb = wall to dark, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = true)) +
         group(R.string.group_home_screen) +
-        listOf(R.string.section_style, R.string.section_app_row, R.string.bottom_row, R.string.section_clock_weather, R.string.isl_section, R.string.section_screensaver).map(sectionRow) +
+        listOfNotNull(
+            R.string.section_style,
+            R.string.section_app_row.takeIf { component(Component.APPS) != null },
+            R.string.bottom_row.takeIf { component(Component.CARDS) != null },
+            R.string.section_clock_weather.takeIf { component(Component.CLOCK) != null },
+            R.string.isl_section, R.string.section_screensaver,
+        ).map(sectionRow) +
         group(R.string.group_tv) +
         sectionRow(R.string.section_remote_home) +
         Triple(R.string.lock_layout, rows[R.string.lock_layout]!!, RowStyle(R.drawable.ms_lock, help = getString(R.string.lock_note))) +
