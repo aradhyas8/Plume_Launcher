@@ -45,18 +45,29 @@ internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = ref?.let {
 }
 
 /**
- * Applies the pending [pendingHomeRef] and scrolls, then clears it. A cards ref waits until the cards have
- * loaded (WatchRow calls this again from showWatchNext); every other ref resolves at once. While an overlay
- * owns focus, the resolved view becomes the panel's way back instead of stealing focus.
+ * Applies the saved cards scroll, independently of focus: the cards load asynchronously, so this waits
+ * until they have been populated and posts the scroll past their layout instead of clamping it to zero
+ * against an empty row. WatchRow calls it again from showWatchNext.
+ */
+internal fun MainActivity.restoreCardScroll() {
+    if (!pendingCardScroll || homeCards.watchKey == null) return
+    pendingCardScroll = false
+    val (cardX, cardY) = restoredScroll(pendingCardScrollX, pendingCardScrollY, layout.watchScroll is HorizontalScrollView)
+    layout.watchScroll?.post { layout.watchScroll?.scrollTo(cardX, cardY) }
+}
+
+/**
+ * Applies the pending [pendingHomeRef] and the apps scroll, then clears it. A cards ref waits until the
+ * cards have loaded (WatchRow calls this again from showWatchNext); every other ref resolves at once.
+ * While an overlay owns focus, the resolved view becomes the panel's way back instead of stealing focus.
  */
 internal fun MainActivity.restoreHomeRef() {
+    restoreCardScroll()
     val ref = pendingHomeRef ?: return
     if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
     pendingHomeRef = null
     val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, layout.appScroll is HorizontalScrollView)
     layout.appScroll?.scrollTo(appX, appY)
-    val (cardX, cardY) = restoredScroll(pendingCardScrollX, pendingCardScrollY, layout.watchScroll is HorizontalScrollView)
-    layout.watchScroll?.scrollTo(cardX, cardY)
     // A revealed "down" cards row is hidden again in a fresh layout: show it before its card can take focus.
     if (ref.group == Component.CARDS.storedName && homeCards.overlay && homeCards.rowShow() == "down") {
         homeCards.rowOut = true

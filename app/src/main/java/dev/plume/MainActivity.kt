@@ -33,6 +33,7 @@ import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.focusRef
 import dev.plume.home.homeViewFor
+import dev.plume.home.restoreCardScroll
 import dev.plume.home.restoreHomeRef
 import dev.plume.theme.Pack
 import dev.plume.theme.Prop
@@ -287,6 +288,7 @@ class MainActivity : Activity() {
         pendingAppScrollY = state?.getInt("app_scroll_y", 0) ?: 0
         pendingCardScrollX = state?.getInt("card_scroll_x", 0) ?: 0
         pendingCardScrollY = state?.getInt("card_scroll_y", 0) ?: 0
+        pendingCardScroll = state?.getBoolean("card_scroll_saved", false) ?: false
         // Crash guard (§4.8): a non-Classic pack counts this start synchronously, so dying during the
         // build leaves the count behind; two such deaths store Classic. Classic itself is never counted.
         val guard = themeGuard(prefs.getString(THEME_PACK, null), prefs.getInt(THEME_FAILS, 0))
@@ -693,6 +695,7 @@ class MainActivity : Activity() {
         outState.putInt("app_scroll_y", layout.appScroll?.scrollY ?: 0)
         outState.putInt("card_scroll_x", layout.watchScroll?.scrollX ?: 0)
         outState.putInt("card_scroll_y", layout.watchScroll?.scrollY ?: 0)
+        outState.putBoolean("card_scroll_saved", true)
     }
 
     // ---------- text over the wallpaper ----------
@@ -838,6 +841,7 @@ class MainActivity : Activity() {
     internal var pendingAppScrollY = 0
     internal var pendingCardScrollX = 0
     internal var pendingCardScrollY = 0
+    internal var pendingCardScroll = false // cards scroll is pending on its own: it lands after the cards load
 
     internal var lastSettings = 0 // section used last, focused when settings open again
 

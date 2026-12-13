@@ -363,6 +363,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 showTitle(fade = true)
                 swapCards()
                 a.restoreHomeRef() // a saved cards ref from a recreate lands now the cards exist
+                a.restoreCardScroll() // …and the saved cards scroll, even when focus already landed
                 return
             }
             showTitle()
@@ -382,6 +383,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 }
             }
             a.restoreHomeRef() // a saved cards ref from a recreate lands now the cards exist
+            a.restoreCardScroll() // …and the saved cards scroll, even when focus already landed
         }
     }
 
