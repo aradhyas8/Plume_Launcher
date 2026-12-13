@@ -191,6 +191,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         check(watchTitle.layoutParams is LinearLayout.LayoutParams && watchTitle.alpha == 0.7f) {
             "watchTitle lp/alpha changed: ${watchTitle.layoutParams}/${watchTitle.alpha}"
         }
+        val topBar = checkNotNull(activity.findViewById<View>(R.id.wifi)?.parent as? ViewGroup) { "topBar missing" }
+        check(!topBar.clipChildren) { "topBar wrapper clips the focused icon's scale" }
         val cue = checkNotNull(activity.findViewById<View>(R.id.cue)) { "cue missing" }
         check(cue.parent is FrameLayout) { "cue parent is not a stack: ${cue.parent}" }
         val cueGravity = (cue.layoutParams as FrameLayout.LayoutParams).gravity

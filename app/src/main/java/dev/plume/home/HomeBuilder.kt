@@ -124,6 +124,9 @@ internal object HomeBuilder {
         Component.CLOCK -> clockBlock(ctx)
         Component.TOP_BAR -> LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
+            // Wrap-content bounds would clip the focused icon's 1.15x scale at bottom/start edge.
+            clipChildren = false
+            clipToPadding = false
             LayoutInflater.from(ctx).inflate(R.layout.home_top_icons, this, true)
         }
         Component.APPS -> appsBlock(ctx)
