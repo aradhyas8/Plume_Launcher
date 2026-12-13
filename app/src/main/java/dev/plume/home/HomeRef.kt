@@ -1,6 +1,7 @@
 package dev.plume.home
 
 import android.view.View
+import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import dev.plume.MainActivity
 import dev.plume.R
@@ -51,9 +52,29 @@ internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = ref?.let {
  */
 internal fun MainActivity.restoreAppScroll() {
     if (!pendingAppScroll || (homeApps.host?.childCount ?: 0) == 0) return
+    val scroll = layout.appScroll ?: return
+    val horizontal = scroll is HorizontalScrollView
+    // Before the first layout the scroller and its child are unmeasured, and both HorizontalScrollView
+    // and ScrollView clamp scrollTo against that empty range, dropping the offset. Wait for a measured
+    // viewport instead of clearing the pending flag.
+    val child = (scroll as? ViewGroup)?.getChildAt(0)
+    val measured = if (horizontal) scroll.width > 0 && (child?.width ?: 0) > 0
+        else scroll.height > 0 && (child?.height ?: 0) > 0
+    if (!measured) {
+        scroll.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                v: View, left: Int, top: Int, right: Int, bottom: Int,
+                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int,
+            ) {
+                v.removeOnLayoutChangeListener(this)
+                restoreAppScroll()
+            }
+        })
+        return
+    }
     pendingAppScroll = false
-    val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, layout.appScroll is HorizontalScrollView)
-    layout.appScroll?.scrollTo(appX, appY)
+    val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, horizontal)
+    scroll.scrollTo(appX, appY)
 }
 
 /**

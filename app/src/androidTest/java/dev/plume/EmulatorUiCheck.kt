@@ -3,7 +3,9 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -16,6 +18,7 @@ import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import dev.plume.home.App
 import dev.plume.home.AppRow
 import dev.plume.home.CardSource
 import dev.plume.home.HomeBuilder
@@ -62,7 +65,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 checkHomeBuilder(activity)
                 val rebuilt = checkThemeRecreation(activity)
                 live = rebuilt
-                checkRestore(activity, rebuilt)
+                checkRestore(rebuilt)
                 live = checkThemeSwitching(live!!)
                 live = checkRecreationRetention(live!!)
                 live = checkRecreationRetention(live!!)
@@ -142,22 +145,48 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
     }
 
-    /** A theme switch through the settings mechanism recreates the activity into the new theme's state. */
+    /** A theme switch through the settings mechanism preserves a non-zero apps offset through recreation. */
     private fun checkThemeRecreation(activity: MainActivity): MainActivity {
+        // A TV emulator can have fewer launchable apps than fit in the row. Seed the app cache used
+        // by recreation so both Activities build the same scrollable row through renderApps().
+        val cache = MainActivity::class.java.getDeclaredField("APPS").apply { isAccessible = true }
+        val oldCache = cache.get(null)
+        val oldApps = activity.apps
+        val fixture = List(12) { index ->
+            App("dev.plume.test.scroll$index", "Scroll fixture $index", Intent(), ColorDrawable(Color.WHITE))
+        }
         val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
+        var rebuilt: MainActivity? = null
+        var scrollBefore = 0
         try {
             runner.runOnMainSync {
+                cache.set(null, fixture)
+                activity.apps = fixture
+                activity.homeApps.renderApps()
+            }
+            await("Fixture apps did not fill a scrollable row") {
+                activity.layout.appScroll?.canScrollHorizontally(1) == true
+            }
+            runner.runOnMainSync {
+                // Focus stays outside the scroller so focusing a tile cannot restore its offset for us.
+                check(activity.homeTop.first()?.requestFocus() == true) { "Top bar did not take focus" }
+                val scroll = activity.layout.appScroll as HorizontalScrollView
+                scroll.scrollTo(activity.dp(100), 0)
+                scrollBefore = scroll.scrollX
+                check(scrollBefore > 0) { "Apps row did not scroll before recreation" }
                 // The settings panel commits the theme pref and recreates; the check drives the same pair.
                 activity.prefs.edit().putString("theme", "dark").commit()
                 activity.recreate()
             }
-            var rebuilt: MainActivity? = null
             val until = SystemClock.uptimeMillis() + 8_000
             do {
                 rebuilt = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
             } while (rebuilt === activity && SystemClock.uptimeMillis() < until)
             val next = checkNotNull(rebuilt) { "Theme change did not recreate the activity" }
             await("Recreated activity did not regain focus") { next.hasWindowFocus() }
+            await("App row did not restore its horizontal offset of $scrollBefore") {
+                next.layout.appScroll?.scrollX == scrollBefore
+            }
             runner.runOnMainSync {
                 check(prefersDark(next.prefs)) { "Dark theme pref did not read back dark" }
                 check(next.dark) { "Recreated activity did not take the dark theme" }
@@ -166,13 +195,18 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             return next
         } finally {
             runner.removeMonitor(monitor)
+            runner.runOnMainSync {
+                cache.set(null, oldCache)
+                (rebuilt ?: activity).takeIf { !it.isDestroyed }?.let {
+                    it.apps = oldApps
+                    it.homeApps.renderApps()
+                }
+            }
         }
     }
 
-    /** After the recreation the rebuilt home keeps a visible focused view and the app row's scroll position. */
-    private fun checkRestore(activity: MainActivity, next: MainActivity) {
-        val scrollBefore = AtomicReference<Int>()
-        runner.runOnMainSync { scrollBefore.set(activity.findViewById<View>(R.id.appScroll).scrollY) }
+    /** After the recreation the rebuilt home keeps a visible focused view. */
+    private fun checkRestore(next: MainActivity) {
         await("Rebuilt activity did not become usable") { next.hasWindowFocus() && !next.isDestroyed }
         runner.runOnMainSync {
             val focused = checkNotNull(next.currentFocus) { "Recreated activity kept no focus" }
@@ -181,10 +215,6 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val bounds = Rect().also(focused::getDrawingRect)
             decor.offsetDescendantRectToMyCoords(focused, bounds)
             check(Rect().also(decor::getDrawingRect).contains(bounds)) { "Restored focus is off screen" }
-            check(next.findViewById<View>(R.id.appScroll).scrollY == scrollBefore.get()) {
-                "App row scroll moved across recreation: ${scrollBefore.get()} -> " +
-                    next.findViewById<View>(R.id.appScroll).scrollY
-            }
         }
     }
 
