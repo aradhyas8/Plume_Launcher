@@ -51,9 +51,10 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 checkLayout(activity)
                 checkHomeBuilder(activity)
                 checkGridPacks(activity)
-                checkReorderConsistency(activity)
                 val rebuilt = checkThemeRecreation(activity)
                 checkRestore(activity, rebuilt)
+                // Last: it moves focus and rewrites the saved app order, which checkRestore above asserts on.
+                checkReorderConsistency(rebuilt)
             } finally {
                 runOnMainSync { if (!activity.isDestroyed) activity.finish() }
                 waitForIdleSync()
