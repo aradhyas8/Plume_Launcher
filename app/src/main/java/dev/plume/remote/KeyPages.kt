@@ -9,6 +9,7 @@ import dev.plume.R
 import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
+import dev.plume.ui.label
 import dev.plume.ui.dp
 
 // ---------- remote keys ----------
@@ -28,7 +29,7 @@ internal fun MainActivity.pickKeys(focus: Int = 0) {
 /** Waits for the next key press (Back and the arrows are left alone so the page can always be left). */
 internal fun MainActivity.learnKey() {
     if (HomeOverride.running == null) return Toast.makeText(this, getString(R.string.home_on_hint), Toast.LENGTH_LONG).show()
-    val hint = label(getString(R.string.key_press_prompt), 15f).apply {
+    val hint = label(getString(R.string.key_press_prompt), 15f, look).apply {
         maxLines = 5
         setPadding(dp(14), dp(10), dp(14), dp(10))
     }

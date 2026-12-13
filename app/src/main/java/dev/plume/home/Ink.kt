@@ -39,9 +39,6 @@ internal fun inkFor(frames: List<FloatArray>): Int {
     return if (black > white * 1.5f) dark else Color.WHITE
 }
 
-internal const val DARK_TEXT = 0xFFF5F5F5.toInt()
-internal const val DARK_TEXT_2 = 0xFF7A7A7A.toInt() // values, unfocused rows, supporting text
-
 internal fun MainActivity.fitInk() {
     val top = layout.clock.inkViews
     val topInk = inkBehind(top)
