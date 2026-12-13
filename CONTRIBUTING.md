@@ -34,6 +34,8 @@ Not sure if an idea fits? Open a feature request first and ask. That's much chea
 
 ## Pull requests
 
+Every pull request runs the CI tiers described in [docs/TESTING-POLICY.md](docs/TESTING-POLICY.md); run `sh tools/gate.sh` locally before asking for review, and check the policy before scheduling physical TV testing.
+
 - **One change per pull request.** A translation, a bug fix and a new menu are three pull requests. Mixed pull requests are hard to review and will be asked to split.
 - **Keep the diff small.** Match the style of the code around your change. Don't reformat or reorganise code you aren't changing.
 - **Test on a real TV** (or an Android TV emulator if you have no TV) and say which device and Android version you used.
