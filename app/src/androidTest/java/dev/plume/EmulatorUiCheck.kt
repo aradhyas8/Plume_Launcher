@@ -15,7 +15,10 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import dev.plume.home.AppRow
+import dev.plume.home.CardSource
 import dev.plume.home.HomeBuilder
+import dev.plume.home.WatchRow
 import dev.plume.home.editable
 import dev.plume.home.findComponent
 import dev.plume.home.prefersDark
@@ -25,6 +28,7 @@ import dev.plume.theme.Component
 import dev.plume.theme.Prop
 import dev.plume.theme.ThemeFile
 import dev.plume.theme.Vocab
+import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.dp
 import java.util.concurrent.atomic.AtomicReference
 
@@ -267,8 +271,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val grid = pack("""{"schema":1,"id":"classic","name":"T","style":{"type":{"dateSize":20}},
             "layout":{"type":"column","children":[
               {"component":"clock","size":60,"face":"serif","lock":["face"]},
-              {"component":"apps","items":"grid","columns":3,"width":"fill","height":200},
-              {"component":"cards","width":"fill"}]}}""")
+              {"component":"apps","items":"grid","columns":3,"width":320,"height":200},
+              {"component":"cards","width":"fill","title":false,"rows":"title","lock":["rows"]}]}}""")
         check(grid.style.type.dateSize == 20) { "Style block did not reach the ui types: ${grid.style}" }
         val clock = checkNotNull(grid.layout.findComponent(Component.CLOCK)) { "Grid pack lost its clock" }
         check(Prop.CLOCK_FACE.value(clock, "light") == "serif") { "Locked face did not beat the stored pref" }
@@ -277,7 +281,42 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val gridHome = HomeBuilder.buildHome(activity, grid)
         val gridRow = checkNotNull(gridHome.findViewById<View>(R.id.appRow)) { "Grid apps row missing" }
         check(gridRow is GridLayout && gridRow.columnCount == 3) { "Grid items did not build a 3-column grid: $gridRow" }
-        check(gridHome.findViewById<View>(R.id.appScroll) is ScrollView) { "Grid apps did not build a vertical scroller" }
+        val gridScroll = gridHome.findViewById<View>(R.id.appScroll)
+        check(gridScroll is ScrollView) { "Grid apps did not build a vertical scroller" }
+        val homePackField = MainActivity::class.java.getDeclaredField("homePack").apply { isAccessible = true }
+        val savedPack = homePackField.get(activity)
+        homePackField.set(activity, grid)
+        try {
+            val apps = AppRow(activity, gridRow, gridScroll)
+            val initialWidth = apps.rowTileWidth(3)
+            repeat(3) { index ->
+                gridRow.addView(View(activity), GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(index)).apply {
+                    width = initialWidth
+                    height = 20
+                })
+            }
+            val width = activity.window.decorView.width
+            val height = activity.window.decorView.height
+            gridHome.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+            gridHome.layout(0, 0, width, height)
+            val measuredWidth = apps.rowTileWidth(3)
+            check(measuredWidth in 1 until initialWidth && (0 until gridRow.childCount).all {
+                gridRow.getChildAt(it).layoutParams.width == measuredWidth
+            }) { "Grid tiles did not resize from $initialWidth to $measuredWidth after viewport layout" }
+
+            val title = gridHome.findViewById<CrossfadeLabel>(R.id.watchTitle)
+            val cardsScroll = gridHome.findViewById<View>(R.id.watchScroll).apply { visibility = View.VISIBLE }
+            val cards = WatchRow(activity, gridHome.findViewById(R.id.watchRow), title, cardsScroll)
+            cards.showTitle()
+            check(title.visibility == View.GONE) { "Pack did not hide the cards heading" }
+            cards.cardSources = listOf(CardSource("first", "First"), CardSource("second", "Second"))
+            cards.cardCurrent = cards.cardSources.first()
+            cards.showTitle()
+            check(title.visibility == View.VISIBLE && title.isFocusable) { "Hidden heading also hid the source selector" }
+        } finally {
+            homePackField.set(activity, savedPack)
+        }
 
         val column = pack("""{"schema":1,"id":"classic","name":"T",
             "layout":{"type":"column","children":[

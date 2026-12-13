@@ -103,7 +103,7 @@ internal fun swapChildren(row: ViewGroup, i: Int, j: Int) {
     row.addView(if (j == hi) a else b, hi)
 }
 
-class AppRow(private val a: MainActivity, internal val host: ViewGroup?) {
+class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private val scroll: View?) {
     private val appsNode = a.component(Component.APPS)
     private val items = appsNode?.items ?: Items.ROW
     private val columns = appsNode?.columns ?: 1
@@ -112,6 +112,23 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?) {
     internal var grabbed: View? = null
         private set
     internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
+
+    init {
+        if (items != Items.ROW && host != null) scroll?.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft && view.width > view.paddingLeft + view.paddingRight) {
+                val width = rowTileWidth(columns).coerceAtLeast(1)
+                val banner = isBannerStyle(iconStyle())
+                for (index in 0 until host.childCount) {
+                    val tile = host.getChildAt(index)
+                    val params = tile.layoutParams
+                    if (params.width == width) continue
+                    params.width = width
+                    if (banner) params.height = width * 9 / 16
+                    tile.layoutParams = params
+                }
+            }
+        }
+    }
 
     /** The app tile whose tag is [key], or null. */
     internal fun viewFor(key: String): View? {
@@ -272,7 +289,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?) {
      * area they fill. Before the first layout neither is known and the screen formula is, as it always was.
      */
     internal fun gridWidth() = with(a) {
-        layout.appScroll?.let { it.width - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
+        scroll?.let { it.width - it.paddingLeft - it.paddingRight }?.takeIf { it > 0 }
             ?: (resources.displayMetrics.widthPixels - dp(96))
     }
 

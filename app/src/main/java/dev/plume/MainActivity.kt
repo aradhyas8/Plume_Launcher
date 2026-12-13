@@ -298,7 +298,7 @@ class MainActivity : Activity() {
             { layout.wallpaper?.alpha = 0f },
             { layout.wallpaper?.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
         for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
-        homeApps = AppRow(this, layout.appRow)
+        homeApps = AppRow(this, layout.appRow, layout.appScroll)
         homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
         homeTop = TopRow(this, layout.topBar, layout.topIcons)
         allApps = layout.allApps ?: findViewById(R.id.allApps)

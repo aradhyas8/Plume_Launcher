@@ -209,6 +209,10 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     /** By title with at least two sources: the title is a pill you can select. */
     internal fun canCycle() = with(a) { cardsMode() == ShowRows.BY_TITLE && cardSources.size > 1 }
 
+    // A pack can hide the row heading while By title still needs the same view as a source switcher.
+    private fun titleVisibility(rowVisibility: Int) =
+        if (cardsNode?.title == false && !canCycle()) View.GONE else rowVisibility
+
     /** By title: Left or Right on the title shows the next or the previous source. */
     internal fun cycleSource(d: Int) {
         with(a) {
@@ -271,6 +275,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val cycle = canCycle()
             watchTitle.isFocusable = cycle
+            scroll?.let { watchTitle.visibility = titleVisibility(it.visibility) }
             val ink = watchTitle.currentTextColor
             watchTitle.chipColor = if (Color.luminance(ink) > 0.5f) 0x38FFFFFF else 0x24000000
             val at = cardSources.indexOfFirst { it.key == cardCurrent?.key }
@@ -408,7 +413,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 ShowRows.Vis.SHOWN -> View.VISIBLE
             }
             watchScroll.visibility = if (overlay && place.hidden) View.GONE else vis
-            watchTitle.visibility = if (cardsNode?.title == false) View.GONE else watchScroll.visibility
+            watchTitle.visibility = titleVisibility(watchScroll.visibility)
             val rowY = if (overlay) 0f else ShowRows.drop(show, has, rowDrops(), rowOut, dropSpan(), dp(24).toFloat())
             watchTitle.rowSlide(rowY, if (place.hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha, animate)
             watchScroll.rowSlide(rowY, if (place.hidden) 0f else 1f, animate)
