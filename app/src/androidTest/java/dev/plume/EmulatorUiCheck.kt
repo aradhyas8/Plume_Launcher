@@ -315,26 +315,36 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
         val row = checkNotNull(apps.host) { "App row host missing" }
         val first = checkNotNull(apps.first()) { "App row has no first tile" }
+        fun move(keyCode: Int) = apps.editKey(KeyEvent(KeyEvent.ACTION_DOWN, keyCode), confirm = false)
         apps.startEdit(first)
-        apps.editKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT), confirm = false)
-        apps.editKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT), confirm = false)
-        check(row.getChildAt(2) === first) { "Grabbed tile did not land two places right" }
-        apps.endEdit()
-        val childOrder = (0 until row.childCount).map { row.getChildAt(it).tag as String }
-        val saved = activity.prefs.getString("order", "")!!.split(",").filter { it.isNotEmpty() }
-        check(saved == childOrder + saved.filter { it !in childOrder }) { "Saved order $saved differs from child order $childOrder" }
-        val decor = activity.window.decorView
-        val wSpec = View.MeasureSpec.makeMeasureSpec(decor.width, View.MeasureSpec.EXACTLY)
-        val hSpec = View.MeasureSpec.makeMeasureSpec(decor.height, View.MeasureSpec.EXACTLY)
-        decor.measure(wSpec, hSpec); decor.layout(0, 0, decor.width, decor.height)
-        var previousRight = -1
-        for (index in 0 until row.childCount) {
-            val tile = row.getChildAt(index)
-            check(tile.left >= previousRight) { "Visual order broke at child $index: left=${tile.left} after $previousRight" }
-            previousRight = tile.right
+        try {
+            move(KeyEvent.KEYCODE_DPAD_RIGHT)
+            move(KeyEvent.KEYCODE_DPAD_RIGHT)
+            check(row.getChildAt(2) === first) { "Grabbed tile did not land two places right" }
+            apps.endEdit()
+            val childOrder = (0 until row.childCount).map { row.getChildAt(it).tag as String }
+            val saved = activity.prefs.getString("order", "")!!.split(",").filter { it.isNotEmpty() }
+            check(saved == childOrder + saved.filter { it !in childOrder }) { "Saved order $saved differs from child order $childOrder" }
+            val decor = activity.window.decorView
+            val wSpec = View.MeasureSpec.makeMeasureSpec(decor.width, View.MeasureSpec.EXACTLY)
+            val hSpec = View.MeasureSpec.makeMeasureSpec(decor.height, View.MeasureSpec.EXACTLY)
+            decor.measure(wSpec, hSpec); decor.layout(0, 0, decor.width, decor.height)
+            var previousRight = -1
+            for (index in 0 until row.childCount) {
+                val tile = row.getChildAt(index)
+                check(tile.left >= previousRight) { "Visual order broke at child $index: left=${tile.left} after $previousRight" }
+                previousRight = tile.right
+            }
+            val firstLp = row.getChildAt(0).layoutParams
+            check(firstLp is LinearLayout.LayoutParams && firstLp.marginStart == 0) { "First tile kept a leading margin: $firstLp" }
+        } finally {
+            // Put the tile and the saved order back, so the recreation checks after this one see the row they expect.
+            apps.startEdit(first)
+            move(KeyEvent.KEYCODE_DPAD_LEFT)
+            move(KeyEvent.KEYCODE_DPAD_LEFT)
+            check(row.getChildAt(0) === first) { "Grabbed tile did not land back first" }
+            apps.endEdit()
         }
-        val firstLp = row.getChildAt(0).layoutParams
-        check(firstLp is LinearLayout.LayoutParams && firstLp.marginStart == 0) { "First tile kept a leading margin: $firstLp" }
     }
 
     private fun walk(view: View, visit: (View) -> Unit) {
