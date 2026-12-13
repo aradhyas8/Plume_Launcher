@@ -51,7 +51,7 @@ jobs:
           script: |
             "$ANDROID_HOME"/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
             "$ANDROID_HOME"/platform-tools/adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            "$ANDROID_HOME"/platform-tools/adb shell instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest
+            "$ANDROID_HOME"/platform-tools/adb shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest
 
       # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.
       - name: Advisory notice on failure
