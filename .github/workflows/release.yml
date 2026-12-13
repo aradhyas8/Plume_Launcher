@@ -134,13 +134,9 @@ jobs:
         with:
           name: app-release
           path: app/build/outputs/apk/release/app-release.apk
-        permissions:
-          read: true
 
       - name: Upload AAB
         uses: actions/upload-artifact@v5
         with:
           name: app-bundle
           path: app/build/outputs/bundle/release/app-release.aab
-        permissions:
-          read: true
