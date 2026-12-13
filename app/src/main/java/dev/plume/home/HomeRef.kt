@@ -1,0 +1,73 @@
+package dev.plume.home
+
+import android.view.View
+import android.widget.HorizontalScrollView
+import dev.plume.MainActivity
+import dev.plume.R
+import dev.plume.theme.Component
+
+/**
+ * A focus target that survives a rebuild: the component's name and a key inside it (an app's tag, a card's
+ * [cardKey], a top-bar icon's key, "title" or "cue"). Strings only, so a saved ref never holds a view.
+ */
+internal data class HomeRef(val group: String, val key: String)
+
+/** The scroll a layout keeps: a horizontal scroller keeps only X, a vertical one only Y (§2.6 isolation). */
+internal fun restoredScroll(x: Int, y: Int, horizontal: Boolean): Pair<Int, Int> =
+    if (horizontal) x.coerceAtLeast(0) to 0 else 0 to y.coerceAtLeast(0)
+
+/** The component and key [v] belongs to, or null when it is not a Home view (a settings row, a dialog…). */
+internal fun MainActivity.focusRef(v: View?): HomeRef? {
+    v ?: return null
+    var up: View? = v
+    while (up != null) {
+        if (up === isl.cue) return HomeRef(Component.CUE.storedName, "cue")
+        up = up.parent as? View
+    }
+    if (v === homeCards.title) return HomeRef(Component.CARDS.storedName, "title")
+    if (v.parent === homeApps.host) return focusKey(v)?.let { HomeRef(Component.APPS.storedName, it) }
+    if (v.getTag(R.id.watchRow) is Prog) return focusKey(v)?.let { HomeRef(Component.CARDS.storedName, it) }
+    if (v.parent === layout.topBar) return TopRow.TOP_KEYS[v.id]?.let { HomeRef(Component.TOP_BAR.storedName, it) }
+    return null
+}
+
+/** The view [ref] names in this layout, building cards up to it; null when it left the rows. */
+internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = ref?.let {
+    when (it.group) {
+        Component.APPS.storedName -> homeApps.viewFor(it.key)
+        Component.CARDS.storedName -> if (it.key == "title")
+            homeCards.title?.takeIf { view -> view.isFocusable && view.isShown } else homeCards.viewFor(it.key)
+        Component.TOP_BAR.storedName ->
+            layout.topIcons.entries.firstOrNull { entry -> TopRow.TOP_KEYS[entry.key] == it.key }?.value
+        Component.CUE.storedName -> isl.cue.takeIf { view -> view.isShown }
+        else -> null
+    }
+}
+
+/**
+ * Applies the pending [pendingHomeRef] and scrolls, then clears it. A cards ref waits until the cards have
+ * loaded (WatchRow calls this again from showWatchNext); every other ref resolves at once. While an overlay
+ * owns focus, the resolved view becomes the panel's way back instead of stealing focus.
+ */
+internal fun MainActivity.restoreHomeRef() {
+    val ref = pendingHomeRef ?: return
+    if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
+    pendingHomeRef = null
+    val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, layout.appScroll is HorizontalScrollView)
+    layout.appScroll?.scrollTo(appX, appY)
+    val (cardX, cardY) = restoredScroll(pendingCardScrollX, pendingCardScrollY, layout.watchScroll is HorizontalScrollView)
+    layout.watchScroll?.scrollTo(cardX, cardY)
+    // A revealed "down" cards row is hidden again in a fresh layout: show it before its card can take focus.
+    if (ref.group == Component.CARDS.storedName && homeCards.overlay && homeCards.rowShow() == "down") {
+        homeCards.rowOut = true
+        homeCards.placeRow(animate = false)
+    }
+    val view = homeViewFor(ref)
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) {
+        if (view != null) panelFrom = view
+        return
+    }
+    val target = homeFallback(view, homeApps, homeCards, homeTop)
+    val focused = target?.requestFocus() ?: false
+    if (!focused) pendingHomeRef = ref // views not attached/shown yet: retry at the next hook
+}

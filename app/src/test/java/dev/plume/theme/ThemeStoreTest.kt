@@ -110,6 +110,32 @@ class ThemeStoreTest {
         assertTrue(reason, "\"classic\" is unreadable: test read failure" in reason)
     }
 
+    @Test fun crashGuardNeverCountsClassic() {
+        for (stored in listOf(null, "", "  ", CLASSIC_PACK)) {
+            for (fails in listOf(0, 1, 99)) {
+                val guard = themeGuard(stored, fails)
+                assertEquals(CLASSIC_PACK, guard.pack)
+                assertNull(guard.fails)
+                assertTrue(guard.fellBack.not())
+            }
+        }
+    }
+
+    @Test fun crashGuardCountsConsecutiveNonClassicStarts() {
+        assertEquals(ThemeGuard("rail", 1, false), themeGuard("rail", 0))
+        assertEquals(ThemeGuard("rail", 2, false), themeGuard("rail", 1))
+        assertEquals(ThemeGuard("rail", 1, false), themeGuard("rail", -3))
+    }
+
+    @Test fun crashGuardFallsBackToClassicAfterRepeatedFailures() {
+        for (fails in listOf(2, 3, 99)) {
+            val guard = themeGuard("rail", fails)
+            assertEquals(CLASSIC_PACK, guard.pack)
+            assertEquals(0, guard.fails)
+            assertTrue(guard.fellBack)
+        }
+    }
+
     private fun assertClassicFallback(load: ThemeLoad, expectedReason: String) {
         assertEquals(CLASSIC_PACK, load.pack)
         assertEquals(CLASSIC_PACK, load.theme?.id)

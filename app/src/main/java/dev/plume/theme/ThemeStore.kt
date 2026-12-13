@@ -3,6 +3,25 @@ package dev.plume.theme
 /** The preference that names the chosen theme pack. */
 internal const val THEME_PACK = "theme_pack"
 
+/** Consecutive starts of a non-Classic pack that died during its build before Classic is stored (§4.8). */
+internal const val THEME_FAILS = "theme_fails"
+internal const val THEME_FAIL_LIMIT = 2
+
+/**
+ * One crash-guard decision (§4.8): the pack to load, the fail count to commit before building (null =
+ * write nothing, Classic is never counted), and whether a repeatedly failing pack fell back to Classic.
+ */
+internal data class ThemeGuard(val pack: String, val fails: Int?, val fellBack: Boolean)
+
+/** Classic is never guarded. A non-Classic pack counts each start until its first frame clears the count. */
+internal fun themeGuard(stored: String?, fails: Int): ThemeGuard {
+    val wanted = stored?.takeIf { it.isNotBlank() } ?: CLASSIC_PACK
+    if (wanted == CLASSIC_PACK) return ThemeGuard(CLASSIC_PACK, null, false)
+    val count = fails.coerceAtLeast(0)
+    return if (count >= THEME_FAIL_LIMIT) ThemeGuard(CLASSIC_PACK, 0, true)
+    else ThemeGuard(wanted, count + 1, false)
+}
+
 /** The default pack and the fallback for a pack that will not load. */
 internal const val CLASSIC_PACK = "classic"
 

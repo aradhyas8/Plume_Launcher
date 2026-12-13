@@ -13,6 +13,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import dev.plume.home.AppRow
@@ -24,6 +25,7 @@ import dev.plume.home.findComponent
 import dev.plume.home.prefersDark
 import dev.plume.home.swapChildren
 import dev.plume.home.value
+import dev.plume.settings.closeLauncherSettings
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
 import dev.plume.theme.ThemeFile
@@ -45,7 +47,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "pm grant ${targetContext.packageName} android.permission.READ_TV_LISTINGS")).use { it.readBytes() }
         val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
-        val saved = listOf("theme", "setup_shown", "top_bar", "order", "sort").associateWith { prefs.all[it] }
+        val saved = listOf("theme", "setup_shown", "top_bar", "order", "sort", "theme_pack", "theme_fails",
+            "reopen_settings", "reopen_settings_at").associateWith { prefs.all[it] }
         var live: MainActivity? = null
         try {
             prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
@@ -60,7 +63,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 val rebuilt = checkThemeRecreation(activity)
                 live = rebuilt
                 checkRestore(activity, rebuilt)
-                live = checkRecreationRetention(rebuilt)
+                live = checkThemeSwitching(live!!)
+                live = checkRecreationRetention(live!!)
                 live = checkRecreationRetention(live!!)
                 // These checks edit the live Home, so run them after the recreation assertions.
                 checkReorderConsistency(live!!)
@@ -75,6 +79,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                     when (value) {
                         is Boolean -> putBoolean(key, value)
                         is String -> putString(key, value)
+                        is Int -> putInt(key, value)
+                        is Long -> putLong(key, value)
                         else -> remove(key)
                     }
                 }
@@ -180,6 +186,113 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                     next.findViewById<View>(R.id.appScroll).scrollY
             }
         }
+    }
+
+    /**
+     * T4b (plan §4.8, §5): switching packs recreates into the new layout — classic (horizontal apps
+     * scroller) to rail/wall (vertical scroller, the saved-state cast case of §2.6) and back — keeping
+     * the focused tile, reopening Settings on the Theme pack row, and dropping to Classic after repeated
+     * build deaths. Skipped until the rail/wall packs ship (T5a); switch times are logged, not asserted
+     * (the §5 limits are physical-TV measures). Ten switches against those limits ran for T4b locally.
+     */
+    private fun checkThemeSwitching(start: MainActivity): MainActivity {
+        val bundled = runner.targetContext.assets.list("themes")?.toList().orEmpty()
+        if (!bundled.containsAll(listOf("rail", "wall"))) {
+            Log.i("ThemeSwitchCheck", "Skipped: bundled packs $bundled (rail/wall land in T5a)")
+            return start
+        }
+        var live = start
+        val switchMs = ArrayList<Long>()
+        fun switchTo(pack: String, reopenPackRow: Boolean = false, fails: Int? = null): MainActivity {
+            val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
+            val began = SystemClock.uptimeMillis()
+            try {
+                runner.runOnMainSync {
+                    live.prefs.edit().putString("theme_pack", pack).apply {
+                        if (fails != null) putInt("theme_fails", fails)
+                        if (reopenPackRow) putBoolean("reopen_settings", true)
+                            .putInt("reopen_settings_at", R.string.theme_pack)
+                    }.commit()
+                    live.recreate()
+                }
+                var next: MainActivity? = null
+                val until = SystemClock.uptimeMillis() + 10_000
+                do {
+                    next = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
+                } while (next === live && SystemClock.uptimeMillis() < until)
+                val rebuilt = checkNotNull(next) { "Switch to $pack did not recreate the activity" }
+                await("Switched activity ($pack) did not regain focus") { rebuilt.hasWindowFocus() && !rebuilt.isDestroyed }
+                switchMs += SystemClock.uptimeMillis() - began
+                live = rebuilt
+                return rebuilt
+            } finally {
+                runner.removeMonitor(monitor)
+            }
+        }
+
+        val tileTag = AtomicReference<String?>()
+        runner.runOnMainSync {
+            val host = checkNotNull(live.homeApps.host) { "Apps host missing before theme switch" }
+            check(host.childCount > 0) { "No app tiles before theme switch" }
+            val tile = host.getChildAt(minOf(2, host.childCount - 1))
+            tile.requestFocus()
+            tileTag.set(tile.tag as? String)
+            live.layout.appScroll?.scrollTo(120, 0) // a scrolled horizontal row going in
+        }
+        check(tileTag.get() != null) { "Focused tile has no tag to restore by" }
+        await("Tile did not take focus before switch") { live.currentFocus?.tag == tileTag.get() }
+        runner.runOnMainSync { live.prefs.edit().putString("sort", "usage").commit() } // a user pref switches must not touch
+
+        switchTo("rail")
+        check(live.homePack.id == "rail") { "Expected rail pack, home is ${live.homePack.id}" }
+        check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
+            "Rail apps scroller is not vertical: ${live.layout.appScroll}"
+        }
+        await("Rail did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
+
+        switchTo("wall", reopenPackRow = true)
+        check(live.homePack.id == "wall") { "Expected wall pack, home is ${live.homePack.id}" }
+        check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
+            "Wall apps scroller is not vertical: ${live.layout.appScroll}"
+        }
+        await("Settings did not reopen after switch to wall") {
+            live.findViewById<View>(R.id.settingsScrim).isShown
+        }
+        runner.runOnMainSync {
+            val row = live.settingsList.indexOfChild(live.currentFocus)
+            check(row == 1) { "Settings reopened on row $row, expected Theme pack row 1" }
+            live.closeLauncherSettings()
+        }
+        await("Closing settings did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
+
+        switchTo("classic")
+        check(live.homePack.id == "classic") { "Expected classic pack, home is ${live.homePack.id}" }
+        check(live.layout.appScroll is HorizontalScrollView) {
+            "Classic apps scroller is not horizontal: ${live.layout.appScroll}"
+        }
+        await("Classic did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
+
+        // §5's ten switches: seven more alternating rail/classic, focus restored every time.
+        repeat(7) { step ->
+            val pack = if (step % 2 == 0) "rail" else "classic"
+            switchTo(pack)
+            check(live.homePack.id == pack) { "Switch ${step + 4} landed on ${live.homePack.id}, expected $pack" }
+            await("Switch ${step + 4} ($pack) did not restore the focused tile") {
+                live.currentFocus?.tag == tileTag.get()
+            }
+        }
+
+        // Crash guard (§4.8): two deaths during a rail build store Classic and clear the count.
+        switchTo("rail", fails = 2)
+        check(live.homePack.id == "classic") { "Guard kept ${live.homePack.id} at fails=2, expected classic" }
+        runner.runOnMainSync {
+            check(live.prefs.getString("theme_pack", null) == "classic") { "Guard did not store classic" }
+            check(live.prefs.getInt("theme_fails", -1) == 0) { "Guard did not clear theme_fails" }
+            check(live.prefs.getString("sort", null) == "usage") { "Switching changed a user preference" }
+        }
+        Log.i("ThemeSwitchCheck", "switchMs=$switchMs")
+        timings += " themeSwitchMs=$switchMs"
+        return live
     }
 
     /**

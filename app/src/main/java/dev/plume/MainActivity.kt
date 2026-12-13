@@ -31,12 +31,17 @@ import dev.plume.home.cardKey
 import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
+import dev.plume.home.focusRef
 import dev.plume.home.homeViewFor
+import dev.plume.home.restoreHomeRef
 import dev.plume.theme.Pack
 import dev.plume.theme.Prop
+import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.THEME_FAILS
 import dev.plume.theme.THEME_PACK
 import dev.plume.theme.Vocab
 import dev.plume.theme.loadThemePack
+import dev.plume.theme.themeGuard
 import dev.plume.ui.openStream
 import android.animation.ValueAnimator
 import android.app.Activity
@@ -274,14 +279,27 @@ class MainActivity : Activity() {
         }
         ready = true
         setContentView(R.layout.activity_main)
+        // Focus and scroll saved across a recreate (§2.6): strings and ints only, applied once attached.
+        state?.getString("home_ref_group")?.let { group ->
+            pendingHomeRef = dev.plume.home.HomeRef(group, state.getString("home_ref_key").orEmpty())
+        }
+        pendingAppScrollX = state?.getInt("app_scroll_x", 0) ?: 0
+        pendingAppScrollY = state?.getInt("app_scroll_y", 0) ?: 0
+        pendingCardScrollX = state?.getInt("card_scroll_x", 0) ?: 0
+        pendingCardScrollY = state?.getInt("card_scroll_y", 0) ?: 0
+        // Crash guard (§4.8): a non-Classic pack counts this start synchronously, so dying during the
+        // build leaves the count behind; two such deaths store Classic. Classic itself is never counted.
+        val guard = themeGuard(prefs.getString(THEME_PACK, null), prefs.getInt(THEME_FAILS, 0))
+        if (guard.fellBack) {
+            prefs.edit().putString(THEME_PACK, CLASSIC_PACK).putInt(THEME_FAILS, 0).commit()
+            toast(getString(R.string.theme_pack_fallback), long = true, system = true)
+        } else if (guard.fails != null) {
+            prefs.edit().putInt(THEME_FAILS, guard.fails).commit()
+        }
+        val readPackAsset = { id: String -> assets.open("themes/$id/theme.json").use { it.readBytes() } }
         // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
         // is a release bug caught by tests, surfaced here instead of building a broken Home.
-        val load = loadThemePack(prefs.getString(THEME_PACK, null), Vocab(
-            topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = ROW_SIZES.keys, rowAligns = ROW_ALIGN.keys,
-            clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
-            names = setOf("focus", "always", "never"))) { id ->
-            assets.open("themes/$id/theme.json").use { it.readBytes() }
-        }
+        val load = loadThemePack(guard.pack, themeVocab(), readPackAsset)
         if (load.reason != null) {
             android.util.Log.e("PlumeTheme", load.reason)
             // System toast: the pill path resolves the lazy HomeLayout, which would cache nulls for
@@ -289,9 +307,23 @@ class MainActivity : Activity() {
             toast(load.reason, long = true, system = true)
         }
         homePack = checkNotNull(load.theme) { load.reason.orEmpty() }
+        // A pack that parses but throws while building is built again as Classic in this same onCreate;
+        // the stored id is kept and the fail count clears at the first frame. Classic throwing propagates.
+        val builtHome = try {
+            HomeBuilder.buildHome(this, homePack)
+        } catch (e: Exception) {
+            buildClassicHome(e, readPackAsset)
+        } catch (e: StackOverflowError) {
+            buildClassicHome(e, readPackAsset)
+        }
+        // No saved view state crosses layouts (§2.6): the same id is a horizontal scroller in one pack
+        // and a vertical one in another, and Android's restore would cast and throw. Focus/scroll are ours.
+        builtHome.setSaveFromParentEnabled(false)
         // Via findViewById, not layout.root: resolving HomeLayout first would cache nulls for the built tree.
-        findViewById<ViewGroup>(R.id.root)?.addView(HomeBuilder.buildHome(this, homePack), 3,
+        findViewById<ViewGroup>(R.id.root)?.addView(builtHome, 3,
             FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // First frame drawn: this start survived its build, so the guard count resets.
+        if (guard.fails != null) window.decorView.post { prefs.edit().putInt(THEME_FAILS, 0).apply() }
         glass = GlassLayer(this)
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
@@ -373,8 +405,9 @@ class MainActivity : Activity() {
         if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false) || fakeSetup(intent)) {
             // An explicit drawer request takes priority over setup and update cards.
         } else if (prefs.getBoolean("reopen_settings", false)) {
-            prefs.edit().remove("reopen_settings").apply()
-            ui.post { openLauncherSettings(R.string.theme) }
+            val at = prefs.getInt("reopen_settings_at", R.string.theme)
+            prefs.edit().remove("reopen_settings").remove("reopen_settings_at").apply()
+            ui.post { openLauncherSettings(at) }
         } else if (!homeSetUp() && !prefs.getBoolean("setup_shown", false)) {
             // Fresh install: walk through making Home land on Plume, the one step that has to happen by hand.
             prefs.edit().putBoolean("setup_shown", true).apply()
@@ -448,6 +481,7 @@ class MainActivity : Activity() {
         }
         // Only rebuild what changed, so focus stays where it was when returning from an app.
         if (appsDirty) refreshApps() else if (homeApps.host?.childCount == 0) homeApps.renderApps()
+        restoreHomeRef() // a recreate's saved focus/scroll lands now the window is attached (cards follow in WatchRow)
         checkIconPack()
         homeCards.refreshWatchNext()
         showWeather()
@@ -467,7 +501,7 @@ class MainActivity : Activity() {
             if (intent.action == Intent.ACTION_ALL_APPS) intent.action = null
             intent.removeExtra(Remap.OPEN_ALL_APPS) // consume only after initialization and any theme recreation
             intent.removeExtra(Remap.OPEN_RECENT_APPS)
-            prefs.edit().remove("return_settings").remove("return_dream").remove("reopen_settings").apply()
+            prefs.edit().remove("return_settings").remove("return_dream").remove("reopen_settings").remove("reopen_settings_at").apply()
             if (homeApps.editing) homeApps.endEdit()
             homeTop.endTopEdit()
             if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
@@ -619,6 +653,48 @@ class MainActivity : Activity() {
 
     // ---------- theme ----------
 
+    /** The value sets a pack may use, single-sourced from this activity's settings constants. */
+    internal fun themeVocab() = Vocab(
+        topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = ROW_SIZES.keys, rowAligns = ROW_ALIGN.keys,
+        clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
+        names = setOf("focus", "always", "never"))
+
+    /** Builds Classic after the chosen pack threw while building (§4.8); a Classic failure itself propagates. */
+    private fun buildClassicHome(e: Throwable, readPackAsset: (String) -> ByteArray?): ViewGroup {
+        if (homePack.id == CLASSIC_PACK) throw e
+        android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)
+        toast(getString(R.string.theme_pack_fallback), long = true, system = true)
+        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), readPackAsset).theme)
+        return HomeBuilder.buildHome(this, homePack)
+    }
+
+    override fun onPostCreate(state: Bundle?) {
+        super.onPostCreate(state)
+        if (!ready || pendingHomeRef == null) return
+        // Tiles before focus lands on one; the focus itself is applied in onResume, once attached.
+        if (homeApps.host?.childCount == 0) homeApps.renderApps()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ready) restoreHomeRef() // attached at last: a pending ref can land now
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!ready || !::homeApps.isInitialized) return
+        // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
+        val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
+        focusRef(from)?.let { ref ->
+            outState.putString("home_ref_group", ref.group)
+            outState.putString("home_ref_key", ref.key)
+        }
+        outState.putInt("app_scroll_x", layout.appScroll?.scrollX ?: 0)
+        outState.putInt("app_scroll_y", layout.appScroll?.scrollY ?: 0)
+        outState.putInt("card_scroll_x", layout.watchScroll?.scrollX ?: 0)
+        outState.putInt("card_scroll_y", layout.watchScroll?.scrollY ?: 0)
+    }
+
     // ---------- text over the wallpaper ----------
     // The wallpaper can be any photo, so the theme's text colour can vanish into it. A tiny copy of the wallpaper is
     // kept, and the clock block and the Continue watching text each take white or near-black, whichever stands out
@@ -755,6 +831,13 @@ class MainActivity : Activity() {
     internal val settingsList by lazy { findViewById<LinearLayout>(R.id.settingsList) }
 
     internal var panelFrom: View? = null // focus to go back to when the panel closes
+
+    /** Focus and scroll saved by onSaveInstanceState, restored after a recreate into the new layout. */
+    internal var pendingHomeRef: dev.plume.home.HomeRef? = null
+    internal var pendingAppScrollX = 0
+    internal var pendingAppScrollY = 0
+    internal var pendingCardScrollX = 0
+    internal var pendingCardScrollY = 0
 
     internal var lastSettings = 0 // section used last, focused when settings open again
 
@@ -1235,7 +1318,7 @@ class MainActivity : Activity() {
         /** Rows whose choices are drawn as pictures (see OptionArt). */
         val ROW_ART = mapOf(R.string.row_size to "size", R.string.row_position to "position")
         val ROW_ICONS = mapOf(
-            R.string.theme to R.drawable.ms_contrast, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
+            R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
             R.string.edit_apps_row to R.drawable.ms_swap_horiz, R.string.apps_in_row to R.drawable.ms_checklist, R.string.sort_apps to R.drawable.ms_sort,
             R.string.icon_style to R.drawable.ms_apps, R.string.icon_pack to R.drawable.ms_apps, R.string.row_size to R.drawable.ms_format_size, R.string.app_names to R.drawable.ms_label,
             R.string.row_position to R.drawable.ms_format_align_left,
