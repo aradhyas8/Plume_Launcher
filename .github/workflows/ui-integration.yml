@@ -1,13 +1,10 @@
-# Advisory UI integration: a TV emulator runs the framework checks that do not need real HDMI or tuner inputs.
-# The job is deliberately NOT a required status check — a red run is a real signal worth reading, but only the
-# main pull request checks block a merge (the test step does not use continue-on-error, so failures still show red).
+# UI integration on a TV emulator: the framework checks that do not need real HDMI or tuner inputs.
+# Required for app changes: the changes job skips the emulator (as a green, non-pending check) when a
+# pull request touches nothing the emulator exercises. A red emulator run blocks the merge.
 name: UI integration on a TV emulator
 
 on:
   pull_request:
-    paths:
-      - 'app/src/main/**'
-      - 'app/src/androidTest/**'
 
 permissions:
   contents: read
@@ -17,7 +14,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- app/src/main app/src/androidTest app/build.gradle.kts | grep -q .; then
+            echo run=true >> "$GITHUB_OUTPUT"
+          else
+            echo run=false >> "$GITHUB_OUTPUT"
+          fi
+    outputs:
+      run: ${{ steps.diff.outputs.run }}
+
   emulator:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest # the runner has /dev/kvm
     timeout-minutes: 30
     steps:
