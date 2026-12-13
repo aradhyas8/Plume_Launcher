@@ -258,7 +258,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             // Diagnostic (T4a): dump the heap while the retained screen is still reachable, so the GC root
             // can be read offline instead of guessed. run-checks.sh pulls it when the job fails.
             try {
-                val file = java.io.File(runner.targetContext.getExternalFilesDir(null), "retained.hprof")
+                val file = java.io.File(runner.targetContext.filesDir, "retained.hprof")
                 android.os.Debug.dumpHprofData(file.path)
                 Log.i("RetentionCheck", "heap dumped to ${file.path}")
             } catch (e: Exception) {

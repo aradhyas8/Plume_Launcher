@@ -16,6 +16,7 @@ if ! grep -qE "[0-9]+ tests, 0 failures" instrument.log || grep -qE "INSTRUMENTA
     "$adb" exec-out logcat -d -b crash -b main > crash.log || true
     cat crash.log
     # T4a diagnostic: a heap the retention check dumped while a destroyed screen was still held.
-    "$adb" pull /sdcard/Android/data/dev.plume/files/retained.hprof ./retained.hprof || true
+    # files/ is internal storage (shell cannot read Android/data on API 30+); run-as works on this debuggable build.
+    "$adb" exec-out run-as dev.plume cat files/retained.hprof > retained.hprof || true
     exit 1
 fi
