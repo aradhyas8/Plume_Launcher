@@ -1000,6 +1000,14 @@ class MainActivity : Activity() {
                 return true
             }
         }
+        // §4.7 rule 2: Home with nothing to focus at all. OK opens Plume settings, so a theme that leaves nothing out
+        // there can still be changed back. A focused Cue pill is something to focus, so it keeps its own OK.
+        if (confirm && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && currentFocus == null &&
+            settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && homeFallback(null) == null
+        ) {
+            openLauncherSettings()
+            return true
+        }
         // The settings panel is a vertical list: Left/Right step a row's value (its tag, see settingsRow) and
         // never leak focus to the home screen behind it. The PIN boxes and the city search box use them themselves.
         if (settingsScrim.visibility == View.VISIBLE && currentFocus !== pinBox && currentFocus !is EditText &&

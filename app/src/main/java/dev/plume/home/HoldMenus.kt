@@ -33,6 +33,7 @@ import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassSurface
 import dev.plume.settings.unlock
 import dev.plume.settings.locked
+import dev.plume.settings.openLauncherSettings
 import dev.plume.settings.showPanel
 import dev.plume.settings.showPage
 import dev.plume.settings.page
@@ -70,6 +71,7 @@ internal fun MainActivity.appMenu(v: View) {
     if (locked()) return holdMenu(v, listOf(
         getString(R.string.open) to { v.performClick(); Unit },
         getString(R.string.unlock_to_edit) to { unlock { v.requestFocus(); appMenu(v) } },
+        getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }, // §4.7: settings from any tile
     ))
     holdMenu(v, listOfNotNull(
         getString(R.string.move) to { homeApps.startEdit(grab = v, once = true) },
@@ -89,6 +91,7 @@ internal fun MainActivity.appMenu(v: View) {
             openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
         },
         if (canUninstall(pkg)) getString(R.string.uninstall) to { uninstall(pkg) } else null,
+        getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }, // §4.7: settings from any tile
     ))
 }
 
@@ -179,6 +182,7 @@ internal fun MainActivity.watchMenu(v: View, p: Prog) {
                 Unit
             }
         },
+        getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }, // §4.7: settings from any card
     ))
 }
 

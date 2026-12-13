@@ -38,6 +38,7 @@ import android.text.SpannableStringBuilder
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -68,6 +69,21 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+
+/**
+ * Where Left and Right move the card at [at] in [count] cards on one channel row, or -1 at the row's ends or on a key
+ * it does not use. These are rule 1's keys, not the boxes': the box each component is entered by leaves the component
+ * focus is in out of the candidate set, so the geometry cannot see the card beside this one and takes whatever lies off
+ * the row's end instead — the top bar, above and to the right of the first card, wins a Right that belongs to card two.
+ */
+internal fun watchStep(at: Int, key: Int, count: Int): Int {
+    if (at !in 0 until count) return -1
+    return when (key) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> if (at > 0) at - 1 else -1
+        KeyEvent.KEYCODE_DPAD_RIGHT -> if (at < count - 1) at + 1 else -1
+        else -> -1
+    }
+}
 
 class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, internal val title: CrossfadeLabel?, internal val scroll: View?) {
     internal val titleAlpha = title?.alpha ?: 1f // the row title's own alpha from the layout, read before placeRow fades it
@@ -100,6 +116,47 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         return if (watchScroll.visibility != View.VISIBLE) null
             else lastCard?.takeIf { it.isAttachedToWindow } ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
     }
+
+    /** The title when By title makes it selectable, as it is for the cards' entry rule (Q4), else null. */
+    private fun titleOrNull(): View? = title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
+
+    /** The card's place in the row; -1 for the title and for anything else. */
+    private fun cardIndex(v: View): Int = (v.parent as? View)?.let { host?.indexOfChild(it) } ?: -1
+
+    /**
+     * Rule 1 inside the row: Left and Right step a card along its own channel row, Up from a card reaches the title
+     * (By title), Down from the title reaches the cards. The row's ends keep focus here, as the ladder always did:
+     * the boxes cannot see the neighbour beside the card, so the geometry would hand a Right at the last card — or
+     * the last card of a short row — to whatever lies up right of it, the top bar.
+     */
+    internal fun step(v: View, key: Int): View? = when {
+        v === title -> if (key == KeyEvent.KEYCODE_DPAD_DOWN) first() else null // as it always was: cards, else stay
+        key == KeyEvent.KEYCODE_DPAD_UP -> titleOrNull() // else the boxes above, which is apps then top bar
+        key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT -> {
+            // The card's own row moves it, and keeps it at the ends (see [watchStep]).
+            val to = watchStep(cardIndex(v), key, host?.childCount ?: 0)
+            if (to < 0) v else (host?.getChildAt(to) as? ViewGroup)?.getChildAt(0)
+        }
+        else -> null // Down is the row's edge
+    }
+
+    /** §4.5's cards row: its title and its cards, entered by the Q4 rule, with the cards' own Up/Down and edges. */
+    internal fun stop() = Stop<View>(
+        id = "cards",
+        box = { viewBox(scroll)?.takeIf { watchList.isNotEmpty() } },
+        // Q4, the one rule of any theme: from the apps row it lands on the title when that can take focus, else on a card.
+        entry = { from -> if (from == APPS_ID) titleOrNull() ?: first() else first() },
+        owns = { v -> v === title || v.getTag(R.id.watchRow) is Prog },
+        step = { v, key -> step(v, key) },
+        edge = { v, key ->
+            when (key) {
+                // No LEFT or RIGHT arm: [step] moves along the row and keeps focus at its ends, so sideways keys
+                // never reach the boxes.
+                KeyEvent.KEYCODE_DPAD_DOWN -> v // nothing below the cards: focus stays
+                else -> null
+            }
+        },
+    )
 
     /** Draws the row again from the lists it has (a look change that the cards are built with, such as source icons). */
     internal fun redraw() {
