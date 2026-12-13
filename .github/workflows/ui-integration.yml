@@ -58,6 +58,15 @@ jobs:
               exit 1
             fi
 
+      # The crashed run's own output plus the device logcat, for diagnosing emulator-only failures.
+      - name: Instrumentation log
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: instrument-log
+          path: instrument.log
+          if-no-files-found: ignore
+
       # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.
       - name: Advisory notice on failure
         if: failure()
