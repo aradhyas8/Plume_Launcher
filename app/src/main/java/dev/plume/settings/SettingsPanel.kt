@@ -57,6 +57,10 @@ import dev.plume.home.clockStyle
 import dev.plume.home.setValue
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
+import dev.plume.theme.THEME_FAILS
+import dev.plume.theme.THEME_PACK
+import dev.plume.theme.nextThemePack
+import dev.plume.theme.themePacks
 import dev.plume.home.component
 import dev.plume.home.clockSize
 import dev.plume.home.fitInk
@@ -205,6 +209,12 @@ internal fun MainActivity.closeLauncherSettings() {
  */
 internal fun MainActivity.renderSettings(at: Int = 0) {
     val theme = prefs.getString("theme", "light")!!
+    // The bundled packs the Theme pack row steps through; only a valid pack can be chosen, so a
+    // rejected pack never reaches the pref. The name shown is the pack actually loaded.
+    val packs = themePacks(assets.list("themes")?.toList().orEmpty(), themeVocab()) { id ->
+        assets.open("themes/$id/theme.json").use { it.readBytes() }
+    }
+    val packName = packs.firstOrNull { it.id == homePack.id }?.name ?: homePack.name
     val sort = prefs.getString("sort", "manual")!!
     val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size
     val weather = prefs.getString("weather", "off")!!
@@ -234,8 +244,19 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.icon_style)
         },
         R.string.theme to { d ->
-            prefs.edit().putString("theme", THEMES.step(theme, d)).putBoolean("reopen_settings", true).apply()
+            prefs.edit().putString("theme", THEMES.step(theme, d)).putBoolean("reopen_settings", true)
+                .remove("reopen_settings_at").apply()
             recreate() // colours are applied once per activity; reopen the panel after
+        },
+        R.string.theme_pack to { d ->
+            val next = nextThemePack(packs, homePack.id, d)
+            if (next != null && next.id != homePack.id) {
+                // Commit before recreating so the new activity reads it, and clear the crash-guard
+                // count: picking a pack is a fresh start for it (§4.8). User prefs are untouched.
+                val saved = prefs.edit().putString(THEME_PACK, next.id).putInt(THEME_FAILS, 0)
+                    .putBoolean("reopen_settings", true).putInt("reopen_settings_at", R.string.theme_pack).commit()
+                if (saved) recreate() else toast(getString(R.string.theme_pack_failed))
+            }
         },
         R.string.row_size to { d ->
             setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(homeApps.rowSize(), d))
@@ -294,6 +315,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.edit_apps_row to Triple(getString(R.string.edit_apps_row), "") { closeLauncherSettings(); homeApps.startEdit(grab = null) },
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
+        },
+        R.string.theme_pack to Triple(getString(R.string.theme_pack), packName) {
+            steps[R.string.theme_pack]!!(1)
         },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
@@ -479,8 +503,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
     // In the order things sit on the home screen, top to bottom, then the TV itself.
     val sections = listOf(
-        Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · ${getString(glassName())}",
-            listOf(R.string.theme, R.string.glass, R.string.app_animations)),
+        Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
+            listOf(R.string.theme, R.string.theme_pack, R.string.glass, R.string.app_animations)),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
         // "When hidden" only means something once the row can hide.
@@ -525,6 +549,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         val choices = mapOf(
             R.string.theme to listOf(R.string.theme_light to R.drawable.ms_light_mode, R.string.theme_dark to R.drawable.ms_dark_mode,
                 R.string.theme_wallpaper to R.drawable.ms_wallpaper, R.string.theme_auto to R.drawable.ms_routine).map { (s, i) -> getString(s) to i },
+            R.string.theme_pack to packs.filter { it.valid }.map { it.name to null },
             R.string.glass to listOf(R.string.off, R.string.glass_frosted, R.string.glass_clear).map { getString(it) to null },
             R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
             R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },

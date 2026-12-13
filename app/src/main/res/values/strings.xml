@@ -242,6 +242,9 @@
     <string name="continue_watching">Continue Watching</string>
     <!-- Shown in Android's Accessibility list. The two "Turn on/off" hints quote it, so keep them the same. -->
     <string name="home_service_label">Plume: Home button</string>
+    <string name="theme_pack">Theme pack</string>
+    <string name="theme_pack_failed">Theme failed, Classic kept</string>
+    <string name="theme_pack_fallback">That theme kept failing, so Plume went back to Classic</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_auto">Auto</string>

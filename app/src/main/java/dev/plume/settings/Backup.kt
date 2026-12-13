@@ -53,7 +53,7 @@ internal fun MainActivity.transferSettings(load: Boolean) {
             if (isDestroyed) return@post
             result.onSuccess { path ->
                 if (load) {
-                    prefs.edit().remove("reopen_settings").remove("return_settings").remove("return_dream").apply()
+                    prefs.edit().remove("reopen_settings").remove("reopen_settings_at").remove("return_settings").remove("return_dream").apply()
                     recreate()
                 } else showPage(getString(R.string.save_settings), listOf(
                     page(getString(R.string.done), "") { showBackup() },
