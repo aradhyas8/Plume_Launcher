@@ -337,10 +337,15 @@ class MainActivity : Activity() {
                 override fun onDraw() {
                     if (done) return
                     done = true
-                    prefs.edit().putInt(THEME_FAILS, 0).apply()
-                    // Not removed here: the captured observer is the dead pre-attach one, and mutating
-                    // the listener list mid-dispatch is unsafe. A post re-reads the live observer.
-                    decor.post { decor.viewTreeObserver.removeOnDrawListener(listener!!) }
+                    // onDraw fires before the tree draws, so the clear must not run here: a first-frame
+                    // onDraw throw would already have lost the count. The post runs after this
+                    // traversal's draw completes; if draw throws, the process dies before it runs.
+                    // Removal is posted too: the captured observer is the dead pre-attach one, and
+                    // mutating the listener list mid-dispatch is unsafe, so re-read the live observer.
+                    decor.post {
+                        prefs.edit().putInt(THEME_FAILS, 0).apply()
+                        decor.viewTreeObserver.removeOnDrawListener(listener!!)
+                    }
                 }
             }
             decor.viewTreeObserver.addOnDrawListener(listener)
