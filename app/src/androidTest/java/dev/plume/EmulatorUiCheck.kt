@@ -26,6 +26,8 @@ import java.util.concurrent.atomic.AtomicReference
  * pixels — the emulator's SwiftShader GPU and missing real TV inputs make the device checks unusable here.
  */
 class EmulatorUiCheck(private val runner: Instrumentation) {
+    /** Separate parse/build timings (ms) from the last run, surfaced in the instrumentation stream. */
+    var timings: String = ""
     fun run() = with(runner) {
         ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "pm grant ${targetContext.packageName} android.permission.READ_TV_LISTINGS")).use { it.readBytes() }
@@ -221,13 +223,21 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
             cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"))
         val bytes = activity.assets.open("themes/classic/theme.json").use { it.readBytes() }
-        val times = (1..5).map {
+        val parseMs = (1..5).map {
             val t0 = SystemClock.uptimeMillis()
-            HomeBuilder.buildHome(activity, ThemeFile.parse(bytes, "classic", vocab))
+            ThemeFile.parse(bytes, "classic", vocab)
             SystemClock.uptimeMillis() - t0
         }
-        Log.i("HomeBuilderCheck", "parse+build ms: $times")
-        check(times.all { it < 1000 }) { "Parse+build blew the sanity budget: $times" }
+        val pack = ThemeFile.parse(bytes, "classic", vocab)
+        val buildMs = (1..5).map {
+            val t0 = SystemClock.uptimeMillis()
+            HomeBuilder.buildHome(activity, pack)
+            SystemClock.uptimeMillis() - t0
+        }
+        timings = "parseMs=$parseMs buildMs=$buildMs"
+        Log.i("HomeBuilderCheck", timings)
+        check(parseMs.all { it <= 10 }) { "Parse exceeded 10 ms: $parseMs" }
+        check(buildMs.all { it < 1000 }) { "Build blew the sanity budget: $buildMs" }
     }
 
     private fun walk(view: View, visit: (View) -> Unit) {

@@ -73,3 +73,14 @@
 - [ ] `sh tools/gate.sh` (mandatory local gate: unit+lint+release+rules).
 - [ ] Independent review subagent + Codex review if available.
 - [ ] Push branch, open PR (separate), report: perf numbers, tier1/2 CI, size delta. No merge, no T1c start — wait approval.
+
+## Required before T5a (column/grid apps support)
+
+T2b.2 renders `apps` with `items=column|grid` through the existing row block (the only layout `AppRow` supports). Before T5a ships `rail`/`wall`, this gap **must** close:
+
+- `AppRow` must render tiles in a column/grid host (`items`, `columns` from §4.4) and `stop()`/`step()`/`entry()` must move by that geometry (`appStep` already handles row/column/grid moves pure-function style).
+- `HomeBuilder` must mint the matching scroller/host per `items` mode instead of the horizontal block, keeping the casts `AppRow` relies on (or updating them together).
+- Instrumented checks must cover a column and a grid pack build (LP types, scroll bounds per §4.4 size rules) before `rail`/`wall` assets land.
+- T5a exit gate stays: a Kotlin change needed for a pack means an engine gap — fix it in its own PR, not inside the pack PR.
+
+Until then, no bundled or user pack may use `items=column|grid` expecting real column/grid rendering; the parser accepts the values, the renderer approximation is a known limitation, not silent correctness.
