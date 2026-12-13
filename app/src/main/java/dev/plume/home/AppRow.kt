@@ -396,18 +396,18 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?) {
                     else -> return true
                 } else appStep(i, e.keyCode, appTileCount(), items, columns)
                 if (j !in 0 until appTileCount()) return true
-                    if (grabbed === v) {
-                        // Swap layout params too, so the first tile keeps no leading margin.
-                        val other = row.getChildAt(j)
-                        val lp = v.layoutParams
-                        v.layoutParams = other.layoutParams
-                        other.layoutParams = lp
-                        row.removeViewAt(i)
-                        row.addView(v, j)
-                        showNames()
-                        v.requestFocus()
-                        return true
-                    }
+                if (grabbed === v) {
+                    // Swap layout params too, so the first tile keeps no leading margin.
+                    val other = row.getChildAt(j)
+                    val lp = v.layoutParams
+                    v.layoutParams = other.layoutParams
+                    other.layoutParams = lp
+                    row.removeViewAt(i)
+                    row.addView(v, j)
+                    showNames()
+                    v.requestFocus()
+                    return true
+                }
                 return false // not holding anything: normal focus movement within the row
             }
             return false
