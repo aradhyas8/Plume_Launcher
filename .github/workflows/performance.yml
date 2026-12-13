@@ -1,0 +1,109 @@
+# Weekly and on-demand performance and compatibility report.
+# The 'report' job is cheap and runs without an emulator; the 'device-metrics'
+# job boots an Android TV emulator. Numbers are trend measurements between
+# commits, not absolutes — see docs/performance-ci.md.
+name: Performance and compatibility report
+
+on:
+  schedule:
+    # Mondays 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Lint release
+        run: ./gradlew lintRelease
+
+      - name: APK size against the default branch
+        run: |
+          base=$(git rev-parse origin/${{ github.event.repository.default_branch }})
+          now=$(stat -c %s app/build/outputs/apk/release/app-release.apk 2>/dev/null || true)
+          if [ -z "$now" ]; then
+            ./gradlew assembleRelease
+            now=$(stat -c %s app/build/outputs/apk/release/app-release.apk)
+          fi
+          git worktree add -q ../base "$base"
+          (cd ../base && ./gradlew -q assembleRelease)
+          before=$(stat -c %s ../base/app/build/outputs/apk/release/app-release.apk)
+          diff=$((now - before))
+          limit_kb=100
+          echo "### APK size" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Release APK: %s → %s bytes (%+d) vs %s\n' "$before" "$now" "$diff" "$base" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Gate: growth over %d KB fails the job (this is the only hard gate here)\n' "$limit_kb" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$diff" -gt $((limit_kb * 1024)) ]; then
+            echo "::error::The release APK grows by $diff bytes, over the ${limit_kb} KB gate."
+            exit 1
+          fi
+
+  device-metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"()' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot Android TV emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          script: |
+            ./gradlew assembleDebug
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            sleep 10
+            sh tools/ci/perf/measure.sh dev.plume dev.plume.MainActivity | tee metrics.env
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ ! -f metrics.env ]; then
+            echo 'No metrics collected.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sh tools/ci/perf/report-summary.sh metrics.env >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload raw metrics
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: device-metrics
+          path: metrics.env
+          if-no-files-found: ignore
