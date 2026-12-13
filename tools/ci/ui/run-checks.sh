@@ -10,7 +10,8 @@ adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 "$adb" shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest > instrument.log 2>&1
 cat instrument.log
 
-if ! grep -q "OK (1 test" instrument.log || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" instrument.log; then
+# This app's custom runner reports "N tests, 0 failures" instead of the standard "OK (N test)".
+if ! grep -qE "[0-9]+ tests, 0 failures" instrument.log || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" instrument.log; then
     # The crash buffer survives the dead process.
     "$adb" exec-out logcat -d -b crash -b main > crash.log || true
     cat crash.log
