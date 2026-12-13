@@ -54,8 +54,9 @@ class ActivityTest : Instrumentation() {
 
     override fun onStart() {
         if (uiOnly) {
-            test("emulatorUiDpadThemeLayoutAndRestore") { EmulatorUiCheck(this).run() }
-            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            val uiCheck = EmulatorUiCheck(this)
+            test("emulatorUiDpadThemeLayoutAndRestore") { uiCheck.run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n${uiCheck.timings}\n") })
             return
         }
         if (uploadsOnly) {

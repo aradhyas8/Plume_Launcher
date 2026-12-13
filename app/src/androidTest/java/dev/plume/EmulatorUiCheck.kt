@@ -6,10 +6,18 @@ import android.content.Intent
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import dev.plume.home.HomeBuilder
 import dev.plume.home.prefersDark
+import dev.plume.theme.ThemeFile
+import dev.plume.theme.Vocab
+import dev.plume.ui.dp
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -18,6 +26,8 @@ import java.util.concurrent.atomic.AtomicReference
  * pixels — the emulator's SwiftShader GPU and missing real TV inputs make the device checks unusable here.
  */
 class EmulatorUiCheck(private val runner: Instrumentation) {
+    /** Separate parse/build timings (ms) from the last run, surfaced in the instrumentation stream. */
+    var timings: String = ""
     fun run() = with(runner) {
         ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "pm grant ${targetContext.packageName} android.permission.READ_TV_LISTINGS")).use { it.readBytes() }
@@ -31,6 +41,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 await("Home did not gain focus") { activity.hasWindowFocus() }
                 checkDpad(activity)
                 checkLayout(activity)
+                checkHomeBuilder(activity)
                 val rebuilt = checkThemeRecreation(activity)
                 checkRestore(activity, rebuilt)
             } finally {
@@ -148,6 +159,85 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                     next.findViewById<View>(R.id.appScroll).scrollY
             }
         }
+    }
+
+    /**
+     * T2b.2: the built home carries the ids and LayoutParams the rows cast to, gravity lands on the
+     * cross axis only (LinearLayout ignores main-axis gravity), and parse+build stays in budget.
+     */
+    private fun checkHomeBuilder(activity: MainActivity) = runner.runOnMainSync {
+        val dp = { v: Int -> activity.dp(v) }
+        val content = checkNotNull(activity.findViewById<ViewGroup>(R.id.content)) { "Built content missing" }
+        check(content.paddingLeft == dp(48) && content.paddingTop == dp(27)
+            && content.paddingRight == dp(48) && content.paddingBottom == dp(32)) {
+            "Content padding not the classic 48/27/48/32dp: ${content.paddingLeft}/${content.paddingTop}/${content.paddingRight}/${content.paddingBottom}"
+        }
+        val appScroll = checkNotNull(activity.findViewById<View>(R.id.appScroll)) { "appScroll missing" }
+        val scrollLp = appScroll.layoutParams as LinearLayout.LayoutParams
+        check(scrollLp.marginStart == dp(-16) && scrollLp.topMargin == dp(-24)
+            && scrollLp.marginEnd == dp(-16) && scrollLp.bottomMargin == dp(-24)) {
+            "appScroll margins changed: start=${scrollLp.marginStart} top=${scrollLp.topMargin} end=${scrollLp.marginEnd} bottom=${scrollLp.bottomMargin}"
+        }
+        check(!(appScroll.parent as ViewGroup).clipChildren) { "apps block clips the scroller bleed" }
+        check((appScroll as ViewGroup).getChildAt(0).layoutParams is FrameLayout.LayoutParams) {
+            "alignRow wrapper LP is not FrameLayout: ${appScroll.getChildAt(0).layoutParams}"
+        }
+        val watchScroll = checkNotNull(activity.findViewById<View>(R.id.watchScroll)) { "watchScroll missing" }
+        val watchLp = watchScroll.layoutParams as LinearLayout.LayoutParams
+        check(watchLp.marginStart == dp(-16) && watchLp.topMargin == dp(-8)
+            && watchLp.marginEnd == dp(-16) && watchLp.bottomMargin == dp(-24)) {
+            "watchScroll margins changed: start=${watchLp.marginStart} top=${watchLp.topMargin} end=${watchLp.marginEnd} bottom=${watchLp.bottomMargin}"
+        }
+        check(!(watchScroll.parent as ViewGroup).clipChildren) { "cards block clips the scroller bleed" }
+        val watchTitle = checkNotNull(activity.findViewById<View>(R.id.watchTitle)) { "watchTitle missing" }
+        check(watchTitle.layoutParams is LinearLayout.LayoutParams && watchTitle.alpha == 0.7f) {
+            "watchTitle lp/alpha changed: ${watchTitle.layoutParams}/${watchTitle.alpha}"
+        }
+        val topBar = checkNotNull(activity.findViewById<View>(R.id.wifi)?.parent as? ViewGroup) { "topBar missing" }
+        check(!topBar.clipChildren) { "topBar wrapper clips the focused icon's scale" }
+        val cue = checkNotNull(activity.findViewById<View>(R.id.cue)) { "cue missing" }
+        check(cue.parent is FrameLayout) { "cue parent is not a stack: ${cue.parent}" }
+        val cueGravity = (cue.layoutParams as FrameLayout.LayoutParams).gravity
+        check(cueGravity and Gravity.TOP != 0 && cueGravity and Gravity.CENTER_HORIZONTAL != 0) {
+            "cue gravity not top|center_horizontal: $cueGravity"
+        }
+        val clock = checkNotNull(activity.findViewById<View>(R.id.clock)) { "clock missing" }
+        val clockLp = (clock.parent as View).layoutParams as LinearLayout.LayoutParams
+        check(clockLp.weight == 1f && clockLp.width == 0) { "clock weight/width: ${clockLp.weight}/${clockLp.width}" }
+        val spacer = content.getChildAt(1)
+        val spacerLp = spacer.layoutParams as LinearLayout.LayoutParams
+        check(spacer !is ViewGroup && spacerLp.weight == 1f) { "spacer weight changed: ${spacerLp.weight}" }
+
+        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        val cross = View(activity).apply { layoutParams = LinearLayout.LayoutParams(10, 10).apply { gravity = Gravity.BOTTOM } }
+        val mainAxis = View(activity).apply { layoutParams = LinearLayout.LayoutParams(10, 10).apply { gravity = Gravity.END } }
+        row.addView(cross); row.addView(mainAxis)
+        val spec = View.MeasureSpec.makeMeasureSpec(dp(100), View.MeasureSpec.EXACTLY)
+        row.measure(spec, spec); row.layout(0, 0, row.measuredWidth, row.measuredHeight)
+        check(cross.bottom == row.height) { "Cross-axis gravity ignored: bottom=${cross.bottom}/${row.height}" }
+        check(mainAxis.left == cross.right) { "Main-axis gravity moved a row child: left=${mainAxis.left}" }
+
+        val vocab = Vocab(
+            topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
+            rowSizes = setOf("standard", "large", "largest"), rowAligns = setOf("left", "centre", "right"),
+            clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
+            cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"))
+        val bytes = activity.assets.open("themes/classic/theme.json").use { it.readBytes() }
+        val parseMs = (1..5).map {
+            val t0 = SystemClock.uptimeMillis()
+            ThemeFile.parse(bytes, "classic", vocab)
+            SystemClock.uptimeMillis() - t0
+        }
+        val pack = ThemeFile.parse(bytes, "classic", vocab)
+        val buildMs = (1..5).map {
+            val t0 = SystemClock.uptimeMillis()
+            HomeBuilder.buildHome(activity, pack)
+            SystemClock.uptimeMillis() - t0
+        }
+        timings = "parseMs=$parseMs buildMs=$buildMs"
+        Log.i("HomeBuilderCheck", timings)
+        check(parseMs.all { it <= 10 }) { "Parse exceeded 10 ms: $parseMs" }
+        check(buildMs.all { it < 1000 }) { "Build blew the sanity budget: $buildMs" }
     }
 
     private fun walk(view: View, visit: (View) -> Unit) {
