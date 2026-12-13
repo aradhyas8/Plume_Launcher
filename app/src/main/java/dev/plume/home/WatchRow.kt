@@ -91,6 +91,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     private val cardsNode = a.component(Component.CARDS)
     internal val overlay = cardsNode?.parent == NodeType.STACK
     internal var revealedFrom: String? = null
+    internal var revealedFromCue = false
     internal val titleAlpha = title?.alpha ?: 1f // the row title's own alpha from the layout, read before placeRow fades it
     internal var rowOut = false // "Show row: On Down": the bottom row has focus, so it's slid in
     internal var lastCard: View? = null

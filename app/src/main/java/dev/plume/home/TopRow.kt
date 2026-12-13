@@ -189,9 +189,8 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
         with(a) {
             if (!editable(Prop.TOP_ORDER)) return
             val shown = shownTop()
-            // Icons past the limit leave the saved list, so the panel offers them again. Sources with no input keeps its place.
+            // Offer icons past the limit in the panel. Sources with no input keeps its place.
             topLive = topOrder().filter { it in shown || it == R.id.sourcesButton && !hasSources() }
-            saveTopOrder(topLive)
             val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
             val panel = menuSurface()
             panel.orientation = LinearLayout.VERTICAL
@@ -321,7 +320,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
             val v = movingTop ?: return
             movingTop = null
             lift(v, false)
-            saveTopOrder(topLive)
+            if (topLive != topBefore) saveTopOrder(topLive)
             topSays(v.id)
         }
     }

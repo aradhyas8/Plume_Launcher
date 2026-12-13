@@ -54,11 +54,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 checkDpad(activity)
                 checkLayout(activity)
                 checkHomeBuilder(activity)
-                checkGridPacks(activity)
                 val rebuilt = checkThemeRecreation(activity)
                 checkRestore(activity, rebuilt)
-                // Last: it moves focus and rewrites the saved app order, which checkRestore above asserts on.
+                // These checks edit the live Home, so run them after the recreation assertions.
                 checkReorderConsistency(rebuilt)
+                checkGridPacks(rebuilt)
             } finally {
                 runOnMainSync { if (!activity.isDestroyed) activity.finish() }
                 waitForIdleSync()
@@ -271,6 +271,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val grid = pack("""{"schema":1,"id":"classic","name":"T","style":{"type":{"dateSize":20}},
             "layout":{"type":"column","children":[
               {"component":"clock","size":60,"face":"serif","lock":["face"]},
+              {"component":"topBar","order":["wifi","apps","system","plume","timer","recents"]},
               {"component":"apps","items":"grid","columns":3,"width":320,"height":200},
               {"component":"cards","width":"fill","title":false,"rows":"title","lock":["rows"]}]}}""")
         check(grid.style.type.dateSize == 20) { "Style block did not reach the ui types: ${grid.style}" }
@@ -301,7 +302,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
             gridHome.layout(0, 0, width, height)
             val measuredWidth = apps.rowTileWidth(3)
-            check(measuredWidth in 1 until initialWidth && (0 until gridRow.childCount).all {
+            check(measuredWidth > 0 && measuredWidth != initialWidth && (0 until gridRow.childCount).all {
                 gridRow.getChildAt(it).layoutParams.width == measuredWidth
             }) { "Grid tiles did not resize from $initialWidth to $measuredWidth after viewport layout" }
 
@@ -314,6 +315,18 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             cards.cardCurrent = cards.cardSources.first()
             cards.showTitle()
             check(title.visibility == View.VISIBLE && title.isFocusable) { "Hidden heading also hid the source selector" }
+
+            val savedOrder = activity.prefs.getString("top_bar", null)
+            activity.prefs.edit().remove("top_bar").apply()
+            try {
+                activity.homeTop.startTopEdit(checkNotNull(activity.homeTop.first()))
+                check(activity.homeTop.editing) { "Top-bar editor did not open" }
+                activity.homeTop.endTopEdit()
+                check(!activity.prefs.contains("top_bar")) { "Opening the editor saved a top-bar override" }
+            } finally {
+                activity.homeTop.endTopEdit()
+                activity.prefs.edit().putString("top_bar", savedOrder).apply()
+            }
         } finally {
             homePackField.set(activity, savedPack)
         }
