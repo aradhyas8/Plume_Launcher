@@ -286,9 +286,7 @@ class MainActivity : Activity() {
             android.util.Log.e("PlumeTheme", load.reason)
             toast(load.reason, long = true)
         }
-        val pack = load.theme
-        if (pack == null) return
-        homePack = pack
+        homePack = checkNotNull(load.theme) { load.reason.orEmpty() }
         // Via findViewById, not layout.root: resolving HomeLayout first would cache nulls for the built tree.
         findViewById<ViewGroup>(R.id.root)?.addView(HomeBuilder.buildHome(this, homePack), 3,
             FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
