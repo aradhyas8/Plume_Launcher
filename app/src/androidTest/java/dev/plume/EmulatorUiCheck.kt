@@ -30,6 +30,7 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.Vocab
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.dp
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -45,22 +46,26 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             "pm grant ${targetContext.packageName} android.permission.READ_TV_LISTINGS")).use { it.readBytes() }
         val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
         val saved = listOf("theme", "setup_shown", "top_bar", "order", "sort").associateWith { prefs.all[it] }
+        var live: MainActivity? = null
         try {
             prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
             val activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            live = activity
             try {
                 await("Home did not gain focus") { activity.hasWindowFocus() }
                 checkDpad(activity)
                 checkLayout(activity)
                 checkHomeBuilder(activity)
                 val rebuilt = checkThemeRecreation(activity)
+                live = rebuilt
                 checkRestore(activity, rebuilt)
+                live = checkRecreationRetention(rebuilt)
                 // These checks edit the live Home, so run them after the recreation assertions.
-                checkReorderConsistency(rebuilt)
-                checkGridPacks(rebuilt)
+                checkReorderConsistency(live!!)
+                checkGridPacks(live!!)
             } finally {
-                runOnMainSync { if (!activity.isDestroyed) activity.finish() }
+                runOnMainSync { live?.takeIf { !it.isDestroyed }?.finish() }
                 waitForIdleSync()
             }
         } finally {
@@ -174,6 +179,77 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                     next.findViewById<View>(R.id.appScroll).scrollY
             }
         }
+    }
+
+    /**
+     * T4a (plan §5): ten recreations must release every old Activity and its tree. Each old instance and a
+     * deep view of it (the apps scroller, whose parent chain reaches the Activity context) are held only
+     * weakly here; after a forced collection in this debuggable process they must be gone. The first
+     * predecessor is the instance the caller still holds, so it is logged but not asserted. Switch times,
+     * PSS and thread counts are logged (the §5 limits are TV measures; the emulator only proves release).
+     */
+    private fun checkRecreationRetention(start: MainActivity): MainActivity {
+        fun pssKb(): Int {
+            val info = android.os.Debug.MemoryInfo()
+            android.os.Debug.getMemoryInfo(info)
+            return info.totalPss
+        }
+
+        val dead = ArrayList<Pair<WeakReference<MainActivity>, WeakReference<View>>>()
+        val switchMs = ArrayList<Long>()
+        val threadsBefore = Thread.getAllStackTraces().size
+        val pssBefore = pssKb()
+        var live = start
+        repeat(10) {
+            val probe = AtomicReference<View?>()
+            runner.runOnMainSync { probe.set(live.findViewById<View>(R.id.appScroll)) }
+            dead += WeakReference(live) to WeakReference(probe.get())
+            probe.set(null)
+            val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
+            val began = SystemClock.uptimeMillis()
+            try {
+                runner.runOnMainSync { live.recreate() }
+                var next: MainActivity? = null
+                val until = SystemClock.uptimeMillis() + 10_000
+                do {
+                    next = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
+                } while (next === live && SystemClock.uptimeMillis() < until)
+                live = checkNotNull(next) { "Recreation ${dead.size} did not produce a new activity" }
+                await("Recreated activity ${dead.size} did not regain focus") { live.hasWindowFocus() && !live.isDestroyed }
+                switchMs += SystemClock.uptimeMillis() - began
+            } finally {
+                runner.removeMonitor(monitor)
+            }
+        }
+        runner.waitForIdleSync()
+        val until = SystemClock.uptimeMillis() + 30_000
+        var tries = 0
+        while (SystemClock.uptimeMillis() < until) {
+            tries++
+            System.gc()
+            System.runFinalization()
+            System.gc()
+            if (dead.drop(1).all { it.first.get() == null && it.second.get() == null }) break
+            // Allocation pressure, so a heap that is only waiting for its next trigger still collects.
+            val pressure = ArrayList<ByteArray>()
+            repeat(8) { pressure += ByteArray(1024 * 1024) }
+            check(pressure.size == 8) { "pressure" }
+            SystemClock.sleep(100)
+        }
+        val retained = dead.mapIndexedNotNull { index, pair ->
+            if (pair.first.get() != null || pair.second.get() != null) {
+                "$index(activity=${pair.first.get() != null},view=${pair.second.get() != null})"
+            } else null
+        }
+        val summary = "retention tries=$tries retained=[$retained] callerHeld=${dead[0].first.get() != null} " +
+            "pssKb=$pssBefore->${pssKb()} threads=$threadsBefore->${Thread.getAllStackTraces().size} switchMs=$switchMs"
+        Log.i("RetentionCheck", summary)
+        timings += " $summary"
+        // Index 0 is still held by the caller's local, so only the instances made inside this loop are asserted.
+        check(dead.drop(1).all { it.first.get() == null && it.second.get() == null }) {
+            "Old activities or views retained after recreate + forced GC: $summary"
+        }
+        return live
     }
 
     /**
