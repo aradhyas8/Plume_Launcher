@@ -222,26 +222,39 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             }
         }
         runner.waitForIdleSync()
-        val until = SystemClock.uptimeMillis() + 30_000
+        fun retainedNow() = dead.mapIndexedNotNull { index, pair ->
+            if (pair.first.get() != null || pair.second.get() != null) {
+                "$index(activity=${pair.first.get() != null},view=${pair.second.get() != null})"
+            } else null
+        }
+
+        val until = SystemClock.uptimeMillis() + 90_000
+        val started = SystemClock.uptimeMillis()
+        val timeline = ArrayList<String>()
         var tries = 0
         while (SystemClock.uptimeMillis() < until) {
             tries++
             System.gc()
             System.runFinalization()
             System.gc()
-            if (dead.drop(1).all { it.first.get() == null && it.second.get() == null }) break
+            val retained = retainedNow().drop(if (dead.isEmpty()) 0 else 1)
+            if (retained.isEmpty()) break
+            if (tries % 50 == 1) timeline += "${(SystemClock.uptimeMillis() - started) / 1000}s:$retained"
             // Allocation pressure, so a heap that is only waiting for its next trigger still collects.
             val pressure = ArrayList<ByteArray>()
             repeat(8) { pressure += ByteArray(1024 * 1024) }
             check(pressure.size == 8) { "pressure" }
             SystemClock.sleep(100)
         }
-        val retained = dead.mapIndexedNotNull { index, pair ->
-            if (pair.first.get() != null || pair.second.get() != null) {
-                "$index(activity=${pair.first.get() != null},view=${pair.second.get() != null})"
-            } else null
-        }
+        val retained = retainedNow()
+        // A thread still running a destroyed screen's work (a blocked fetch, say) holds that screen through
+        // its task; name the plume frames of every live thread so the holder can be seen, not guessed.
+        val plumeThreads = if (retained.size > 1) Thread.getAllStackTraces().mapNotNull { (thread, stack) ->
+            val plume = stack.filter { it.className.startsWith("dev.plume") }.take(3)
+            if (plume.isEmpty()) null else "${thread.name}@${thread.state}: " + plume.joinToString(" <- ")
+        } else emptyList()
         val summary = "retention tries=$tries retained=[$retained] callerHeld=${dead[0].first.get() != null} " +
+            "timeline=$timeline plumeThreads=$plumeThreads " +
             "pssKb=$pssBefore->${pssKb()} threads=$threadsBefore->${Thread.getAllStackTraces().size} switchMs=$switchMs"
         Log.i("RetentionCheck", summary)
         timings += " $summary"
