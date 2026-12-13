@@ -51,7 +51,12 @@ jobs:
           script: |
             "$ANDROID_HOME"/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
             "$ANDROID_HOME"/platform-tools/adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            "$ANDROID_HOME"/platform-tools/adb shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest
+            "$ANDROID_HOME"/platform-tools/adb shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest 2>&1 | tee instrument.log
+            # am instrument exits 0 even when the process crashes; judge the run by its own output.
+            if ! grep -q "OK (1 test" instrument.log || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" instrument.log; then
+              "$ANDROID_HOME"/platform-tools/adb logcat -d >> instrument.log
+              exit 1
+            fi
 
       # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.
       - name: Advisory notice on failure
