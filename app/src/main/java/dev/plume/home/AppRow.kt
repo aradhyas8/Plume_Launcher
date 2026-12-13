@@ -82,6 +82,27 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
     }
 }
 
+/**
+ * Swaps the children at [i] and [j] together with their LayoutParams. A remove-and-insert would rotate the
+ * tiles between them: their child indices (the saved order) would move while their params (the visual place,
+ * in a grid) stayed, so the two orders would disagree after a non-adjacent move. Swapping both keeps the
+ * first tile's margin-less params on whichever tile lands first.
+ */
+internal fun swapChildren(row: ViewGroup, i: Int, j: Int) {
+    if (i == j) return
+    val a = row.getChildAt(i)
+    val b = row.getChildAt(j)
+    val lp = a.layoutParams
+    a.layoutParams = b.layoutParams
+    b.layoutParams = lp
+    val lo = minOf(i, j)
+    val hi = maxOf(i, j)
+    row.removeViewAt(hi)
+    row.removeViewAt(lo)
+    row.addView(if (j == lo) a else b, lo)
+    row.addView(if (j == hi) a else b, hi)
+}
+
 class AppRow(private val a: MainActivity, internal val host: ViewGroup?) {
     private val appsNode = a.component(Component.APPS)
     private val items = appsNode?.items ?: Items.ROW
@@ -397,13 +418,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?) {
                 } else appStep(i, e.keyCode, appTileCount(), items, columns)
                 if (j !in 0 until appTileCount()) return true
                 if (grabbed === v) {
-                    // Swap layout params too, so the first tile keeps no leading margin.
-                    val other = row.getChildAt(j)
-                    val lp = v.layoutParams
-                    v.layoutParams = other.layoutParams
-                    other.layoutParams = lp
-                    row.removeViewAt(i)
-                    row.addView(v, j)
+                    swapChildren(row, i, j)
                     showNames()
                     v.requestFocus()
                     return true

@@ -284,7 +284,9 @@ class MainActivity : Activity() {
         }
         if (load.reason != null) {
             android.util.Log.e("PlumeTheme", load.reason)
-            toast(load.reason, long = true)
+            // System toast: the pill path resolves the lazy HomeLayout, which would cache nulls for
+            // the not-yet-inserted built Home.
+            toast(load.reason, long = true, system = true)
         }
         homePack = checkNotNull(load.theme) { load.reason.orEmpty() }
         // Via findViewById, not layout.root: resolving HomeLayout first would cache nulls for the built tree.
