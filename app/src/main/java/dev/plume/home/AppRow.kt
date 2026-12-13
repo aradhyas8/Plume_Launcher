@@ -2,7 +2,6 @@ package dev.plume.home
 
 import dev.plume.MainActivity.Companion.ROW_SIZES
 import dev.plume.MainActivity.Companion.ROW_TILES
-import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.MainActivity.Companion.ROW_ALIGN
 import dev.plume.MainActivity.Companion.EDIT_KEYS
@@ -38,6 +37,7 @@ import dev.plume.home.sortApps
 import dev.plume.home.style
 import dev.plume.home.tile
 import dev.plume.remote.Remap
+import dev.plume.ui.fittingLabel
 import dev.plume.ui.FittingLabel
 import dev.plume.ui.ancestor
 import dev.plume.ui.dp
@@ -172,7 +172,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
             // the top bar's first icon.
             val firstFill = appRow.childCount == 0 && layout.content?.hasFocus() != true
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
-            val gap = dp(GRID_GAP)
+            val gap = dp(look.space.gridGap)
             val width = rowTileWidth()
             val tileH = if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
@@ -232,7 +232,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     }
 
     /** Width of a home row tile: [across] of them fill the row, eight at Standard size. */
-    internal fun rowTileWidth(across: Int = rowTiles()) = (gridWidth() - a.dp(GRID_GAP) * (across - 1)) / across
+    internal fun rowTileWidth(across: Int = rowTiles()) = (gridWidth() - a.dp(a.look.space.gridGap) * (across - 1)) / across
 
     /** How much bigger the row's tiles are than at Standard size: their height and the space around the mark grow with it. */
     internal fun rowScale() = with(a) { rowTileWidth().toFloat() / rowTileWidth(ROW_TILES) }
@@ -262,7 +262,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
             val appRow = host ?: return
             for (i in 0 until appRow.childCount) {
                 val t = appRow.getChildAt(i)
-                row.addView(fittingLabel(t.contentDescription.toString(), 13f).apply {
+                row.addView(fittingLabel(t.contentDescription.toString(), 13f, look).apply {
                     gravity = Gravity.CENTER
                     alpha = if (dark) 0.85f else 1f
                     ink(this, appsInk)

@@ -26,24 +26,16 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.ACCENTS
-import dev.plume.MainActivity.Companion.BANNER_DIM
-import dev.plume.MainActivity.Companion.DARK_CARD
-import dev.plume.MainActivity.Companion.DARK_CARD_LIT
 import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.MainActivity.Companion.GLYPHS
 import dev.plume.MainActivity.Companion.GREYSCALE
-import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.MainActivity.Companion.HDMI
-import dev.plume.MainActivity.Companion.RIM_SIDE
-import dev.plume.MainActivity.Companion.RIM_SIDE_LIT
-import dev.plume.MainActivity.Companion.RIM_TOP
-import dev.plume.MainActivity.Companion.RIM_TOP_LIT
 import dev.plume.MainActivity.Companion.ROW_TILES
 import dev.plume.R
-import dev.plume.ui.GlassStyle
+import dev.plume.ui.FROSTED
 import dev.plume.ui.dp
+import dev.plume.ui.fittingLabel
 import dev.plume.wallpaper.glassActive
-import dev.plume.wallpaper.glassLook
 
 /** The icon styles, in the order the setting steps through them. */
 internal val ICON_STYLE_KEYS = listOf("mono", "colour", "banner", "bannermono")
@@ -83,18 +75,18 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
     }
     // A colour banner rests dimmed a little, so the selected one, risen out of the row, also stands out in
     // brightness. The dim fades over the same 160 ms as the lift.
-    val dim = View(this).apply { setBackgroundColor(Color.BLACK); alpha = if (grey) 0f else BANNER_DIM }
+    val dim = View(this).apply { setBackgroundColor(Color.BLACK); alpha = if (grey) 0f else look.bannerDim }
     val col = FrameLayout(this).apply {
         addView(pic, MATCH_PARENT, MATCH_PARENT)
         addView(dim, MATCH_PARENT, MATCH_PARENT)
         tag = a.pkg
         setOnClickListener { launch(a) }
     }
-    style(col, dp(8), card = false, lift = 1.12f) { focused ->
-        if (!grey) dim.animate().alpha(if (focused) 0f else BANNER_DIM).setDuration(160).start()
+    style(col, dp(look.shape.tileRadius), card = false, lift = 1.12f) { focused ->
+        if (!grey) dim.animate().alpha(if (focused) 0f else look.bannerDim).setDuration(look.focus.duration).start()
         if (!grey) return@style
         pic.colorFilter = if (focused) null else GREYSCALE
-        pic.animate().alpha(if (focused) 1f else rest).setDuration(160).start()
+        pic.animate().alpha(if (focused) 1f else rest).setDuration(look.focus.duration).start()
     }
     return col
 }
@@ -162,7 +154,7 @@ internal fun MainActivity.tile(label: String?, icon: Drawable, mono: Boolean, ta
         if (mono) setColorFilter(tint ?: fg)
     }
     val text = label?.let {
-        fittingLabel(it, 13f).apply {
+        fittingLabel(it, look.type.tileLabelSize.toFloat(), look).apply {
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(7), dp(6), 0)
         }
@@ -172,11 +164,11 @@ internal fun MainActivity.tile(label: String?, icon: Drawable, mono: Boolean, ta
     val restText = if (dark) 0.65f else 1f
     img.alpha = restLogo
     text?.alpha = restText
-    style(col, dp(8), card = true) { focused ->
+    style(col, dp(look.shape.tileRadius), card = true) { focused ->
         text?.setActive(focused) // a name too wide for the tile scrolls while it is selected
         if (!dark) return@style
-        img.animate().alpha(if (focused) 1f else restLogo).setDuration(160).start()
-        text?.animate()?.alpha(if (focused) 1f else restText)?.setDuration(160)?.start()
+        img.animate().alpha(if (focused) 1f else restLogo).setDuration(look.focus.duration).start()
+        text?.animate()?.alpha(if (focused) 1f else restText)?.setDuration(look.focus.duration)?.start()
     }
     if (text == null) {
         // Icons share one height. Wordmarks sit in a square viewport, so fit them by width instead
@@ -271,15 +263,14 @@ internal fun MainActivity.cachedAccent(a: App): Int? {
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
  * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
  */
-internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = 1.08f, frost: Boolean = true, rise: Boolean = true, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
-    fun gradient(colors: IntArray) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
+    fun gradient(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
         cornerRadius = radius.toFloat()
         setDither(true)
     }
-    val sheenColors = intArrayOf(0x40FFFFFF, 0x00FFFFFF)
-    val sheenLayer = Baked(baked, "sheen $radius", gradient(sheenColors)).apply { alpha = 0 }
-    val rest = if (card) Baked(baked, "card $radius ${cardRest.contentToString()}", gradient(cardRest)) else null
-    val lit = if (card) Baked(baked, "card $radius ${cardLit.contentToString()}", gradient(cardLit)) else null
+    val sheenLayer = Baked(baked, sheenKey(look, lookRev, radius), gradient(look.sheenTop, look.sheenBottom)).apply { alpha = 0 }
+    val rest = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = false), gradient(look.cardRestTop, look.cardRestBottom)) else null
+    val lit = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = true), gradient(look.cardLitTop, look.cardLitBottom)) else null
     val frosted = frost && card && glassActive()
     if (frosted) glass.add(v, radius.toFloat(), sheen)
     v.background = if (dark && card) rimCard(radius, false, frosted = frosted) else rest ?: GradientDrawable().apply { cornerRadius = radius.toFloat() }
@@ -296,12 +287,12 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         if (frosted) glass.kick(260) // the lift moves the tile: its blur follows
         // The selected tile rises out of the row's line. Its growth stops short of the gap, so at the
         // largest size it still doesn't cover its neighbours.
-        val grow = if (focused && v.width > 0) minOf(lift, 1 + dp(GRID_GAP) * 1.2f / v.width) else 1f
+        val grow = if (focused && v.width > 0) minOf(lift, 1 + dp(look.space.gridGap) * 1.2f / v.width) else 1f
         v.animate()
             .scaleX(grow).scaleY(grow)
-            .translationY(if (focused && rise) -maxOf(v.height * 0.06f, dp(4).toFloat()) else 0f)
+            .translationY(if (focused && rise) -maxOf(v.height * 0.06f, dp(look.focus.rise).toFloat()) else 0f)
             .translationZ(if (focused) dp(14).toFloat() else 0f)
-            .setDuration(160).setInterpolator(DECELERATE).start()
+            .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
         onFocus?.invoke(focused)
     }
 }
@@ -312,20 +303,22 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
  * dialogs, which sit over other things and have to stay readable (light mode's are solid too).
  */
 internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = false, frosted: Boolean = false): Drawable {
-    val style = if (frosted) glassLook().active ?: GlassStyle.FROSTED else null
-    val glass = (if (lit) DARK_CARD_LIT else DARK_CARD).let { c ->
-        if (solid) IntArray(c.size) { c[it] or 0xFF000000.toInt() }
-        else if (style != null) IntArray(c.size) { glassLook().tile(lit) }
-        else c
+    val style = if (frosted) look.glass.active ?: FROSTED else null
+    val top = if (lit) look.cardLitTop else look.cardRestTop
+    val bottom = if (lit) look.cardLitBottom else look.cardRestBottom
+    val stops = when {
+        solid -> (top or 0xFF000000.toInt()) to (bottom or 0xFF000000.toInt())
+        style != null -> look.glass.tile(lit) to look.glass.tile(lit)
+        else -> top to bottom
     }
-    val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, glass).apply {
+    val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(stops.first, stops.second)).apply {
         cornerRadius = radius.toFloat()
-        if (style == null) setStroke(1, if (lit) RIM_SIDE_LIT else RIM_SIDE) // 1px, not 1dp: a hairline stays crisp
+        if (style == null) setStroke(1, if (lit) look.rimSideLit else look.rimSide) // 1px, not 1dp: a hairline stays crisp
         setDither(true) // near black the gradient has ~8 steps; dithered, they don't show as bands
     }
     // Glass has no outline (its sheen and shadow give its shape, see GlassLayer); a solid card keeps its rim.
-    if (style != null) return Baked(baked, "rim $radius $lit $solid $frosted", body)
-    return Baked(baked, "rim $radius $lit $solid $frosted", LayerDrawable(arrayOf(body, ColorDrawable(if (lit) RIM_TOP_LIT else RIM_TOP))).apply {
+    if (style != null) return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = true), body)
+    return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = false), LayerDrawable(arrayOf(body, ColorDrawable(if (lit) look.rimTopLit else look.rimTop))).apply {
         setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
         setLayerHeight(1, 1)
         setLayerInsetLeft(1, radius)
@@ -338,7 +331,22 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
  * and free afterwards; dithered on the GPU it costs every pixel on every frame, which tripled app-row jank on
  * the TV. Same look and size share one bitmap, so a row of tiles costs one.
  */
-internal class Baked(private val baked: HashMap<String, Bitmap>, private val key: String, private val src: Drawable) : Drawable() {
+/**
+ * Baked bitmaps under a byte budget, oldest first out: a new bitmap evicts from the front until the total fits.
+ * [bytes] is one value's size. See [Baked]: a tile whose bitmap was evicted just bakes again.
+ */
+internal class BakedCache<V>(private val budget: Int = BAKED_BUDGET, private val bytes: (V) -> Int) : LinkedHashMap<String, V>() {
+    override fun put(key: String, value: V): V? {
+        val old = super.put(key, value)
+        while (size > 1 && values.sumOf { bytes(it) } > budget) {
+            val oldest = keys.firstOrNull() ?: break
+            remove(oldest)
+        }
+        return old
+    }
+}
+
+internal class Baked(private val baked: MutableMap<String, Bitmap>, private val key: String, private val src: Drawable) : Drawable() {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var bmp: Bitmap? = null
     private var resizedAt = 0L

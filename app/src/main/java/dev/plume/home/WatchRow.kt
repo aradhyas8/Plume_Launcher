@@ -3,7 +3,6 @@ package dev.plume.home
 import dev.plume.MainActivity.Companion.CARDS_AHEAD
 import dev.plume.MainActivity.Companion.WRITE_EPG
 import dev.plume.MainActivity.Companion.DARK_SURFACE
-import dev.plume.MainActivity.Companion.GRID_GAP
 import dev.plume.MainActivity.Companion.TITLE_SLIDE_MS
 import dev.plume.MainActivity.Companion.CHEVRON
 import dev.plume.MainActivity.Companion.CARDS_ROWS
@@ -438,7 +437,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
      */
     internal fun watchCard(p: Prog, gapBefore: Boolean): View {
         with(a) {
-            val gap = dp(GRID_GAP)
+            val gap = dp(look.space.gridGap)
             val w = (gridWidth() - gap * 3) / 4
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -465,7 +464,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             val frame = FrameLayout(this)
             // The poster fills the card, so frost under it would never show and would only cost work on every frame.
-            style(frame, dp(8), card = true, lift = 1.1f, frost = false) { focused ->
+            style(frame, dp(look.shape.cardRadius), card = true, lift = 1.1f, frost = false) { focused ->
                 title.isSelected = focused
                 title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
                 if (focused) {
