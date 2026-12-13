@@ -85,6 +85,7 @@ import android.view.KeyEvent
 import android.view.SoundEffectConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
@@ -324,8 +325,24 @@ class MainActivity : Activity() {
         // Via findViewById, not layout.root: resolving HomeLayout first would cache nulls for the built tree.
         findViewById<ViewGroup>(R.id.root)?.addView(builtHome, 3,
             FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        // First frame drawn: this start survived its build, so the guard count resets.
-        if (guard.fails != null) window.decorView.post { prefs.edit().putInt(THEME_FAILS, 0).apply() }
+        // First frame drawn: this start survived its build, so the guard count resets. A draw listener,
+        // not a post: a post runs before measure/layout/draw, so a first-frame throw there must still count.
+        if (guard.fails != null) {
+            val decor = window.decorView
+            var listener: ViewTreeObserver.OnDrawListener? = null
+            listener = object : ViewTreeObserver.OnDrawListener {
+                private var done = false
+                override fun onDraw() {
+                    if (done) return
+                    done = true
+                    prefs.edit().putInt(THEME_FAILS, 0).apply()
+                    // Not removed here: the captured observer is the dead pre-attach one, and mutating
+                    // the listener list mid-dispatch is unsafe. A post re-reads the live observer.
+                    decor.post { decor.viewTreeObserver.removeOnDrawListener(listener!!) }
+                }
+            }
+            decor.viewTreeObserver.addOnDrawListener(listener)
+        }
         glass = GlassLayer(this)
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),

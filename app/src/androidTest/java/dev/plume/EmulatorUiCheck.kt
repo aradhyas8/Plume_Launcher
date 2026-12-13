@@ -249,6 +249,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             "Rail apps scroller is not vertical: ${live.layout.appScroll}"
         }
         await("Rail did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
+        await("Crash-guard count did not clear after the first draw") { live.prefs.getInt("theme_fails", -1) == 0 }
 
         switchTo("wall", reopenPackRow = true)
         check(live.homePack.id == "wall") { "Expected wall pack, home is ${live.homePack.id}" }
