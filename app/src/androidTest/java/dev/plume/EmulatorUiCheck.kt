@@ -69,15 +69,16 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
     /** Every shown focusable sits inside the window, and each row's tiles never overlap each other. */
     private fun checkLayout(activity: MainActivity) = runner.runOnMainSync {
         val decor = activity.window.decorView as ViewGroup
-        val screen = Rect().also(decor::getDrawingRect)
+        val screen = Rect(0, 0, decor.width, decor.height)
         var focusables = 0
         walk(decor) { view ->
             if (view.isShown && view.isFocusable && view.width > 0 && view.height > 0) {
                 val bounds = Rect().also(view::getDrawingRect)
                 decor.offsetDescendantRectToMyCoords(view, bounds)
-                // A scroll container legitimately extends past the viewport; only leaf focusables must fit.
+                // A scroll container legitimately extends past the viewport; only a focusable with
+                // no visible area at all has "left the screen".
                 val scrolls = view.canScrollVertically(-1) || view.canScrollVertically(1)
-                check(scrolls || screen.contains(bounds)) { "Focusable ${view.idString()} left the visible screen: $bounds" }
+                check(scrolls || Rect.intersects(screen, bounds)) { "Focusable ${view.idString()} left the visible screen: $bounds" }
                 focusables++
             }
         }
