@@ -11,6 +11,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.plume.theme.Prop
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.cue.CueWeather
@@ -248,7 +249,7 @@ internal fun MainActivity.pickCardsRows(focusAt: Int = CARDS_ROWS.keys.indexOf(h
     val help = mapOf(ShowRows.MIXED to R.string.help_cards_mixed, ShowRows.BY_TITLE to R.string.help_cards_title, ShowRows.PER_CHANNEL to R.string.help_cards_each)
     val rows = CARDS_ROWS.map { (mode, name) ->
         page(getString(name), if (mode == current) CHOSEN else "") {
-            prefs.edit().putString("cards_rows", mode).apply()
+            setValue(Prop.CARDS_ROWS, mode)
             homeCards.watchKey = null
             homeCards.refreshWatchNext()
             pickCardsRows()

@@ -92,7 +92,7 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
 }
 
 /** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */
-internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boolean = false): View {
+internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boolean = false, forceName: Boolean = false): View {
     val component = if (a.pkg.startsWith(HDMI)) null else a.launch.component?.flattenToString()
     val bannerRow = !labeled && !window && isBannerStyle(homeApps.iconStyle())
     if (bannerRow) {
@@ -125,7 +125,7 @@ internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boole
         custom != null -> tile(name, custom, false, a.pkg) { launch(a) }
         a.pkg.startsWith(HDMI) -> tile(name, a.icon, true, a.pkg,
             tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { launch(a) }
-        logo != null -> tile(name.takeIf { !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
+        logo != null -> tile(name.takeIf { forceName || !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
             wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else (dp(14) * homeApps.rowScale()).toInt(),
             tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { launch(a) }
             .also { if (onColour) BRAND_COLOURS[a.pkg]?.let { c -> it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(c)) } }

@@ -21,6 +21,8 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.cue.CueView
+import dev.plume.home.editable
+import dev.plume.theme.Prop
 import dev.plume.home.ink
 import dev.plume.home.style
 import dev.plume.ui.panelShadow
@@ -50,6 +52,22 @@ import dev.plume.MainActivity.Companion.TOGGLE_ON
 import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.ui.DARK_BG
+
+/** A component-backed row is available only while its property can be edited. */
+internal fun MainActivity.showPropertyRow(row: Int): Boolean {
+    val prop = when (row) {
+        R.string.clock_size -> Prop.CLOCK_SIZE
+        R.string.clock_style -> Prop.CLOCK_FACE
+        R.string.row_size -> Prop.ROW_SIZE
+        R.string.row_position -> Prop.ROW_ALIGN
+        R.string.app_names -> Prop.NAMES
+        R.string.show_row -> Prop.CARDS_SHOW
+        R.string.cards_rows -> Prop.CARDS_ROWS
+        R.string.apps_when_hidden -> Prop.CARDS_DROP
+        else -> return true
+    }
+    return editable(prop)
+}
 
 /** Where [area] sits on the screen, with some room around it; null when it has no part on screen. */
 internal fun MainActivity.areaBounds(area: Int?): RectF? {

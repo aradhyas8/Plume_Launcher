@@ -28,7 +28,7 @@ internal class HomeLayout(a: MainActivity) {
         a.findViewById(R.id.clock), a.findViewById(R.id.date), a.findViewById(R.id.weather), a.findViewById(R.id.featured))
     val appsTitle: TextView? = a.findViewById(R.id.appsTitle)
     val appScroll: View? = a.findViewById(R.id.appScroll)
-    val appRow: LinearLayout? = a.findViewById(R.id.appRow)
+    val appRow: ViewGroup? = a.findViewById(R.id.appRow)
     val nameRow: LinearLayout? = a.findViewById(R.id.nameRow)
     val rowLabel: TextView? = a.findViewById(R.id.rowLabel)
     val watchScroll: View? = a.findViewById(R.id.watchScroll)

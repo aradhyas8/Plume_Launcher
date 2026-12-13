@@ -116,8 +116,19 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     // of reaching the rows below. The viewport itself is then the best evidence of where focus is, so stand it in.
     val box = owner?.box()
     val src = viewBox(v)?.clipped(box) ?: box
-    // Classic has no show:"down" component yet (T2b), so the flow only ever names a view to focus here.
-    return navFlow(stops, v, key, src).view
+    val cards = stops[1].takeIf { homeCards.overlay && homeCards.rowShow() == "down" && homeCards.watchList.isNotEmpty() }
+    val revealed = cards?.takeIf { homeCards.rowOut }
+    val hidden = cards?.takeUnless { homeCards.rowOut }
+    return when (val move = navFlow(stops, v, key, src, revealed, homeCards.revealedFrom, hidden)) {
+        is Nav.Reveal -> {
+            homeCards.revealedFrom = owner?.id
+            homeCards.rowOut = true
+            homeCards.placeRow(animate = false)
+            move.stop.entry(owner?.id.orEmpty())
+        }
+        is Nav.Unreveal -> move.view ?: homeFallback(null, homeApps, homeCards, homeTop)
+        else -> move.view
+    }
 }
 
 /** [v]'s bounds in window coordinates; null when it cannot be seen or has no area (GONE, INVISIBLE, not shown, 0 px). */

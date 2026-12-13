@@ -137,7 +137,7 @@ internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == FRO
  */
 internal fun MainActivity.applyGlass() {
     val was = glassShown
-    val look = lookOf(wantDark(), glassLook())
+    val look = lookOf(wantDark(), glassLook(), homePack.style)
     val px = glassPixels
     // The layer's own values first: cheap, and a new screen (a theme change) has none yet even when the look
     // matches what its tiles were built for.

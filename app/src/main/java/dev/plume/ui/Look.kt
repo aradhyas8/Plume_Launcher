@@ -19,6 +19,14 @@ internal data class Shape(val tileRadius: Int = 8, val cardRadius: Int = 8)
 /** Focus motion: the lift factor, the rise in dp and the duration in ms. */
 internal data class Focus(val lift: Float = 1.08f, val rise: Int = 4, val duration: Long = 160)
 
+/** Defaults for the pack's optional size and motion settings. */
+internal data class Style(
+    val type: Face = Face(),
+    val space: Space = Space(),
+    val shape: Shape = Shape(),
+    val focus: Focus = Focus(),
+)
+
 /**
  * Everything a style changes: the palette, the type, the gaps, the corners and focus motion. [lookOf] resolves one
  * Look per applied style; the rows read it instead of loose fields. Card gradients are two colours each, so the
@@ -63,7 +71,11 @@ internal data class Look(
  * The one place a style's values are resolved: the mode and the glass on the screen give the palette, and the rest is
  * the theme's own type, gaps, corners and focus. Light with no glass before the first theme applies.
  */
-internal fun lookOf(dark: Boolean, glass: GlassLook = GlassLook(null, false, Backdrop.PLAIN)): Look {
+internal fun lookOf(
+    dark: Boolean,
+    glass: GlassLook = GlassLook(null, false, Backdrop.PLAIN),
+    style: Style = Style(),
+): Look {
     // The glass carries the mode it was resolved for: its tints depend on it, and a look must not mix two modes.
     val g = glass.copy(dark = dark)
     // Without glass the cards are nearly solid, so Off looks clearly different from glass: dark ones are rimCard()s
@@ -86,5 +98,6 @@ internal fun lookOf(dark: Boolean, glass: GlassLook = GlassLook(null, false, Bac
         rimTop = 0x17FFFFFF, rimSide = 0x0AFFFFFF, rimTopLit = 0x38FFFFFF, rimSideLit = 0x17FFFFFF,
         sheenTop = 0x40FFFFFF, sheenBottom = 0x00FFFFFF,
         bannerDim = 0.3f, // black laid over a colour banner at rest, so the selected one stands out
+        type = style.type, space = style.space, shape = style.shape, focus = style.focus,
     )
 }

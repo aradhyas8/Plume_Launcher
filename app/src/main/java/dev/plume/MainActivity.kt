@@ -32,8 +32,11 @@ import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.homeViewFor
-import dev.plume.theme.ThemeFile
+import dev.plume.theme.Pack
+import dev.plume.theme.Prop
+import dev.plume.theme.THEME_PACK
 import dev.plume.theme.Vocab
+import dev.plume.theme.loadThemePack
 import dev.plume.ui.openStream
 import android.animation.ValueAnimator
 import android.app.Activity
@@ -100,6 +103,7 @@ import dev.plume.ui.FROSTED
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLayer
 import dev.plume.ui.GlassSpec
+import dev.plume.home.value
 import dev.plume.ui.Look
 import dev.plume.ui.OptionArt
 import dev.plume.ui.glassKey
@@ -169,7 +173,9 @@ class MainActivity : Activity() {
     /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
     internal val layout by lazy { HomeLayout(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
-    internal val watchData by lazy { Watch(this, prefs) }
+    internal val watchData by lazy { Watch(this, prefs) { value(Prop.CARDS_ROWS) } }
+    internal lateinit var homePack: Pack
+        private set
     internal val io = Executors.newSingleThreadExecutor()
     /** Small wallpaper pictures for the settings grids, by choice and size; 8 MB holds every built-in twice over. */
     internal val thumbCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
@@ -268,14 +274,23 @@ class MainActivity : Activity() {
         }
         ready = true
         setContentView(R.layout.activity_main)
-        // Home is built from the classic pack (T2b.2); a parse failure here is a release bug, caught by tests.
-        val packBytes = assets.open("themes/classic/theme.json").use { it.readBytes() }
-        val pack = ThemeFile.parse(packBytes, "classic", Vocab(
+        // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
+        // is a release bug caught by tests, surfaced here instead of building a broken Home.
+        val load = loadThemePack(prefs.getString(THEME_PACK, null), Vocab(
             topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = ROW_SIZES.keys, rowAligns = ROW_ALIGN.keys,
             clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
-            names = setOf("focus", "always", "never")))
+            names = setOf("focus", "always", "never"))) { id ->
+            assets.open("themes/$id/theme.json").use { it.readBytes() }
+        }
+        if (load.reason != null) {
+            android.util.Log.e("PlumeTheme", load.reason)
+            toast(load.reason, long = true)
+        }
+        val pack = load.theme
+        if (pack == null) return
+        homePack = pack
         // Via findViewById, not layout.root: resolving HomeLayout first would cache nulls for the built tree.
-        findViewById<ViewGroup>(R.id.root)?.addView(HomeBuilder.buildHome(this, pack), 3,
+        findViewById<ViewGroup>(R.id.root)?.addView(HomeBuilder.buildHome(this, homePack), 3,
             FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         glass = GlassLayer(this)
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -315,7 +330,7 @@ class MainActivity : Activity() {
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
-            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now === homeCards.title)
+            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now != null && now === homeCards.title)
             if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
         }
         homeCards.scroll?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->

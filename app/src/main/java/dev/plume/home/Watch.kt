@@ -96,7 +96,7 @@ internal fun channelKey(pkg: String, name: String) = "$pkg/$name"
 internal fun hideKey(pkg: String?, title: String) = "$pkg/$title"
 
 /** Continue Watching data from the TV provider: Watch Next and the app channels that are on. Holds what the last read found. */
-internal class Watch(private val context: Context, private val prefs: SharedPreferences) {
+internal class Watch(private val context: Context, private val prefs: SharedPreferences, private val cardsRows: () -> String) {
     /**
      * Two sources, same columns:
      * 1. The system Watch Next list (Netflix etc.), newest engagement first.
@@ -227,7 +227,7 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
     }
 
     /** "mixed" (every source in one row), "title" (one row, switched with its title) or "stack" (one row per source, Down and Up). */
-    fun cardsMode() = ShowRows.mode(prefs.getString("cards_rows", null))
+    fun cardsMode() = ShowRows.mode(cardsRows())
 
     private fun timeLeft(ms: Long): String {
         val min = ms / 60_000
