@@ -55,6 +55,14 @@ class NavFlowTest {
         assertEquals("cards.2", nav.view)
     }
 
+    @Test fun ruleOneKeepsTheRowsEndsSoTheBarCannotTakeThem() {
+        // At the last card the row keeps focus, as the ladder did: the bar up right of it must not take the Right.
+        val cards = stop("cards", box = cardsBox, step = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "cards.stay" else null })
+        val nav = navFlow(listOf(apps, cards, topBar), "cards.4", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(96, 703, 536, 805))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("cards.stay", nav.view)
+    }
+
     @Test fun ruleOneComesBeforeRuleTwo() {
         // Up out of a revealed component would go back where it came from, but the component's own step comes first.
         val cards = stop(
