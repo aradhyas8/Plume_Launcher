@@ -54,8 +54,9 @@ jobs:
             "$ANDROID_HOME"/platform-tools/adb shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest 2>&1 | tee instrument.log
             # am instrument exits 0 even when the process crashes; judge the run by its own output.
             if ! grep -q "OK (1 test" instrument.log || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" instrument.log; then
-              # The crash buffer survives the dead process; surface the dump even when logcat itself fails.
-              "$ANDROID_HOME"/platform-tools/adb logcat -d -b crash -b main -t 1000 >> instrument.log 2>&1 || echo 'logcat dump failed' >> instrument.log
+              # The crash buffer survives the dead process; write it standalone so appends can't silently lose it.
+              "$ANDROID_HOME"/platform-tools/adb exec-out logcat -d -b crash -b main > crash.log || true
+              cat crash.log
               exit 1
             fi
 
@@ -65,7 +66,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: instrument-log
-          path: instrument.log
+          path: |
+            instrument.log
+            crash.log
           if-no-files-found: ignore
 
       # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.
