@@ -323,6 +323,10 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val childOrder = (0 until row.childCount).map { row.getChildAt(it).tag as String }
         val saved = activity.prefs.getString("order", "")!!.split(",").filter { it.isNotEmpty() }
         check(saved == childOrder + saved.filter { it !in childOrder }) { "Saved order $saved differs from child order $childOrder" }
+        val decor = activity.window.decorView
+        val wSpec = View.MeasureSpec.makeMeasureSpec(decor.width, View.MeasureSpec.EXACTLY)
+        val hSpec = View.MeasureSpec.makeMeasureSpec(decor.height, View.MeasureSpec.EXACTLY)
+        decor.measure(wSpec, hSpec); decor.layout(0, 0, decor.width, decor.height)
         var previousRight = -1
         for (index in 0 until row.childCount) {
             val tile = row.getChildAt(index)
