@@ -302,6 +302,10 @@ class ThemeFileTest {
     @Test fun aWeightLeavesTheMainAxisSizeToTheEngine() {
         rejectedLayout("""{"type":"row","children":[{"component":"clock","width":300,"weight":2}]}""", "weight", "0")
         rejectedLayout("""{"type":"column","children":[{"component":"clock","height":300,"weight":2}]}""", "weight", "0")
+        rejectedLayout("""{"type":"row","children":[{"component":"clock","width":"wrap","weight":2}]}""", "weight", "0")
+        rejectedLayout("""{"type":"column","children":[{"component":"clock","height":"wrap","weight":2}]}""", "weight", "0")
+        rejectedLayout("""{"type":"row","children":[{"type":"spacer","width":"wrap","weight":1}]}""", "weight", "0")
+        rejectedLayout("""{"type":"column","children":[{"type":"spacer","height":"wrap","weight":1}]}""", "weight", "0")
         column("""{"type":"row","children":[{"component":"clock","width":300,"height":"fill"}]}""")
     }
 
@@ -528,6 +532,18 @@ class ThemeFileTest {
         for (bytes in listOf(byteArrayOf(0xC3.toByte()), byteArrayOf(0xFF.toByte(), 0xFE.toByte()))) {
             assertThrows(ThemeException::class.java) { ThemeFile.parse(bytes, "classic", VOCAB) }
         }
+    }
+
+    // Duplicate keys: the JVM org.json (testImplementation, see app/build.gradle.kts) refuses them, so on
+    // the JVM a duplicate is ThemeException("not valid JSON"). Android's platform org.json instead keeps
+    // the last value and accepts the document, so on device a duplicate key resolves last-wins. The parser
+    // cannot tell the two apart once org.json has collapsed the object; theme authors must not rely on
+    // duplicates, and this stricter JVM refusal is the behaviour tests enforce.
+    @Test fun duplicateJsonKeysAreRefusedOnTheJvm() {
+        val text = """{"schema":1,"schema":1,"id":"classic","name":"Plume Classic",""" +
+            """"layout":{"type":"column","children":[{"component":"cards","width":"fill"}]}}"""
+        val error = assertThrows(ThemeException::class.java) { read(text) }
+        assertTrue(error.message.orEmpty().contains("valid JSON"))
     }
 
     @Test fun twentySingleMutationsOfClassicNeverCrash() {

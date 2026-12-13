@@ -25,6 +25,9 @@ internal data class Vocab(
 /**
  * Reads a theme document into [Pack]. The document is pure JSON: no code, no asset lookup, no absolute
  * coordinates. A property that is not built is refused with its JSON path, never dropped.
+ *
+ * Duplicate keys diverge by platform: Android's org.json keeps the last value, the JVM org.json used by
+ * the unit tests refuses them. Authors must not rely on duplicates; tests enforce the stricter JVM rule.
  */
 internal object ThemeFile {
     const val SCHEMA = 1
@@ -179,9 +182,10 @@ internal object ThemeFile {
                 if (parent == NodeType.ROW && width == Size.FILL) fail("${key}width must not be \"fill\" in a row: use weight")
                 if (parent == NodeType.COLUMN && height == Size.FILL) fail("${key}height must not be \"fill\" in a column: use weight")
             }
-            // With a weight the engine sets the main-axis size to 0, so the theme may not give one.
-            if (weight != null && parent == NodeType.ROW && width.dp != null) fail("${key}width is given with a weight, which sets it to 0")
-            if (weight != null && parent == NodeType.COLUMN && height.dp != null) fail("${key}height is given with a weight, which sets it to 0")
+            // With a weight the engine sets the main-axis size to 0, so the theme may not give one at all:
+            // omitted is the only accepted form, an explicit "wrap" (or dp, or fill) is refused too.
+            if (weight != null && parent == NodeType.ROW && present(json, "width")) fail("${key}width is given with a weight, which sets it to 0")
+            if (weight != null && parent == NodeType.COLUMN && present(json, "height")) fail("${key}height is given with a weight, which sets it to 0")
 
             if (type == NodeType.SPACER) {
                 if (present(json, "children")) fail("${key}children: a spacer has none")
