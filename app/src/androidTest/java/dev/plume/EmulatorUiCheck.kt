@@ -61,6 +61,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 live = rebuilt
                 checkRestore(activity, rebuilt)
                 live = checkRecreationRetention(rebuilt)
+                live = checkRecreationRetention(live!!)
                 // These checks edit the live Home, so run them after the recreation assertions.
                 checkReorderConsistency(live!!)
                 checkGridPacks(live!!)
@@ -228,7 +229,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             } else null
         }
 
-        val until = SystemClock.uptimeMillis() + 90_000
+        val until = SystemClock.uptimeMillis() + 20_000
         val started = SystemClock.uptimeMillis()
         val timeline = ArrayList<String>()
         var tries = 0
@@ -253,6 +254,17 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val plume = stack.filter { it.className.startsWith("dev.plume") }.take(3)
             if (plume.isEmpty()) null else "${thread.name}@${thread.state}: " + plume.joinToString(" <- ")
         } else emptyList()
+        if (retained.size > 1) {
+            // Diagnostic (T4a): dump the heap while the retained screen is still reachable, so the GC root
+            // can be read offline instead of guessed. run-checks.sh pulls it when the job fails.
+            try {
+                val file = java.io.File(runner.targetContext.getExternalFilesDir(null), "retained.hprof")
+                android.os.Debug.dumpHprofData(file.path)
+                Log.i("RetentionCheck", "heap dumped to ${file.path}")
+            } catch (e: Exception) {
+                Log.i("RetentionCheck", "heap dump failed: $e")
+            }
+        }
         val summary = "retention tries=$tries retained=[$retained] callerHeld=${dead[0].first.get() != null} " +
             "timeline=$timeline plumeThreads=$plumeThreads " +
             "pssKb=$pssBefore->${pssKb()} threads=$threadsBefore->${Thread.getAllStackTraces().size} switchMs=$switchMs"

@@ -75,6 +75,7 @@ jobs:
           path: |
             instrument.log
             crash.log
+            retained.hprof
           if-no-files-found: ignore
 
       # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.

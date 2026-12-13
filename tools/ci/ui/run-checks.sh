@@ -15,5 +15,7 @@ if ! grep -qE "[0-9]+ tests, 0 failures" instrument.log || grep -qE "INSTRUMENTA
     # The crash buffer survives the dead process.
     "$adb" exec-out logcat -d -b crash -b main > crash.log || true
     cat crash.log
+    # T4a diagnostic: a heap the retention check dumped while a destroyed screen was still held.
+    "$adb" pull /sdcard/Android/data/dev.plume/files/retained.hprof ./retained.hprof || true
     exit 1
 fi
