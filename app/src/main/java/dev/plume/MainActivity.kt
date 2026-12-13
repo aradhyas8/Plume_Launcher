@@ -33,6 +33,7 @@ import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.focusRef
 import dev.plume.home.homeViewFor
+import dev.plume.home.restoreAppScroll
 import dev.plume.home.restoreCardScroll
 import dev.plume.home.restoreHomeRef
 import dev.plume.theme.Pack
@@ -287,6 +288,7 @@ class MainActivity : Activity() {
         }
         pendingAppScrollX = state?.getInt("app_scroll_x", 0) ?: 0
         pendingAppScrollY = state?.getInt("app_scroll_y", 0) ?: 0
+        pendingAppScroll = state?.getBoolean("app_scroll_saved", false) ?: false
         pendingCardScrollX = state?.getInt("card_scroll_x", 0) ?: 0
         pendingCardScrollY = state?.getInt("card_scroll_y", 0) ?: 0
         pendingCardScroll = state?.getBoolean("card_scroll_saved", false) ?: false
@@ -710,6 +712,7 @@ class MainActivity : Activity() {
         }
         outState.putInt("app_scroll_x", layout.appScroll?.scrollX ?: 0)
         outState.putInt("app_scroll_y", layout.appScroll?.scrollY ?: 0)
+        outState.putBoolean("app_scroll_saved", true)
         outState.putInt("card_scroll_x", layout.watchScroll?.scrollX ?: 0)
         outState.putInt("card_scroll_y", layout.watchScroll?.scrollY ?: 0)
         outState.putBoolean("card_scroll_saved", true)
@@ -856,6 +859,7 @@ class MainActivity : Activity() {
     internal var pendingHomeRef: dev.plume.home.HomeRef? = null
     internal var pendingAppScrollX = 0
     internal var pendingAppScrollY = 0
+    internal var pendingAppScroll = false // apps scroll is pending on its own: it lands even with no focus ref
     internal var pendingCardScrollX = 0
     internal var pendingCardScrollY = 0
     internal var pendingCardScroll = false // cards scroll is pending on its own: it lands after the cards load

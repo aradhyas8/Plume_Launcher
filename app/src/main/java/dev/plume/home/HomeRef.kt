@@ -45,6 +45,18 @@ internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = ref?.let {
 }
 
 /**
+ * Applies the saved apps scroll, independently of focus: a recreate that saved no focus ref (focus was
+ * in All apps, say) must not drop it. Waits until the tiles exist; AppRow calls it again from renderApps,
+ * which is where a late (appsDirty) fill lands.
+ */
+internal fun MainActivity.restoreAppScroll() {
+    if (!pendingAppScroll || (homeApps.host?.childCount ?: 0) == 0) return
+    pendingAppScroll = false
+    val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, layout.appScroll is HorizontalScrollView)
+    layout.appScroll?.scrollTo(appX, appY)
+}
+
+/**
  * Applies the saved cards scroll, independently of focus: the cards load asynchronously, so this waits
  * until they have been populated and posts the scroll past their layout instead of clamping it to zero
  * against an empty row. WatchRow calls it again from showWatchNext.
@@ -62,12 +74,11 @@ internal fun MainActivity.restoreCardScroll() {
  * While an overlay owns focus, the resolved view becomes the panel's way back instead of stealing focus.
  */
 internal fun MainActivity.restoreHomeRef() {
+    restoreAppScroll()
     restoreCardScroll()
     val ref = pendingHomeRef ?: return
     if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
     pendingHomeRef = null
-    val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, layout.appScroll is HorizontalScrollView)
-    layout.appScroll?.scrollTo(appX, appY)
     // A revealed "down" cards row is hidden again in a fresh layout: show it before its card can take focus.
     if (ref.group == Component.CARDS.storedName && homeCards.overlay && homeCards.rowShow() == "down") {
         homeCards.rowOut = true

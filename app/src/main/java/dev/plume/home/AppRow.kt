@@ -261,6 +261,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             showNames()
             alignRow()
             if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
+            restoreAppScroll() // a recreate's saved apps scroll lands once the tiles exist, focus ref or not
             if (!prefs.getBoolean("tip_move", false)) {
                 prefs.edit().putBoolean("tip_move", true).apply()
                 toast(getString(R.string.tip_move), long = true)
