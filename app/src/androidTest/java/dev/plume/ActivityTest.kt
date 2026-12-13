@@ -18,6 +18,7 @@ import android.view.Window
 import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
 import dev.plume.allapps.HomePress
+import dev.plume.home.startApp
 import dev.plume.remote.Remap
 
 /** Framework-only device tests: run connectedDebugAndroidTest on an awake TV with HDMI and tuner inputs. */
@@ -34,6 +35,7 @@ class ActivityTest : Instrumentation() {
     private var cueOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
+    private var uiOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -46,10 +48,16 @@ class ActivityTest : Instrumentation() {
         cueOnly = arguments?.getString("class") == CueSettingsCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
+        uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
         start()
     }
 
     override fun onStart() {
+        if (uiOnly) {
+            test("emulatorUiDpadThemeLayoutAndRestore") { EmulatorUiCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
         if (uploadsOnly) {
             test("uploadedWallpaperValidationAndFade") { WallpaperUploadsCheck(this).run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
@@ -214,7 +222,7 @@ class ActivityTest : Instrumentation() {
         val result = Bundle().apply {
             putString("class", this@ActivityTest.javaClass.name)
             putString("test", name)
-            putInt("numtests", if (previewOnly || transferOnly || muteOnly || picturesOnly || protectedLaunchOnly || iconsOnly) 1 else 13)
+            putInt("numtests", if (previewOnly || transferOnly || muteOnly || picturesOnly || protectedLaunchOnly || iconsOnly || uiOnly) 1 else 13)
             putInt("current", ++current)
             if (homeOnly) putInt("numtests", 4)
         }
@@ -265,7 +273,7 @@ class ActivityTest : Instrumentation() {
             try {
                 runOnMainSync {
                     (activity as MainActivity).returnKey = "previous"
-                    activity.homeApps.startApp(Intent("dev.plume.test.PROTECTED"), null)
+                    (activity as MainActivity).startApp(Intent("dev.plume.test.PROTECTED"), null)
                     check(activity.returnKey == "previous") { "Failed launch changed return focus" }
                     check(targetContext.getString(R.string.cant_open_app) in texts(activity.window.decorView)) {
                         "Missing app launch error"
