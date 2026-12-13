@@ -41,6 +41,20 @@ class NavFlowTest {
         assertEquals("apps.2", nav.view)
     }
 
+    @Test fun ruleThreeWouldPickTheBarUpRightWithoutTheRowsStep() {
+        // The cards' own box is out of the candidate set, so from the first card the top bar is all that lies right.
+        val nav = navFlow(stops, "cards.1", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(96, 703, 536, 805))
+        assertEquals("topBar.entry", nav.view)
+    }
+
+    @Test fun ruleOneStepsAlongTheRowBeforeThatBar() {
+        // The next card is beside it in the row but is not a box: the row's own step takes Right before the geometry.
+        val cards = stop("cards", box = cardsBox, step = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "cards.2" else null })
+        val nav = navFlow(listOf(apps, cards, topBar), "cards.1", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(96, 703, 536, 805))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("cards.2", nav.view)
+    }
+
     @Test fun ruleOneComesBeforeRuleTwo() {
         // Up out of a revealed component would go back where it came from, but the component's own step comes first.
         val cards = stop(

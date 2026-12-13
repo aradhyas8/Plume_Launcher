@@ -98,16 +98,18 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     internal fun entry(): View? =
         lastApp?.takeIf { it.isAttachedToWindow && it.parent === host } ?: first()
 
-    /** Rule 1 inside the row: Left and Right step it; the row's first tile stays, its last wraps (see [edge]). */
+    /** Rule 1 inside the row: Left and Right step it; the row's first tile stays, its last wraps to the first. */
     internal fun step(v: View, key: Int): View? {
         val appRow = host ?: return null
         val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, Items.ROW)
-        // Right on the last tile wraps. That is the row's edge, not a step: a box to the right gets the key first.
-        if (key == KeyEvent.KEYCODE_DPAD_RIGHT && at == 0) return null
+        // Right on the last tile wraps here, as Classic has it. Left to the row's edge instead, a box would claim the
+        // key first: the geometry leaves this row out of its candidates, so from a last tile that lies under the top
+        // bar's right end the bar wins a Right the wrap owns.
+        if (key == KeyEvent.KEYCODE_DPAD_RIGHT && at == 0) return first()
         return if (at < 0) null else appRow.getChildAt(at)
     }
 
-    /** §4.5's apps row: its scroller is the box, and its own edges wrap on Right, stay on Left and Down. */
+    /** §4.5's apps row: its scroller is the box, and its own edges stay on Left and Down. */
     internal fun stop() = Stop<View>(
         id = APPS_ID,
         box = { viewBox(a.layout.appScroll)?.takeIf { appTileCount() > 0 } },
@@ -116,7 +118,7 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
         step = { v, key -> step(v, key) },
         edge = { v, key -> when (key) {
             KeyEvent.KEYCODE_DPAD_LEFT -> v // the first tile: focus stays
-            KeyEvent.KEYCODE_DPAD_RIGHT -> first() ?: v // round to the first, as it always has
+            // No RIGHT arm: Right on the last tile wraps in [step], so rule 1 takes it before any box can.
             KeyEvent.KEYCODE_DPAD_DOWN -> v // no row below the apps (no cards): focus stays
             else -> null
         } },
