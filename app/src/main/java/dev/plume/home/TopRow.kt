@@ -62,6 +62,39 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
     internal fun first(): View? = icons[R.id.launcherSettings]?.takeIf { it.visibility == View.VISIBLE }
         ?: with(a) { shownTop().firstOrNull()?.let { icons[it] } }
 
+    /** The icon focus enters the bar on: the last one focus was on while it is still there, else the first. */
+    private fun entry(): View? = last?.takeIf { it.isAttachedToWindow && it.parent === bar } ?: first()
+
+    /** Rule 1 inside the bar: Left and Right step the icons on screen; null at either end. */
+    private fun stepIcon(v: View, key: Int): View? {
+        val shown = shownTop()
+        val at = shown.indexOf(v.id)
+        val to = when (key) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> at - 1
+            KeyEvent.KEYCODE_DPAD_RIGHT -> at + 1
+            else -> return null
+        }
+        return if (at < 0) null else shown.getOrNull(to)?.let { icons[it] }
+    }
+
+    /** §4.5's top bar: its Left edge reaches the Cue pill when it is on screen, and its ends otherwise keep focus. */
+    internal fun stop() = Stop<View>(
+        id = "topBar",
+        box = { viewBox(bar)?.takeIf { shownTop().isNotEmpty() } },
+        entry = { entry() },
+        owns = { v -> v.parent === bar },
+        step = { v, key -> stepIcon(v, key) },
+        edge = { v, key -> when (key) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == shownTop().firstOrNull()) cue() ?: v else null
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == shownTop().lastOrNull()) v else null
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> v // nothing above; nothing below when both rows are gone
+            else -> null
+        } },
+    )
+
+    /** The Cue pill, while it is on screen: the bar's first icon is how focus enters it. */
+    private fun cue(): View? = with(a) { isl.cue.takeIf { it.visibility == View.VISIBLE } }
+
     /** The icons the bar shows, in order: the saved list, or all of them. Plume settings is always on it. */
     internal fun topOrder(): List<Int> {
         with(a) {

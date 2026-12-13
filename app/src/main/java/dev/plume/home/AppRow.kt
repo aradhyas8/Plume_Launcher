@@ -45,6 +45,40 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import dev.plume.settings.renderSettings
 
+/**
+ * Where a key moves the tile at [at] in [count] tiles laid out as [items], with [perRow] across, or -1 when the key
+ * does not move inside the apps (an edge, or an axis this layout does not use). A row wraps on Right and stays on
+ * Left; a column steps Up/Down and stops at both ends; a grid steps one cell sideways, keeps its column vertically,
+ * and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
+ */
+internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1): Int {
+    if (at !in 0 until count) return -1
+    val n = perRow.coerceAtLeast(1)
+    return when (key) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> when {
+            items == Items.ROW -> if (at == 0) -1 else at - 1
+            items == Items.GRID && at % n > 0 -> at - 1
+            else -> -1
+        }
+        KeyEvent.KEYCODE_DPAD_RIGHT -> when {
+            items == Items.ROW -> if (at == count - 1) 0 else at + 1
+            items == Items.GRID && at % n < n - 1 && at < count - 1 -> at + 1
+            else -> -1
+        }
+        KeyEvent.KEYCODE_DPAD_UP -> when {
+            items == Items.COLUMN -> if (at == 0) -1 else at - 1
+            items == Items.GRID && at >= n -> at - n
+            else -> -1
+        }
+        KeyEvent.KEYCODE_DPAD_DOWN -> when {
+            items == Items.COLUMN -> if (at == count - 1) -1 else at + 1
+            items == Items.GRID && at + n < count -> at + n
+            else -> -1
+        }
+        else -> -1
+    }
+}
+
 class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     internal var lastApp: View? = null
     internal var editing = false
@@ -59,6 +93,34 @@ class AppRow(private val a: MainActivity, internal val host: LinearLayout?) {
     }
 
     internal fun first(): View? = host?.getChildAt(0)
+
+    /** The tile focus enters the row on: the last one focus was on while it is still there, else the first. */
+    internal fun entry(): View? =
+        lastApp?.takeIf { it.isAttachedToWindow && it.parent === host } ?: first()
+
+    /** Rule 1 inside the row: Left and Right step it; the row's first tile stays, its last wraps (see [edge]). */
+    internal fun step(v: View, key: Int): View? {
+        val appRow = host ?: return null
+        val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, Items.ROW)
+        // Right on the last tile wraps. That is the row's edge, not a step: a box to the right gets the key first.
+        if (key == KeyEvent.KEYCODE_DPAD_RIGHT && at == 0) return null
+        return if (at < 0) null else appRow.getChildAt(at)
+    }
+
+    /** §4.5's apps row: its scroller is the box, and its own edges wrap on Right, stay on Left and Down. */
+    internal fun stop() = Stop<View>(
+        id = APPS_ID,
+        box = { viewBox(a.layout.appScroll)?.takeIf { appTileCount() > 0 } },
+        entry = { entry() },
+        owns = { v -> v.parent === host },
+        step = { v, key -> step(v, key) },
+        edge = { v, key -> when (key) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> v // the first tile: focus stays
+            KeyEvent.KEYCODE_DPAD_RIGHT -> first() ?: v // round to the first, as it always has
+            KeyEvent.KEYCODE_DPAD_DOWN -> v // no row below the apps (no cards): focus stays
+            else -> null
+        } },
+    )
 
     /** The apps, and the inputs pinned to the row: the entries the row and All apps are made of. */
     internal fun listed(): List<App> = with(a) { apps + sources.filter { it.pkg in pinnedInputs() } }

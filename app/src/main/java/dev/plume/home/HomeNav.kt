@@ -8,55 +8,120 @@ import dev.plume.R
 import dev.plume.home.Prog
 import dev.plume.home.tile
 
-
+/** The apps row's stop id, for the cards' entry rule, which reads the component focus is leaving (§4.5, Q4). */
+internal const val APPS_ID = "apps"
 
 /**
- * The home screen is three rows: top bar, apps, Continue Watching. Left/Right stay inside a row.
- * Right from the last app returns to the first; other row ends stop focus. Up/Down move between
- * rows and land where you last were, not on whatever happens to sit nearest on screen.
- * Returns the view to focus (itself = stay), or null to let Android handle the key.
+ * One component in the home screen's navigation (design/theme-engine-v2-plan.md §4.5): its viewport, the view focus
+ * enters it on, the views it owns, and what its own keys do.
+ *
+ * It is generic in the view it hands back, so [navFlow] runs in the JVM unit tests on plain strings, with no Android
+ * framework behind it.
+ */
+internal class Stop<T>(
+    val id: String,
+    /** The component's visible viewport in window coordinates; null when it is not there: GONE, INVISIBLE, empty or 0 px. */
+    val box: () -> Box?,
+    /** The view focus lands on, its last one while that is alive else its first. [from] is the id of the component focus is leaving. */
+    val entry: (from: String) -> T?,
+    /** Whether [v] is one of this component's own views. */
+    val owns: (T) -> Boolean,
+    /** Rule 1: the view [key] moves focus to inside the component; null at its edge, or on a key it does not use. */
+    val step: (T, Int) -> T?,
+    /** Rule 5: the component's own edge rule; null passes the key on. */
+    val edge: (T, Int) -> T?,
+)
+
+/** What [navFlow] decided. The caller applies it, so the flow itself has no side effects and a unit test can read it. */
+internal sealed class Nav<out T> {
+    /** The view to focus, when the decision names one. */
+    abstract val view: T?
+
+    /** Rule 1, 3 or 5 moved focus to a view. */
+    class Focus<T>(override val view: T) : Nav<T>()
+
+    /** Rule 2: hide the revealed show:"down" component and focus [view], where it was revealed from. */
+    class Unreveal<T>(override val view: T?) : Nav<T>()
+
+    /** Rule 4: reveal [stop] and focus its entry, [view]. */
+    class Reveal<T>(val stop: Stop<T>, override val view: T?) : Nav<T>()
+
+    /** No rule claimed the key: Android's own focus search handles it. */
+    object None : Nav<Nothing>() {
+        override val view: Nothing? get() = null
+    }
+}
+
+/**
+ * §4.5's five rules, in order, over the home screen's stops. It is pure: deciding only, with the side effects left to
+ * the caller, is what lets NavFlowTest run it on fake stops in the JVM.
+ *
+ * [srcBox] is the focused view's own box, clipped to its component's viewport. [revealed] is the show:"down" component
+ * on show, [revealedFrom] the component it was revealed from, [hidden] a show:"down" component still hidden. Classic
+ * has no show:"down" component yet (T2b brings them), so it passes neither.
+ */
+internal fun <T> navFlow(
+    stops: List<Stop<T>>,
+    focused: T?,
+    key: Int,
+    srcBox: Box? = null,
+    revealed: Stop<T>? = null,
+    revealedFrom: String? = null,
+    hidden: Stop<T>? = null,
+): Nav<T> {
+    // The component the focus is in, with its view: a rule is a component's business only while focus is inside it.
+    val inStop = focused?.let { v -> stops.firstOrNull { it.owns(v) }?.let { it to v } }
+    val from = inStop?.first?.id ?: ""
+    // 1. The component the focus is in moves it, by its own rules.
+    if (inStop != null) inStop.first.step(inStop.second, key)?.let { return Nav.Focus(it) }
+    // 2. Up out of a revealed show:"down" component goes back where it came from, and the component hides again.
+    if (key == KeyEvent.KEYCODE_DPAD_UP && revealed != null && inStop != null && revealed.owns(inStop.second))
+        return Nav.Unreveal(stops.firstOrNull { it.id == revealedFrom }?.entry(revealed.id))
+    // 3. The box that lies that way. Each box is read now, once per component, so nothing is stale during a slide.
+    val dir = focusDir(key)
+    if (srcBox != null && dir != 0) {
+        val boxes = stops.mapNotNull { stop -> stop.box()?.let { stop to it } }.filter { it.first !== inStop?.first }
+        nextBox(boxes.map { it.second }, srcBox, dir)?.let { hit ->
+            boxes.firstOrNull { it.second === hit }?.first?.entry(from)?.let { return Nav.Focus(it) }
+        }
+    }
+    // 4. Down, with a show:"down" component hidden, reveals it and focus goes to its entry.
+    if (key == KeyEvent.KEYCODE_DPAD_DOWN && hidden != null) return Nav.Reveal(hidden, hidden.entry(from))
+    // 5. The component's own edge: a row wraps on Right, the first top icon reaches the Cue, otherwise focus stays.
+    if (inStop != null) inStop.first.edge(inStop.second, key)?.let { return Nav.Focus(it) }
+    return Nav.None
+}
+
+/** The key as a [View.FOCUS_LEFT] and friends direction, or 0 for a key that does not move focus. */
+private fun focusDir(key: Int) = when (key) {
+    KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
+    KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
+    KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+    KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+    else -> 0
+}
+
+/**
+ * The key [v] moved focus to, or null to let Android handle it. The three components are stops in §4.5's flow, so
+ * moving between them is their boxes' business; each row's own keys stay its own.
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
-    fun alive(x: View?) = x?.takeIf { it.isAttachedToWindow }
-    val appRow = homeApps.host
-    val apps = alive(homeApps.lastApp)?.takeIf { it.parent === appRow } ?: appRow?.getChildAt(0)
-    val cards = homeCards.first()
-    val top = alive(homeTop.last) ?: homeTop.first()
-    val title = homeCards.title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
-    val isle = isl.cue.takeIf { it.visibility == View.VISIBLE }
-    return when {
-        v === isl.cue -> isl.key(key, apps ?: cards) // its rows and cells (see cueKey)
-        v.parent === layout.topBar -> when (key) { // top bar
-            KeyEvent.KEYCODE_DPAD_DOWN -> apps ?: cards ?: v // the apps row can be empty (all hidden)
-            KeyEvent.KEYCODE_DPAD_UP -> v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == homeTop.shownTop().first()) isle ?: v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == homeTop.shownTop().last()) v else null
-            else -> null
-        }
-        appRow != null && v.parent === appRow -> when (key) {
-            KeyEvent.KEYCODE_DPAD_UP -> top
-            KeyEvent.KEYCODE_DPAD_DOWN -> title ?: cards ?: v
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (appRow.indexOfChild(v) == 0) v else null
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (appRow.indexOfChild(v) == appRow.childCount - 1) appRow.getChildAt(0) else null
-            else -> null
-        }
-        v === homeCards.title -> when (key) {
-            KeyEvent.KEYCODE_DPAD_UP -> apps ?: top
-            KeyEvent.KEYCODE_DPAD_DOWN -> cards ?: v
-            else -> null
-        }
-        v.getTag(R.id.watchRow) is Prog -> {
-            val i = homeCards.host?.indexOfChild(v.parent as View) ?: 0
-            when (key) {
-                KeyEvent.KEYCODE_DPAD_UP -> title ?: apps ?: top
-                KeyEvent.KEYCODE_DPAD_DOWN -> v
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (i == 0) v else null
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (i == (homeCards.host?.childCount ?: 1) - 1) v else null
-                else -> null
-            }
-        }
-        else -> null
-    }
+    val stops = listOf(homeApps.stop(), homeCards.stop(), homeTop.stop())
+    // The Cue pill is not one of the boxes: it keeps its own keys, and rule 5 is how focus enters it.
+    if (v === isl.cue) return isl.key(key, homeApps.entry() ?: homeCards.first())
+    val owner = stops.firstOrNull { it.owns(v) }
+    // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
+    val src = viewBox(v)?.clipped(owner?.box())
+    // Classic has no show:"down" component yet (T2b), so the flow only ever names a view to focus here.
+    return navFlow(stops, v, key, src).view
+}
+
+/** [v]'s bounds in window coordinates; null when it cannot be seen or has no area (GONE, INVISIBLE, not shown, 0 px). */
+internal fun viewBox(v: View?): Box? {
+    if (v == null || !v.isShown || v.width == 0 || v.height == 0) return null
+    val at = IntArray(2)
+    v.getLocationInWindow(at)
+    return Box(at[0], at[1], at[0] + v.width, at[1] + v.height)
 }
 
 /** Overlays (All apps, launcher settings) sit on top of the home rows; keep focus from slipping behind them. */

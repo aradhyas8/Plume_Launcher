@@ -38,6 +38,7 @@ import android.text.SpannableStringBuilder
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -100,6 +101,38 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         return if (watchScroll.visibility != View.VISIBLE) null
             else lastCard?.takeIf { it.isAttachedToWindow } ?: (watchRow.getChildAt(0) as? ViewGroup)?.getChildAt(0)
     }
+
+    /** The title when By title makes it selectable, as it is for the cards' entry rule (Q4), else null. */
+    private fun titleOrNull(): View? = title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
+
+    /** The card's place in the row; -1 for the title and for anything else. */
+    private fun cardIndex(v: View): Int = (v.parent as? View)?.let { host?.indexOfChild(it) } ?: -1
+
+    /** Rule 1 inside the row: Up from a card reaches the title (By title), Down from the title reaches the cards. */
+    internal fun step(v: View, key: Int): View? = when {
+        v === title -> if (key == KeyEvent.KEYCODE_DPAD_DOWN) first() else null // as it always was: cards, else stay
+        key == KeyEvent.KEYCODE_DPAD_UP -> titleOrNull() // else the boxes above, which is apps then top bar
+        else -> null // Left and Right are Android's inside the row; Down is the row's edge
+    }
+
+    /** §4.5's cards row: its title and its cards, entered by the Q4 rule, with the cards' own Up/Down and edges. */
+    internal fun stop() = Stop<View>(
+        id = "cards",
+        box = { viewBox(scroll)?.takeIf { watchList.isNotEmpty() } },
+        // Q4, the one rule of any theme: from the apps row it lands on the title when that can take focus, else on a card.
+        entry = { from -> if (from == APPS_ID) titleOrNull() ?: first() else first() },
+        owns = { v -> v === title || v.getTag(R.id.watchRow) is Prog },
+        step = { v, key -> step(v, key) },
+        edge = { v, key ->
+            val at = cardIndex(v)
+            when (key) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (v === title || at == 0) v else null
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (v === title || at == (host?.childCount ?: 1) - 1) v else null
+                KeyEvent.KEYCODE_DPAD_DOWN -> v // nothing below the cards: focus stays
+                else -> null
+            }
+        },
+    )
 
     /** Draws the row again from the lists it has (a look change that the cards are built with, such as source icons). */
     internal fun redraw() {
