@@ -78,4 +78,7 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // Android's org.json is a stub on the JVM, so the parser tests use the Maven artifact instead. It is
+    // stricter than Android's fork in one place: it refuses duplicate keys, where Android keeps the last.
+    testImplementation("org.json:json:20240303")
 }

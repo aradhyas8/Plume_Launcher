@@ -1,0 +1,16 @@
+{
+  "schema": 1, "id": "classic", "name": "Plume Classic",
+  "layout": {
+    "type": "column", "padding": [27, 48, 32, 48],
+    "children": [
+      { "type": "stack", "width": "fill", "children": [
+        { "type": "row", "width": "fill", "children": [
+          { "component": "clock", "weight": 1 },
+          { "component": "topBar" } ]},
+        { "component": "cue", "gravity": "top|center_horizontal" } ]},
+      { "type": "spacer", "weight": 1 },
+      { "component": "apps", "width": "fill" },
+      { "component": "cards", "width": "fill" }
+    ]
+  }
+}
