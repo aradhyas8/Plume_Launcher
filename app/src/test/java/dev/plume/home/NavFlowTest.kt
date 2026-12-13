@@ -34,6 +34,22 @@ class NavFlowTest {
     private val onLastTile = Box(1636, 397, 1856, 549)
     private val onFirstIcon = Box(1400, 54, 1472, 126)
 
+    // The cards stop mirroring WatchRow: [watchStep] for the index, LEFT at the end falls through to the boxes
+    // (then the edge keeps focus), RIGHT at the end keeps focus in [step] itself.
+    private fun cardsStop(box: Box, count: Int = 4) = stop(
+        "cards", box = box,
+        step = { v, key ->
+            val at = v.removePrefix("cards.").toIntOrNull() ?: -1
+            val to = watchStep(at, key, count)
+            when {
+                to >= 0 -> "cards.$to"
+                key == KeyEvent.KEYCODE_DPAD_RIGHT && at in 0 until count -> v
+                else -> null
+            }
+        },
+        edge = { v, key -> if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_DPAD_LEFT) v else null },
+    )
+
     @Test fun ruleOneTheComponentsOwnStepWins() {
         val apps = stop("apps", box = appsBox, step = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "apps.2" else null })
         val nav = navFlow(listOf(apps, cards, topBar), "apps.1", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = onFirstTile)
@@ -164,5 +180,42 @@ class NavFlowTest {
         val cards = stop("cards", box = cardsBox, entry = { from -> if (from == APPS_ID) "cards.title" else "cards.card" })
         val nav = navFlow(listOf(cards, topBar), "topBar.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstIcon)
         assertEquals("cards.card", nav.view)
+    }
+
+    @Test fun leftFromFirstCardStaysOnCardInClassic() {
+        // Classic boxes: nothing lies left of the first card, so rule 3 finds no box and the edge (rule 5) keeps focus.
+        val nav = navFlow(listOf(apps, cardsStop(cardsBox), topBar), "cards.0", KeyEvent.KEYCODE_DPAD_LEFT, srcBox = Box(96, 703, 536, 805))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("cards.0", nav.view)
+    }
+
+    @Test fun leftFromFirstCardReachesAppsInRail() {
+        // Rail boxes: the apps column lies left of the cards, so Left at the row's end falls through to rule 3's geometry.
+        val railApps = stop("apps", box = Box(56, 178, 656, 1024))
+        val railTopBar = stop("topBar", box = Box(1440, 48, 1864, 120))
+        val railCards = cardsStop(Box(624, 660, 1896, 1072))
+        val nav = navFlow(listOf(railApps, railCards, railTopBar), "cards.0", KeyEvent.KEYCODE_DPAD_LEFT, srcBox = Box(672, 724, 1086, 930))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("apps.entry", nav.view)
+    }
+
+    @Test fun leftFromFirstCardStaysOnCardInWallWhenRevealed() {
+        // Wall boxes with the cards revealed over the apps: no box lies left of the first card, so the edge keeps focus.
+        val wallApps = stop("apps", box = Box(80, 183, 1840, 1040))
+        val wallTopBar = stop("topBar", box = Box(1416, 48, 1840, 120))
+        val wallCards = cardsStop(Box(64, 739, 1856, 1048))
+        val nav = navFlow(
+            listOf(wallApps, wallCards, wallTopBar), "cards.0", KeyEvent.KEYCODE_DPAD_LEFT, srcBox = Box(96, 771, 510, 977),
+            revealed = wallCards, revealedFrom = APPS_ID,
+        )
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("cards.0", nav.view)
+    }
+
+    @Test fun rightFromLastCardStaysOnCard() {
+        // Unchanged: Right at the row's end keeps focus in the row's own step, so the top bar up right cannot take it.
+        val nav = navFlow(listOf(apps, cardsStop(cardsBox), topBar), "cards.3", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(1408, 703, 1824, 805))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("cards.3", nav.view)
     }
 }

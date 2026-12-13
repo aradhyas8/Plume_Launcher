@@ -131,17 +131,18 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
 
     /**
      * Rule 1 inside the row: Left and Right step a card along its own channel row, Up from a card reaches the title
-     * (By title), Down from the title reaches the cards. The row's ends keep focus here, as the ladder always did:
-     * the boxes cannot see the neighbour beside the card, so the geometry would hand a Right at the last card — or
-     * the last card of a short row — to whatever lies up right of it, the top bar.
+     * (By title), Down from the title reaches the cards. At the row's ends: Right keeps focus here, as the boxes cannot
+     * see the neighbour beside the card and would hand a Right at the last card to whatever lies up right of it, the top
+     * bar; Left returns null so the geometry can search the boxes that way, and [stop]'s edge keeps focus if none lie there.
      */
     internal fun step(v: View, key: Int): View? = when {
         v === title -> if (key == KeyEvent.KEYCODE_DPAD_DOWN) first() else null // as it always was: cards, else stay
         key == KeyEvent.KEYCODE_DPAD_UP -> titleOrNull() // else the boxes above, which is apps then top bar
         key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT -> {
-            // The card's own row moves it, and keeps it at the ends (see [watchStep]).
+            // The card's own row moves it (see [watchStep]); at the ends Left falls through to the boxes, Right keeps focus.
             val to = watchStep(cardIndex(v), key, host?.childCount ?: 0)
-            if (to < 0) v else (host?.getChildAt(to) as? ViewGroup)?.getChildAt(0)
+            if (to < 0) if (key == KeyEvent.KEYCODE_DPAD_LEFT) null else v
+            else (host?.getChildAt(to) as? ViewGroup)?.getChildAt(0)
         }
         else -> null // Down is the row's edge
     }
@@ -156,9 +157,10 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         step = { v, key -> step(v, key) },
         edge = { v, key ->
             when (key) {
-                // No LEFT or RIGHT arm: [step] moves along the row and keeps focus at its ends, so sideways keys
-                // never reach the boxes.
+                // LEFT reaches here only when [step] fell through at the row's end and no box lies that way: focus stays.
+                // RIGHT never reaches here, as [step] keeps focus at the row's right end.
                 KeyEvent.KEYCODE_DPAD_DOWN -> v // nothing below the cards: focus stays
+                KeyEvent.KEYCODE_DPAD_LEFT -> v
                 else -> null
             }
         },
