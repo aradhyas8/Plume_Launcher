@@ -152,7 +152,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         if (view is ViewGroup) for (index in 0 until view.childCount) walk(view.getChildAt(index), visit)
     }
 
-    private fun View.idString() = if (id == View.NO_ID) "<none>" else resources.getResourceEntryName(id)
+    private fun View.idString() = when {
+        id == View.NO_ID -> "<none>"
+        // A view can carry an id that is not one of this package's resources; never crash the report.
+        else -> try { resources.getResourceEntryName(id) } catch (e: Exception) { String.format("0x%08x", id) }
+    }
 
     private fun await(message: String, condition: () -> Boolean) {
         val until = SystemClock.uptimeMillis() + 5_000
