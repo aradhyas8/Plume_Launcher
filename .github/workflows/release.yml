@@ -1,0 +1,101 @@
+# Release workflow: run tests, build release artifacts, and validate them
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a release run must never be killed, so cancel-in-progress stays off
+  group: release-${{ github.ref }}
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug --parallel
+
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Lint report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+  artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: regression
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build release artifacts
+        run: ./gradlew assembleRelease bundleRelease
+
+      - name: Validate release
+        run: sh tools/ci/release/validate-release.sh
+
+      - name: Release report
+        run: |
+          {
+            echo '### Release build'
+            echo ''
+            printf 'Tag: %s\n' "${GITHUB_REF_NAME:-local}"
+            printf 'versionName: %s, versionCode: %s\n' \
+              "$(grep '        versionName = ' app/build.gradle.kts | sed 's/.*= //; s/"//g')" \
+              "$(grep '        versionCode = ' app/build.gradle.kts | sed 's/.*= //')"
+            printf 'APK: %s bytes\n' "$(stat -c %s app/build/outputs/apk/release/app-release.apk)"
+            printf 'AAB: %s bytes\n' "$(stat -c %s app/build/outputs/bundle/release/app-release.aab)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: app-release
+          path: app/build/outputs/apk/release/app-release.apk
+          permissions:
+            read: true
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v5
+        with:
+          name: app-bundle
+          path: app/build/outputs/bundle/release/app-release.aab
+          permissions:
+            read: true
