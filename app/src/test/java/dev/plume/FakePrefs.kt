@@ -2,11 +2,12 @@ package dev.plume
 
 import android.content.SharedPreferences
 
-/** Only what the tests use: strings and ints, in and out. */
+/** Only what the tests use: strings, ints and floats, in and out. */
 internal class FakePrefs : SharedPreferences {
     val values = HashMap<String, Any>()
     override fun getString(key: String?, defValue: String?) = values[key] as String? ?: defValue
     override fun getInt(key: String?, defValue: Int) = values[key] as Int? ?: defValue
+    override fun getFloat(key: String?, defValue: Float) = values[key] as Float? ?: defValue
     override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
         override fun putString(key: String?, value: String?): SharedPreferences.Editor = also { values[key!!] = value!! }
         override fun putInt(key: String?, value: Int): SharedPreferences.Editor = also { values[key!!] = value }
@@ -22,9 +23,8 @@ internal class FakePrefs : SharedPreferences {
     override fun getAll() = throw UnsupportedOperationException()
     override fun getStringSet(key: String?, defValues: MutableSet<String>?) = throw UnsupportedOperationException()
     override fun getLong(key: String?, defValue: Long) = throw UnsupportedOperationException()
-    override fun getFloat(key: String?, defValue: Float) = throw UnsupportedOperationException()
     override fun getBoolean(key: String?, defValue: Boolean) = throw UnsupportedOperationException()
-    override fun contains(key: String?) = throw UnsupportedOperationException()
+    override fun contains(key: String?) = key in values
     override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
     override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
 }
