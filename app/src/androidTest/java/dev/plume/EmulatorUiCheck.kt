@@ -13,7 +13,7 @@ import dev.plume.home.prefersDark
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Emulator-only UI checks: run `adb shell instrument -w -e class dev.plume.EmulatorUiCheck dev.plume/test`
+ * Emulator-only UI checks: run `adb shell instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest`
  * on an Android TV emulator image. Framework-only and structural: view ids, visibility and bounds, never
  * pixels — the emulator's SwiftShader GPU and missing real TV inputs make the device checks unusable here.
  */

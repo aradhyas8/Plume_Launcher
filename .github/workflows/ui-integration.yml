@@ -39,30 +39,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Android TV emulator image and device
-        run: |
-          yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-          "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager "system-images;android-30;android-tv;x86"
-          echo no | "$ANDROID_HOME"/cmdline-tools/latest/bin/avdmanager create avd \
-            --name tv --package "system-images;android-30;android-tv;x86" --device tv_1080p
-
       - name: Build the app and its instrumentation
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 
-      - name: Boot the emulator
-        run: |
-          "$ANDROID_HOME"/emulator/emulator -avd tv -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim &
-          adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 5; done
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-
-      - name: Install and run the emulator checks
-        run: |
-          adb install -r app/build/outputs/apk/debug/app-debug.apk
-          adb install -r app/build/outputs/apk/androidTest/app-debug-androidTest.apk
-          adb shell instrument -w -e class dev.plume.EmulatorUiCheck dev.plume/test
+      # The runner installs the image, creates the AVD, boots the emulator and runs the script against it.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          script: |
+            "$ANDROID_HOME"/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+            "$ANDROID_HOME"/platform-tools/adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            "$ANDROID_HOME"/platform-tools/adb shell instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest
 
       # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.
       - name: Advisory notice on failure
