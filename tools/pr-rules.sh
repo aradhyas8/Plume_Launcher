@@ -11,8 +11,9 @@ fail=0
 deps=$(added '*.gradle.kts' | grep -E '^\+\s*(implementation|api|compileOnly|runtimeOnly|ksp|kapt|annotationProcessor)\(|^\+\s*id\(')
 perms=$(added '*AndroidManifest.xml' | grep -E 'uses-permission|<permission')
 # A third-party import in the app is a dependency Gradle never saw. `static` covers Kotlin's Java constants.
+# org.json is allowed: it ships inside android.jar, so it is platform, not a dependency.
 imports=$(added 'app/src/main/*.kt' | sed -n 's/^+import[[:space:]]\{1,\}\(.*\)/\1/p' |
-    grep -v -E '^(static[[:space:]]+)?(android|java|javax|kotlin|dev\.plume)(\.|$)' || true)
+    grep -v -E '^(static[[:space:]]+)?(android|java|javax|kotlin|org\.json|dev\.plume)(\.|$)' || true)
 changed=$(git diff --name-only "$base"...HEAD -- app/src/main)
 notes=$(git diff "$base"...HEAD -- CHANGELOG.md | grep -c '^+- ')
 

@@ -1,0 +1,116 @@
+package dev.plume.theme
+
+/** The four layout primitives. A spacer takes space in its parent; the other three hold children. */
+internal enum class NodeType {
+    ROW, COLUMN, STACK, SPACER,
+    ;
+
+    /** The JSON value, since an enum constant is `TOP_BAR` but its component is `topBar`. */
+    val storedName: String
+        get() = when (this) {
+            ROW -> "row"
+            COLUMN -> "column"
+            STACK -> "stack"
+            SPACER -> "spacer"
+        }
+
+    companion object {
+        fun ofStoredName(name: String): NodeType? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+/** The five components a theme may place. [storedName] is also the default instance id. */
+internal enum class Component {
+    CLOCK, TOP_BAR, APPS, CARDS, CUE,
+    ;
+
+    /** The JSON value, which is also the default instance id. */
+    val storedName: String
+        get() = when (this) {
+            CLOCK -> "clock"
+            TOP_BAR -> "topBar"
+            APPS -> "apps"
+            CARDS -> "cards"
+            CUE -> "cue"
+        }
+
+    companion object {
+        fun ofStoredName(name: String): Component? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+/** How the `apps` component lays out its tiles. */
+internal enum class Items(val storedName: String) {
+    ROW("row"), COLUMN("column"), GRID("grid"),
+    ;
+
+    companion object {
+        fun ofStoredName(name: String): Items? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+/** When the `cards` component is shown. */
+internal enum class ShowMode(val storedName: String) {
+    ALWAYS("always"), DOWN("down"), NEVER("never"),
+    ;
+
+    companion object {
+        fun ofStoredName(name: String): ShowMode? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+internal enum class SizeMode { WRAP, FILL }
+
+/** A width or height: wrap, fill, or a dp value. */
+internal data class Size(val dp: Int? = null, val mode: SizeMode = SizeMode.WRAP) {
+    companion object {
+        val WRAP = Size()
+        val FILL = Size(mode = SizeMode.FILL)
+    }
+}
+
+/** A fixed size in dp. */
+internal fun sizeOf(dp: Int) = Size(dp = dp)
+
+/** Four sides in dp; start and end follow the layout direction. */
+internal data class Insets(val top: Int, val start: Int, val bottom: Int, val end: Int) {
+    companion object {
+        val ZERO = Insets(0, 0, 0, 0)
+    }
+}
+
+internal enum class Horizontal { START, END, CENTER_HORIZONTAL }
+internal enum class Vertical { TOP, BOTTOM, CENTER_VERTICAL }
+
+/** `start`, `end` and `center_horizontal` set the horizontal side; `center` sets both. */
+internal data class Gravity(val horizontal: Horizontal? = null, val vertical: Vertical? = null)
+
+/**
+ * One node of a theme's layout tree. Exactly one of [type] and [component] is set. [ThemeFile] refuses every
+ * property that is not valid for the node or its parent, so a built tree holds only what the renderer builds.
+ * [name] is the node's id: the theme's own id if it gave one, else the type or component name.
+ */
+internal data class Node(
+    val type: NodeType? = null,
+    val component: Component? = null,
+    val name: String = "",
+    val children: List<Node> = emptyList(),
+    val width: Size = Size.WRAP,
+    val height: Size = Size.WRAP,
+    val weight: Int? = null,
+    val padding: Insets? = null,
+    val margin: Insets? = null,
+    val gravity: Gravity? = null,
+    val clockSize: Int? = null,
+    val clockFace: String? = null,
+    val order: List<String>? = null,
+    val items: Items? = null,
+    val columns: Int? = null,
+    val rowSize: String? = null,
+    val align: String? = null,
+    val names: String? = null,
+    val show: ShowMode? = null,
+    val rows: String? = null,
+    val drop: Boolean? = null,
+    val title: Boolean? = null,
+)
