@@ -188,6 +188,9 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
      * weakly here; after a forced collection in this debuggable process they must be gone. The first
      * predecessor is the instance the caller still holds, so it is logged but not asserted. Switch times,
      * PSS and thread counts are logged (the §5 limits are TV measures; the emulator only proves release).
+     * T4a: this caught the framework's sessions-listener wrapper keeping one destroyed screen (orphaned on
+     * a failed binder add); the fix lives in CueView, which now registers from the application context
+     * with a listener that reaches the screen only weakly. Two rounds, since the orphaning was intermittent.
      */
     private fun checkRecreationRetention(start: MainActivity): MainActivity {
         fun pssKb(): Int {
@@ -254,17 +257,6 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val plume = stack.filter { it.className.startsWith("dev.plume") }.take(3)
             if (plume.isEmpty()) null else "${thread.name}@${thread.state}: " + plume.joinToString(" <- ")
         } else emptyList()
-        if (retained.size > 1) {
-            // Diagnostic (T4a): dump the heap while the retained screen is still reachable, so the GC root
-            // can be read offline instead of guessed. run-checks.sh pulls it when the job fails.
-            try {
-                val file = java.io.File(runner.targetContext.filesDir, "retained.hprof")
-                android.os.Debug.dumpHprofData(file.path)
-                Log.i("RetentionCheck", "heap dumped to ${file.path}")
-            } catch (e: Exception) {
-                Log.i("RetentionCheck", "heap dump failed: $e")
-            }
-        }
         val summary = "retention tries=$tries retained=[$retained] callerHeld=${dead[0].first.get() != null} " +
             "timeline=$timeline plumeThreads=$plumeThreads " +
             "pssKb=$pssBefore->${pssKb()} threads=$threadsBefore->${Thread.getAllStackTraces().size} switchMs=$switchMs"
