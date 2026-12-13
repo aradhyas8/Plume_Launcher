@@ -54,7 +54,16 @@ internal fun View.rowSlide(y: Float, alphaTo: Float, animate: Boolean) {
  */
 internal fun MainActivity.dropSpan(): Float {
     val scroll = layout.watchScroll ?: return 0f
-    return (scroll.bottom - (layout.appScroll?.bottom ?: 0)).toFloat().coerceAtLeast(0f)
+    val apps = layout.appScroll ?: return 0f
+    // Layout position (sums of parent tops), not bottom: the scrollers sit in component blocks now,
+    // so only a shared space compares them. Translation is excluded, as bottom excluded it.
+    fun layoutBottom(v: View): Int {
+        var y = v.top + v.height
+        var p = v.parent as? View
+        while (p != null) { y += p.top; p = p.parent as? View }
+        return y
+    }
+    return (layoutBottom(scroll) - layoutBottom(apps)).toFloat().coerceAtLeast(0f)
 }
 
 /**

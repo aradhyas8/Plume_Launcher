@@ -1,0 +1,266 @@
+package dev.plume.home
+
+import android.content.Context
+import android.graphics.Typeface
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextClock
+import android.widget.TextView
+import dev.plume.R
+import dev.plume.theme.Component
+import dev.plume.theme.Horizontal
+import dev.plume.theme.Node
+import dev.plume.theme.NodeType
+import dev.plume.theme.Pack
+import dev.plume.theme.SizeMode
+import dev.plume.theme.Vertical
+import dev.plume.ui.CrossfadeLabel
+import dev.plume.ui.FittingLabel
+import dev.plume.ui.SnapScrollView
+import dev.plume.ui.dp
+
+/**
+ * Builds a theme's layout tree into native views (design §4.2, §4.4): row/column to LinearLayout,
+ * stack to FrameLayout, spacer to a plain View, and each component to the block the rows already
+ * expect, with the same ids and internal sizes the old XML home had. Prefs still drive component
+ * behaviour; theme component properties (defaults, locks) land with T3.
+ */
+internal object HomeBuilder {
+
+    fun buildHome(ctx: Context, pack: Pack): ViewGroup {
+        val root = buildNode(ctx, pack.layout, parent = null) as ViewGroup
+        root.id = R.id.content
+        return root
+    }
+
+    private fun buildNode(ctx: Context, node: Node, parent: NodeType?): View {
+        val view = when (node.type) {
+            NodeType.ROW -> LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            NodeType.COLUMN -> LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                clipToPadding = false
+            }
+            NodeType.STACK -> FrameLayout(ctx).apply {
+                clipChildren = false
+                clipToPadding = false
+            }
+            NodeType.SPACER -> View(ctx)
+            null -> componentBlock(ctx, node.component!!)
+        }
+        view.layoutParams = layoutParams(ctx, node, parent)
+        if (node.type == NodeType.ROW || node.type == NodeType.COLUMN || node.type == NodeType.STACK) {
+            node.padding?.let { (view as ViewGroup).setPaddingRelative(ctx.dp(it.start), ctx.dp(it.top), ctx.dp(it.end), ctx.dp(it.bottom)) }
+            val group = view as ViewGroup
+            for (child in node.children) group.addView(buildNode(ctx, child, node.type))
+        }
+        return view
+    }
+
+    /** Parent-typed params (§4.4): weight zeroes the main axis; gravity bits go to the parent's gravity. */
+    private fun layoutParams(ctx: Context, node: Node, parent: NodeType?): ViewGroup.LayoutParams {
+        val weight = node.weight?.toFloat() ?: 0f
+        fun dim(size: dev.plume.theme.Size, mainAxis: Boolean): Int = when {
+            mainAxis && node.weight != null -> 0
+            size.dp != null -> ctx.dp(size.dp)
+            size.mode == SizeMode.FILL -> ViewGroup.LayoutParams.MATCH_PARENT
+            else -> ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        val margin = node.margin
+        val gravityBits = gravityBits(node.gravityH(), node.gravityV())
+        val lp: ViewGroup.LayoutParams = when (parent) {
+            NodeType.ROW -> LinearLayout.LayoutParams(
+                dim(node.width, mainAxis = true), dim(node.height, mainAxis = false), weight
+            ).apply { gravity = gravityBits }
+            NodeType.COLUMN -> LinearLayout.LayoutParams(
+                dim(node.width, mainAxis = false), dim(node.height, mainAxis = true), weight
+            ).apply { gravity = gravityBits }
+            NodeType.STACK -> FrameLayout.LayoutParams(
+                dim(node.width, mainAxis = false), dim(node.height, mainAxis = false)
+            ).apply { gravity = gravityBits }
+            else -> LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        if (margin != null && lp is ViewGroup.MarginLayoutParams) lp.apply {
+            marginStart = ctx.dp(margin.start); topMargin = ctx.dp(margin.top)
+            bottomMargin = ctx.dp(margin.bottom); marginEnd = ctx.dp(margin.end)
+        }
+        return lp
+    }
+
+    private fun Node.gravityH() = gravity?.horizontal
+    private fun Node.gravityV() = gravity?.vertical
+
+    private fun gravityBits(h: Horizontal?, v: Vertical?): Int {
+        var bits = 0
+        when (h) {
+            Horizontal.START -> bits = bits or Gravity.START
+            Horizontal.END -> bits = bits or Gravity.END
+            Horizontal.CENTER_HORIZONTAL -> bits = bits or Gravity.CENTER_HORIZONTAL
+            null -> Unit
+        }
+        when (v) {
+            Vertical.TOP -> bits = bits or Gravity.TOP
+            Vertical.BOTTOM -> bits = bits or Gravity.BOTTOM
+            Vertical.CENTER_VERTICAL -> bits = bits or Gravity.CENTER_VERTICAL
+            null -> Unit
+        }
+        return bits
+    }
+
+    // Component blocks: the views and sizes activity_main.xml used to declare, built in code.
+    // shortcut: non-row apps items render the row block, the only layout AppRow supports; upgrade with T5a packs.
+
+    private fun componentBlock(ctx: Context, component: Component): View = when (component) {
+        Component.CLOCK -> clockBlock(ctx)
+        Component.TOP_BAR -> LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            LayoutInflater.from(ctx).inflate(R.layout.home_top_icons, this, true)
+        }
+        Component.APPS -> appsBlock(ctx)
+        Component.CARDS -> cardsBlock(ctx)
+        Component.CUE -> LinearLayout(ctx).apply {
+            id = R.id.cue
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            clipToPadding = false
+            setPaddingRelative(ctx.dp(4), ctx.dp(4), ctx.dp(14), ctx.dp(4))
+            visibility = View.GONE
+            LayoutInflater.from(ctx).inflate(R.layout.cue_body, this, true)
+        }
+    }
+
+    private fun text(ctx: Context, family: String, sp: Float): TextView = TextView(ctx).apply {
+        typeface = Typeface.create(family, Typeface.NORMAL)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        maxLines = 1
+    }
+
+    private fun clockBlock(ctx: Context): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(TextClock(ctx).apply {
+            id = R.id.clock
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 48f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+            fontFeatureSettings = "tnum"
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = ctx.dp(2) }
+            addView(TextClock(ctx).apply {
+                id = R.id.date
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                fontFeatureSettings = "tnum"
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(text(ctx, "sans-serif", 15f).apply {
+                id = R.id.weather
+                visibility = View.GONE
+                gravity = Gravity.CENTER_VERTICAL
+                compoundDrawablePadding = ctx.dp(6)
+            }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = ctx.dp(16) })
+        })
+        addView(text(ctx, "sans-serif", 15f).apply {
+            id = R.id.featured
+            alpha = 0.7f
+            ellipsize = TextUtils.TruncateAt.END
+            maxWidth = ctx.dp(560)
+            visibility = View.GONE
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = ctx.dp(4) })
+    }
+
+    /** One scroller row: bleed margins/padding give the focus lift room, as the XML did. */
+    private fun scroller(ctx: Context, id: Int, top: Int, gone: Boolean): SnapScrollView =
+        SnapScrollView(ctx, null).apply {
+            this.id = id
+            isHorizontalScrollBarEnabled = false
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
+            setPaddingRelative(ctx.dp(16), ctx.dp(24), ctx.dp(16), ctx.dp(24))
+            if (gone) visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = ctx.dp(-16); topMargin = ctx.dp(top)
+                bottomMargin = ctx.dp(-24); marginEnd = ctx.dp(-16)
+            }
+        }
+
+    private fun appsBlock(ctx: Context): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        clipChildren = false
+        clipToPadding = false
+        addView(text(ctx, "sans-serif-medium", 15f).apply {
+            id = R.id.appsTitle
+            visibility = View.GONE
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = ctx.dp(8) })
+        addView(scroller(ctx, R.id.appScroll, top = -24, gone = false).apply {
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                addView(LinearLayout(ctx).apply {
+                    id = R.id.appRow
+                    orientation = LinearLayout.HORIZONTAL
+                    clipChildren = false
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(FittingLabel(ctx).apply {
+                    id = R.id.rowLabel
+                    alpha = 0f
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                }, LinearLayout.LayoutParams(ctx.dp(200), ctx.dp(20)).apply { topMargin = ctx.dp(4) })
+                addView(LinearLayout(ctx).apply {
+                    id = R.id.nameRow
+                    orientation = LinearLayout.HORIZONTAL
+                    visibility = View.GONE
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ctx.dp(20)).apply { topMargin = ctx.dp(4) })
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        })
+    }
+
+    private fun cardsBlock(ctx: Context): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        clipChildren = false
+        clipToPadding = false
+        // Alpha must be set before WatchRow is constructed: it captures it as the title's resting alpha.
+        addView(CrossfadeLabel(ctx).apply {
+            id = R.id.watchTitle
+            alpha = 0.7f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setText(R.string.continue_watching)
+            visibility = View.GONE
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = ctx.dp(10) })
+        addView(scroller(ctx, R.id.watchScroll, top = -8, gone = true).apply {
+            addView(LinearLayout(ctx).apply {
+                id = R.id.watchRow
+                orientation = LinearLayout.HORIZONTAL
+                clipChildren = false
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        })
+    }
+}

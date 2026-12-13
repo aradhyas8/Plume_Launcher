@@ -20,6 +20,7 @@ import dev.plume.setup.homeSetupResumed
 import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
+import dev.plume.home.HomeBuilder
 import dev.plume.home.HomeLayout
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
@@ -31,6 +32,8 @@ import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
 import dev.plume.home.homeViewFor
+import dev.plume.theme.ThemeFile
+import dev.plume.theme.Vocab
 import dev.plume.ui.openStream
 import android.animation.ValueAnimator
 import android.app.Activity
@@ -259,6 +262,15 @@ class MainActivity : Activity() {
         }
         ready = true
         setContentView(R.layout.activity_main)
+        // Home is built from the classic pack (T2b.2); a parse failure here is a release bug, caught by tests.
+        val packBytes = assets.open("themes/classic/theme.json").use { it.readBytes() }
+        val pack = ThemeFile.parse(packBytes, "classic", Vocab(
+            topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = ROW_SIZES.keys, rowAligns = ROW_ALIGN.keys,
+            clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
+            names = setOf("focus", "always", "never")))
+        // Via findViewById, not layout.root: resolving HomeLayout first would cache nulls for the built tree.
+        findViewById<ViewGroup>(R.id.root)?.addView(HomeBuilder.buildHome(this, pack), 3,
+            FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         glass = GlassLayer(this)
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
