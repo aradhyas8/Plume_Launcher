@@ -54,7 +54,8 @@ jobs:
             "$ANDROID_HOME"/platform-tools/adb shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest 2>&1 | tee instrument.log
             # am instrument exits 0 even when the process crashes; judge the run by its own output.
             if ! grep -q "OK (1 test" instrument.log || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" instrument.log; then
-              "$ANDROID_HOME"/platform-tools/adb logcat -d >> instrument.log
+              # The crash buffer survives the dead process; surface the dump even when logcat itself fails.
+              "$ANDROID_HOME"/platform-tools/adb logcat -d -b crash -b main -t 1000 >> instrument.log 2>&1 || echo 'logcat dump failed' >> instrument.log
               exit 1
             fi
 
