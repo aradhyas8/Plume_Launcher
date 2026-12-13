@@ -377,6 +377,12 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"cards","width":"wrap"}]}""", "width")
         rejectedLayout("""{"type":"column","children":[{"component":"apps"}]}""", "width")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"wrap"}]}""", "width")
+        // A weight under a row bounds the rendered width, so the omitted (wrap) width is accepted there;
+        // a weight under a column bounds height, not width, so it does not rescue a wrapped width.
+        column("""{"type":"row","children":[{"component":"apps","weight":1}]}""")
+        column("""{"type":"row","children":[{"component":"cards","weight":1}]}""")
+        rejectedLayout("""{"type":"column","children":[{"component":"cards","weight":1}]}""", "width")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","weight":1}]}""", "width")
     }
 
     @Test fun aColumnOrGridOfAppsNeedsABoundedHeight() {

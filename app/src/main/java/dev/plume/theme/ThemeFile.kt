@@ -266,7 +266,11 @@ internal object ThemeFile {
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
             )
             if (items == Items.ROW) {
-                if (result.width == Size.WRAP) fail("${key}width must be \"fill\" or a dp value: a wrapped row never scrolls")
+                // A weight under a row bounds the rendered width (the engine sets 0 + weight), so it
+                // counts like fill/dp here; explicit width with a weight is refused in node() above.
+                if (result.width == Size.WRAP && !(parent == NodeType.ROW && result.weight != null)) {
+                    fail("${key}width must be \"fill\" or a dp value: a wrapped row never scrolls")
+                }
             } else if (parent != NodeType.STACK && !result.height.bounded(parent, result.weight)) {
                 fail("${key}height must be bounded: a dp value, a weight in a column, or \"fill\" in a row")
             }
@@ -276,7 +280,10 @@ internal object ThemeFile {
         private fun cards(json: JSONObject, key: String, parent: NodeType?, node: Node): Node {
             val drop = given(json, "drop", "${key}drop")?.let { bool(it, "${key}drop") }
             if (drop != null && parent != NodeType.ROW && parent != NodeType.COLUMN) fail("${key}drop needs a row or column parent")
-            if (node.width == Size.WRAP) fail("${key}width must be \"fill\" or a dp value: a wrapped row never scrolls")
+            // As in apps(): a weight under a row bounds the rendered width.
+            if (node.width == Size.WRAP && !(parent == NodeType.ROW && node.weight != null)) {
+                fail("${key}width must be \"fill\" or a dp value: a wrapped row never scrolls")
+            }
             return node.copy(
                 show = given(json, "show", "${key}show")?.let {
                     val value = string(it, "${key}show")
