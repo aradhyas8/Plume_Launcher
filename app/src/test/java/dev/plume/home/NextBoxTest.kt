@@ -111,6 +111,16 @@ class NextBoxTest {
         assertEquals(left, nextBox(listOf(left, right), src, View.FOCUS_DOWN))
     }
 
+    @Test fun aViewClippedOutsideItsViewportYieldsNullSoTheViewportCanStandIn() {
+        // The scroll glide can leave the focused tile entirely outside its scroller for a moment; the clip must say
+        // so (null), and homeNav then stands the viewport in as the source (HomeNav.kt, §4.5 Boxes).
+        val viewport = Box(64, 349, 1856, 645)
+        val offscreen = Box(2100, 397, 2320, 549)
+        assertNull(offscreen.clipped(viewport))
+        val partly = Box(1700, 397, 1900, 549)
+        assertEquals(Box(1700, 397, 1856, 549), partly.clipped(viewport))
+    }
+
     @Test fun nothingThatWayAndNoBoxesAtAllGiveNull() {
         val src = Box(900, 500, 1000, 600)
         val above = Box(880, 300, 1080, 400)

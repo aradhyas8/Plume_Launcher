@@ -111,7 +111,11 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     if (v === isl.cue) return isl.key(key, homeApps.entry() ?: homeCards.first())
     val owner = stops.firstOrNull { it.owns(v) }
     // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
-    val src = viewBox(v)?.clipped(owner?.box())
+    // But the glide can leave the focused tile entirely outside for a moment (SnapScrollView lets focus run a whole row
+    // ahead), and an empty clip would leave the key to the component's own edge — Down would stay on the tile instead
+    // of reaching the rows below. The viewport itself is then the best evidence of where focus is, so stand it in.
+    val box = owner?.box()
+    val src = viewBox(v)?.clipped(box) ?: box
     // Classic has no show:"down" component yet (T2b), so the flow only ever names a view to focus here.
     return navFlow(stops, v, key, src).view
 }
