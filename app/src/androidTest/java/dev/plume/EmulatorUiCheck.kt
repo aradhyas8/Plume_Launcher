@@ -92,8 +92,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 val tile = row.getChildAt(index)
                 if (tile.visibility != View.VISIBLE) continue
                 previous?.let { last ->
+                    // getDrawingRect is local to each tile; map both into the row's space before comparing.
                     val left = Rect().also(tile::getDrawingRect)
+                    row.offsetDescendantRectToMyCoords(tile, left)
                     val right = Rect().also(last::getDrawingRect)
+                    row.offsetDescendantRectToMyCoords(last, right)
                     check(!Rect.intersects(left, right)) { "Row tiles overlap: ${last.idString()} and ${tile.idString()}" }
                 }
                 previous = tile
