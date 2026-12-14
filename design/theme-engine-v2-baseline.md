@@ -286,25 +286,49 @@ repository, so the §5 numbers in 8.1 have not been re-measured here.
 counted requests by time of day; #398 app row scrolled before layout; #397 Pack navigation used views
 saved before Home re-rendered, plus a deliberate apps-reload check). CI fixes: both API legs always
 finish (#396), `validate-release.sh` runs under `bash` (#396), an offline emulator can no longer hang
-the diagnostics step (#402). All combined on `ci/validate-ui-flakes`:
+the diagnostics step (#402). Combined first on `ci/validate-ui-flakes`:
 
 | Release workflow run | Unit + lint | UI checks API 30 | UI checks API 31 | Release artifacts |
 |---|---|---|---|---|
 | 49339728204 (`4581b1cd`) | pass | 7/7 + upgrade pass | 7/7 + upgrade pass | fail: `validate-release.sh` run with `sh` (fixed in #396) |
 | 49345491757 (`02e75ed5`) | pass | 7/7 + upgrade pass | 7/7 + upgrade pass | fail: `permissions — added since v1.7.1: SYSTEM_ALERT_WINDOW` |
 
-The permission failure is the gate as written: `main` is still `versionName` 1.8, so it compares
-against v1.7.1, and `SYSTEM_ALERT_WINDOW` already shipped in v1.8. It passes on a version-bumped
-release. Whether to compare against v1.8 instead is open.
+The permission failure was a wrong baseline, not a new permission: `prev_tag()` skipped every tag with
+the current versionName, so `main` (still 1.8) compared against v1.7.1, and `SYSTEM_ALERT_WINDOW`
+shipped in v1.8. Three more fixes followed:
+
+- #405: the baseline is the newest `v*` tag reachable from HEAD, excluding a tag on HEAD itself.
+  versionCode is skipped on a same-version development build, enforced on a release, and an
+  unchanged version on a tag build fails. Checked by `tools/ci/release/test-prev-tag.sh`.
+- #406: every adb call in the emulator scripts has a time limit (3-7× the longest green-run time),
+  a timed-out check is recorded as failed and the run continues, and emulator steps stop at 30
+  minutes so the 45-minute job keeps time for diagnostics. Checked with a hanging fake `adb`
+  (`tools/ci/test-adb-timeouts.sh`, 16/16).
+- #407 (#403): an icon pack choice survives a package change during its load, and the latest
+  choice wins. The new `IconPacksCheck` steps fail on `main` and pass with the fix (3/3 on an API 30
+  emulator).
+
+All of #395–#398, #402 and #404–#407 combined on `ci/validate-stability`:
+
+| Release workflow run | Unit + lint | UI checks API 30 | UI checks API 31 | Release artifacts |
+|---|---|---|---|---|
+| 49364070725 (`552a57af`) | pass | pass | pass | pass: `versionCode` skip (same version as v1.8), `permissions` no additions since v1.8 |
+| 49366405564 (`552a57af`) | pass | pass | pass | pass |
+| 49366412269 (`552a57af`) | pass | pass | pass | pass |
+
+3 of 3 runs passed end to end on an unbumped `main`, the first full passes.
 
 ### 8.6 Open items
 
 1. §5 switch time, `Views`, PSS and blank frames have not been re-measured on the TV after #382–#393
    (8.1 holds the failing pre-fix numbers).
-2. The release workflow has not passed end to end on an unbumped `main` (8.5, permission gate).
-3. Unproven intermittent failures, diagnostics added, no app change: #400 (Activity retained during
-   package churn), #401 (Settings row focus after a pack switch), #403 (icon pack selection dropped
-   when a package changes mid-load).
+2. Unproven intermittent failures, diagnostics added (#404), no app change until the cause is shown:
+   - #400: an old Activity retained during package churn, seen once. A blocked background task holding
+     the Activity is the leading cause; a listener on the kept window is not ruled out.
+   - #401: Settings row focus not restored after a pack switch. Seen 3 times: both API legs of run
+     49310973711 attempt 1 and PR #405's run 49364158268. `SettingsPanel.showPage` asks for focus once
+     with no retry; why that request is lost is not known.
+3. #407 does not cover a theme switch during an icon pack load: that still loses the choice, as before.
 4. Jank and rule 1 unmeasured for Classic and Wall (8.2).
 5. §4.7 rule 2 has no test anywhere.
 6. Dex is 97 % over the plan's tracked target; no PR lists what would bring it down.
