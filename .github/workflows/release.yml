@@ -50,10 +50,14 @@ jobs:
           if-no-files-found: ignore
 
   ui-regression:
+    name: ui-regression (API ${{ matrix.api }})
     # The release gate refuses artifacts when the TV-emulator UI checks fail on this ref.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: regression
+    strategy:
+      matrix:
+        api: [30, 31]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -79,7 +83,7 @@ jobs:
 
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           profile: tv_1080p # same TV shape as the UI integration workflow
@@ -98,7 +102,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: diag
+          name: diag-${{ matrix.api }}
           path: diag/
           if-no-files-found: ignore
 
