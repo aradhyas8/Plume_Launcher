@@ -10,9 +10,9 @@
 #
 # Evidence shown: with the patched scripts a hanging instrument/pull/dumpsys
 # finishes in bounded time (the check is marked failed / the script fails);
-# with the original scripts from origin/main the same hangs block until an
-# outer `timeout 20` kills them (rc 124). Expected runtime is about 90s,
-# most of it the three 20s outer timeouts on the originals.
+# with the original scripts from the pinned pre-change commit the same hangs
+# block until an outer `timeout 20` kills them (rc 124). Expected runtime is
+# about 90s, most of it the three 20s outer timeouts on the originals.
 #
 # Usage: bash tools/ci/test-adb-timeouts.sh   (KEEP_WORK=1 keeps the temp dir)
 set -u
@@ -45,6 +45,18 @@ for tool in timeout git; do
     fi
 done
 real_sleep=$(command -v sleep) || { echo "FAIL: no sleep binary found"; exit 1; }
+
+# Immutable main commit before the adb timeout fix (PR #406). Never use a
+# moving ref like origin/main: once the PR merges it would contain the patched
+# scripts and S4-S6 would compare the fix against itself.
+baseline_rev=23f7bf73b04fe19a92c0dfb49f1c56084df0d581
+if ! git -C "$repo_root" cat-file -e "$baseline_rev^{commit}" 2>/dev/null; then
+    echo "FAIL: pinned baseline commit $baseline_rev is not available in $repo_root; cannot extract original scripts"
+    exit 1
+fi
+orig_show() { # repo path
+    git -C "$1" show "$baseline_rev:$2"
+}
 
 # --- Stub adb and sleep shim -------------------------------------------------
 mkdir -p "$work/stubbin" "$work/sdk/platform-tools"
@@ -115,7 +127,7 @@ export ADB_FILE_TIMEOUT=2 ADB_UIAUTOMATOR_TIMEOUT=2
 export STUB_HOME_XML="$work/home.xml"
 
 # --- Replica repo so the scripts run their real relative paths --------------
-# mode=new copies the worktree scripts, mode=orig extracts origin/main's.
+# mode=new copies the worktree scripts, mode=orig extracts the pinned baseline.
 make_replica() { # dir mode
     _dir=$1
     _mode=$2
@@ -129,9 +141,9 @@ exit 0
 GRADLEEOF
     chmod +x "$_dir/gradlew" || return 1
     if [ "$_mode" = orig ]; then
-        git -C "$repo_root" show origin/main:tools/ci/ui/run-checks.sh > "$_dir/tools/ci/ui/run-checks.sh" || return 1
-        git -C "$repo_root" show origin/main:tools/ci/upgrade/upgrade-check.sh > "$_dir/tools/ci/upgrade/upgrade-check.sh" || return 1
-        git -C "$repo_root" show origin/main:tools/ci/perf/measure.sh > "$_dir/tools/ci/perf-measure-orig.sh" || return 1
+        orig_show "${orig_source:-$repo_root}" tools/ci/ui/run-checks.sh > "$_dir/tools/ci/ui/run-checks.sh" || return 1
+        orig_show "${orig_source:-$repo_root}" tools/ci/upgrade/upgrade-check.sh > "$_dir/tools/ci/upgrade/upgrade-check.sh" || return 1
+        orig_show "${orig_source:-$repo_root}" tools/ci/perf/measure.sh > "$_dir/tools/ci/perf-measure-orig.sh" || return 1
     else
         cp "$repo_root/tools/ci/ui/run-checks.sh" "$_dir/tools/ci/ui/run-checks.sh" || return 1
         cp "$repo_root/tools/ci/upgrade/upgrade-check.sh" "$_dir/tools/ci/upgrade/upgrade-check.sh" || return 1
@@ -158,6 +170,31 @@ run_with_timeout() { # outer_seconds log_file command...
     CASE_ELAPSED=$(( $(date +%s) - _start ))
     echo "CASE rc=$CASE_RC elapsed=${CASE_ELAPSED}s outer=${_outer}s"
 }
+
+# --- R1: pinned baseline survives moved origin/main and local main -----------
+# Replica whose origin/main and local main point at the patched worktree HEAD;
+# the original scripts must still come from the pinned SHA, not those refs.
+moved="$work/replica-moved-main"
+orig_source="$repo_root"
+if mkdir -p "$moved" \
+    && git -C "$moved" init -q \
+    && git -C "$moved" fetch -q "$repo_root" HEAD \
+    && git -C "$moved" update-ref refs/heads/main FETCH_HEAD \
+    && git -C "$moved" update-ref refs/remotes/origin/main FETCH_HEAD; then
+    git -C "$moved" show origin/main:tools/ci/ui/run-checks.sh > "$work/moved-main-run-checks.sh" || bad "R1 moved main extraction failed"
+    orig_show "$moved" tools/ci/ui/run-checks.sh > "$work/pinned-run-checks.sh" || bad "R1 pinned extraction failed"
+    if [ -s "$work/moved-main-run-checks.sh" ] && [ -s "$work/pinned-run-checks.sh" ] \
+        && ! cmp -s "$work/moved-main-run-checks.sh" "$work/pinned-run-checks.sh" \
+        && grep -qF 'ADB_INSTRUMENT_TIMEOUT' "$work/moved-main-run-checks.sh" \
+        && ! grep -qF 'ADB_INSTRUMENT_TIMEOUT' "$work/pinned-run-checks.sh"; then
+        ok "R1 original run-checks extracted from pinned SHA while main and origin/main are patched"
+        orig_source="$moved"
+    else
+        bad "R1 pinned extraction did not ignore moved main/origin/main"
+    fi
+else
+    bad "R1 moved-main replica setup failed"
+fi
 
 # --- S1: patched run-checks, hanging instrument for Cue only -----------------
 replica1="$work/replica-new-runchecks"
@@ -200,7 +237,7 @@ expect_rc "S3 patched measure.sh finishes on hanging dumpsys" "$CASE_RC" 0
 expect_contains "S3 metrics still printed" "$work/s3.log" "cold_start_ms_total="
 expect_contains "S3 framestats line still printed" "$work/s3.log" "framestats_lines="
 
-# --- S4-S6: originals from origin/main block until outer timeout 20 ----------
+# --- S4-S6: originals from pinned baseline block until outer timeout 20 ------
 replica4="$work/replica-orig"
 if make_replica "$replica4" orig; then
     export STUB_HANG=instrument STUB_HANG_MATCH=
@@ -223,7 +260,7 @@ if make_replica "$replica4" orig; then
     cd "$work" || exit 1
     expect_rc "S6 original measure.sh blocks on hanging dumpsys (outer timeout)" "$CASE_RC" 124
 else
-    bad "S4-S6 replica setup failed (origin/main scripts unavailable?)"
+    bad "S4-S6 replica setup failed (pinned baseline scripts unavailable?)"
 fi
 
 echo "SUMMARY pass=$pass_count fail=$fail_count"
