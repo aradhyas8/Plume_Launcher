@@ -1,0 +1,23 @@
+{
+  "schema": 1, "id": "rail", "name": "Rail",
+  "style": {
+    "type":  { "dateSize": 13, "tileLabelSize": 12 },
+    "space": { "gridGap": 12 },
+    "shape": { "tileRadius": 10, "cardRadius": 12 },
+    "focus": { "lift": 1.06, "rise": 3 }
+  },
+  "layout": {
+    "type": "row", "padding": [24, 28, 28, 28],
+    "children": [
+      { "type": "column", "width": 300, "height": "fill", "children": [
+        { "component": "clock", "size": 38 },
+        { "component": "apps", "items": "column", "width": "fill", "weight": 1 } ]},
+      { "type": "column", "weight": 1, "height": "fill", "children": [
+        { "type": "stack", "width": "fill", "children": [
+          { "component": "topBar", "gravity": "end" },
+          { "component": "cue", "gravity": "top|start" } ]},
+        { "type": "spacer", "weight": 1 },
+        { "component": "cards", "width": "fill", "rows": "title" } ]}
+    ]
+  }
+}

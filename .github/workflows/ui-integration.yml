@@ -64,6 +64,8 @@ jobs:
           api-level: 30
           target: android-tv
           arch: x86
+          # A TV's shape: the default AVD is 320x640 mdpi, where Rail's 300 dp apps column leaves the top bar 0 px.
+          profile: tv_1080p
           script: sh tools/ci/ui/run-checks.sh
 
       # The crashed run's own output plus the device logcat, for diagnosing emulator-only failures.

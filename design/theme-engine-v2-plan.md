@@ -499,6 +499,12 @@ Record:
 | PSS after 10 switches | ≤ fresh + 2 MB (S9 gate 2) |
 | Blank or partial frame | none longer than 100 ms (6 frames) |
 
+**Testing policy (decided 2026-12-13, T5a):** these limits apply to release builds on the physical TV.
+The CI emulator runs a debug build on a software GPU (`swiftshader_indirect`), so its timings are not
+comparable. There, the functional assertions block: the switch completes, focus is restored, and the
+layout, navigation and recovery checks pass. Parse, build and switch times are logged as advisory metrics only. Production
+code is not profiled or optimized on emulator timing alone. The TV measurements are taken in T5b.
+
 **Decision:**
 - Both pass → **R**: about 30 lines against 119 lines plus rollback and drain.
 - Only one passes → that one.
@@ -905,6 +911,9 @@ recorded as deferred with its reason, not faked with reasoning.
   as the author reference.
 - **Steps:**
   1. Run every gate on the release APK.
+     This includes the §5 limits on the physical TV for Classic, Rail and Wall (switch ≤ 500 ms, memory,
+     blank frames), and settled PSS and jank per pack. T5a measured these only on the CI emulator, where
+     they are advisory (§5 testing policy).
   2. Fill in the final size table.
   3. Record the open items.
 - **Exit:** all gates pass on the release APK, or the release waits.
