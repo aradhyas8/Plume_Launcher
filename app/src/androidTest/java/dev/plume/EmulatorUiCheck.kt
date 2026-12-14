@@ -823,12 +823,23 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
 
         // Wall only: its seeded cards are a show:"down" overlay revealed from the grid's last row.
         if (pack == "wall") {
-            val lastTile = compFocusables["apps"].orEmpty().lastOrNull()
-            check(lastTile != null) { "PackNav $pack: no app tile in the grid's last row" }
+            // Re-resolve from the live layout, by tag on each poll: compFocusables is a snapshot from
+            // before the key probes, and the apps row can re-render in between (a package broadcast
+            // triggers refreshApps -> renderApps), detaching the captured tile. renderApps refocuses
+            // the same tag on the rebuilt tile, so asserting the old View object would never pass.
+            val lastTagRef = AtomicReference<String?>()
             runner.runOnMainSync {
-                check(lastTile?.requestFocus() == true) { "PackNav $pack: last-row tile did not take focus" }
+                val host = checkNotNull(live.homeApps.host) { "PackNav $pack: apps host missing" }
+                check(host.childCount > 0) { "PackNav $pack: no app tile in the grid's last row" }
+                val tile = host.getChildAt(host.childCount - 1)
+                check(tile.requestFocus()) { "PackNav $pack: last-row tile did not take focus" }
+                lastTagRef.set(tile.tag as? String)
             }
-            await("PackNav $pack: last-row tile did not take focus") { live.currentFocus === lastTile }
+            check(lastTagRef.get() != null) { "PackNav $pack: last-row tile has no tag" }
+            await("PackNav $pack: last-row tile did not take focus") {
+                val focus = live.currentFocus
+                focus != null && focus.tag == lastTagRef.get() && focus.parent === live.homeApps.host
+            }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             runner.waitForIdleSync()
             await("PackNav $pack: Down from the grid's last row did not show the cards and focus a card") {
