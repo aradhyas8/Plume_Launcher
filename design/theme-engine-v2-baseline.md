@@ -181,3 +181,101 @@ provisional and unfixed.
 | 60 fps recording of one switch | T4 |
 | Full six-state compare between builds | from T2b |
 
+
+## 8. T5b release validation — Measured 2026-12-13
+
+Physical TV `lushan-NF` (`192.168.2.53`), Android 12, 1920 × 1080. Release build of `main` `e1b655b6`
+plus three temporary `Log.i("T5B", …)` lines (switch start, first drawn frame, focus restore), not
+committed. Real Continue Watching content (Netflix, Apple TV, Prime Video cards). Script:
+cold start per pack, 50 s settle, `tools/mem-objects.sh`; then 10 switches through
+**Style → Theme pack** from a fresh Classic, with `screenrecord`.
+
+### 8.1 Verdict: the §5 switch gate fails. The release waits.
+
+| Measure | Limit | Result | |
+|---|---|---|---|
+| Switch time (tap → first frame), 10 switches | ≤ 500 ms each | 620, 675, 359, 550, 573, 302, 556, 531, 291, 523 ms | **fail** (7 of 10) |
+| By target | | Rail 620/550/556/523; Wall 675/573/531; Classic 359/302/291 | |
+| `Activities` after 10 switches | 1 | **11** | **fail** |
+| `Views` | ≤ fresh + 5 % (181) | **2,481** (fresh 172) | **fail** |
+| `AppContexts` | (recorded) | 18 (fresh 8) | |
+| `Threads` | = fresh | 35 = 35 | pass |
+| PSS after 10 switches | ≤ fresh + 2 MB | 45,634 → **151,018 kB (+105 MB)** | **fail** |
+| Blank or partial frame | none > 100 ms | Rail switches: wallpaper black for 349, 283, 283 ms. Classic: 82, 64 ms. Wall: none found | **fail** |
+
+- The retained memory is native: `Native Heap` 117 MB, `Dalvik Heap` 17.5 MB. The counts did not fall
+  after 60 s idle or after Google TV Home was brought to the front.
+- **No forced collection was possible** (release build: `kill -10` → `Operation not permitted`). So
+  this is "retained after settle", not proof of a strong reference. A collection would almost certainly
+  have run with 117 MB of native allocations registered, so a real holder on the TV is likely. T4a's
+  fix (`CueView` sessions listener) released every Activity on the emulator; the TV has a holder the
+  emulator does not show.
+- Blank-frame method: `ffmpeg blackdetect` (≥ 90 % pixels black) on the variable-rate recording. The
+  partial frame shows the new layout's tiles over a black wallpaper before the decode lands
+  (risk 6 of §12). Partial frames that are not mostly black are not detected by this method.
+- Time is measured on the build that also accumulates the retained memory, so later switches run
+  under more memory pressure.
+
+**Next step (not done here, per the stop rule):** a heap dump on the TV to find the holder. That needs
+a debuggable build, and the debug build has no `applicationIdSuffix` and a different signature: it
+would replace the release install and wipe the TV's Plume settings. The user decides.
+
+### 8.2 Per pack, settled 50 s after a cold start
+
+| Pack | PSS | Views | Activities | Jank, median of 3 (19 keys × 2, 0.15 s) |
+|---|---|---|---|---|
+| Classic | 45,895 kB | 172 | 1 | **Unmeasured**: no view had focus after the cold start; the first Left landed on the Wi-Fi icon, so the run was skipped |
+| Rail | 47,688 kB | 194 | 1 | 0.55, 0.19, 0.19 % → **0.19 %** (T0 1.11 %, pass) |
+| Wall | 40,997 kB (cards hidden) | 193 | 1 | **Unmeasured**: same as Classic |
+
+Fresh PSS is under T0's 50,141 kB for every pack.
+
+### 8.3 Functional checks on the TV
+
+| Check | Result |
+|---|---|
+| Classic with real Continue Watching | 4 cards with art, title, progress |
+| Rail with real Continue Watching | cards with art and progress. The "Watch Next" row title is barely readable on this wallpaper. |
+| Wall with real Continue Watching | Down from the grid reveals the cards over the last grid row; "Continue Watching" title overlaps the third-row first tile |
+| §4.7 rule 1 (hold OK on a tile → Plume settings) | Rail **pass**. Classic and Wall not run (focus, see 8.2). |
+| §4.7 rule 2 (OK on a Home with nothing to focus) | **Not testable with the bundled packs**: every pack has a `topBar`, and the top bar always keeps the Plume icon. No unit or device test covers rule 2. |
+| Cold-start focus | After `am force-stop` + `am start`, no Home view had focus in any pack for 50 s. Not compared with 1.8. |
+
+### 8.4 Size
+
+Release build of `e1b655b6`, no instrumentation. APK sha256 `5c58d586…6d17e54`.
+
+| | T0 (`08d0d9a4`) | T5b (`e1b655b6`) | Δ | Plan target |
+|---|---|---|---|---|
+| APK | 581,358 B | 612,874 B | +31,516 B | |
+| `classes.dex` | 542,164 B | 601,604 B | **+59,440 B** | 29.5 KB (30,208 B): **+97 % over** |
+| Bundled theme assets | — | 2,465 B (Classic 579, Rail 921, Wall 965) | | ≤ 8 KB: pass |
+
+Per PR, as reported in each PR body (dex was not reported for most):
+
+| PR | Phase | APK | dex |
+|---|---|---|---|
+| #364 | T0b | 581,358 | 542,164 |
+| #365 | T1a | 581,394 (+36) | 542,120 (−44) |
+| #366 | T1b | 581,830 (+472 vs T0) | 543,068 (+904 vs T0) |
+| #367, #372 | T2a, T2b.1 | not reported | not reported |
+| #373 | T2b.2 | 597,448 (+11,692 vs T2b.1) | not reported |
+| #374 | T1c | 600,152 | not reported |
+| #375 | T3 | 607,472 (+7,320) | 593,292 (+12,276) |
+| #376 | T4a | not reported | not reported |
+| #377 | T4b | 611,276 | not reported |
+| #378 | T5a | 612,598 (+1,322, assets) | not reported |
+
+This run's APK is 276 B larger than #378 reported for the same commit; #379/#380 order on rebase is the
+likely cause. Not investigated.
+
+### 8.5 Open items
+
+1. §5 switch gate fails on the TV: time, retained Activities, PSS and blank frames (8.1).
+2. TV-only Activity holder not found; heap dump needs a debuggable build (user decision).
+3. Jank and rule 1 unmeasured for Classic and Wall (8.2).
+4. §4.7 rule 2 has no test anywhere.
+5. Dex is 97 % over the plan's tracked target; no PR lists what would bring it down.
+6. Shipped `rail/theme.json` differs from plan §7.2 (Cue at `top|start` beside the top bar); #378 says
+   they match exactly.
+7. Rail cards title contrast and the Wall overlay covering the last grid row: design calls, not gates.
