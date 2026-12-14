@@ -22,6 +22,30 @@ adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 if [ ! -x "$adb" ] && command -v adb >/dev/null 2>&1; then
     adb=adb
 fi
+
+# Bound every adb call with GNU timeout where available (as collect-diag.sh
+# does): a hung device can block adb indefinitely. run_adb returns the real
+# exit code (124 on timeout) so the || fail / || true handling below is
+# unchanged; the polling loops break on a timeout instead of retrying a dead
+# device. Limits are seconds, roughly 3-5x the longest green-run (release
+# 49345491757) observation for each op, floored at 30s (uiautomator keeps its
+# existing 20s); overridable via env for tools/ci/test-adb-timeouts.sh.
+t_install=${ADB_INSTALL_TIMEOUT:-120}
+t_shell=${ADB_SHELL_TIMEOUT:-30}
+t_dumpsys=${ADB_DUMPSYS_TIMEOUT:-30}
+t_file=${ADB_FILE_TIMEOUT:-30}
+t_uiautomator=${ADB_UIAUTOMATOR_TIMEOUT:-20}
+
+run_adb() {
+    _adb_limit=$1
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout -k 5 "$_adb_limit" "$@"
+    else
+        "$@"
+    fi
+}
+
 pkg=dev.plume
 base_tag=v1.8
 
@@ -61,9 +85,9 @@ base_apk="$tmp/base/app/build/outputs/apk/debug/app-debug.apk"
 [ -f "$base_apk" ] || fail "baseline APK not produced at $base_apk"
 
 # --- Install baseline and seed prefs ----------------------------------------
-"$adb" install -r -d "$base_apk" >/dev/null || fail "installing the $base_tag APK failed"
+run_adb "$t_install" "$adb" install -r -d "$base_apk" >/dev/null || fail "installing the $base_tag APK failed"
 # Force-stop before seeding: v1.8's MY_PACKAGE_REPLACED receiver auto-launches MainActivity holding a pre-seed prefs map; its apply() flush can overwrite the cp'd seed.
-"$adb" shell am force-stop "$pkg" || fail "am force-stop after baseline install failed"
+run_adb "$t_shell" "$adb" shell am force-stop "$pkg" || fail "am force-stop after baseline install failed"
 
 # theme_pack=rail is unknown to v1.8 (pack pref postdates the tag); v1.8 never runs after seeding (force-stop before seeding and before the upgrade install), so it survives as an untouched entry in home.xml across install -r; no round-trip occurs.
 cat > "$tmp/home.xml" <<'EOF'
@@ -84,14 +108,14 @@ cat > "$tmp/home.xml" <<'EOF'
 </map>
 EOF
 
-"$adb" push "$tmp/home.xml" /data/local/tmp/plume-upgrade-home.xml >/dev/null 2>&1 \
+run_adb "$t_file" "$adb" push "$tmp/home.xml" /data/local/tmp/plume-upgrade-home.xml >/dev/null 2>&1 \
     || fail "adb push of seed prefs failed"
-"$adb" shell run-as "$pkg" cp /data/local/tmp/plume-upgrade-home.xml shared_prefs/home.xml \
+run_adb "$t_shell" "$adb" shell run-as "$pkg" cp /data/local/tmp/plume-upgrade-home.xml shared_prefs/home.xml \
     || fail "seeding shared_prefs/home.xml via run-as failed (is the $base_tag debug APK installed and debuggable?)"
-"$adb" shell run-as "$pkg" rm -f shared_prefs/home.xml.bak >/dev/null 2>&1 || true
+run_adb "$t_shell" "$adb" shell run-as "$pkg" rm -f shared_prefs/home.xml.bak >/dev/null 2>&1 || true
 
 pull_prefs() {
-    "$adb" shell run-as "$pkg" cat shared_prefs/home.xml > "$1" 2>/dev/null
+    run_adb "$t_shell" "$adb" shell run-as "$pkg" cat shared_prefs/home.xml > "$1" 2>/dev/null
 }
 
 # The eight seeded settings from the plan (theme, glass, row size, top-bar
@@ -125,9 +149,9 @@ pull_prefs "$tmp/seeded.xml"
 assert_prefs "$tmp/seeded.xml" "after seeding"
 
 # --- Force-stop, upgrade in place, assert prefs survived --------------------
-"$adb" shell am force-stop "$pkg" || fail "am force-stop failed"
-"$adb" install -r "$current_apk" >/dev/null || fail "install -r of the current APK failed"
-"$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+run_adb "$t_shell" "$adb" shell am force-stop "$pkg" || fail "am force-stop failed"
+run_adb "$t_install" "$adb" install -r "$current_apk" >/dev/null || fail "install -r of the current APK failed"
+run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
 
 # Asserted before launch: launching legitimately rewrites seen_notes (and the
 # theme crash-guard counter), and MY_PACKAGE_REPLACED may auto-launch the
@@ -138,7 +162,7 @@ assert_prefs "$tmp/after.xml" "after upgrading $base_tag -> current"
 echo "Upgrade check: seeded prefs preserved across force-stop and install -r"
 
 # --- Launch and assert one MainActivity -------------------------------------
-start_out=$("$adb" shell am start -n "$pkg/.MainActivity" 2>&1) \
+start_out=$(run_adb "$t_shell" "$adb" shell am start -n "$pkg/.MainActivity" 2>&1) \
     || fail "launching upgraded MainActivity failed: $start_out"
 case "$start_out" in
     *Error*) fail "launching upgraded MainActivity failed: $start_out" ;;
@@ -148,7 +172,10 @@ count=0
 acts=""
 tries=0
 while [ "$tries" -lt 15 ]; do
-    acts=$("$adb" shell dumpsys activity activities 2>/dev/null)
+    acts=$(run_adb "$t_dumpsys" "$adb" shell dumpsys activity activities 2>/dev/null)
+    rc=$?
+    # A timeout means a dead device: fail below instead of retrying it.
+    if [ "$rc" = 124 ] || [ "$rc" = 137 ]; then break; fi
     count=$(printf '%s\n' "$acts" | grep "Hist #" | grep -c "dev\.plume/\.MainActivity" || true)
     [ "$count" = "1" ] && break
     tries=$((tries + 1))
@@ -164,12 +191,11 @@ echo "Upgrade check: exactly one MainActivity in the task"
 found=""
 tries=0
 while [ "$tries" -lt 30 ]; do
-    if command -v timeout >/dev/null 2>&1; then
-        timeout 20 "$adb" shell uiautomator dump /sdcard/plume-upgrade.xml >/dev/null 2>&1 || true
-    else
-        "$adb" shell uiautomator dump /sdcard/plume-upgrade.xml >/dev/null 2>&1 || true
-    fi
-    "$adb" pull /sdcard/plume-upgrade.xml "$tmp/ui.xml" >/dev/null 2>&1 || true
+    run_adb "$t_uiautomator" "$adb" shell uiautomator dump /sdcard/plume-upgrade.xml >/dev/null 2>&1 || true
+    pull_rc=0
+    run_adb "$t_file" "$adb" pull /sdcard/plume-upgrade.xml "$tmp/ui.xml" >/dev/null 2>&1 || pull_rc=$?
+    # A timeout means a dead device: fail below instead of retrying it.
+    if [ "$pull_rc" = 124 ] || [ "$pull_rc" = 137 ]; then break; fi
     if [ -f "$tmp/ui.xml" ] && grep -Fq "New in Plume" "$tmp/ui.xml"; then
         found=1
         break

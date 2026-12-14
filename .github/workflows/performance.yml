@@ -83,13 +83,17 @@ jobs:
 
       - name: Boot Android TV emulator
         uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 38
         with:
           api-level: 30
           target: android-tv
           arch: x86
+          # The runner executes script lines one by one, so each adb call stays
+          # on a single line: install bounded at 120s, boot wait at 360s (the
+          # green run booted in ~26s) with a clear failure instead of a hang.
           script: |
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            timeout -k 5 120 adb install -r app/build/outputs/apk/debug/app-debug.apk
+            timeout -k 5 360 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || { echo "::error::Emulator did not report boot_completed within 360s."; exit 1; }
             sleep 10
             sh tools/ci/perf/measure.sh dev.plume dev.plume.MainActivity | tee metrics.env
 
