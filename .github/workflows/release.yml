@@ -56,6 +56,8 @@ jobs:
     timeout-minutes: 45
     needs: regression
     strategy:
+      # Run both API legs to the end: one failing leg must not cancel the other's evidence.
+      fail-fast: false
       matrix:
         api: [30, 31]
     steps:
