@@ -74,6 +74,8 @@ version_code_check() {
     return 0
   fi
   if [ -n "$baseline_code" ]; then
+    # a non-numeric value would make -le error out, which the if reads as "greater"
+    case "$VERSION_CODE$baseline_code" in *[!0-9]*) fail 'versionCode bump' "non-numeric versionCode: $VERSION_CODE vs $baseline_code at $baseline";; esac
     if [ "$VERSION_CODE" -le "$baseline_code" ]; then
       fail 'versionCode bump' "$VERSION_CODE is not greater than $baseline_code at $baseline"
     fi
