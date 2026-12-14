@@ -38,6 +38,8 @@ jobs:
     runs-on: ubuntu-latest # the runner has /dev/kvm
     timeout-minutes: 45
     strategy:
+      # Run both API legs to the end: one failing leg must not cancel the other's evidence.
+      fail-fast: false
       matrix:
         api: [30, 31]
     steps:
