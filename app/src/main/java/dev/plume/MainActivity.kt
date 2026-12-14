@@ -111,6 +111,7 @@ import dev.plume.ui.FROSTED
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLayer
 import dev.plume.ui.GlassSpec
+import dev.plume.home.component
 import dev.plume.home.value
 import dev.plume.ui.Look
 import dev.plume.ui.OptionArt
@@ -184,7 +185,11 @@ class MainActivity : Activity() {
     /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
     internal val layout by lazy { HomeLayout(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
-    internal val watchData by lazy { Watch(this, prefs) { value(Prop.CARDS_ROWS) } }
+    internal val watchData by lazy {
+        val cards = component(Prop.CARDS_ROWS.component)
+        val homePrefs = prefs
+        Watch(applicationContext, homePrefs) { Prop.CARDS_ROWS.value(cards, homePrefs.getString(Prop.CARDS_ROWS.prefKey, null)) }
+    }
     internal lateinit var homePack: Pack
         private set
     internal val io = Executors.newSingleThreadExecutor()
@@ -1003,81 +1008,90 @@ class MainActivity : Activity() {
     internal fun refreshApps(pack: String? = prefs.getString("icon_pack", null), selectPack: Boolean = false) {
         appsDirty = false
         // A pending selection survives a generation bump, so a package change mid-load cannot drop it.
-        var effectivePack = pack
-        var effectiveSelect = selectPack
         if (selectPack) {
             pendingPack = pack
             hasPendingPack = true
-        } else if (hasPendingPack) {
-            effectivePack = pendingPack
-            effectiveSelect = true
         }
+        val effectivePack = if (!selectPack && hasPendingPack) pendingPack else pack
+        val effectiveSelect = selectPack || hasPendingPack
         val generation = ++appGeneration
+        val appContext = applicationContext
+        val pm = appContext.packageManager
+        val self = packageName
+        val handler = Handler(Looper.getMainLooper())
+        val activityRef = WeakReference(this)
         io.execute {
             val list = try {
-                loadApps(applicationContext.packageManager, packageName)
+                loadApps(pm, self)
             } catch (e: Exception) {
-                ui.post { if (generation == appGeneration) {
-                    appsDirty = true
-                    if (effectiveSelect) toast(getString(R.string.icon_pack_failed), long = true)
-                    if (effectiveSelect && hasPendingPack && pendingPack == effectivePack) {
-                        pendingPack = null
-                        hasPendingPack = false
+                handler.post {
+                    val activity = activityRef.get() ?: return@post
+                    if (!activity.isDestroyed && generation == activity.appGeneration) {
+                        activity.appsDirty = true
+                        if (effectiveSelect) activity.toast(activity.getString(R.string.icon_pack_failed), long = true)
+                        if (effectiveSelect && activity.hasPendingPack && activity.pendingPack == effectivePack) {
+                            activity.pendingPack = null
+                            activity.hasPendingPack = false
+                        }
                     }
-                } }
+                }
                 return@execute
             }
-            val stamp = IconPacks.stamp(this, effectivePack)
+            val stamp = IconPacks.stamp(appContext, effectivePack)
             val artwork = if (effectivePack == null) null else try {
-                IconPacks.load(this, effectivePack, list.mapNotNull { it.launch.component?.flattenToString() })
+                IconPacks.load(appContext, effectivePack, list.mapNotNull { it.launch.component?.flattenToString() })
             } catch (e: Exception) {
                 android.util.Log.w("Plume", "Icon pack unavailable: $effectivePack", e)
                 null
             }
             if (effectiveSelect && effectivePack != null && artwork == null) {
-                ui.post { if (!isDestroyed && generation == appGeneration) {
-                    toast(getString(R.string.icon_pack_failed), long = true)
-                    updateIconPackSetting()
-                    if (hasPendingPack && pendingPack == effectivePack) {
-                        pendingPack = null
-                        hasPendingPack = false
-                        refreshApps()
+                handler.post {
+                    val activity = activityRef.get() ?: return@post
+                    if (!activity.isDestroyed && generation == activity.appGeneration) {
+                        activity.toast(activity.getString(R.string.icon_pack_failed), long = true)
+                        activity.updateIconPackSetting()
+                        if (activity.hasPendingPack && activity.pendingPack == effectivePack) {
+                            activity.pendingPack = null
+                            activity.hasPendingPack = false
+                            activity.refreshApps()
+                        }
                     }
-                } }
+                }
                 return@execute
             }
-            val inputs = hdmiInputs(this)
+            val inputs = hdmiInputs(appContext)
             val panel = Intent("com.cvte.intent.SHOW_INPUT").setPackage("com.cvte.tv.setting").takeIf {
-                it.resolveActivityInfo(packageManager, PackageManager.MATCH_DEFAULT_ONLY)?.exported == true
+                it.resolveActivityInfo(pm, PackageManager.MATCH_DEFAULT_ONLY)?.exported == true
             }
-            ui.post {
-                if (isDestroyed || generation != appGeneration) return@post
-                appsApplied = generation
-                if (effectiveSelect) prefs.edit().putString("icon_pack", effectivePack).apply()
-                if (effectiveSelect && hasPendingPack && pendingPack == effectivePack) {
-                    pendingPack = null
-                    hasPendingPack = false
+            handler.post {
+                val activity = activityRef.get() ?: return@post
+                if (activity.isDestroyed || generation != activity.appGeneration) return@post
+                activity.appsApplied = generation
+                if (effectiveSelect) activity.prefs.edit().putString("icon_pack", effectivePack).apply()
+                if (effectiveSelect && activity.hasPendingPack && activity.pendingPack == effectivePack) {
+                    activity.pendingPack = null
+                    activity.hasPendingPack = false
                 }
-                iconPack = artwork
-                iconPackStamp = stamp
-                if (inputs.isNotEmpty() && !prefs.getBoolean("inputs_moved", false)) homeApps.moveInputsToSources(inputs)
+                activity.iconPack = artwork
+                activity.iconPackStamp = stamp
+                if (inputs.isNotEmpty() && !activity.prefs.getBoolean("inputs_moved", false)) activity.homeApps.moveInputsToSources(inputs)
                 // Once: extra apps leave the home row. row_hidden lists the extras put back in from now on.
-                if (!prefs.getBoolean("extras_moved", false)) prefs.edit().putBoolean("extras_moved", true)
-                    .putStringSet("row_hidden", homeApps.rowHiddenSet() - list.filter { it.extra }.map { it.pkg }.toSet()).apply()
-                apps = list
-                APPS = list
-                sources = inputs
-                SOURCES = inputs
-                cvteSourcePanel = panel
-                CVTE_SOURCE_PANEL = panel
-                if (!homeTop.editing) homeTop.applyTopBar()
-                homeApps.renderApps()
-                if (allApps.visibility == View.VISIBLE) {
-                    val selected = currentFocus?.tag
-                    openAllApps(recents.isOpen)
-                    allAppsScreen.select(selected)
+                if (!activity.prefs.getBoolean("extras_moved", false)) activity.prefs.edit().putBoolean("extras_moved", true)
+                    .putStringSet("row_hidden", activity.homeApps.rowHiddenSet() - list.filter { it.extra }.map { it.pkg }.toSet()).apply()
+                activity.apps = list
+                MainActivity.APPS = list
+                activity.sources = inputs
+                MainActivity.SOURCES = inputs
+                activity.cvteSourcePanel = panel
+                MainActivity.CVTE_SOURCE_PANEL = panel
+                if (!activity.homeTop.editing) activity.homeTop.applyTopBar()
+                activity.homeApps.renderApps()
+                if (activity.allApps.visibility == View.VISIBLE) {
+                    val selected = activity.currentFocus?.tag
+                    activity.openAllApps(activity.recents.isOpen)
+                    activity.allAppsScreen.select(selected)
                 }
-                updateIconPackSetting()
+                activity.updateIconPackSetting()
             }
         }
     }
@@ -1085,10 +1099,14 @@ class MainActivity : Activity() {
     private fun checkIconPack() {
         val pack = prefs.getString("icon_pack", null)
         val generation = appGeneration
+        val appContext = applicationContext
+        val handler = Handler(Looper.getMainLooper())
+        val activityRef = WeakReference(this)
         io.execute {
-            val stamp = IconPacks.stamp(this, pack)
-            ui.post {
-                if (!isDestroyed && generation == appGeneration && stamp != iconPackStamp) refreshApps()
+            val stamp = IconPacks.stamp(appContext, pack)
+            handler.post {
+                val activity = activityRef.get() ?: return@post
+                if (!activity.isDestroyed && generation == activity.appGeneration && stamp != activity.iconPackStamp) activity.refreshApps()
             }
         }
     }

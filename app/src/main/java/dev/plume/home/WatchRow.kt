@@ -35,6 +35,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.TransitionDrawable
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.TextUtils
@@ -69,6 +71,7 @@ import dev.plume.ui.decode
 import dev.plume.ui.dp
 import java.io.IOException
 import java.io.InputStream
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -173,20 +176,25 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     }
 
     internal fun refreshWatchNext() {
-        with(a) {
-            if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
-                android.util.Log.w("Plume", "continue watching: no $TV_LISTINGS")
-                showWatchNext(Cards(emptyList(), null, emptyList()))
-                return
+        if (a.checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
+            android.util.Log.w("Plume", "continue watching: no $TV_LISTINGS")
+            showWatchNext(Cards(emptyList(), null, emptyList()))
+            return
+        }
+        val watch = a.watchData
+        val apps = a.apps
+        val handler = Handler(Looper.getMainLooper())
+        val rowRef = WeakReference(this)
+        a.io.execute {
+            val cards = try {
+                watch.query(apps)
+            } catch (e: Exception) {
+                android.util.Log.w("Plume", "continue watching failed ($e)")
+                Cards(emptyList(), null, emptyList())
             }
-            io.execute {
-                val cards = try {
-                    watchData.query(apps)
-                } catch (e: Exception) {
-                    android.util.Log.w("Plume", "continue watching failed ($e)")
-                    Cards(emptyList(), null, emptyList())
-                }
-                ui.post { if (!isDestroyed) showWatchNext(cards) }
+            handler.post {
+                val row = rowRef.get() ?: return@post
+                if (!row.a.isDestroyed) row.showWatchNext(cards)
             }
         }
     }
