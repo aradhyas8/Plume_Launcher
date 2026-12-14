@@ -820,6 +820,7 @@ internal fun MainActivity.configureTmdb(receivedKey: String = "", back: () -> Un
                     }
                 } else if (field.isAttachedToWindow) {
                     field.isEnabled = true
+                    pendingSettingsFocus = null
                     field.requestFocus()
                     field.error = getString(error)
                 }
@@ -854,7 +855,10 @@ internal fun MainActivity.configureTmdb(receivedKey: String = "", back: () -> Un
     showPage(getString(R.string.tmdb_artwork), rows, top = top, crumb = getString(R.string.wallpaper), back = back)
     settingsList.getChildAt(1).nextFocusUpId = field.id
     field.nextFocusDownId = settingsList.getChildAt(1).id
-    if (receivedKey.isEmpty()) field.requestFocus()
+    if (receivedKey.isEmpty()) {
+        pendingSettingsFocus = null
+        field.requestFocus()
+    }
 }
 
 internal fun MainActivity.openTmdbKeyQr(field: EditText, back: () -> Unit) {

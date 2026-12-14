@@ -722,6 +722,7 @@ internal class CueView(private val a: MainActivity) {
         val go = settingsList.getChildAt(1)
         go.nextFocusUpId = field.id
         field.nextFocusDownId = go.id
+        pendingSettingsFocus = null
         field.requestFocus()
     }
 
