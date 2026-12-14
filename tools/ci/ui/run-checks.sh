@@ -1,19 +1,61 @@
 #!/bin/sh
-# Runs EmulatorUiCheck on a booted device and fails when the instrumentation
-# crashes or reports a failure: `am instrument` exits 0 even on a crash, so the
-# run is judged by its own output. Dumps the crash buffer on failure.
+# Runs EmulatorUiCheck and the isolated device checks on a booted device, each
+# in its own instrumentation run, and fails when any of them crashes or reports
+# a failure: `am instrument` exits 0 even on a crash, so each run is judged by
+# its own output. All checks run even when one fails; the failing names are
+# summarised at the end and in the job summary. On failure the crash buffer is
+# dumped and tools/ci/ui/collect-diag.sh collects diag/ for upload.
 set -u
 adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 
 "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
-"$adb" shell am instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest > instrument.log 2>&1
-cat instrument.log
+"$adb" shell am wait-for-broadcast-idle || true
 
-# This app's custom runner reports "N tests, 0 failures" instead of the standard "OK (N test)".
-if ! grep -qE "[0-9]+ tests, 0 failures" instrument.log || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" instrument.log; then
+: > instrument.log
+: > failed-checks.txt
+failed=""
+
+run_check() {
+    name=$1
+    class=$2
+    log="instrument-$name.log"
+    echo "=== $name ($class) ==="
+    "$adb" shell am instrument -w -e class "$class" dev.plume.test/dev.plume.ActivityTest > "$log" 2>&1 || true
+    cat "$log"
+    cat "$log" >> instrument.log
+
+    # This app's custom runner reports "N tests, 0 failures" instead of the standard "OK (N test)".
+    if ! grep -qE "[0-9]+ tests, 0 failures" "$log" || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" "$log"; then
+        failed="$failed $name"
+        echo "$name" >> failed-checks.txt
+    fi
+}
+
+run_check EmulatorUiCheck dev.plume.EmulatorUiCheck
+run_check Cue dev.plume.CueSettingsCheck
+run_check IconPacks dev.plume.IconPacksCheck
+run_check SettingsTransfer dev.plume.SettingsTransferCheck
+run_check WallpaperUploads dev.plume.WallpaperUploadsCheck
+run_check AppPictures dev.plume.AppPicturesCheck
+run_check GalleryPreview dev.plume.GalleryPreviewTest
+
+if [ -n "$failed" ]; then
+    echo "FAILED checks:$failed"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+            echo "## UI integration failed (required check)"
+            echo ""
+            echo "Failing checks:$failed"
+            echo ""
+            echo "Diagnostics are uploaded as the \`diag\` artifact (see the failed run)."
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
     # The crash buffer survives the dead process.
     "$adb" exec-out logcat -d -b crash -b main > crash.log || true
     cat crash.log
+    sh tools/ci/ui/collect-diag.sh || true
     exit 1
 fi
+
+echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads AppPictures GalleryPreview"
