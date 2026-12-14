@@ -105,7 +105,11 @@ internal fun MainActivity.updateIconPackSetting() {
     if (settingsScrim.visibility != View.VISIBLE || findViewById<TextView>(R.id.settingsTitle).text != getString(R.string.section_app_row)) return
     val focus = settingsList.indexOfChild(currentFocus)
     renderSettings(R.string.icon_pack)
-    settingsList.getChildAt(focus)?.requestFocus()
+    val row = settingsList.getChildAt(focus)?.takeIf { it.isFocusable }
+    if (row != null) {
+        pendingSettingsFocus = null
+        row.requestFocus()
+    }
 }
 
 internal fun MainActivity.pickIconPack() {
