@@ -206,6 +206,8 @@ class MainActivity : Activity() {
     internal var appsDirty = APPS == null
     private var appGeneration = 0
     private var appsApplied = 0 // the appGeneration whose load was last shown: they differ while a load is in flight
+    private var pendingPack: String? = null // chosen pack not yet applied; null also means the user chose Default
+    private var hasPendingPack = false // distinguishes "user chose Default" from no pending selection
     internal var iconPack: IconPacks.Pack? = null
     private var iconPackStamp = ""
     internal var holdFired = false
@@ -1000,6 +1002,16 @@ class MainActivity : Activity() {
     /** Labels and icons come from each app's resources, ~200 ms on this TV: done off the UI thread. */
     internal fun refreshApps(pack: String? = prefs.getString("icon_pack", null), selectPack: Boolean = false) {
         appsDirty = false
+        // A pending selection survives a generation bump, so a package change mid-load cannot drop it.
+        var effectivePack = pack
+        var effectiveSelect = selectPack
+        if (selectPack) {
+            pendingPack = pack
+            hasPendingPack = true
+        } else if (hasPendingPack) {
+            effectivePack = pendingPack
+            effectiveSelect = true
+        }
         val generation = ++appGeneration
         io.execute {
             val list = try {
@@ -1007,21 +1019,30 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 ui.post { if (generation == appGeneration) {
                     appsDirty = true
-                    if (selectPack) toast(getString(R.string.icon_pack_failed), long = true)
+                    if (effectiveSelect) toast(getString(R.string.icon_pack_failed), long = true)
+                    if (effectiveSelect && hasPendingPack && pendingPack == effectivePack) {
+                        pendingPack = null
+                        hasPendingPack = false
+                    }
                 } }
                 return@execute
             }
-            val stamp = IconPacks.stamp(this, pack)
-            val artwork = if (pack == null) null else try {
-                IconPacks.load(this, pack, list.mapNotNull { it.launch.component?.flattenToString() })
+            val stamp = IconPacks.stamp(this, effectivePack)
+            val artwork = if (effectivePack == null) null else try {
+                IconPacks.load(this, effectivePack, list.mapNotNull { it.launch.component?.flattenToString() })
             } catch (e: Exception) {
-                android.util.Log.w("Plume", "Icon pack unavailable: $pack", e)
+                android.util.Log.w("Plume", "Icon pack unavailable: $effectivePack", e)
                 null
             }
-            if (selectPack && pack != null && artwork == null) {
+            if (effectiveSelect && effectivePack != null && artwork == null) {
                 ui.post { if (!isDestroyed && generation == appGeneration) {
                     toast(getString(R.string.icon_pack_failed), long = true)
                     updateIconPackSetting()
+                    if (hasPendingPack && pendingPack == effectivePack) {
+                        pendingPack = null
+                        hasPendingPack = false
+                        refreshApps()
+                    }
                 } }
                 return@execute
             }
@@ -1032,7 +1053,11 @@ class MainActivity : Activity() {
             ui.post {
                 if (isDestroyed || generation != appGeneration) return@post
                 appsApplied = generation
-                if (selectPack) prefs.edit().putString("icon_pack", pack).apply()
+                if (effectiveSelect) prefs.edit().putString("icon_pack", effectivePack).apply()
+                if (effectiveSelect && hasPendingPack && pendingPack == effectivePack) {
+                    pendingPack = null
+                    hasPendingPack = false
+                }
                 iconPack = artwork
                 iconPackStamp = stamp
                 if (inputs.isNotEmpty() && !prefs.getBoolean("inputs_moved", false)) homeApps.moveInputsToSources(inputs)
