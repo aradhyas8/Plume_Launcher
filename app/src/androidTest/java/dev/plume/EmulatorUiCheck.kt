@@ -245,8 +245,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 activity.apps = fixture
                 activity.homeApps.renderApps()
             }
+            // canScrollHorizontally reads laid-out geometry, so it can pass on the pre-fixture row
+            // before the layout renderApps requested runs; settle that layout before scrolling.
             await("Fixture apps did not fill a scrollable row") {
-                activity.layout.appScroll?.canScrollHorizontally(1) == true
+                val scroll = activity.layout.appScroll
+                scroll != null && !scroll.isLayoutRequested && scroll.canScrollHorizontally(1)
             }
             runner.runOnMainSync {
                 // Focus stays outside the scroller so focusing a tile cannot restore its offset for us.
