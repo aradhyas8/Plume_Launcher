@@ -360,7 +360,43 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 val rebuilt = checkNotNull(next) { "Switch to $pack did not recreate the activity" }
                 await("Switched activity ($pack) did not regain focus") { rebuilt.hasWindowFocus() && !rebuilt.isDestroyed }
                 // The switch time ends when the intended focus target is restored, not at window focus.
-                await("Switch to $pack did not restore its intended focus") { restored(rebuilt) }
+                // On timeout, name the rebuilt activity's state in the failure (read-only): which step
+                // lost — scrim never shown, row focus elsewhere, or home restore diverted — was invisible.
+                try {
+                    await("Switch to $pack did not restore its intended focus") { restored(rebuilt) }
+                } catch (failure: IllegalStateException) {
+                    val snapshot = AtomicReference("n/a")
+                    try {
+                        runner.runOnMainSync {
+                            snapshot.set(runCatching {
+                                val focus = rebuilt.currentFocus
+                                val focusIndex = rebuilt.settingsList.indexOfChild(focus)
+                                var row: View? = focus
+                                while (row != null && row.parent !== rebuilt.settingsList) {
+                                    row = row.parent as? View
+                                }
+                                val title = row?.let { r ->
+                                    var text: String? = null
+                                    walk(r) { v -> if (text == null) text = (v as? TextView)?.text?.toString() }
+                                    text
+                                }
+                                val focusDesc = focus?.let {
+                                    "${it.javaClass.name} id=${it.idString()} tag=${it.tag}" +
+                                        if (row != null) " title=$title" else ""
+                                } ?: "null"
+                                "settingsScrimShown=${rebuilt.settingsScrim.isShown} " +
+                                    "settingsListChildren=${rebuilt.settingsList.childCount} " +
+                                    "focusIndex=$focusIndex focus=$focusDesc " +
+                                    "hasWindowFocus=${rebuilt.hasWindowFocus()} isDestroyed=${rebuilt.isDestroyed} " +
+                                    "pendingHomeRef=${rebuilt.pendingHomeRef} panelFrom=${rebuilt.panelFrom?.let { "${it.javaClass.name} id=${it.idString()} tag=${it.tag}" }}"
+                            }.getOrDefault("n/a"))
+                        }
+                    } catch (ignored: Exception) {
+                        // Keep "n/a": the diagnostic must never mask the original failure.
+                    }
+                    Log.i("SwitchCheck", "Switch to $pack: ${snapshot.get()}")
+                    throw IllegalStateException("${failure.message} [${snapshot.get()}]", failure)
+                }
                 switchMs += SystemClock.uptimeMillis() - began
                 live = rebuilt
                 return rebuilt
