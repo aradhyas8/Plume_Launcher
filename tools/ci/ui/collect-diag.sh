@@ -6,12 +6,13 @@
 # copy is dropped to keep the count at 8; failed-checks.txt takes its place.
 # Every command is best-effort: a dead device still leaves the files behind,
 # empty or partial.
-# Every adb call is time-bounded (30 s; uiautomator dump 20 s; the device
-# probe 10 s): with the device offline or gone, adb can block indefinitely,
-# which once burned the rest of a CI job's timeout with no diagnostics
-# uploaded. When the probe does not report "device", the device calls are
-# skipped --- a note goes into logcat.txt, keeping the 8-file count --- and
-# the same 8 files are still produced, empty except for that note.
+# Where GNU timeout exists (CI runners), every adb call is time-bounded (30 s;
+# uiautomator dump 20 s; the device probe 10 s), and the first call that
+# times out skips the rest: with the device offline or gone, adb can block
+# indefinitely, which once burned the rest of a CI job's timeout with no
+# diagnostics uploaded. When the probe does not report "device", the device
+# calls are skipped (a note goes into logcat.txt, keeping the 8-file count)
+# and the same 8 files are still produced, empty except for that note.
 set -u
 adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 if [ ! -x "$adb" ] && command -v adb >/dev/null 2>&1; then
@@ -21,14 +22,19 @@ fi
 # Run a command under GNU timeout (present on ubuntu runners) where
 # available; fall back to a plain call where it is not, as the uiautomator
 # dump did before.
+adb_hung=
 run_adb() {
     _adb_limit=$1
     shift
+    [ -z "$adb_hung" ] || return 0
     if command -v timeout >/dev/null 2>&1; then
-        timeout "$_adb_limit" "$@" || true
+        timeout -k 5 "$_adb_limit" "$@"
+        # 124: timed out; 137: killed after -k. The device is not answering: skip the rest.
+        case $? in 124|137) adb_hung=1 ;; esac
     else
         "$@" || true
     fi
+    return 0
 }
 
 mkdir -p diag
