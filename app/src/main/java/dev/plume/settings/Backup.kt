@@ -42,7 +42,7 @@ internal fun MainActivity.transferSettings(load: Boolean) {
     io.execute {
         val result = runCatching {
             val file = SettingsTransfer.file(this)
-            val list = loadApps(packageManager, packageName)
+            val list = loadApps(applicationContext.packageManager, packageName)
             val extras = list.filter { it.extra }.map { it.pkg }.toSet()
             if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras)
             else SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
