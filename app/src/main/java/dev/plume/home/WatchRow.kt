@@ -183,11 +183,12 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         }
         val watch = a.watchData
         val apps = a.apps
+        val mode = cardsMode()
         val handler = Handler(Looper.getMainLooper())
         val rowRef = WeakReference(this)
         a.io.execute {
             val cards = try {
-                watch.query(apps)
+                watch.query(apps, mode)
             } catch (e: Exception) {
                 android.util.Log.w("Plume", "continue watching failed ($e)")
                 Cards(emptyList(), null, emptyList())
@@ -347,7 +348,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         }
     }
 
-    internal fun cardsMode() = with(a) { watchData.cardsMode() }
+    internal fun cardsMode() = with(a) { ShowRows.mode(value(Prop.CARDS_ROWS)) }
 
     internal fun showWatchNext(cards: Cards) {
         val watchRow = host ?: return

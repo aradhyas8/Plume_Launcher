@@ -111,7 +111,6 @@ import dev.plume.ui.FROSTED
 import dev.plume.ui.GlassDrawable
 import dev.plume.ui.GlassLayer
 import dev.plume.ui.GlassSpec
-import dev.plume.home.component
 import dev.plume.home.value
 import dev.plume.ui.Look
 import dev.plume.ui.OptionArt
@@ -185,11 +184,7 @@ class MainActivity : Activity() {
     /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
     internal val layout by lazy { HomeLayout(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
-    internal val watchData by lazy {
-        val cards = component(Prop.CARDS_ROWS.component)
-        val homePrefs = prefs
-        Watch(applicationContext, homePrefs) { Prop.CARDS_ROWS.value(cards, homePrefs.getString(Prop.CARDS_ROWS.prefKey, null)) }
-    }
+    internal val watchData by lazy { Watch(applicationContext, prefs) }
     internal lateinit var homePack: Pack
         private set
     internal val io = Executors.newSingleThreadExecutor()
