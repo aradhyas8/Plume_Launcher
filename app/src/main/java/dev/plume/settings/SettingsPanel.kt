@@ -682,18 +682,15 @@ internal fun MainActivity.showPage(title: String, rows: List<Triple<String, Stri
     val target = added.drop(focus.coerceIn(0, rows.size - 1)).firstOrNull { it.isFocusable } ?: focusables.first()
     pendingSettingsFocus = target
     target.requestFocus()
+    target.post { restoreSettingsFocus() } // framework default focus can override the first request
 }
 
-/** Retries the row [showPage] could not focus yet (for example after a recreate); later hooks call it again. */
+/** Re-asserts the pending row focus when the framework moved it (for example after a recreate). */
 internal fun MainActivity.restoreSettingsFocus() {
     val target = pendingSettingsFocus ?: return
     if (settingsScrim.visibility != View.VISIBLE || target.parent !== settingsList) {
         pendingSettingsFocus = null
         return
     }
-    if (currentFocus === target) {
-        pendingSettingsFocus = null
-        return
-    }
-    if (target.requestFocus()) pendingSettingsFocus = null
+    if (currentFocus !== target) target.requestFocus()
 }

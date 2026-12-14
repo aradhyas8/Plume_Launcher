@@ -238,7 +238,6 @@ class MainActivity : Activity() {
     private val refreshIfDirty = Runnable { if (appsDirty && !homeApps.editing) refreshApps() } // not while a tile is being moved: onResume catches up
 
     private val rowFocus = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
-        if (now === pendingSettingsFocus) pendingSettingsFocus = null // a move made by the user: don't pull focus back later
         val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now != null && now === homeCards.title)
         if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
     }
@@ -1113,7 +1112,13 @@ class MainActivity : Activity() {
      * listener in style() is a fallback for remotes that send no repeats. [holdFired] stops both firing.
      */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN) recents.homePress.interruptedBy(e.keyCode)
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            recents.homePress.interruptedBy(e.keyCode)
+            // The user is moving the settings focus themselves: stop any pending pull-back.
+            if (pendingSettingsFocus != null && settingsScrim.visibility == View.VISIBLE &&
+                e.keyCode in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+            ) pendingSettingsFocus = null
+        }
         val before = currentFocus
         val used = routeKey(e)
         // Android plays the move sound only for keys nobody took. Our rows and homeNav take them, so play it
