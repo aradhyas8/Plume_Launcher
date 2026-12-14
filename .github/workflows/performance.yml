@@ -83,7 +83,7 @@ jobs:
 
       - name: Boot Android TV emulator
         uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 38
+        timeout-minutes: 30
         with:
           api-level: 30
           target: android-tv
