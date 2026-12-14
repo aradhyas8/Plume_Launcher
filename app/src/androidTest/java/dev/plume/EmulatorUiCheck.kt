@@ -1128,7 +1128,12 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         try {
             val field = ViewTreeObserver::class.java.getDeclaredField(name)
             field.isAccessible = true
-            when (val listeners = field.get(observer) as? Collection<*>) {
+            // Some lists (global layout, pre-draw, scroll) are ViewTreeObserver.CopyOnWriteArray, not a
+            // Collection: read its backing mData list instead.
+            val raw = field.get(observer)
+            val listeners = raw as? Collection<*> ?: raw?.javaClass?.getDeclaredField("mData")
+                ?.apply { isAccessible = true }?.get(raw) as? Collection<*>
+            when (listeners) {
                 null -> "$name=n/a"
                 else -> "$name=${listeners.size}" +
                     if (listeners.isEmpty()) "" else ":[${listeners.joinToString(",") { it?.javaClass?.name ?: "null" }}]"
