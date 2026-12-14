@@ -52,7 +52,7 @@ jobs:
   ui-regression:
     # The release gate refuses artifacts when the TV-emulator UI checks fail on this ref.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     needs: regression
     steps:
       - uses: actions/checkout@v5
@@ -85,14 +85,21 @@ jobs:
           profile: tv_1080p # same TV shape as the UI integration workflow
           script: sh tools/ci/ui/run-checks.sh
 
-      - name: Instrumentation log
+      # run-checks.sh collects diag/ while the emulator is still up; this only fills
+      # it in when the run died before collecting (e.g. an install failure).
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          if [ ! -f diag/failed-checks.txt ]; then
+            sh tools/ci/ui/collect-diag.sh || true
+          fi
+
+      - name: Diagnostics
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: release-instrument-log
-          path: |
-            instrument.log
-            crash.log
+          name: diag
+          path: diag/
           if-no-files-found: ignore
 
   artifacts:

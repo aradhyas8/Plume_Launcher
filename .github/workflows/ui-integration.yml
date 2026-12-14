@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       - id: diff
         run: |
-          if git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- app/src/main app/src/androidTest app/build.gradle.kts | grep -q .; then
+          if git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- app/src/main app/src/androidTest app/build.gradle.kts gradle/libs.versions.toml build.gradle.kts settings.gradle.kts "tools/ci/**" | grep -q .; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=false >> "$GITHUB_OUTPUT"
@@ -35,7 +35,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest # the runner has /dev/kvm
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -68,24 +68,22 @@ jobs:
           profile: tv_1080p
           script: sh tools/ci/ui/run-checks.sh
 
-      # The crashed run's own output plus the device logcat, for diagnosing emulator-only failures.
-      - name: Instrumentation log
+      # run-checks.sh collects diag/ while the emulator is still up; this only fills
+      # it in when the run died before collecting (e.g. an install failure).
+      - name: Collect diagnostics
+        if: failure()
+        run: |
+          if [ ! -f diag/failed-checks.txt ]; then
+            sh tools/ci/ui/collect-diag.sh || true
+          fi
+
+      # Tier 2 is a required check for app changes (docs/TESTING-POLICY.md): a red
+      # run blocks the merge. diag/ holds the logcat, dumps, screencap and the
+      # failed-checks list for diagnosing emulator-only failures.
+      - name: Diagnostics
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: instrument-log
-          path: |
-            instrument.log
-            crash.log
+          name: diag
+          path: diag/
           if-no-files-found: ignore
-
-      # The job is advisory: keep the run red (the step above does not mask failures) but say why it is not blocking.
-      - name: Advisory notice on failure
-        if: failure()
-        run: |
-          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
-          ## UI integration failed (not merge-blocking)
-          This emulator check is advisory: it runs on a SwiftShader-rendered Android TV image, not on real TV
-          hardware with its input manager. A red run is a real signal worth investigating, but it is not a
-          required status check and does not block the merge — the required checks are in `pr.yml`.
-          EOF
