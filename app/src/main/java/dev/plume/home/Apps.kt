@@ -117,6 +117,20 @@ internal class App(val pkg: String, val label: String, val launch: Intent, icon:
     val icon: Drawable get() = strong ?: weak.get() ?: load!!().also { weak = java.lang.ref.WeakReference(it) }
 }
 
+/**
+ * Whether a package broadcast can change what Home lists. A component toggle ([Intent.ACTION_PACKAGE_CHANGED])
+ * in a package Home neither lists nor could launch changes nothing: Play services sends many of these after
+ * boot, and each one used to rebuild every app tile. Install, update and removal always count.
+ */
+internal fun changesAppList(action: String?, pkg: String?, known: Boolean, launchable: () -> Boolean) =
+    action != Intent.ACTION_PACKAGE_CHANGED || pkg == null || known || launchable()
+
+/** Whether [pkg] has an activity [loadApps] would list. */
+internal fun hasLauncherEntry(pm: PackageManager, pkg: String) =
+    listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER).any { category ->
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(pkg), 0).isNotEmpty()
+    }
+
 internal fun loadApps(pm: PackageManager, self: String): List<App> {
     fun query(category: String) = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
         .map { it.activityInfo to category }

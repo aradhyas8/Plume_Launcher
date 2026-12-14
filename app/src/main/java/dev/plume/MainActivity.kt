@@ -138,6 +138,8 @@ import dev.plume.home.tile
 import dev.plume.home.Watch
 import dev.plume.home.fetchWeather
 import dev.plume.home.hdmiInputs
+import dev.plume.home.changesAppList
+import dev.plume.home.hasLauncherEntry
 import dev.plume.home.loadApps
 import dev.plume.home.CardSource
 import dev.plume.home.Prog
@@ -232,6 +234,9 @@ class MainActivity : Activity() {
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            val pkg = i.data?.schemeSpecificPart
+            val known = apps.any { it.pkg == pkg } || pkg == prefs.getString("icon_pack", null)
+            if (!changesAppList(i.action, pkg, known) { hasLauncherEntry(packageManager, pkg!!) }) return
             appsDirty = true
             appGeneration++ // discard work that started before this package changed
             i.data?.schemeSpecificPart?.let { GLYPHS.remove(it); ACCENTS.remove(it) } // an update may bring a new icon
