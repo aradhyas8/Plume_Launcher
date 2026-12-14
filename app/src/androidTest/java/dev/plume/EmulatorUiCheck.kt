@@ -370,7 +370,6 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                         runner.runOnMainSync {
                             snapshot.set(runCatching {
                                 val focus = rebuilt.currentFocus
-                                val focusIndex = rebuilt.settingsList.indexOfChild(focus)
                                 var row: View? = focus
                                 while (row != null && row.parent !== rebuilt.settingsList) {
                                     row = row.parent as? View
@@ -386,7 +385,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                                 } ?: "null"
                                 "settingsScrimShown=${rebuilt.settingsScrim.isShown} " +
                                     "settingsListChildren=${rebuilt.settingsList.childCount} " +
-                                    "focusIndex=$focusIndex focus=$focusDesc " +
+                                    "focusIndex=${rebuilt.settingsList.indexOfChild(focus)} rowIndex=${rebuilt.settingsList.indexOfChild(row)} focus=$focusDesc " +
                                     "hasWindowFocus=${rebuilt.hasWindowFocus()} isDestroyed=${rebuilt.isDestroyed} " +
                                     "pendingHomeRef=${rebuilt.pendingHomeRef} panelFrom=${rebuilt.panelFrom?.let { "${it.javaClass.name} id=${it.idString()} tag=${it.tag}" }}"
                             }.getOrDefault("n/a"))
