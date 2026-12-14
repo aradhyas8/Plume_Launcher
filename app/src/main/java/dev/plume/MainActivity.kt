@@ -1041,6 +1041,7 @@ class MainActivity : Activity() {
                     if (hasPendingPack && pendingPack == effectivePack) {
                         pendingPack = null
                         hasPendingPack = false
+                        refreshApps()
                     }
                 } }
                 return@execute

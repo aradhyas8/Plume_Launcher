@@ -113,6 +113,19 @@ class IconPacksCheck(private val runner: Instrumentation) {
             runOnMainSync { app.refreshApps("tv.nonexistent.pack", true) }
             SystemClock.sleep(1000)
             check(prefs.getString("icon_pack", null) == pack)
+            // A failed pending selection rejected during a package refresh must still publish the reloaded app list.
+            val staleList = arrayOfNulls<List<dev.plume.home.App>>(1)
+            runOnMainSync { staleList[0] = app.apps }
+            val heldRefresh = CountDownLatch(1)
+            app.io.execute { heldRefresh.await() }
+            try {
+                runOnMainSync { app.refreshApps("tv.nonexistent.pack", true) }
+                runOnMainSync { app.refreshApps() }
+            } finally {
+                heldRefresh.countDown()
+            }
+            await { app.apps !== staleList[0] && app.iconPack != null }
+            check(prefs.getString("icon_pack", null) == pack)
             // Only the newest request can publish its result.
             runOnMainSync { app.refreshApps(pack, true); app.refreshApps(null, true) }
             await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
