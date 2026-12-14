@@ -91,3 +91,22 @@ jobs:
           name: diag-${{ matrix.api }}
           path: diag/
           if-no-files-found: ignore
+
+  emulator-gate:
+    name: emulator
+    needs: [changes, emulator]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check emulator result
+        run: |
+          changes_result="${{ needs.changes.result }}"
+          result="${{ needs.emulator.result }}"
+          echo "changes job result: $changes_result"
+          echo "emulator job result: $result"
+          if [ "$changes_result" != "success" ]; then
+            exit 1
+          fi
+          if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+            exit 1
+          fi
