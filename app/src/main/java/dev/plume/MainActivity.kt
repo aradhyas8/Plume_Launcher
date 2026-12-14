@@ -233,6 +233,11 @@ class MainActivity : Activity() {
     }
     private val refreshIfDirty = Runnable { if (appsDirty && !homeApps.editing) refreshApps() } // not while a tile is being moved: onResume catches up
 
+    private val rowFocus = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+        val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now != null && now === homeCards.title)
+        if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
+    }
+
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val pkg = i.data?.schemeSpecificPart
@@ -394,10 +399,7 @@ class MainActivity : Activity() {
         glassShown = look to null // the tiles are built for this look; only the blur is still to come
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
-        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
-            val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now != null && now === homeCards.title)
-            if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
-        }
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(rowFocus)
         homeCards.scroll?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (top != oldTop || bottom != oldBottom) homeCards.placeRow(animate = false) // the drop is measured from the layout
         }
@@ -605,6 +607,8 @@ class MainActivity : Activity() {
         if (ready) {
             videoWallpaper.clear()
             if (Bing.onChanged === bingChanged) Bing.onChanged = null
+            // recreate() can keep the window, so a listener left on its observer holds this screen.
+            window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(rowFocus)
             unregisterReceiver(packageReceiver)
             applicationContext.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(net)
             getSystemService(TvInputManager::class.java)?.unregisterCallback(inputCallback)

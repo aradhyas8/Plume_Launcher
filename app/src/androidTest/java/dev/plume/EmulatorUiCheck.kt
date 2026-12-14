@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
@@ -72,6 +73,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 live = checkThemeSwitching(live!!)
                 live = checkRecreationRetention(live!!)
                 live = checkRecreationRetention(live!!)
+                live = checkFocusListenerReleased(live!!)
                 // These checks edit the live Home, so run them after the recreation assertions.
                 checkReorderConsistency(live!!)
                 checkGridPacks(live!!)
@@ -779,6 +781,64 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             "Old activities or views retained after recreate + forced GC: $summary"
         }
         return live
+    }
+
+    /**
+     * The global-focus listener must let go of its screen. The API 30 emulator gives each recreated
+     * Activity a new window, so the kept window of an Android 12 TV is simulated by holding the old
+     * Activity's observer past recreate(): if onDestroy did not remove the listener, the observer's
+     * listener list keeps the old Activity alive here too.
+     */
+    private fun checkFocusListenerReleased(start: MainActivity): MainActivity {
+        fun recreateOnce(old: MainActivity): MainActivity {
+            val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
+            try {
+                runner.runOnMainSync { old.recreate() }
+                var next: MainActivity? = null
+                val until = SystemClock.uptimeMillis() + 10_000
+                do {
+                    next = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
+                } while (next === old && SystemClock.uptimeMillis() < until)
+                val rebuilt = checkNotNull(next) { "Focus-listener recreate did not produce a new activity" }
+                await("Focus-listener recreated activity did not regain focus") {
+                    rebuilt.hasWindowFocus() && !rebuilt.isDestroyed
+                }
+                return rebuilt
+            } finally {
+                runner.removeMonitor(monitor)
+            }
+        }
+
+        // The caller still holds [start], so the screen asserted on is the next one, held only in this
+        // helper's frame: this process is debuggable, so ART keeps every local alive until its method returns.
+        fun captureAndRecreate(): Triple<MainActivity, WeakReference<MainActivity>, ViewTreeObserver> {
+            val old = recreateOnce(start)
+            val observerRef = AtomicReference<ViewTreeObserver>()
+            runner.runOnMainSync { observerRef.set(old.window.decorView.viewTreeObserver) }
+            return Triple(recreateOnce(old), WeakReference(old), observerRef.get())
+        }
+
+        val (next, dead, observer) = captureAndRecreate()
+        val until = SystemClock.uptimeMillis() + 20_000
+        var tries = 0
+        while (SystemClock.uptimeMillis() < until) {
+            tries++
+            System.gc()
+            System.runFinalization()
+            System.gc()
+            if (dead.get() == null) break
+            // Allocation pressure, so a heap that is only waiting for its next trigger still collects.
+            val pressure = ArrayList<ByteArray>()
+            repeat(8) { pressure += ByteArray(1024 * 1024) }
+            check(pressure.size == 8) { "pressure" }
+            SystemClock.sleep(100)
+        }
+        val released = dead.get() == null
+        Log.i("RetentionCheck", "focusListenerReleased=$released tries=$tries observer=$observer")
+        check(released) {
+            "Old activity retained by its kept window's focus listener after recreate + forced GC: tries=$tries observer=$observer"
+        }
+        return next
     }
 
     /**
