@@ -116,17 +116,17 @@ class IconPacksCheck(private val runner: Instrumentation) {
             // Only the newest request can publish its result.
             runOnMainSync { app.refreshApps(pack, true); app.refreshApps(null, true) }
             await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
-            // Latest selection wins even when an older load finishes after a generation bump.
+            // Latest selection wins across a generation bump: from an applied pack, pick the pack, then Default,
+            // then a package change. The reload must apply Default, not the saved pack.
+            runOnMainSync { app.refreshApps(pack, true) }
+            await { prefs.getString("icon_pack", null) == pack && app.iconPack != null }
             val heldAgain = CountDownLatch(1)
             app.io.execute { heldAgain.await() }
             try {
                 runOnMainSync { app.refreshApps(pack, true) }
-                runOnMainSync { app.refreshApps() }
                 runOnMainSync { app.refreshApps(null, true) }
+                runOnMainSync { app.refreshApps() }
             } finally { heldAgain.countDown() }
-            val drained = CountDownLatch(1)
-            app.io.execute { drained.countDown() }
-            drained.await()
             await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
         } finally {
             runOnMainSync { home?.finish() }
