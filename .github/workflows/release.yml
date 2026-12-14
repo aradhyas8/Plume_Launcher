@@ -84,6 +84,7 @@ jobs:
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
         with:
           api-level: ${{ matrix.api }}
           target: android-tv
@@ -95,6 +96,7 @@ jobs:
       # it in when the run died before collecting (e.g. an install failure).
       - name: Collect diagnostics
         if: failure()
+        timeout-minutes: 5
         run: |
           if [ ! -f diag/failed-checks.txt ]; then
             sh tools/ci/ui/collect-diag.sh || true

@@ -9,9 +9,32 @@
 set -u
 adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 
-"$adb" install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
-"$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
-"$adb" shell am wait-for-broadcast-idle || true
+# Bound every adb call with GNU timeout where available (as collect-diag.sh
+# does): a hung device can block adb indefinitely. run_adb returns the real
+# exit code (124 on timeout) so the || exit 1 / || true handling below is
+# unchanged; a timed-out instrument leaves no success line in its log, so it
+# is recorded as a failed check and the loop continues. Limits are seconds,
+# roughly 3-5x the longest green-run (release 49345491757) observation for
+# each op, floored at 30s; overridable via env for tools/ci/test-adb-timeouts.sh.
+t_install=${ADB_INSTALL_TIMEOUT:-120}
+t_instrument=${ADB_INSTRUMENT_TIMEOUT:-240}
+t_instrument_small=${ADB_INSTRUMENT_SMALL_TIMEOUT:-60}
+t_shell=${ADB_SHELL_TIMEOUT:-30}
+t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
+
+run_adb() {
+    _adb_limit=$1
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout -k 5 "$_adb_limit" "$@"
+    else
+        "$@"
+    fi
+}
+
+run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
+run_adb "$t_install" "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
+run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle || true
 
 : > instrument.log
 : > failed-checks.txt
@@ -20,9 +43,16 @@ failed=""
 run_check() {
     name=$1
     class=$2
+    limit=${3:-$t_instrument_small}
     log="instrument-$name.log"
     echo "=== $name ($class) ==="
-    "$adb" shell am instrument -w -e class "$class" dev.plume.test/dev.plume.ActivityTest > "$log" 2>&1 || true
+    rc=0
+    run_adb "$limit" "$adb" shell am instrument -w -e class "$class" dev.plume.test/dev.plume.ActivityTest > "$log" 2>&1 || rc=$?
+    # timeout kills only the local adb client: stop the run on the device too, so it cannot spill into the next check
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        echo "$name timed out after ${limit}s" >> "$log"
+        run_adb "$t_shell" "$adb" shell am force-stop dev.plume || true
+    fi
     cat "$log"
     cat "$log" >> instrument.log
 
@@ -33,7 +63,7 @@ run_check() {
     fi
 }
 
-run_check EmulatorUiCheck dev.plume.EmulatorUiCheck
+run_check EmulatorUiCheck dev.plume.EmulatorUiCheck "$t_instrument"
 run_check Cue dev.plume.CueSettingsCheck
 run_check IconPacks dev.plume.IconPacksCheck
 run_check SettingsTransfer dev.plume.SettingsTransferCheck
@@ -59,7 +89,7 @@ if [ -n "$failed" ]; then
         } >> "$GITHUB_STEP_SUMMARY"
     fi
     # The crash buffer survives the dead process.
-    "$adb" exec-out logcat -d -b crash -b main > crash.log || true
+    run_adb "$t_logcat" "$adb" exec-out logcat -d -b crash -b main > crash.log || true
     cat crash.log
     sh tools/ci/ui/collect-diag.sh || true
     exit 1
