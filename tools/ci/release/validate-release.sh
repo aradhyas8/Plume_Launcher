@@ -43,31 +43,46 @@ if [ "$CHANGELOG_VERSION" != "$VERSION_NAME" ]; then
 fi
 row 'versionName vs changelog' 'pass' "$VERSION_NAME matches the newest CHANGELOG.md section"
 
-# pick the tag to compare against: the newest v* tag whose versionName differs from
-# the current one (on a tag checkout that skips the tag itself; in a dev tree it
-# skips the already-released version). none left means there is nothing to compare.
+# pick the baseline tag to compare against: the newest v* tag reachable from HEAD,
+# skipping any tag that points at HEAD itself (on a tag checkout that is the tag
+# being released). none left means there is nothing to compare.
 prev_tag() {
-  local tag tag_name
-  for tag in $(git tag -l 'v*' --sort=-version:refname); do
-    tag_name=$(gradle_field versionName "$tag") || continue
-    if [ "$tag_name" != "$VERSION_NAME" ]; then printf '%s' "$tag"; return 0; fi
+  local tag head
+  head=$(git rev-parse HEAD)
+  for tag in $(git tag --merged HEAD -l 'v*' --sort=-version:refname); do
+    if [ "$(git rev-parse "$tag^{commit}" 2>/dev/null || echo none)" != "$head" ]; then printf '%s' "$tag"; return 0; fi
   done
   return 1
 }
 
-if PREV_TAG=$(prev_tag); then
-  PREV_CODE=$(gradle_field versionCode "$PREV_TAG") || PREV_CODE=''
-  if [ -n "$PREV_CODE" ]; then
-    if [ "$VERSION_CODE" -le "$PREV_CODE" ]; then
-      fail 'versionCode bump' "$VERSION_CODE is not greater than $PREV_CODE at $PREV_TAG"
-    fi
-    row 'versionCode bump' 'pass' "$VERSION_CODE > $PREV_CODE at $PREV_TAG"
-  else
-    row 'versionCode bump' 'skip' "no versionCode found at $PREV_TAG"
+# check 2: versionCode must increase between releases. While still on the
+# released versionName (same-version development) there is nothing to enforce
+# yet; on a tag build that situation means the release forgot to bump.
+version_code_check() {
+  local baseline baseline_name baseline_code
+  if ! baseline=$(prev_tag); then
+    row 'versionCode bump' 'skip' 'no previous v* tag'
+    return 0
   fi
-else
-  row 'versionCode bump' 'skip' 'no previous v* tag with a different version'
-fi
+  baseline_name=$(gradle_field versionName "$baseline") || baseline_name=''
+  baseline_code=$(gradle_field versionCode "$baseline") || baseline_code=''
+  if [ "$baseline_name" = "$VERSION_NAME" ]; then
+    if [ -n "$(git tag --points-at HEAD -l 'v*')" ]; then
+      fail 'versionCode bump' "versionName $VERSION_NAME unchanged since $baseline on a tag build; a release must change version"
+    fi
+    row 'versionCode bump' 'skip' "same version as $baseline; bump enforced on release"
+    return 0
+  fi
+  if [ -n "$baseline_code" ]; then
+    if [ "$VERSION_CODE" -le "$baseline_code" ]; then
+      fail 'versionCode bump' "$VERSION_CODE is not greater than $baseline_code at $baseline"
+    fi
+    row 'versionCode bump' 'pass' "$VERSION_CODE > $baseline_code at $baseline"
+  else
+    row 'versionCode bump' 'skip' "no versionCode found at $baseline"
+  fi
+}
+version_code_check
 
 # build-tools binaries (aapt2, apksigner), highest version first
 if [ -z "${ANDROID_HOME:-}" ] && [ -n "${ANDROID_SDK_ROOT:-}" ]; then ANDROID_HOME=$ANDROID_SDK_ROOT; fi
@@ -178,7 +193,7 @@ if PREV_TAG=$(prev_tag); then
     row 'permissions' 'skip' "no manifest at $PREV_TAG"
   fi
 else
-  row 'permissions' 'skip' 'no previous v* tag with a different version'
+  row 'permissions' 'skip' 'no previous v* tag'
 fi
 
 row 'overall' 'pass' 'release validation passed'
