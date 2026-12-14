@@ -96,7 +96,7 @@ internal fun channelKey(pkg: String, name: String) = "$pkg/$name"
 internal fun hideKey(pkg: String?, title: String) = "$pkg/$title"
 
 /** Continue Watching data from the TV provider: Watch Next and the app channels that are on. Holds what the last read found. */
-internal class Watch(private val context: Context, private val prefs: SharedPreferences, private val cardsRows: () -> String) {
+internal class Watch(private val context: Context, private val prefs: SharedPreferences) {
     /**
      * Two sources, same columns:
      * 1. The system Watch Next list (Netflix etc.), newest engagement first.
@@ -106,7 +106,7 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
      *    last-watched time when the app sets one, else by the time the app was last opened from Plume, see [channelSortKey].
      * Newest first across apps, each app's [PER_APP] newest ahead of the rest, so one app with ten shows can't bury the others.
      */
-    fun query(apps: List<App>): Cards {
+    fun query(apps: List<App>, mode: String): Cards {
         val hidden = prefs.getStringSet("hidden_watch", emptySet())!!
         val watchNextOn = WATCH_NEXT !in prefs.getStringSet("ch_flip", emptySet())!!
         val watchNext = if (watchNextOn) readPrograms(TvContract.WatchNextPrograms.CONTENT_URI, hidden) else emptyList()
@@ -114,7 +114,7 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
         autoRowName = if (watchNextOn) null
             else on.map { it.third }.distinct().singleOrNull()?.takeUnless { it.equals("Continue Watching", ignoreCase = true) }
         val off = prefs.getStringSet("cw_off", emptySet())!!
-        if (cardsMode() != ShowRows.MIXED) return split(apps, watchNext, on, hidden, off)
+        if (mode != ShowRows.MIXED) return split(apps, watchNext, on, hidden, off)
         val channels = on.flatMap { (id) ->
             readPrograms(TvContract.buildPreviewProgramsUriForChannel(id), hidden, "ch$id")
         }
@@ -225,9 +225,6 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
         }
         return byWeight(out)
     }
-
-    /** "mixed" (every source in one row), "title" (one row, switched with its title) or "stack" (one row per source, Down and Up). */
-    fun cardsMode() = ShowRows.mode(cardsRows())
 
     private fun timeLeft(ms: Long): String {
         val min = ms / 60_000
