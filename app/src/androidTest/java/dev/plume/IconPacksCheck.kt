@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import dev.plume.home.IconPacks
+import java.util.concurrent.CountDownLatch
 
 class IconPackFixtureActivity : Activity()
 
@@ -98,12 +99,34 @@ class IconPacksCheck(private val runner: Instrumentation) {
                 check(tile != null) { "Test pack app missing from home row" }
                 check((tile.getChildAt(0) as ImageView).drawable is LayerDrawable) { "Home row did not use pack artwork" }
             }
+            // A package change during a selection must not drop the selection.
+            runOnMainSync { app.refreshApps(null, true) }
+            await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
+            val held = CountDownLatch(1)
+            app.io.execute { held.await() }
+            try {
+                runOnMainSync { app.refreshApps(pack, true) }
+                runOnMainSync { app.refreshApps() }
+            } finally { held.countDown() }
+            await { prefs.getString("icon_pack", null) == pack && app.iconPack != null }
             // A failed selection must leave the active selection intact.
             runOnMainSync { app.refreshApps("tv.nonexistent.pack", true) }
             SystemClock.sleep(1000)
             check(prefs.getString("icon_pack", null) == pack)
             // Only the newest request can publish its result.
             runOnMainSync { app.refreshApps(pack, true); app.refreshApps(null, true) }
+            await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
+            // Latest selection wins even when an older load finishes after a generation bump.
+            val heldAgain = CountDownLatch(1)
+            app.io.execute { heldAgain.await() }
+            try {
+                runOnMainSync { app.refreshApps(pack, true) }
+                runOnMainSync { app.refreshApps() }
+                runOnMainSync { app.refreshApps(null, true) }
+            } finally { heldAgain.countDown() }
+            val drained = CountDownLatch(1)
+            app.io.execute { drained.countDown() }
+            drained.await()
             await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
         } finally {
             runOnMainSync { home?.finish() }
