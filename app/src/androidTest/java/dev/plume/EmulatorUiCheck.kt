@@ -3,8 +3,10 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -17,6 +19,7 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -41,6 +44,7 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.Vocab
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.dp
+import dev.plume.wallpaper.loadWallpaper
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
@@ -84,6 +88,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         try {
             prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
             try {
+                ColdStartFocusCheck(runner).run()
                 live = startAndRecreate()
                 live = checkThemeSwitching(live!!)
                 live = checkRecreationRetention(live!!)
@@ -128,20 +133,34 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
     }
 
-    /** D-pad moves focus off the starting view and brings it back: leave-and-return restores the row. */
+    /**
+     * D-pad moves focus off the starting view and brings it back: leave-and-return restores the row.
+     * A cold start now lands on the first app tile, and Down from a tile has no destination while the
+     * cards row is empty (this emulator publishes no programmes), so a tile start leaves upward to
+     * the top bar instead; any other start leaves downward as before.
+     */
     private fun checkDpad(activity: MainActivity) {
         runner.waitForIdleSync()
         val start = AtomicReference<View?>()
-        runner.runOnMainSync { start.set(checkNotNull(activity.currentFocus) { "Home did not focus anything" }) }
+        val inApps = AtomicReference(false)
+        runner.runOnMainSync {
+            val focused = checkNotNull(activity.currentFocus) { "Home did not focus anything" }
+            start.set(focused)
+            inApps.set(focused.parent === activity.homeApps.host)
+        }
         check(start.get()!!.isShown) { "Home started on a hidden view" }
+        val leave = if (inApps.get()) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+        val back = if (inApps.get()) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
         val before = AtomicReference<View?>()
         runner.runOnMainSync { before.set(activity.currentFocus) }
-        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-        await("D-pad down did not move focus") {
+        runner.sendKeyDownUpSync(leave)
+        await("D-pad ${KeyEvent.keyCodeToString(leave)} did not move focus") {
             activity.currentFocus != null && activity.currentFocus !== before.get()
         }
-        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
-        await("D-pad up did not restore the starting focus") { activity.currentFocus === start.get() }
+        runner.sendKeyDownUpSync(back)
+        await("D-pad ${KeyEvent.keyCodeToString(back)} did not restore the starting focus") {
+            activity.currentFocus === start.get()
+        }
     }
 
     /** Every shown focusable sits inside the window, and each row's tiles never overlap each other. */
@@ -195,7 +214,32 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
         var rebuilt: MainActivity? = null
         var scrollBefore = 0
+        val wallpaperDir = checkNotNull(activity.getExternalFilesDir("wallpapers")) { "Wallpaper dir missing" }
+        val wallpaperFile = File(wallpaperDir, "ThemeRecreation ${SystemClock.uptimeMillis()}.png")
+        val oldWpDark = activity.prefs.getString("wp_dark", null)
+        val oldWpLight = activity.prefs.getString("wp_light", null)
         try {
+            val seed = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            try {
+                seed.eraseColor(Color.RED)
+                wallpaperFile.outputStream().use {
+                    check(seed.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Seeded wallpaper did not write" }
+                }
+            } finally {
+                seed.recycle()
+            }
+            val wallpaperChoice = "file:${wallpaperFile.name}"
+            val beforeWallpaper = AtomicReference<android.graphics.drawable.Drawable?>()
+            runner.runOnMainSync {
+                beforeWallpaper.set(activity.findViewById<ImageView>(R.id.wallpaper).drawable)
+                activity.prefs.edit().putString("wp_dark", wallpaperChoice)
+                    .putString("wp_light", wallpaperChoice).commit()
+                activity.loadWallpaper()
+            }
+            await("Seeded wallpaper did not load before recreation") {
+                val drawable = activity.findViewById<ImageView>(R.id.wallpaper).drawable
+                drawable is BitmapDrawable && drawable !== beforeWallpaper.get()
+            }
             runner.runOnMainSync {
                 cache.set(null, fixture)
                 activity.apps = fixture
@@ -220,6 +264,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 rebuilt = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
             } while (rebuilt === activity && SystemClock.uptimeMillis() < until)
             val next = checkNotNull(rebuilt) { "Theme change did not recreate the activity" }
+            runner.runOnMainSync {
+                check(next.findViewById<ImageView>(R.id.wallpaper).drawable != null) {
+                    "Wallpaper was not set before the first frame after recreation"
+                }
+            }
             await("Recreated activity did not regain focus") { next.hasWindowFocus() }
             await("App row did not restore its horizontal offset of $scrollBefore") {
                 next.layout.appScroll?.scrollX == scrollBefore
@@ -231,13 +280,21 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             }
             return next
         } finally {
-            runner.removeMonitor(monitor)
-            runner.runOnMainSync {
-                cache.set(null, oldCache)
-                (rebuilt ?: activity).takeIf { !it.isDestroyed }?.let {
-                    it.apps = oldApps
-                    it.homeApps.renderApps()
+            try {
+                runner.removeMonitor(monitor)
+                runner.runOnMainSync {
+                    cache.set(null, oldCache)
+                    activity.prefs.edit().apply {
+                        if (oldWpDark == null) remove("wp_dark") else putString("wp_dark", oldWpDark)
+                        if (oldWpLight == null) remove("wp_light") else putString("wp_light", oldWpLight)
+                    }.commit()
+                    (rebuilt ?: activity).takeIf { !it.isDestroyed }?.let {
+                        it.apps = oldApps
+                        it.homeApps.renderApps()
+                    }
                 }
+            } finally {
+                wallpaperFile.delete()
             }
         }
     }

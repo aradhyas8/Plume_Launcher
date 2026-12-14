@@ -213,9 +213,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val appRow = host ?: return
             val focusedTag = currentFocus?.tag
             // Rebuilds can happen in the background (an app or HDMI device added); only take focus if the row had it.
-            // First fill after a cold start: nothing in the content holds focus yet; Android gave the default focus to
-            // the top bar's first icon.
-            val firstFill = appRow.childCount == 0 && layout.content?.hasFocus() != true
+            // First fill after a cold start takes focus even when Android gave the default focus to the top bar:
+            // the top bar sits inside content, so a hasFocus guard there would always block the first tile.
+            val firstFill = appRow.childCount == 0
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
             val gap = dp(look.space.gridGap)
             val width = if (items == Items.ROW) rowTileWidth() else rowTileWidth(columns).coerceAtLeast(1)

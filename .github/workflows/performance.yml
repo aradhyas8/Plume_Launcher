@@ -78,6 +78,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
       - name: Boot Android TV emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -85,7 +88,6 @@ jobs:
           target: android-tv
           arch: x86
           script: |
-            ./gradlew assembleDebug
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
             sleep 10

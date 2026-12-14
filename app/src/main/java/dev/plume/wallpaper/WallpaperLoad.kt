@@ -22,6 +22,7 @@ import dev.plume.ui.GLASS_H
 import dev.plume.ui.GLASS_W
 import dev.plume.ui.GlassBox
 import dev.plume.ui.GlassDrawable
+import dev.plume.ui.GlassSpec
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FROSTED
 import dev.plume.ui.GlassLook
@@ -181,6 +182,23 @@ internal fun MainActivity.supportsUhdWallpaper(): Boolean {
     return !memory.isLowRamDevice && memory.memoryClass >= 192
 }
 
+/**
+ * The last wallpaper [showWallpaper] put on screen, handed across a recreate through
+ * [MainActivity.onRetainNonConfigurationInstance] so the new screen's first frame paints it instead of bare
+ * ground while the same picture decodes again. Bitmaps and pixels only: no Activity, Context, View or Drawable,
+ * so nothing here keeps an old screen alive, and the record is dropped as soon as a plain wallpaper shows.
+ */
+internal class RetainedWallpaper(
+    val choice: String,
+    val glassSpec: GlassSpec?,
+    val allowUhd: Boolean,
+    val shown: Bitmap,
+    val uhd: Bitmap?,
+    val screen: IntArray?,
+    val sharp: Bitmap?,
+    val thumb: Bitmap?,
+)
+
 internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
     val choice = currentWallpaper()
     if (wallpaperFadeRunning) {
@@ -199,6 +217,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
     view.alpha = 1f
     if (!video) videoWallpaper.clear()
     if (choice.startsWith("plain:")) { // the root's ground colour shows through
+        retainedWallpaper = null
         photoWallpaper.clear()
         view.setImageDrawable(null)
         glassPixels = null
@@ -209,6 +228,34 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         return
     }
     val allowUhd = !video && supportsUhdWallpaper()
+    // A recreated screen (a pack or theme switch) shows the picture the last one showed: put it back
+    // synchronously, before the first frame, instead of decoding the same one again behind bare ground.
+    // First load of this screen only, and only when the retained key still matches this load.
+    if (decodedUpload == null && load == 1) {
+        val retained = retainedWallpaper
+        if (retained != null && retained.choice == choice &&
+            retained.glassSpec == glassSpec() && retained.allowUhd == allowUhd) {
+            wpThumb = retained.thumb
+            wpFrames = listOfNotNull(retained.thumb)
+            glassPixels = retained.screen
+            sharpPixels = retained.sharp
+            applyGlass()
+            view.setImageBitmap(retained.shown)
+            val retainedUhd = retained.uhd
+            if (retainedUhd != null) {
+                val fallback = view.drawable
+                photoWallpaper.show(retainedUhd) { drewUhd ->
+                    if (!isDestroyed && (view.drawable === fallback || (view.drawable == null && load == wallpaperLoad))) {
+                        view.setImageDrawable(if (drewUhd) null else fallback)
+                    }
+                }
+            } else {
+                photoWallpaper.clear()
+            }
+            fitInk()
+            return
+        }
+    }
     io.execute {
         val photo = if (slideshow) runCatching { folderPhoto(choice) }.getOrNull() else null
         fun decode(uhd: Boolean) = when {
@@ -265,6 +312,8 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
                 sharpPixels = sharp
                 applyGlass()
                 view.setImageBitmap(shown)
+                if (shown != null && !video && !slideshow)
+                    retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb)
                 if (uhd != null) {
                     val fallback = view.drawable
                     photoWallpaper.show(uhd) { drewUhd ->
