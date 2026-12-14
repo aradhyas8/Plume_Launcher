@@ -199,6 +199,7 @@ internal fun MainActivity.closeLauncherSettings() {
     val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)
     (if (allApps.visibility == View.VISIBLE) back else homeFallback(back, homeApps, homeCards, homeTop))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
+    pendingSettingsFocus = null
     if (updateTheme) recreate()
 }
 
@@ -662,6 +663,7 @@ internal fun MainActivity.showPage(title: String, rows: List<Triple<String, Stri
     findViewById<TextView>(R.id.settingsHelp).setLines(if (back == null) 2 else 3)
     showHelp(null)
     settingsList.removeAllViews()
+    pendingSettingsFocus = null
     top?.let { settingsList.addView(it) }
     val first = settingsList.childCount
     rows.forEachIndexed { i, (name, value, action) ->
@@ -677,5 +679,21 @@ internal fun MainActivity.showPage(title: String, rows: List<Triple<String, Stri
     if (focusables.isEmpty()) return
     focusables.first().nextFocusUpId = focusables.last().id
     focusables.last().nextFocusDownId = focusables.first().id
-    (added.drop(focus.coerceIn(0, rows.size - 1)).firstOrNull { it.isFocusable } ?: focusables.first()).requestFocus()
+    val target = added.drop(focus.coerceIn(0, rows.size - 1)).firstOrNull { it.isFocusable } ?: focusables.first()
+    pendingSettingsFocus = target
+    target.requestFocus()
+}
+
+/** Retries the row [showPage] could not focus yet (for example after a recreate); later hooks call it again. */
+internal fun MainActivity.restoreSettingsFocus() {
+    val target = pendingSettingsFocus ?: return
+    if (settingsScrim.visibility != View.VISIBLE || target.parent !== settingsList) {
+        pendingSettingsFocus = null
+        return
+    }
+    if (currentFocus === target) {
+        pendingSettingsFocus = null
+        return
+    }
+    if (target.requestFocus()) pendingSettingsFocus = null
 }

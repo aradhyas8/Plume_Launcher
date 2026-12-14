@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import dev.plume.MainActivity
 import dev.plume.R
+import dev.plume.settings.restoreSettingsFocus
 import dev.plume.theme.Component
 
 /**
@@ -97,6 +98,7 @@ internal fun MainActivity.restoreCardScroll() {
 internal fun MainActivity.restoreHomeRef() {
     restoreAppScroll()
     restoreCardScroll()
+    if (settingsScrim.visibility == View.VISIBLE) restoreSettingsFocus()
     val ref = pendingHomeRef ?: return
     if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
     pendingHomeRef = null

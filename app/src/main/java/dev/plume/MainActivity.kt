@@ -173,6 +173,7 @@ import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
 import dev.plume.settings.renderSettings
 import dev.plume.settings.closeLauncherSettings
+import dev.plume.settings.restoreSettingsFocus
 import dev.plume.cue.cancelCueAdb
 import dev.plume.settings.showPage
 import dev.plume.settings.page
@@ -237,6 +238,7 @@ class MainActivity : Activity() {
     private val refreshIfDirty = Runnable { if (appsDirty && !homeApps.editing) refreshApps() } // not while a tile is being moved: onResume catches up
 
     private val rowFocus = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+        if (now === pendingSettingsFocus) pendingSettingsFocus = null // a move made by the user: don't pull focus back later
         val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now != null && now === homeCards.title)
         if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
     }
@@ -721,7 +723,10 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ready) restoreHomeRef() // attached at last: a pending ref can land now
+        if (hasFocus && ready) {
+            restoreHomeRef() // attached at last: a pending ref can land now
+            restoreSettingsFocus()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -878,6 +883,7 @@ class MainActivity : Activity() {
     internal val settingsList by lazy { findViewById<LinearLayout>(R.id.settingsList) }
 
     internal var panelFrom: View? = null // focus to go back to when the panel closes
+    internal var pendingSettingsFocus: View? = null // a settings row whose focus did not land yet
 
     /** Focus and scroll saved by onSaveInstanceState, restored after a recreate into the new layout. */
     internal var pendingHomeRef: dev.plume.home.HomeRef? = null
