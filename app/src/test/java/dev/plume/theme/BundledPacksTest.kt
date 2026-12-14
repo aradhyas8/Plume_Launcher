@@ -25,6 +25,36 @@ class BundledPacksTest {
         assertEquals(NodeType.COLUMN, pack.layout.type)
     }
 
+    @Test fun railParsesAndItsFolderIsItsId() {
+        val dir = packs().single { it.name == "rail" }
+        val pack = readPack(File(dir, "theme.json").readBytes(), dir.name)
+        assertEquals(dir.name, pack.id)
+        assertEquals("Rail", pack.name)
+        assertEquals(NodeType.ROW, pack.layout.type)
+        val nodes = mutableListOf<Node>()
+        fun walk(node: Node) { nodes += node; node.children.forEach { walk(it) } }
+        walk(pack.layout)
+        assertTrue("rail must have no locks", nodes.all { it.locks.isEmpty() })
+        assertEquals(Items.COLUMN, nodes.single { it.component == Component.APPS }.items)
+        // The cue shares the top bar's stack, so it sits in the bar's band, not over the card titles.
+        val cueStack = nodes.single { n -> n.children.any { it.component == Component.CUE } }
+        assertTrue("rail cue must share the top bar's stack", cueStack.children.any { it.component == Component.TOP_BAR })
+    }
+
+    @Test fun wallParsesAndItsFolderIsItsId() {
+        val dir = packs().single { it.name == "wall" }
+        val pack = readPack(File(dir, "theme.json").readBytes(), dir.name)
+        assertEquals(dir.name, pack.id)
+        assertEquals("Wall", pack.name)
+        assertEquals(NodeType.STACK, pack.layout.type)
+        val cards = pack.layout.children.single { it.component == Component.CARDS }
+        assertEquals(ShowMode.DOWN, cards.show)
+        assertTrue("wall must lock show", Prop.CARDS_SHOW in cards.locks)
+        val apps = pack.layout.children.first().children.single { it.component == Component.APPS }
+        assertEquals(Items.GRID, apps.items)
+        assertEquals(6, apps.columns)
+    }
+
     @Test fun everyBundledPackParses() {
         assertTrue("no bundled packs", packs().isNotEmpty())
         for (dir in packs()) {

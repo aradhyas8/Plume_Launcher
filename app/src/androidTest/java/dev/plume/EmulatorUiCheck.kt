@@ -18,10 +18,13 @@ import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import dev.plume.home.App
 import dev.plume.home.AppRow
 import dev.plume.home.CardSource
+import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
+import dev.plume.home.Prog
 import dev.plume.home.WatchRow
 import dev.plume.home.editable
 import dev.plume.home.findComponent
@@ -233,7 +236,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
         var live = start
         val switchMs = ArrayList<Long>()
-        fun switchTo(pack: String, reopenPackRow: Boolean = false, fails: Int? = null): MainActivity {
+        fun switchTo(pack: String, reopenPackRow: Boolean = false, fails: Int? = null,
+                     restored: (MainActivity) -> Boolean): MainActivity {
             val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
             val began = SystemClock.uptimeMillis()
             try {
@@ -252,6 +256,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 } while (next === live && SystemClock.uptimeMillis() < until)
                 val rebuilt = checkNotNull(next) { "Switch to $pack did not recreate the activity" }
                 await("Switched activity ($pack) did not regain focus") { rebuilt.hasWindowFocus() && !rebuilt.isDestroyed }
+                // The switch time ends when the intended focus target is restored, not at window focus.
+                await("Switch to $pack did not restore its intended focus") { restored(rebuilt) }
                 switchMs += SystemClock.uptimeMillis() - began
                 live = rebuilt
                 return rebuilt
@@ -273,15 +279,18 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         await("Tile did not take focus before switch") { live.currentFocus?.tag == tileTag.get() }
         runner.runOnMainSync { live.prefs.edit().putString("sort", "usage").commit() } // a user pref switches must not touch
 
-        switchTo("rail")
+        switchTo("rail", restored = { it.currentFocus?.tag == tileTag.get() })
         check(live.homePack.id == "rail") { "Expected rail pack, home is ${live.homePack.id}" }
         check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
             "Rail apps scroller is not vertical: ${live.layout.appScroll}"
         }
         await("Rail did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         await("Crash-guard count did not clear after the first draw") { live.prefs.getInt("theme_fails", -1) == 0 }
+        checkPackNav(live, "rail")
 
-        switchTo("wall", reopenPackRow = true)
+        switchTo("wall", reopenPackRow = true, restored = {
+            it.findViewById<View>(R.id.settingsScrim).isShown && it.settingsList.indexOfChild(it.currentFocus) == 1
+        })
         check(live.homePack.id == "wall") { "Expected wall pack, home is ${live.homePack.id}" }
         check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
             "Wall apps scroller is not vertical: ${live.layout.appScroll}"
@@ -295,8 +304,9 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             live.closeLauncherSettings()
         }
         await("Closing settings did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
+        checkPackNav(live, "wall")
 
-        switchTo("classic")
+        switchTo("classic", restored = { it.currentFocus?.tag == tileTag.get() })
         check(live.homePack.id == "classic") { "Expected classic pack, home is ${live.homePack.id}" }
         check(live.layout.appScroll is HorizontalScrollView) {
             "Classic apps scroller is not horizontal: ${live.layout.appScroll}"
@@ -306,7 +316,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         // §5's ten switches: seven more alternating rail/classic, focus restored every time.
         repeat(7) { step ->
             val pack = if (step % 2 == 0) "rail" else "classic"
-            switchTo(pack)
+            switchTo(pack, restored = { it.currentFocus?.tag == tileTag.get() })
             check(live.homePack.id == pack) { "Switch ${step + 4} landed on ${live.homePack.id}, expected $pack" }
             await("Switch ${step + 4} ($pack) did not restore the focused tile") {
                 live.currentFocus?.tag == tileTag.get()
@@ -314,7 +324,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
 
         // Crash guard (§4.8): two deaths during a rail build store Classic and clear the count.
-        switchTo("rail", fails = 2)
+        switchTo("rail", fails = 2, restored = { it.currentFocus != null && it.currentFocus!!.isShown })
         check(live.homePack.id == "classic") { "Guard kept ${live.homePack.id} at fails=2, expected classic" }
         runner.runOnMainSync {
             check(live.prefs.getString("theme_pack", null) == "classic") { "Guard did not store classic" }
@@ -322,8 +332,366 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             check(live.prefs.getString("sort", null) == "usage") { "Switching changed a user preference" }
         }
         Log.i("ThemeSwitchCheck", "switchMs=$switchMs")
+        // Advisory only (plan §5 testing policy): the 500 ms limit is a release-build measure on the TV.
+        // Each switch must still complete: the recreate wait (10 s) and await (5 s) above stay blocking.
         timings += " themeSwitchMs=$switchMs"
         return live
+    }
+
+    /**
+     * Pack navigation (§4.5, §4.7 rule 1): no dead D-pad key from any shown focusable view in the apps,
+     * cards or top-bar components, every component reachable from every other within 6 keys from its
+     * first focusable, Wall's show:"down" cards reveal on Down from the grid's last row and hide on Up,
+     * and a long OK on a tile opens the hold menu whose last item is Plume settings. Cards are seeded
+     * below (this emulator publishes none), so every component must have a focusable view. Focus is put back on the
+     * tile that had it on entry, so the next pack switch saves and restores that tile.
+     */
+    private fun checkPackNav(live: MainActivity, pack: String) {
+        val names = listOf("apps", "cards", "topBar")
+        val compRoots = linkedMapOf<String, List<View>>()
+        val compFocusables = linkedMapOf<String, List<View>>()
+        val contentRef = AtomicReference<View?>()
+        val cueRef = AtomicReference<View?>()
+        val entryTagRef = AtomicReference<String?>()
+        fun inside(root: View?, v: View?): Boolean {
+            var p = v
+            while (p != null) {
+                if (p === root) return true
+                p = p.parent as? View
+            }
+            return false
+        }
+        fun componentOf(v: View?): String? {
+            if (v == null) return null
+            for ((name, roots) in compRoots) if (roots.any { inside(it, v) }) return name
+            return null
+        }
+        // The entry tile, resolved fresh on the main thread at each use: the apps row can re-render
+        // after that tile's tag is saved below, detaching the old View object.
+        fun entryTile(): View? {
+            val host = live.homeApps.host ?: return null
+            val tag = entryTagRef.get()
+            return (0 until host.childCount).map { host.getChildAt(it) }.firstOrNull { it.tag == tag }
+                ?: live.homeApps.first()
+        }
+
+        // The entry tile's tag, captured before seeding/revealing move focus (only the tag: the
+        // apps row may re-render and detach the View itself before it is used again below).
+        runner.runOnMainSync {
+            val host = live.homeApps.host
+            val focused = live.currentFocus
+            val entry = focused?.takeIf { host != null && focused.parent === host } ?: live.homeApps.first()
+            entryTagRef.set(entry?.tag as? String)
+        }
+
+        // Seed cards: this emulator publishes no Watch Next programmes, so without a fixture the
+        // cards component (and Wall's Down reveal) would never be exercised. Wait for the onResume
+        // refresh (refreshWatchNext -> io query -> ui.post showWatchNext) to land first, or its
+        // empty result would replace the fixture; nothing in this check re-triggers that refresh
+        // (the fixture has no sources to cycle between, and opening Settings does not refresh).
+        await("PackNav $pack: initial cards refresh did not settle") { live.homeCards.watchKey != null }
+        runner.runOnMainSync {
+            live.homeCards.showWatchNext(Cards(emptyList(), null, List(4) {
+                Prog("Fixture $it", "", 50, null, null, "dev.plume.test.card$it")
+            }))
+        }
+        if (pack == "wall") {
+            // Wall's cards start hidden (show:"down"): reveal them with a real Down from the last
+            // grid tile, so the snapshot below sees the shown card frames.
+            val preTileRef = AtomicReference<View?>()
+            runner.runOnMainSync {
+                val host = checkNotNull(live.homeApps.host) { "PackNav $pack: apps host missing" }
+                check(host.childCount > 0) { "PackNav $pack: no app tiles to reveal cards from" }
+                val tile = host.getChildAt(host.childCount - 1)
+                check(tile.requestFocus()) { "PackNav $pack: last tile did not take focus to reveal cards" }
+                preTileRef.set(tile)
+            }
+            await("PackNav $pack: last tile did not take focus to reveal cards") {
+                live.currentFocus === preTileRef.get()
+            }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            runner.waitForIdleSync()
+        }
+        await("PackNav $pack: seeded cards did not show focusable cards") {
+            live.homeCards.host?.let { host ->
+                (0 until host.childCount).any { index ->
+                    val frame = (host.getChildAt(index) as? ViewGroup)?.getChildAt(0)
+                    frame != null && frame.isShown && frame.isFocusable && frame.width > 0 && frame.height > 0 &&
+                        (frame.getTag(R.id.watchRow) is Prog)
+                }
+            } == true
+        }
+
+        runner.runOnMainSync {
+            val appsHost = live.homeApps.host
+            val cardsBlock = (live.homeCards.host?.parent as? View)?.parent as? View
+            val roots = linkedMapOf(
+                "apps" to listOfNotNull(appsHost),
+                "cards" to listOfNotNull(cardsBlock, live.homeCards.title, live.homeCards.host),
+                "topBar" to listOfNotNull(live.homeTop.bar),
+            )
+            compRoots.putAll(roots)
+            for ((name, rs) in roots) {
+                val list = ArrayList<View>()
+                for (root in rs) walk(root) { v ->
+                    if (v.isShown && v.isFocusable && v.width > 0 && v.height > 0 && !list.contains(v)) list += v
+                }
+                compFocusables[name] = list
+            }
+            contentRef.set(live.layout.content ?: live.findViewById<View>(R.id.content))
+            cueRef.set(live.findViewById<View>(R.id.cue))
+        }
+
+        check(compFocusables["cards"].orEmpty().isNotEmpty()) {
+            "PackNav $pack: seeded cards produced no shown focusable cards"
+        }
+
+        // Targeted geometry, before the key probes: the component viewports and the app tiles must
+        // lie inside the window and not overlap each other, except the intentional overlays per pack
+        // (Wall's cards over its apps, and the Cue pill over its stack-mates).
+        val geomRects = linkedMapOf<String, Rect>()
+        val tileRects = ArrayList<Pair<String, Rect>>()
+        val decorRef = AtomicReference<Rect>()
+        fun strictOverlap(a: Rect, b: Rect) =
+            a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        runner.runOnMainSync {
+            val decor = live.window.decorView
+            decorRef.set(Rect(0, 0, decor.width, decor.height))
+            fun windowRect(v: View?): Rect? {
+                if (v == null || !v.isShown || v.width == 0 || v.height == 0) return null
+                val at = IntArray(2)
+                v.getLocationInWindow(at)
+                val r = Rect(at[0], at[1], at[0] + v.width, at[1] + v.height)
+                // A scroller's negative margins plus equal padding are its focus-lift bleed (HomeBuilder.scroller):
+                // compare its content area, not the bleed.
+                if (v is ScrollView || v is HorizontalScrollView)
+                    r.set(r.left + v.paddingLeft, r.top + v.paddingTop, r.right - v.paddingRight, r.bottom - v.paddingBottom)
+                return r
+            }
+            val components = linkedMapOf<String, View?>(
+                "clock" to live.layout.clock.column,
+                "apps" to live.layout.appScroll,
+                "cards" to live.homeCards.scroll,
+                "topBar" to live.homeTop.bar,
+                "cue" to cueRef.get(),
+            )
+            for ((name, view) in components) windowRect(view)?.let { geomRects[name] = it }
+            for (tile in compFocusables["apps"].orEmpty()) {
+                windowRect(tile)?.let { tileRects += "${tile.idString()} tag=${tile.tag}" to it }
+            }
+        }
+        Log.i("PackGeomCheck", "$pack " + geomRects.entries.joinToString(", ") { "${it.key}=${it.value}" })
+        for ((name, rect) in geomRects) {
+            check(decorRef.get().contains(rect)) {
+                "PackGeom $pack: $name $rect outside decor bounds ${decorRef.get()}"
+            }
+        }
+        val allowed: Set<Set<String>> = if (pack == "wall") {
+            setOf(setOf("cards", "apps"), setOf("cue", "clock"), setOf("cue", "topBar"))
+        } else {
+            emptySet() // Rail: the cue shares the top bar's stack, clear of the cards
+        }
+        val geomNames = geomRects.keys.toList()
+        for (i in geomNames.indices) for (j in i + 1 until geomNames.size) {
+            val a = geomNames[i]
+            val b = geomNames[j]
+            if (setOf(a, b) in allowed) continue
+            val ra = geomRects.getValue(a)
+            val rb = geomRects.getValue(b)
+            check(!strictOverlap(ra, rb)) { "PackGeom $pack: $a $ra overlaps $b $rb" }
+        }
+        for (i in tileRects.indices) for (j in i + 1 until tileRects.size) {
+            val (descA, rectA) = tileRects[i]
+            val (descB, rectB) = tileRects[j]
+            check(!strictOverlap(rectA, rectB)) { "PackGeom $pack: app tiles $descA $rectA overlaps $descB $rectB" }
+        }
+
+        // No dead key: real keys from every shown focusable view must land on a shown home view.
+        // Cards are probed first: on Wall an Up probe unreveals the overlay (focus leaving the cards
+        // hides them again), so apps/top-bar probes afterwards are unaffected.
+        val edges = mutableMapOf<View, MutableList<View>>()
+        // Each landed view's component when the key landed: the apps row can re-render mid-probe (a package
+        // update on the emulator), detaching tiles a key really reached, so the BFS must not re-resolve it later.
+        val landComp = HashMap<View, String?>()
+        val dirs = listOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        )
+        // A worklist, not the snapshot alone: a key can land on a view the snapshot missed (the apps row can
+        // re-render with another app after it), and that view's keys must be probed too.
+        val work = ArrayList<Pair<String, View>>()
+        for (c in listOf("cards", "apps", "topBar")) for (v in compFocusables[c].orEmpty()) work += c to v
+        val queued = HashSet<View>().apply { work.forEach { add(it.second) } }
+        var next = 0
+        while (next < work.size) {
+        check(next < 200) { "PackNav $pack: probed 200 views without finishing" }
+        val (comp, start) = work[next++]
+        for (dir in dirs) {
+            if (pack == "wall" && comp == "cards") {
+                val shownRef = AtomicReference(false)
+                runner.runOnMainSync { shownRef.set(start.isAttachedToWindow && start.isShown) }
+                if (!shownRef.get()) {
+                    // An earlier Up probe unrevealed the overlay: reveal it again with a real Down
+                    // from the last grid tile before focusing this card.
+                    val lastTile = compFocusables["apps"].orEmpty().lastOrNull()
+                    check(lastTile != null) { "PackNav $pack: no app tile to re-reveal the cards" }
+                    runner.runOnMainSync { lastTile?.requestFocus() }
+                    runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+                    runner.waitForIdleSync()
+                    await("PackNav $pack: cards did not re-show for a card probe") {
+                        live.homeCards.scroll?.isShown == true
+                    }
+                }
+            }
+            val focusedRef = AtomicReference(false)
+            runner.runOnMainSync { focusedRef.set(start.requestFocus()) }
+            check(focusedRef.get()) {
+                "PackNav $pack: could not focus ${start.idString()} tag=${start.tag} in $comp for ${KeyEvent.keyCodeToString(dir)}"
+            }
+            runner.sendKeyDownUpSync(dir)
+            runner.waitForIdleSync()
+            val resultRef = AtomicReference<View?>()
+            val startDescRef = AtomicReference<String>()
+            val resultDescRef = AtomicReference<String>()
+            val aliveRef = AtomicReference(false)
+            runner.runOnMainSync {
+                val result = live.currentFocus
+                resultRef.set(result)
+                if (result != null) landComp[result] = componentOf(result)
+                startDescRef.set("${start.idString()} tag=${start.tag}")
+                resultDescRef.set(result?.let { "${it.idString()} tag=${it.tag}" } ?: "null")
+                aliveRef.set(result != null && result.isShown &&
+                    (inside(contentRef.get(), result) || inside(cueRef.get(), result)))
+            }
+            check(aliveRef.get()) {
+                "PackNav $pack dead key ${KeyEvent.keyCodeToString(dir)} from $comp ${startDescRef.get()} -> ${resultDescRef.get()}"
+            }
+            val landed = resultRef.get()!! // the alive check above proved it non-null
+            edges.getOrPut(start) { ArrayList() } += landed
+            componentOf(landed)?.let { c -> if (queued.add(landed)) work += c to landed }
+        }
+        }
+
+        // Reachability: BFS over the recorded keys, from each component's first focusable.
+        val distances = linkedMapOf<Pair<String, String>, Int?>()
+        for (src in names) {
+            val first = compFocusables[src].orEmpty().firstOrNull()
+            if (first == null) {
+                for (dst in names) distances[src to dst] = null
+                continue
+            }
+            val dist = mutableMapOf<View, Int>(first to 0)
+            val queue = ArrayList<View>().apply { add(first) }
+            var head = 0
+            while (head < queue.size) {
+                val view = queue[head++]
+                val depth = dist.getValue(view)
+                if (depth >= 6) continue
+                for (next in edges[view].orEmpty()) {
+                    if (next !in dist) {
+                        dist[next] = depth + 1
+                        queue += next
+                    }
+                }
+            }
+            for (dst in names) {
+                distances[src to dst] = if (src == dst) 0 else dist.entries
+                    .filter { (if (it.key in landComp) landComp[it.key] else componentOf(it.key)) == dst }
+                    .minOfOrNull { it.value }
+            }
+        }
+        Log.i("PackNavCheck", "$pack distances " + distances.entries.joinToString(" ") {
+            "${it.key.first}->${it.key.second}=${it.value ?: "none"}"
+        } + " probed=${work.size} focusables=" + names.joinToString(",") { "$it=${compFocusables[it].orEmpty().size}" })
+        for (name in names) check(compFocusables[name].orEmpty().isNotEmpty()) { "PackNav $pack: $name has nothing to focus" }
+        for ((pair, distance) in distances) {
+            check(distance != null && distance <= 6) {
+                "PackNav $pack: ${pair.first} -> ${pair.second} distance=${distance ?: -1} keys, expected <= 6; matrix=$distances"
+            }
+        }
+
+        // Wall only: its seeded cards are a show:"down" overlay revealed from the grid's last row.
+        if (pack == "wall") {
+            val lastTile = compFocusables["apps"].orEmpty().lastOrNull()
+            check(lastTile != null) { "PackNav $pack: no app tile in the grid's last row" }
+            runner.runOnMainSync {
+                check(lastTile?.requestFocus() == true) { "PackNav $pack: last-row tile did not take focus" }
+            }
+            await("PackNav $pack: last-row tile did not take focus") { live.currentFocus === lastTile }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            runner.waitForIdleSync()
+            await("PackNav $pack: Down from the grid's last row did not show the cards and focus a card") {
+                live.homeCards.scroll?.isShown == true &&
+                    (live.currentFocus?.getTag(R.id.watchRow) is Prog)
+            }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+            runner.waitForIdleSync()
+            await("PackNav $pack: Up from a card did not return focus to an app tile and hide the cards") {
+                val focus = live.currentFocus
+                focus != null && focus.parent === live.homeApps.host &&
+                    live.homeCards.scroll?.isShown == false
+            }
+        }
+
+        // §4.7 rule 1: long OK on a tile, last hold-menu item opens Plume settings.
+        val tileRef = AtomicReference<View?>()
+        runner.runOnMainSync { tileRef.set(entryTile()) }
+        check(tileRef.get() != null) { "PackNav $pack: no app tile for the hold menu" }
+        runner.runOnMainSync { tileRef.get()?.requestFocus() }
+        await("PackNav $pack: tile did not take focus for the hold menu") { live.currentFocus === tileRef.get() }
+        val heldAt = SystemClock.uptimeMillis()
+        runner.runOnMainSync {
+            // A real remote hold, as routeKey expects: the initial Down clears holdFired, the first
+            // auto-repeat fires the hold menu (and cancels the tile's pending long-click/click).
+            live.dispatchKeyEvent(KeyEvent(heldAt, heldAt, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+            live.dispatchKeyEvent(KeyEvent(heldAt, heldAt + 50, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1))
+        }
+        await("PackNav $pack: hold menu did not open on long OK") { live.activeMenu != null }
+        runner.runOnMainSync {
+            // Release as the framework does after a long press: an Up carrying
+            // FLAG_CANCELED_LONG_PRESS. Dispatched to the activity (not the popup window), routeKey
+            // consumes it while holdFired is set, so the Up clicks nothing in the menu.
+            live.dispatchKeyEvent(KeyEvent(heldAt, heldAt + 100, KeyEvent.ACTION_UP,
+                KeyEvent.KEYCODE_DPAD_CENTER, 0, KeyEvent.FLAG_CANCELED_LONG_PRESS))
+        }
+        val expectedRef = AtomicReference<String>()
+        val lastTextsRef = AtomicReference<List<String>>(emptyList())
+        val lastItemRef = AtomicReference<View?>()
+        runner.runOnMainSync {
+            val menu = checkNotNull(live.activeMenu) { "PackNav $pack: hold menu missing" }
+            val list = checkNotNull(menu.contentView as? ViewGroup) { "PackNav $pack: hold menu content is not a list" }
+            check(list.childCount > 0) { "PackNav $pack: hold menu is empty" }
+            val last = list.getChildAt(list.childCount - 1)
+            lastItemRef.set(last)
+            val texts = ArrayList<String>()
+            walk(last) { v -> (v as? TextView)?.let { texts += it.text.toString() } }
+            lastTextsRef.set(texts)
+            expectedRef.set(live.getString(R.string.plume_settings))
+        }
+        check(lastTextsRef.get().contains(expectedRef.get())) {
+            "PackNav $pack: hold menu last item is ${lastTextsRef.get()}, expected '${expectedRef.get()}'"
+        }
+        runner.runOnMainSync {
+            check(lastItemRef.get()?.performClick() == true) { "PackNav $pack: last hold item did not click" }
+        }
+        await("PackNav $pack: Plume settings did not open from the hold menu") {
+            live.findViewById<View>(R.id.settingsScrim).isShown
+        }
+        runner.runOnMainSync { live.closeLauncherSettings() }
+        await("PackNav $pack: focus did not return after closing settings") {
+            live.currentFocus?.isShown == true && !live.findViewById<View>(R.id.settingsScrim).isShown
+        }
+
+        val entryRef = AtomicReference<View?>()
+        runner.runOnMainSync { entryRef.set(entryTile()) }
+        entryRef.get()?.let { entry ->
+            runner.runOnMainSync { entry.requestFocus() }
+            await("PackNav $pack: entry tile focus was not restored") { live.currentFocus === entry }
+        }
+        // The seeded fixture is left in place: the next pack switch recreates this activity and its
+        // onResume refresh replaces the cards with the provider's (empty) result, and the later
+        // checks (retention, reorder, grid packs) only run on recreated activities or their own
+        // detached rows, so none of them need the fixture cleared here.
     }
 
     /**
@@ -488,8 +856,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
         timings = "parseMs=$parseMs buildMs=$buildMs"
         Log.i("HomeBuilderCheck", timings)
-        check(parseMs.all { it <= 10 }) { "Parse exceeded 10 ms: $parseMs" }
-        check(buildMs.all { it < 1000 }) { "Build blew the sanity budget: $buildMs" }
+        // Advisory only (plan §5 testing policy): emulator timings are logged, the limits are TV measures.
     }
 
     /**

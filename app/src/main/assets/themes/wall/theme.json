@@ -1,0 +1,23 @@
+{
+  "schema": 1, "id": "wall", "name": "Wall",
+  "style": {
+    "type":  { "tileLabelSize": 12 },
+    "space": { "gridGap": 14 },
+    "shape": { "tileRadius": 12, "cardRadius": 12 },
+    "focus": { "lift": 1.1, "rise": 2 }
+  },
+  "layout": {
+    "type": "stack",
+    "children": [
+      { "type": "column", "width": "fill", "height": "fill", "padding": [24, 40, 24, 40], "children": [
+        { "type": "stack", "width": "fill", "children": [
+          { "type": "row", "width": "fill", "children": [
+            { "component": "clock", "weight": 1, "size": 38, "face": "bold" },
+            { "component": "topBar" } ]},
+          { "component": "cue", "gravity": "top|center_horizontal" } ]},
+        { "component": "apps", "items": "grid", "columns": 6, "width": "fill", "weight": 1 } ]},
+      { "component": "cards", "show": "down", "lock": ["show"], "gravity": "bottom",
+        "width": "fill", "margin": [0, 40, 24, 40] }
+    ]
+  }
+}

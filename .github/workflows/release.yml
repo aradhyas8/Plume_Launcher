@@ -82,6 +82,7 @@ jobs:
           api-level: 30
           target: android-tv
           arch: x86
+          profile: tv_1080p # same TV shape as the UI integration workflow
           script: sh tools/ci/ui/run-checks.sh
 
       - name: Instrumentation log
