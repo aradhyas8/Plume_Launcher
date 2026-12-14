@@ -128,7 +128,7 @@ jobs:
         run: ./gradlew assembleRelease bundleRelease
 
       - name: Validate release
-        run: sh tools/ci/release/validate-release.sh
+        run: bash tools/ci/release/validate-release.sh # the script uses bash process substitution
 
       - name: Release report
         run: |
