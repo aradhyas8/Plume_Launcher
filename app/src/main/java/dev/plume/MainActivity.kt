@@ -204,6 +204,7 @@ class MainActivity : Activity() {
     internal var cvteSourcePanel = CVTE_SOURCE_PANEL
     internal var appsDirty = APPS == null
     private var appGeneration = 0
+    private var appsApplied = 0 // the appGeneration whose load was last shown: they differ while a load is in flight
     internal var iconPack: IconPacks.Pack? = null
     private var iconPackStamp = ""
     internal var holdFired = false
@@ -236,7 +237,8 @@ class MainActivity : Activity() {
         override fun onReceive(c: Context, i: Intent) {
             val pkg = i.data?.schemeSpecificPart
             val known = apps.any { it.pkg == pkg } || pkg == prefs.getString("icon_pack", null)
-            if (!changesAppList(i.action, pkg, known) { hasLauncherEntry(packageManager, pkg!!) }) return
+            val loading = appsApplied != appGeneration
+            if (!changesAppList(i.action, pkg, known, loading) { hasLauncherEntry(packageManager, pkg!!) }) return
             appsDirty = true
             appGeneration++ // discard work that started before this package changed
             i.data?.schemeSpecificPart?.let { GLYPHS.remove(it); ACCENTS.remove(it) } // an update may bring a new icon
@@ -1019,6 +1021,7 @@ class MainActivity : Activity() {
             }
             ui.post {
                 if (isDestroyed || generation != appGeneration) return@post
+                appsApplied = generation
                 if (selectPack) prefs.edit().putString("icon_pack", pack).apply()
                 iconPack = artwork
                 iconPackStamp = stamp

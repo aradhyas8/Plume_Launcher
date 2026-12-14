@@ -44,17 +44,22 @@ class ChangesAppListTest {
     private val changed = Intent.ACTION_PACKAGE_CHANGED
 
     @Test fun aToggleInAnUnlistedPackageWithNoLauncherEntryIsIgnored() {
-        assertFalse(changesAppList(changed, "com.google.android.gms", known = false) { false })
+        assertFalse(changesAppList(changed, "com.google.android.gms", known = false, loading = false) { false })
     }
 
     @Test fun aToggleInAListedOrLaunchablePackageCounts() {
-        assertTrue(changesAppList(changed, "com.example.tv", known = true) { error("not queried") })
-        assertTrue(changesAppList(changed, "com.example.tv", known = false) { true })
-        assertTrue(changesAppList(changed, null, known = false) { false })
+        assertTrue(changesAppList(changed, "com.example.tv", known = true, loading = false) { error("not queried") })
+        assertTrue(changesAppList(changed, "com.example.tv", known = false, loading = false) { true })
+        assertTrue(changesAppList(changed, null, known = false, loading = false) { false })
+    }
+
+    @Test fun aToggleWhileALoadIsInFlightCounts() {
+        // The load may already hold the package, which Home does not list yet: it must be redone.
+        assertTrue(changesAppList(changed, "com.example.tv", known = false, loading = true) { false })
     }
 
     @Test fun installUpdateAndRemovalAlwaysCount() {
         for (action in listOf(Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED))
-            assertTrue(changesAppList(action, "com.google.android.gms", known = false) { false })
+            assertTrue(changesAppList(action, "com.google.android.gms", known = false, loading = false) { false })
     }
 }
