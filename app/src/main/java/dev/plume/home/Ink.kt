@@ -55,6 +55,14 @@ internal fun MainActivity.fitInk() {
     appsInk = inkBehind(apps + listOfNotNull(layout.appScroll))
     for (v in apps) ink(v, appsInk, fade = true)
     layout.rowLabel?.let { ink(it, appsInk, fade = true) }
+    // Mono tile marks with no explicit tint take the row's ink too, not the theme colour: on a clear-glass
+    // tile over a dark wallpaper a light theme's near-black mark would vanish. Child 0 is the mark in every
+    // tile layout; banner tiles carry no tag and keep their own picture.
+    val appHost = homeApps.host
+    if (appHost != null) for (i in 0 until appHost.childCount) {
+        val mark = (appHost.getChildAt(i) as? ViewGroup)?.getChildAt(0) as? ImageView
+        if (mark?.tag == INK_MARK) mark.setColorFilter(appsInk)
+    }
     val cols = homeCards.host?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()
     val watch = listOfNotNull(homeCards.title) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
     watchInk = inkBehind(watch)

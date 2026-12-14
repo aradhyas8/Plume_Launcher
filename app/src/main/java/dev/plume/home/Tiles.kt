@@ -30,6 +30,7 @@ import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.MainActivity.Companion.GLYPHS
 import dev.plume.MainActivity.Companion.GREYSCALE
 import dev.plume.MainActivity.Companion.HDMI
+import dev.plume.MainActivity.Companion.INK_MARK
 import dev.plume.MainActivity.Companion.ROW_TILES
 import dev.plume.R
 import dev.plume.ui.FROSTED
@@ -151,7 +152,10 @@ internal fun MainActivity.tile(label: String?, icon: Drawable, mono: Boolean, ta
     val img = ImageView(this).apply {
         setImageDrawable(icon.mutate())
         scaleType = ImageView.ScaleType.FIT_CENTER
-        if (mono) setColorFilter(tint ?: fg)
+        if (mono) {
+            setColorFilter(tint ?: fg)
+            if (tint == null) this.tag = INK_MARK // no explicit tint: fitInk retints it against the wallpaper
+        }
     }
     val text = label?.let {
         fittingLabel(it, look.type.tileLabelSize.toFloat(), look).apply {

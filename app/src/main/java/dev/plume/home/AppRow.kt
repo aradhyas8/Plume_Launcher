@@ -315,23 +315,28 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** "App names: Always": a name under every tile, same width and gap as the tiles, so they line up. */
     internal fun showNames() {
         with(a) {
-            val row = layout.nameRow ?: return
-            val names = rowNames()
-            val always = names == "always"
-            row.visibility = if (always) View.VISIBLE else View.GONE
-            layout.rowLabel?.visibility = if (names == "focus") View.VISIBLE else View.GONE
-            row.removeAllViews()
-            if (!always) return
-            val appRow = host ?: return
-            for (i in 0 until appRow.childCount) {
-                val t = appRow.getChildAt(i)
-                row.addView(fittingLabel(t.contentDescription.toString(), look.type.tileLabelSize.toFloat(), look).apply {
-                    gravity = Gravity.CENTER
-                    alpha = if (dark) 0.85f else 1f
-                    ink(this, appsInk)
-                }, LinearLayout.LayoutParams(t.layoutParams as LinearLayout.LayoutParams).apply { height = MATCH_PARENT })
+            val row = layout.nameRow
+            if (row != null) {
+                val names = rowNames()
+                val always = names == "always"
+                row.visibility = if (always) View.VISIBLE else View.GONE
+                layout.rowLabel?.visibility = if (names == "focus") View.VISIBLE else View.GONE
+                row.removeAllViews()
+                if (always) {
+                    val appRow = host
+                    if (appRow != null) for (i in 0 until appRow.childCount) {
+                        val t = appRow.getChildAt(i)
+                        row.addView(fittingLabel(t.contentDescription.toString(), look.type.tileLabelSize.toFloat(), look).apply {
+                            gravity = Gravity.CENTER
+                            alpha = if (dark) 0.85f else 1f
+                            ink(this, appsInk)
+                        }, LinearLayout.LayoutParams(t.layoutParams as LinearLayout.LayoutParams).apply { height = MATCH_PARENT })
+                    }
+                }
             }
-            row.post { fitInk() } // measured again over the names' own place on the wallpaper
+            // Every name mode and layout (the vertical ones have no name row): renderApps has made the tiles,
+            // so fitInk can retint their mono marks and remeasure over the names' own place on the wallpaper.
+            (row ?: host)?.post { fitInk() }
         }
     }
 
