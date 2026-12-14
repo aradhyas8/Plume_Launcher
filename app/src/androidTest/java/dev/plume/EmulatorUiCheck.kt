@@ -30,6 +30,7 @@ import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
 import dev.plume.home.Prog
 import dev.plume.home.WatchRow
+import dev.plume.home.cardKey
 import dev.plume.home.editable
 import dev.plume.home.findComponent
 import dev.plume.home.homeFallback
@@ -47,6 +48,8 @@ import dev.plume.ui.dp
 import dev.plume.wallpaper.loadWallpaper
 import java.io.File
 import java.lang.ref.WeakReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -114,6 +117,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 // These checks edit the live Home, so run them after the recreation assertions.
                 checkReorderConsistency(live!!)
                 checkGridPacks(live!!)
+                checkAppsReloadKeepsFocus(live!!)
             } finally {
                 runOnMainSync { live?.takeIf { !it.isDestroyed }?.finish() }
                 waitForIdleSync()
@@ -550,6 +554,49 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
     }
 
     /**
+     * Deliberate real-world update coverage, kept separate from the functional checks: a package
+     * broadcast sets appsDirty and posts refreshIfDirty -> refreshApps(), whose guarded ui.post rebuilds
+     * the apps row (renderApps removeAllViews) and refocuses the same tag. Drive refreshApps() directly
+     * on the main thread -- the narrowest production entry that runs that real reload -- while focus is
+     * on the 2nd tile, and require the recorded View to be replaced by a same-tag tile in the live host.
+     */
+    private fun checkAppsReloadKeepsFocus(activity: MainActivity) {
+        val tagRef = AtomicReference<String?>()
+        val tileRef = AtomicReference<View?>()
+        runner.runOnMainSync {
+            val host = checkNotNull(activity.homeApps.host) { "Apps reload check: apps host missing" }
+            check(host.childCount >= 2) {
+                "Apps reload check: need at least 2 app tiles, have ${host.childCount}"
+            }
+            val tile = host.getChildAt(1)
+            check(tile.requestFocus()) { "Apps reload check: 2nd tile did not take focus" }
+            tileRef.set(tile)
+            tagRef.set(tile.tag as? String)
+        }
+        check(tagRef.get() != null) { "Apps reload check: 2nd tile has no tag" }
+        await("Apps reload check: 2nd tile did not take focus") {
+            val focus = activity.currentFocus
+            focus != null && focus.tag == tagRef.get() && focus.parent === activity.homeApps.host
+        }
+        // Re-record the live same-tag tile in the same main block that triggers the reload, so the
+        // recorded View is the one alive at trigger time even if a rebuild landed during the await.
+        runner.runOnMainSync {
+            val host = checkNotNull(activity.homeApps.host) { "Apps reload check: apps host missing" }
+            val tile = checkNotNull(
+                (0 until host.childCount).map { host.getChildAt(it) }.firstOrNull { it.tag == tagRef.get() }
+            ) { "Apps reload check: focused tile left the live row before the reload" }
+            tileRef.set(tile)
+            activity.refreshApps()
+        }
+        val recorded = tileRef.get()!!
+        await("Apps reload check: reload did not rebuild the row and refocus the same tile") {
+            val focus = activity.currentFocus
+            !recorded.isAttachedToWindow && focus != null && focus.tag == tagRef.get() &&
+                focus.parent === activity.homeApps.host
+        }
+    }
+
+    /**
      * Pack navigation (§4.5, §4.7 rule 1): no dead D-pad key from any shown focusable view in the apps,
      * cards or top-bar components, every component reachable from every other within 6 keys from its
      * first focusable, Wall's show:"down" cards reveal on Down from the grid's last row and hide on Up,
@@ -586,6 +633,31 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 ?: live.homeApps.first()
         }
 
+        // A probe start re-resolved live (main thread only) when the snapshot View is detached or hidden
+        // by a Home re-render, by its stable key: apps tile by tag in the live host, card frame by its
+        // R.id.watchRow Prog key, top-bar view by id. Null when no live equivalent exists; the caller
+        // fails hard naming the stale view rather than skipping the probe.
+        fun liveProbeStart(comp: String, stale: View): View? {
+            if (stale.isAttachedToWindow && stale.isShown) return stale
+            return when (comp) {
+                "apps" -> {
+                    val host = live.homeApps.host ?: return null
+                    val tag = stale.tag ?: return null
+                    (0 until host.childCount).map { host.getChildAt(it) }.firstOrNull { it.tag == tag }
+                }
+                "cards" -> (stale.getTag(R.id.watchRow) as? Prog)?.let { live.homeCards.viewFor(live.cardKey(it)) }
+                "topBar" -> {
+                    val bar = live.homeTop.bar ?: return null
+                    if (stale.id == View.NO_ID) null else {
+                        var found: View? = null
+                        walk(bar) { v -> if (found == null && v.id == stale.id) found = v }
+                        found
+                    }
+                }
+                else -> null
+            }
+        }
+
         // The entry tile's tag, captured before seeding/revealing move focus (only the tag: the
         // apps row may re-render and detach the View itself before it is used again below).
         runner.runOnMainSync {
@@ -601,6 +673,15 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         // empty result would replace the fixture; nothing in this check re-triggers that refresh
         // (the fixture has no sources to cycle between, and opening Settings does not refresh).
         await("PackNav $pack: initial cards refresh did not settle") { live.homeCards.watchKey != null }
+        // Specific readiness condition for that onResume-queued refreshWatchNext: a marker on the
+        // activity's single-thread io executor. FIFO: the marker runs after the queued query, whose
+        // ui.post(showWatchNext) is then enqueued before the seeding block below, so the refresh's
+        // (empty) result lands before the fixture is seeded, not after it.
+        val drained = CountDownLatch(1)
+        live.io.execute { drained.countDown() }
+        check(drained.await(5, TimeUnit.SECONDS)) {
+            "PackNav $pack: onResume cards refresh did not drain before seeding"
+        }
         runner.runOnMainSync {
             live.homeCards.showWatchNext(Cards(emptyList(), null, List(4) {
                 Prog("Fixture $it", "", 50, null, null, "dev.plume.test.card$it")
@@ -609,16 +690,18 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         if (pack == "wall") {
             // Wall's cards start hidden (show:"down"): reveal them with a real Down from the last
             // grid tile, so the snapshot below sees the shown card frames.
-            val preTileRef = AtomicReference<View?>()
+            val preTagRef = AtomicReference<String?>()
             runner.runOnMainSync {
                 val host = checkNotNull(live.homeApps.host) { "PackNav $pack: apps host missing" }
                 check(host.childCount > 0) { "PackNav $pack: no app tiles to reveal cards from" }
                 val tile = host.getChildAt(host.childCount - 1)
                 check(tile.requestFocus()) { "PackNav $pack: last tile did not take focus to reveal cards" }
-                preTileRef.set(tile)
+                preTagRef.set(tile.tag as? String)
             }
+            check(preTagRef.get() != null) { "PackNav $pack: last tile to reveal cards has no tag" }
             await("PackNav $pack: last tile did not take focus to reveal cards") {
-                live.currentFocus === preTileRef.get()
+                val focus = live.currentFocus
+                focus != null && focus.tag == preTagRef.get() && focus.parent === live.homeApps.host
             }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             runner.waitForIdleSync()
@@ -687,7 +770,12 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 "cue" to cueRef.get(),
             )
             for ((name, view) in components) windowRect(view)?.let { geomRects[name] = it }
-            for (tile in compFocusables["apps"].orEmpty()) {
+            // Live tiles, not the snapshot: a re-rendered row's detached tiles would be silently
+            // omitted by windowRect's isShown guard, leaving them out of the overlap check.
+            val appsHost = checkNotNull(live.homeApps.host) { "PackGeom $pack: apps host missing" }
+            check(appsHost.childCount > 0) { "PackGeom $pack: no live app tiles" }
+            for (index in 0 until appsHost.childCount) {
+                val tile = appsHost.getChildAt(index)
                 windowRect(tile)?.let { tileRects += "${tile.idString()} tag=${tile.tag}" to it }
             }
         }
@@ -744,9 +832,12 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 if (!shownRef.get()) {
                     // An earlier Up probe unrevealed the overlay: reveal it again with a real Down
                     // from the last grid tile before focusing this card.
-                    val lastTile = compFocusables["apps"].orEmpty().lastOrNull()
-                    check(lastTile != null) { "PackNav $pack: no app tile to re-reveal the cards" }
-                    runner.runOnMainSync { lastTile?.requestFocus() }
+                    runner.runOnMainSync {
+                        val host = checkNotNull(live.homeApps.host) { "PackNav $pack: apps host missing" }
+                        check(host.childCount > 0) { "PackNav $pack: no app tile to re-reveal the cards" }
+                        val tile = host.getChildAt(host.childCount - 1)
+                        check(tile.requestFocus()) { "PackNav $pack: last tile did not take focus to re-reveal the cards" }
+                    }
                     runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
                     runner.waitForIdleSync()
                     await("PackNav $pack: cards did not re-show for a card probe") {
@@ -755,7 +846,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 }
             }
             val focusedRef = AtomicReference(false)
-            runner.runOnMainSync { focusedRef.set(start.requestFocus()) }
+            runner.runOnMainSync {
+                val probeStart = checkNotNull(liveProbeStart(comp, start)) {
+                    "PackNav $pack: stale probe start ${start.idString()} tag=${start.tag} in $comp " +
+                        "has no live equivalent for ${KeyEvent.keyCodeToString(dir)}"
+                }
+                focusedRef.set(probeStart.requestFocus())
+            }
             check(focusedRef.get()) {
                 "PackNav $pack: could not focus ${start.idString()} tag=${start.tag} in $comp for ${KeyEvent.keyCodeToString(dir)}"
             }
@@ -778,6 +875,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 "PackNav $pack dead key ${KeyEvent.keyCodeToString(dir)} from $comp ${startDescRef.get()} -> ${resultDescRef.get()}"
             }
             val landed = resultRef.get()!! // the alive check above proved it non-null
+            // Keyed by the snapshot start, not probeStart: it is the BFS graph node for this focusable,
+            // and a live re-resolution is the same focusable by stable key.
             edges.getOrPut(start) { ArrayList() } += landed
             componentOf(landed)?.let { c -> if (queued.add(landed)) work += c to landed }
         }
@@ -860,7 +959,10 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         runner.runOnMainSync { tileRef.set(entryTile()) }
         check(tileRef.get() != null) { "PackNav $pack: no app tile for the hold menu" }
         runner.runOnMainSync { tileRef.get()?.requestFocus() }
-        await("PackNav $pack: tile did not take focus for the hold menu") { live.currentFocus === tileRef.get() }
+        await("PackNav $pack: tile did not take focus for the hold menu") {
+            val focus = live.currentFocus
+            focus != null && focus.tag == entryTagRef.get() && focus.parent === live.homeApps.host
+        }
         val heldAt = SystemClock.uptimeMillis()
         runner.runOnMainSync {
             // A real remote hold, as routeKey expects: the initial Down clears holdFired, the first
@@ -906,9 +1008,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
 
         val entryRef = AtomicReference<View?>()
         runner.runOnMainSync { entryRef.set(entryTile()) }
-        entryRef.get()?.let { entry ->
-            runner.runOnMainSync { entry.requestFocus() }
-            await("PackNav $pack: entry tile focus was not restored") { live.currentFocus === entry }
+        val entry = checkNotNull(entryRef.get()) { "PackNav $pack: no entry tile to restore focus to" }
+        runner.runOnMainSync {
+            check(entry.requestFocus()) { "PackNav $pack: entry tile did not take focus to restore" }
+        }
+        await("PackNav $pack: entry tile focus was not restored") {
+            val focus = live.currentFocus
+            focus != null && focus.tag == entryTagRef.get() && focus.parent === live.homeApps.host
         }
         // The seeded fixture is left in place: the next pack switch recreates this activity and its
         // onResume refresh replaces the cards with the provider's (empty) result, and the later
