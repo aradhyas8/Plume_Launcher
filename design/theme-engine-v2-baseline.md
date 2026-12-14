@@ -269,13 +269,45 @@ Per PR, as reported in each PR body (dex was not reported for most):
 This run's APK is 276 B larger than #378 reported for the same commit; #379/#380 order on rebase is the
 likely cause. Not investigated.
 
-### 8.5 Open items
+### 8.5 After the fixes — 2026-12-13/14
 
-1. §5 switch gate fails on the TV: time, retained Activities, PSS and blank frames (8.1).
-2. TV-only Activity holder not found; heap dump needs a debuggable build (user decision).
-3. Jank and rule 1 unmeasured for Classic and Wall (8.2).
-4. §4.7 rule 2 has no test anywhere.
-5. Dex is 97 % over the plan's tracked target; no PR lists what would bring it down.
-6. Shipped `rail/theme.json` differs from plan §7.2 (Cue at `top|start` beside the top bar); #378 says
+**Holder found and fixed.** The TV-only holder was the global focus listener on the window Android 12
+keeps across a recreate, plus the apps cache pinning the first Activity: #382 (`ccf68e70`) and #383
+(`181cc4de`). Combined check on the TV (debuggable release of `main` + both, 10 switches + forced GC):
+`Activities` 1, `AppContexts` 7, PSS 56.5 → 64.8 MB (was 164 MB). The stability batch #384–#390 and
+#393 then fixed the cold-start focus (#387), the black wallpaper frame on recreate (#388), added the
+picker, device, upgrade and API 31 checks, and made the emulator matrix a required check.
+
+**TV re-check after #384–#393** (switching, wallpaper continuity, cold-start focus): reported passed.
+The per-switch times, blank-frame measurements and PSS of that session are not recorded in this
+repository, so the §5 numbers in 8.1 have not been re-measured here.
+
+**CI release validation.** UI flakes found in today's runs were fixed in the tests (#395 Cue fixture
+counted requests by time of day; #398 app row scrolled before layout; #397 Pack navigation used views
+saved before Home re-rendered, plus a deliberate apps-reload check). CI fixes: both API legs always
+finish (#396), `validate-release.sh` runs under `bash` (#396), an offline emulator can no longer hang
+the diagnostics step (#402). All combined on `ci/validate-ui-flakes`:
+
+| Release workflow run | Unit + lint | UI checks API 30 | UI checks API 31 | Release artifacts |
+|---|---|---|---|---|
+| 49339728204 (`4581b1cd`) | pass | 7/7 + upgrade pass | 7/7 + upgrade pass | fail: `validate-release.sh` run with `sh` (fixed in #396) |
+| 49345491757 (`02e75ed5`) | pass | 7/7 + upgrade pass | 7/7 + upgrade pass | fail: `permissions — added since v1.7.1: SYSTEM_ALERT_WINDOW` |
+
+The permission failure is the gate as written: `main` is still `versionName` 1.8, so it compares
+against v1.7.1, and `SYSTEM_ALERT_WINDOW` already shipped in v1.8. It passes on a version-bumped
+release. Whether to compare against v1.8 instead is open.
+
+### 8.6 Open items
+
+1. §5 switch time, `Views`, PSS and blank frames have not been re-measured on the TV after #382–#393
+   (8.1 holds the failing pre-fix numbers).
+2. The release workflow has not passed end to end on an unbumped `main` (8.5, permission gate).
+3. Unproven intermittent failures, diagnostics added, no app change: #400 (Activity retained during
+   package churn), #401 (Settings row focus after a pack switch), #403 (icon pack selection dropped
+   when a package changes mid-load).
+4. Jank and rule 1 unmeasured for Classic and Wall (8.2).
+5. §4.7 rule 2 has no test anywhere.
+6. Dex is 97 % over the plan's tracked target; no PR lists what would bring it down.
+7. Shipped `rail/theme.json` differs from plan §7.2 (Cue at `top|start` beside the top bar); #378 says
    they match exactly.
-7. Rail cards title contrast and the Wall overlay covering the last grid row: design calls, not gates.
+8. Rail cards title contrast and the Wall overlay covering the last grid row: design calls, not gates.
