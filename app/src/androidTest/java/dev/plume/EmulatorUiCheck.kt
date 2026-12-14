@@ -81,6 +81,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         try {
             prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
             try {
+                ColdStartFocusCheck(runner).run()
                 live = startAndRecreate()
                 live = checkThemeSwitching(live!!)
                 live = checkRecreationRetention(live!!)
@@ -125,20 +126,34 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
     }
 
-    /** D-pad moves focus off the starting view and brings it back: leave-and-return restores the row. */
+    /**
+     * D-pad moves focus off the starting view and brings it back: leave-and-return restores the row.
+     * A cold start now lands on the first app tile, and Down from a tile has no destination while the
+     * cards row is empty (this emulator publishes no programmes), so a tile start leaves upward to
+     * the top bar instead; any other start leaves downward as before.
+     */
     private fun checkDpad(activity: MainActivity) {
         runner.waitForIdleSync()
         val start = AtomicReference<View?>()
-        runner.runOnMainSync { start.set(checkNotNull(activity.currentFocus) { "Home did not focus anything" }) }
+        val inApps = AtomicReference(false)
+        runner.runOnMainSync {
+            val focused = checkNotNull(activity.currentFocus) { "Home did not focus anything" }
+            start.set(focused)
+            inApps.set(focused.parent === activity.homeApps.host)
+        }
         check(start.get()!!.isShown) { "Home started on a hidden view" }
+        val leave = if (inApps.get()) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+        val back = if (inApps.get()) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
         val before = AtomicReference<View?>()
         runner.runOnMainSync { before.set(activity.currentFocus) }
-        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-        await("D-pad down did not move focus") {
+        runner.sendKeyDownUpSync(leave)
+        await("D-pad ${KeyEvent.keyCodeToString(leave)} did not move focus") {
             activity.currentFocus != null && activity.currentFocus !== before.get()
         }
-        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
-        await("D-pad up did not restore the starting focus") { activity.currentFocus === start.get() }
+        runner.sendKeyDownUpSync(back)
+        await("D-pad ${KeyEvent.keyCodeToString(back)} did not restore the starting focus") {
+            activity.currentFocus === start.get()
+        }
     }
 
     /** Every shown focusable sits inside the window, and each row's tiles never overlap each other. */
