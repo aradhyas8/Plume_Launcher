@@ -6,28 +6,56 @@
 # copy is dropped to keep the count at 8; failed-checks.txt takes its place.
 # Every command is best-effort: a dead device still leaves the files behind,
 # empty or partial.
+# Every adb call is time-bounded (30 s; uiautomator dump 20 s; the device
+# probe 10 s): with the device offline or gone, adb can block indefinitely,
+# which once burned the rest of a CI job's timeout with no diagnostics
+# uploaded. When the probe does not report "device", the device calls are
+# skipped --- a note goes into logcat.txt, keeping the 8-file count --- and
+# the same 8 files are still produced, empty except for that note.
 set -u
 adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 if [ ! -x "$adb" ] && command -v adb >/dev/null 2>&1; then
     adb=adb
 fi
 
+# Run a command under GNU timeout (present on ubuntu runners) where
+# available; fall back to a plain call where it is not, as the uiautomator
+# dump did before.
+run_adb() {
+    _adb_limit=$1
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$_adb_limit" "$@" || true
+    else
+        "$@" || true
+    fi
+}
+
 mkdir -p diag
 
-"$adb" logcat -d -b all > diag/logcat.txt 2>&1 || true
-"$adb" shell dumpsys activity activities > diag/activities.txt 2>&1 || true
-"$adb" shell dumpsys window windows > diag/window.txt 2>&1 || true
-"$adb" shell dumpsys meminfo dev.plume > diag/meminfo.txt 2>&1 || true
-"$adb" shell dumpsys gfxinfo dev.plume > diag/gfxinfo.txt 2>&1 || true
-"$adb" exec-out screencap -p > diag/screencap.png 2>&1 || true
+device_state=$(run_adb 10 "$adb" get-state 2>/dev/null)
 
-if command -v timeout >/dev/null 2>&1; then
-    timeout 20 "$adb" shell uiautomator dump /sdcard/window_dump.xml > /dev/null 2>&1 || true
+if [ "$device_state" != "device" ]; then
+    printf 'adb device unavailable (get-state: %s); device diagnostics skipped\n' \
+        "${device_state:-none}" > diag/logcat.txt
+    : > diag/activities.txt
+    : > diag/window.txt
+    : > diag/meminfo.txt
+    : > diag/gfxinfo.txt
+    : > diag/screencap.png
+    : > diag/uiautomator.xml
 else
-    "$adb" shell uiautomator dump /sdcard/window_dump.xml > /dev/null 2>&1 || true
+    run_adb 30 "$adb" logcat -d -b all > diag/logcat.txt 2>&1
+    run_adb 30 "$adb" shell dumpsys activity activities > diag/activities.txt 2>&1
+    run_adb 30 "$adb" shell dumpsys window windows > diag/window.txt 2>&1
+    run_adb 30 "$adb" shell dumpsys meminfo dev.plume > diag/meminfo.txt 2>&1
+    run_adb 30 "$adb" shell dumpsys gfxinfo dev.plume > diag/gfxinfo.txt 2>&1
+    run_adb 30 "$adb" exec-out screencap -p > diag/screencap.png 2>&1
+
+    run_adb 20 "$adb" shell uiautomator dump /sdcard/window_dump.xml > /dev/null 2>&1
+    run_adb 30 "$adb" pull /sdcard/window_dump.xml diag/uiautomator.xml > /dev/null 2>&1
+    [ -f diag/uiautomator.xml ] || : > diag/uiautomator.xml
 fi
-"$adb" pull /sdcard/window_dump.xml diag/uiautomator.xml > /dev/null 2>&1 || true
-[ -f diag/uiautomator.xml ] || : > diag/uiautomator.xml
 
 cp failed-checks.txt diag/failed-checks.txt 2>/dev/null || : > diag/failed-checks.txt
 
