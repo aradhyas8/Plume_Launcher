@@ -905,6 +905,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         // detached rows, so none of them need the fixture cleared here.
     }
 
+    // A thread still running a destroyed screen's work (a blocked fetch, say) holds that screen through
+    // its task; name the plume frames of every live thread so the holder can be seen, not guessed.
+    private fun plumeThreadFrames() = Thread.getAllStackTraces().mapNotNull { (thread, stack) ->
+        val plume = stack.filter { it.className.startsWith("dev.plume") }.take(3)
+        if (plume.isEmpty()) null else "${thread.name}@${thread.state}: " + plume.joinToString(" <- ")
+    }
+
     /**
      * T4a (plan §5): ten recreations must release every old Activity and its tree. Each old instance and a
      * deep view of it (the apps scroller, whose parent chain reaches the Activity context) are held only
@@ -974,12 +981,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             SystemClock.sleep(100)
         }
         val retained = retainedNow()
-        // A thread still running a destroyed screen's work (a blocked fetch, say) holds that screen through
-        // its task; name the plume frames of every live thread so the holder can be seen, not guessed.
-        val plumeThreads = if (retained.size > 1) Thread.getAllStackTraces().mapNotNull { (thread, stack) ->
-            val plume = stack.filter { it.className.startsWith("dev.plume") }.take(3)
-            if (plume.isEmpty()) null else "${thread.name}@${thread.state}: " + plume.joinToString(" <- ")
-        } else emptyList()
+        val plumeThreads = if (retained.size > 1) plumeThreadFrames() else emptyList()
         val summary = "retention tries=$tries retained=[$retained] callerHeld=${dead[0].first.get() != null} " +
             "timeline=$timeline plumeThreads=$plumeThreads " +
             "pssKb=$pssBefore->${pssKb()} threads=$threadsBefore->${Thread.getAllStackTraces().size} switchMs=$switchMs"
@@ -990,6 +992,26 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             "Old activities or views retained after recreate + forced GC: $summary"
         }
         return live
+    }
+
+    // Diagnostic only: a kept observer retaining its screen shows up here as a non-empty list naming
+    // the listener class. Hidden-API restrictions may block some fields; report what is readable.
+    private fun observerListenerDump(observer: ViewTreeObserver) = listOf(
+        "mOnGlobalFocusListeners", "mOnGlobalLayoutListeners", "mOnPreDrawListeners", "mOnDrawListeners",
+        "mOnScrollChangedListeners", "mOnTouchModeChangeListeners", "mOnWindowFocusListeners",
+        "mOnWindowAttachListeners",
+    ).joinToString(", ") { name ->
+        try {
+            val field = ViewTreeObserver::class.java.getDeclaredField(name)
+            field.isAccessible = true
+            when (val listeners = field.get(observer) as? Collection<*>) {
+                null -> "$name=n/a"
+                else -> "$name=${listeners.size}" +
+                    if (listeners.isEmpty()) "" else ":[${listeners.joinToString(",") { it?.javaClass?.name ?: "null" }}]"
+            }
+        } catch (t: Throwable) {
+            "$name=n/a"
+        }
     }
 
     /**
@@ -1043,9 +1065,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             SystemClock.sleep(100)
         }
         val released = dead.get() == null
-        Log.i("RetentionCheck", "focusListenerReleased=$released tries=$tries observer=$observer")
+        // Failure-only evidence: tell a blocked io thread (its task captures the screen) from a
+        // listener still sitting in the kept observer's lists, instead of guessing next time.
+        val holder = if (released) "" else
+            " plumeThreads=${plumeThreadFrames()} observerListeners=${observerListenerDump(observer)}"
+        Log.i("RetentionCheck", "focusListenerReleased=$released tries=$tries observer=$observer$holder")
         check(released) {
-            "Old activity retained by its kept window's focus listener after recreate + forced GC: tries=$tries observer=$observer"
+            "Old activity retained by its kept window's focus listener after recreate + forced GC: tries=$tries observer=$observer$holder"
         }
         return next
     }
