@@ -1,10 +1,11 @@
 #!/bin/sh
 # Runs EmulatorUiCheck and the isolated device checks on a booted device, each
-# in its own instrumentation run, and fails when any of them crashes or reports
-# a failure: `am instrument` exits 0 even on a crash, so each run is judged by
-# its own output. All checks run even when one fails; the failing names are
-# summarised at the end and in the job summary. On failure the crash buffer is
-# dumped and tools/ci/ui/collect-diag.sh collects diag/ for upload.
+# in its own instrumentation run, then the v1.8 -> current upgrade check
+# (tools/ci/upgrade/upgrade-check.sh), and fails when any of them crashes or
+# reports a failure: `am instrument` exits 0 even on a crash, so each run is
+# judged by its own output. All checks run even when one fails; the failing
+# names are summarised at the end and in the job summary. On failure the crash
+# buffer is dumped and tools/ci/ui/collect-diag.sh collects diag/ for upload.
 set -u
 adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 
@@ -40,6 +41,12 @@ run_check WallpaperUploads dev.plume.WallpaperUploadsCheck
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 
+echo "=== Upgrade (v1.8 -> current) ==="
+if ! sh tools/ci/upgrade/upgrade-check.sh; then
+    failed="$failed Upgrade"
+    echo "Upgrade" >> failed-checks.txt
+fi
+
 if [ -n "$failed" ]; then
     echo "FAILED checks:$failed"
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -58,4 +65,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads AppPictures GalleryPreview"
+echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads AppPictures GalleryPreview Upgrade"
