@@ -152,6 +152,7 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 import dev.plume.wallpaper.packDir
 import dev.plume.wallpaper.glassLook
+import dev.plume.wallpaper.RetainedWallpaper
 import dev.plume.wallpaper.loadWallpaper
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.currentWallpaper
@@ -283,6 +284,9 @@ class MainActivity : Activity() {
         super.startActivity(intent, options)
     }
 
+    /** The shown wallpaper, handed to the next screen across a recreate so its first frame is not bare ground. */
+    override fun onRetainNonConfigurationInstance(): Any? = retainedWallpaper
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         // The system starts Home before the user unlocks (Direct Boot). Register first, so a missed
@@ -397,6 +401,7 @@ class MainActivity : Activity() {
         applyTheme()
         homeCards.setUpTitle() // after the theme: the pill is styled with the theme's card colours
         glassShown = look to null // the tiles are built for this look; only the blur is still to come
+        retainedWallpaper = lastNonConfigurationInstance as? RetainedWallpaper
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(rowFocus)
@@ -804,6 +809,7 @@ class MainActivity : Activity() {
     internal val photoWallpaper by lazy { PhotoWallpaperSurface(findViewById(R.id.photoWallpaper)) { ground } }
 
     internal var wallpaperLoad = 0
+    internal var retainedWallpaper: RetainedWallpaper? = null
     internal var wallpaperFadeRunning = false
     internal var pendingWallpaperLoad: Pair<String, Bitmap?>? = null
     internal var folderPending = false
