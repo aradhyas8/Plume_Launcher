@@ -32,10 +32,14 @@ jobs:
       run: ${{ steps.diff.outputs.run }}
 
   emulator:
+    name: emulator (API ${{ matrix.api }})
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest # the runner has /dev/kvm
     timeout-minutes: 45
+    strategy:
+      matrix:
+        api: [30, 31]
     steps:
       - uses: actions/checkout@v5
 
@@ -61,7 +65,7 @@ jobs:
       # The runner installs the image, creates the AVD, boots the emulator and runs the script against it.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           # A TV's shape: the default AVD is 320x640 mdpi, where Rail's 300 dp apps column leaves the top bar 0 px.
@@ -84,6 +88,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: diag
+          name: diag-${{ matrix.api }}
           path: diag/
           if-no-files-found: ignore
