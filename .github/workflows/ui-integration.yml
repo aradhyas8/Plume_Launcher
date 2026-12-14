@@ -66,6 +66,7 @@ jobs:
 
       # The runner installs the image, creates the AVD, boots the emulator and runs the script against it.
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 38
         with:
           api-level: ${{ matrix.api }}
           target: android-tv
@@ -78,6 +79,7 @@ jobs:
       # it in when the run died before collecting (e.g. an install failure).
       - name: Collect diagnostics
         if: failure()
+        timeout-minutes: 5
         run: |
           if [ ! -f diag/failed-checks.txt ]; then
             sh tools/ci/ui/collect-diag.sh || true
