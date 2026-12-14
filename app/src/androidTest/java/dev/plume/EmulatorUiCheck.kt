@@ -57,23 +57,52 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val saved = listOf("theme", "setup_shown", "top_bar", "order", "sort", "theme_pack", "theme_fails",
             "reopen_settings", "reopen_settings_at").associateWith { prefs.all[it] }
         var live: MainActivity? = null
-        try {
-            prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
-            val activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
+        var first: WeakReference<MainActivity>? = null
+        // The first activity stays only in this helper's frame: after it returns, run() holds it
+        // solely through first, since a debuggable process keeps a method's locals alive to its end.
+        fun startAndRecreate(): MainActivity {
+            val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             live = activity
+            first = WeakReference(activity)
+            await("Home did not gain focus") { activity.hasWindowFocus() }
+            checkDpad(activity)
+            checkLayout(activity)
+            checkHomeBuilder(activity)
+            // The first screen must fill the app cache itself, or the retention check below proves nothing.
+            await("Home did not load its apps") {
+                MainActivity::class.java.getDeclaredField("APPS").apply { isAccessible = true }.get(null) != null
+            }
+            val rebuilt = checkThemeRecreation(activity)
+            live = rebuilt
+            checkRestore(rebuilt)
+            return rebuilt
+        }
+        try {
+            prefs.edit().putString("theme", "light").putBoolean("setup_shown", true).commit()
             try {
-                await("Home did not gain focus") { activity.hasWindowFocus() }
-                checkDpad(activity)
-                checkLayout(activity)
-                checkHomeBuilder(activity)
-                val rebuilt = checkThemeRecreation(activity)
-                live = rebuilt
-                checkRestore(rebuilt)
+                live = startAndRecreate()
                 live = checkThemeSwitching(live!!)
                 live = checkRecreationRetention(live!!)
                 live = checkRecreationRetention(live!!)
                 live = checkFocusListenerReleased(live!!)
+                val firstRef = checkNotNull(first) { "First activity was not captured" }
+                var tries = 0
+                val until = SystemClock.uptimeMillis() + 20_000
+                while (SystemClock.uptimeMillis() < until) {
+                    tries++
+                    System.gc()
+                    System.runFinalization()
+                    System.gc()
+                    if (firstRef.get() == null) break
+                    val pressure = ArrayList<ByteArray>()
+                    repeat(8) { pressure += ByteArray(1024 * 1024) }
+                    check(pressure.size == 8) { "pressure" }
+                    SystemClock.sleep(100)
+                }
+                val retained = firstRef.get() != null
+                Log.i("RetentionCheck", "first activity retained=$retained tries=$tries")
+                check(!retained) { "First activity retained after recreate + forced GC: tries=$tries" }
                 // These checks edit the live Home, so run them after the recreation assertions.
                 checkReorderConsistency(live!!)
                 checkGridPacks(live!!)

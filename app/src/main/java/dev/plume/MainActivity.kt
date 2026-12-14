@@ -997,7 +997,7 @@ class MainActivity : Activity() {
         val generation = ++appGeneration
         io.execute {
             val list = try {
-                loadApps(packageManager, packageName)
+                loadApps(applicationContext.packageManager, packageName)
             } catch (e: Exception) {
                 ui.post { if (generation == appGeneration) {
                     appsDirty = true
