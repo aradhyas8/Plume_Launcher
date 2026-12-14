@@ -7,6 +7,7 @@ import dev.plume.cue.pickTeams
 import dev.plume.setup.homePopup
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.cue.pickGames
+import dev.plume.cue.sportsDays
 import android.app.Dialog
 import android.app.Instrumentation
 import android.content.Context
@@ -189,7 +190,8 @@ class CueSettingsCheck(private val runner: Instrumentation) {
             for (leave in 0..2) {
                 for ((method, body) in listOf("pickTeams" to teams, "pickTeams" to null, "pickLeagueGames" to games, "pickLeagueGames" to null)) {
                     val response = Response(body)
-                    repeat(if (method == "pickLeagueGames" && body != null) 2 else 1) { responses.add(response) }
+                    // fetch() asks one scoreboard per sportsDays day (1 most of the day, 2 around ESPN midnight); a null body fails on the first, so counts as 1.
+                    repeat(if (method == "pickLeagueGames" && body != null) sportsDays(System.currentTimeMillis()).size else 1) { responses.add(response) }
                     runner.runOnMainSync { pick(activity, method) }
                     check(response.started.await(3, TimeUnit.SECONDS)) { "Sports request did not start" }
                     runner.runOnMainSync {
