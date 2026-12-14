@@ -97,6 +97,7 @@ internal fun MainActivity.editClockFormat(title: Int, format: ClockFormat, patte
     val done = settingsList.getChildAt(1)
     done.nextFocusUpId = field.id
     field.nextFocusDownId = done.id
+    pendingSettingsFocus = null
     field.requestFocus()
 }
 
@@ -104,7 +105,11 @@ internal fun MainActivity.updateIconPackSetting() {
     if (settingsScrim.visibility != View.VISIBLE || findViewById<TextView>(R.id.settingsTitle).text != getString(R.string.section_app_row)) return
     val focus = settingsList.indexOfChild(currentFocus)
     renderSettings(R.string.icon_pack)
-    settingsList.getChildAt(focus)?.requestFocus()
+    val row = settingsList.getChildAt(focus)?.takeIf { it.isFocusable }
+    if (row != null) {
+        pendingSettingsFocus = null
+        row.requestFocus()
+    }
 }
 
 internal fun MainActivity.pickIconPack() {
@@ -159,7 +164,10 @@ internal fun MainActivity.pickCity(query: String = "", found: List<City>? = null
     showPage(getString(R.string.weather_location), rows, if (found.isNullOrEmpty()) 0 else 1, top = top) { renderSettings(R.string.weather_location) }
     // showPage pins Up on the first row to itself; here Up goes to the search box.
     settingsList.getChildAt(1).nextFocusUpId = field.id
-    if (found.isNullOrEmpty()) field.requestFocus()
+    if (found.isNullOrEmpty()) {
+        pendingSettingsFocus = null
+        field.requestFocus()
+    }
     // Results in: put the keyboard away, it would cover them.
     else getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
 }

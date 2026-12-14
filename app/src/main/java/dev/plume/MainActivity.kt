@@ -173,6 +173,7 @@ import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
 import dev.plume.settings.renderSettings
 import dev.plume.settings.closeLauncherSettings
+import dev.plume.settings.restoreSettingsFocus
 import dev.plume.cue.cancelCueAdb
 import dev.plume.settings.showPage
 import dev.plume.settings.page
@@ -721,7 +722,10 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && ready) restoreHomeRef() // attached at last: a pending ref can land now
+        if (hasFocus && ready) {
+            restoreHomeRef() // attached at last: a pending ref can land now
+            restoreSettingsFocus()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -878,6 +882,7 @@ class MainActivity : Activity() {
     internal val settingsList by lazy { findViewById<LinearLayout>(R.id.settingsList) }
 
     internal var panelFrom: View? = null // focus to go back to when the panel closes
+    internal var pendingSettingsFocus: View? = null // a settings row whose focus did not land yet
 
     /** Focus and scroll saved by onSaveInstanceState, restored after a recreate into the new layout. */
     internal var pendingHomeRef: dev.plume.home.HomeRef? = null
@@ -1120,7 +1125,13 @@ class MainActivity : Activity() {
      * listener in style() is a fallback for remotes that send no repeats. [holdFired] stops both firing.
      */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (e.action == KeyEvent.ACTION_DOWN) recents.homePress.interruptedBy(e.keyCode)
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            recents.homePress.interruptedBy(e.keyCode)
+            // The user is moving the settings focus themselves: stop any pending pull-back.
+            if (pendingSettingsFocus != null && settingsScrim.visibility == View.VISIBLE &&
+                e.keyCode in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+            ) pendingSettingsFocus = null
+        }
         val before = currentFocus
         val used = routeKey(e)
         // Android plays the move sound only for keys nobody took. Our rows and homeNav take them, so play it
