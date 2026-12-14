@@ -849,11 +849,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 }
             }
             val focusedRef = AtomicReference(false)
+            val probeDescRef = AtomicReference("${start.idString()} tag=${start.tag}")
             runner.runOnMainSync {
                 val probeStart = checkNotNull(liveProbeStart(comp, start)) {
                     "PackNav $pack: stale probe start ${start.idString()} tag=${start.tag} in $comp " +
                         "has no live equivalent for ${KeyEvent.keyCodeToString(dir)}"
                 }
+                if (probeStart !== start) probeDescRef.set("${probeStart.idString()} tag=${probeStart.tag} (live, was detached)")
                 focusedRef.set(probeStart.requestFocus())
             }
             check(focusedRef.get()) {
@@ -869,7 +871,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 val result = live.currentFocus
                 resultRef.set(result)
                 if (result != null) landComp[result] = componentOf(result)
-                startDescRef.set("${start.idString()} tag=${start.tag}")
+                startDescRef.set(probeDescRef.get())
                 resultDescRef.set(result?.let { "${it.idString()} tag=${it.tag}" } ?: "null")
                 aliveRef.set(result != null && result.isShown &&
                     (inside(contentRef.get(), result) || inside(cueRef.get(), result)))
@@ -961,7 +963,9 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val tileRef = AtomicReference<View?>()
         runner.runOnMainSync { tileRef.set(entryTile()) }
         check(tileRef.get() != null) { "PackNav $pack: no app tile for the hold menu" }
-        runner.runOnMainSync { tileRef.get()?.requestFocus() }
+        runner.runOnMainSync {
+            check(tileRef.get()?.requestFocus() == true) { "PackNav $pack: tile did not take focus for the hold menu" }
+        }
         await("PackNav $pack: tile did not take focus for the hold menu") {
             val focus = live.currentFocus
             focus != null && focus.tag == entryTagRef.get() && focus.parent === live.homeApps.host
