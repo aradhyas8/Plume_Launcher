@@ -56,6 +56,8 @@ jobs:
     timeout-minutes: 45
     needs: regression
     strategy:
+      # Run both API legs to the end: one failing leg must not cancel the other's evidence.
+      fail-fast: false
       matrix:
         api: [30, 31]
     steps:
@@ -126,7 +128,7 @@ jobs:
         run: ./gradlew assembleRelease bundleRelease
 
       - name: Validate release
-        run: sh tools/ci/release/validate-release.sh
+        run: bash tools/ci/release/validate-release.sh # the script uses bash process substitution
 
       - name: Release report
         run: |
