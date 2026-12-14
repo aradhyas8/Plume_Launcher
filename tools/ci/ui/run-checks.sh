@@ -46,7 +46,13 @@ run_check() {
     limit=${3:-$t_instrument_small}
     log="instrument-$name.log"
     echo "=== $name ($class) ==="
-    run_adb "$limit" "$adb" shell am instrument -w -e class "$class" dev.plume.test/dev.plume.ActivityTest > "$log" 2>&1 || true
+    rc=0
+    run_adb "$limit" "$adb" shell am instrument -w -e class "$class" dev.plume.test/dev.plume.ActivityTest > "$log" 2>&1 || rc=$?
+    # timeout kills only the local adb client: stop the run on the device too, so it cannot spill into the next check
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        echo "$name timed out after ${limit}s" >> "$log"
+        run_adb "$t_shell" "$adb" shell am force-stop dev.plume || true
+    fi
     cat "$log"
     cat "$log" >> instrument.log
 

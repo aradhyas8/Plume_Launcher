@@ -84,7 +84,7 @@ jobs:
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 
       - uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 38
+        timeout-minutes: 30
         with:
           api-level: ${{ matrix.api }}
           target: android-tv
