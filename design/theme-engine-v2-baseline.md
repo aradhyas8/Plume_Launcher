@@ -303,10 +303,12 @@ shipped in v1.8. Three more fixes followed:
 - #406: every adb call in the emulator scripts has a time limit (3-7× the longest green-run time),
   a timed-out check is recorded as failed and the run continues, and emulator steps stop at 30
   minutes so the 45-minute job keeps time for diagnostics. Checked with a hanging fake `adb`
-  (`tools/ci/test-adb-timeouts.sh`, 16/16).
+  (`tools/ci/test-adb-timeouts.sh`, 17/17, with the original-script baseline pinned to pre-change
+  commit `23f7bf73` so the regression test remains valid after merge).
 - #407 (#403): an icon pack choice survives a package change during its load, and the latest
-  choice wins. The new `IconPacksCheck` steps fail on `main` and pass with the fix (3/3 on an API 30
-  emulator).
+  choice wins; if a pending selection is rejected, the refreshed app list is still published with
+  the saved pack. The new `IconPacksCheck` steps fail on the pre-fix code and pass with the fix
+  (3/3 on an API 30 emulator; rejection regression fails at `IconPacksCheck.kt:127` before the fix).
 
 All of #395–#398, #402 and #404–#407 combined on `ci/validate-stability`:
 
@@ -318,16 +320,33 @@ All of #395–#398, #402 and #404–#407 combined on `ci/validate-stability`:
 
 3 of 3 runs passed end to end on an unbumped `main`, the first full passes.
 
+**Merged integration on `main` (2026-12-14).** PRs #396, #395, #398, #397, #404, #402, #406, #405
+and #407 were rebased one at a time onto latest `main` and merged only after green CI; #381 updates
+these docs last. Known flakes were rerun individually only (PackNav on #395/#398, #401 focus on
+#402, and a Maven Central `429` on #406 build). The two Codex P2 findings (#406 baseline and #407
+refreshed app list) were fixed with independent review before merge. One final release workflow ran
+on `main` (`5a16c5d1`):
+
+| Release workflow run | Unit + lint | UI checks API 30 | UI checks API 31 | Release artifacts |
+|---|---|---|---|---|
+| 49396459488 (`5a16c5d1`) | pass | pass | pass | pass |
+
 ### 8.6 Open items
 
-1. §5 switch time, `Views`, PSS and blank frames have not been re-measured on the TV after #382–#393
-   (8.1 holds the failing pre-fix numbers).
+1. **Outstanding TV acceptance before release:** re-run the §5 gate on the physical TV with the
+   current builds after #382–#393. Required evidence: 10 Rail/Wall/Classic switches with each switch
+   <= 500 ms; no blank/partial frame > 100 ms; `Activities` 1 after 10 switches; `Views` <= fresh +
+   5%; PSS <= fresh + 2 MB. Also measure Classic and Wall jank and §4.7 rule 1 (hold OK -> Plume
+   settings), which remain unmeasured (8.2/8.3). All §5 numbers in 8.1 are pre-fix failing values;
+   the reported re-check after #384–#393 did not record these measurements.
 2. Unproven intermittent failures, diagnostics added (#404), no app change until the cause is shown:
    - #400: an old Activity retained during package churn, seen once. A blocked background task holding
      the Activity is the leading cause; a listener on the kept window is not ruled out.
-   - #401: Settings row focus not restored after a pack switch. Seen 3 times: both API legs of run
-     49310973711 attempt 1 and PR #405's run 49364158268. `SettingsPanel.showPage` asks for focus once
-     with no retry; why that request is lost is not known.
+   - #401: Settings row focus not restored after a pack switch. Seen 4 times: both API legs of run
+     49310973711 attempt 1, PR #405's run 49364158268, and #402 rebased run 49389817825 API 30
+     attempt 1 (diagnostics: `settingsScrimShown=true`, `hasWindowFocus=true`, focus on Updates row
+     index 13). `SettingsPanel.showPage` asks for focus once with no retry; why that request is lost
+     is not known.
 3. #407 does not cover a theme switch during an icon pack load: that still loses the choice, as before.
 4. Jank and rule 1 unmeasured for Classic and Wall (8.2).
 5. §4.7 rule 2 has no test anywhere.
