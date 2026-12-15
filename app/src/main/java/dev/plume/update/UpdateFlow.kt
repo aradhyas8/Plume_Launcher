@@ -90,7 +90,8 @@ internal fun MainActivity.checkUpdate(force: Boolean) {
                 toast(if (latest == null) getString(R.string.update_check_failed) else getString(R.string.up_to_date_toast))
             }
             updateBadge()
-            if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.updates)
+            // A background check only refreshes the badge; re-rendering updates would replace whichever settings page is open.
+            if (force && settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.updates)
         }
     }
 }

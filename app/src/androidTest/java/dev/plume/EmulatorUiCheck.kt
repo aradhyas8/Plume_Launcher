@@ -527,6 +527,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val row = live.settingsList.indexOfChild(live.currentFocus)
             check(row == 1) { "Settings reopened on row $row, expected Theme pack row 1" }
             live.closeLauncherSettings()
+            check(live.settingsList.childCount == 0) { "Closed settings kept ${live.settingsList.childCount} rows" }
         }
         await("Closing settings did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         awaitHomeFallbackFocus("Wall focus is not homeFallback(saved tile)")
@@ -561,6 +562,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val row = live.settingsList.indexOfChild(live.currentFocus)
             check(row == 1) { "Picker switch reopened Settings on row $row, expected Theme pack row 1" }
             live.closeLauncherSettings()
+            check(live.settingsList.childCount == 0) { "Closed settings kept ${live.settingsList.childCount} rows" }
         }
         await("Closing picker settings did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         awaitHomeFallbackFocus("Picker rail focus is not homeFallback(saved tile)")
@@ -1043,7 +1045,12 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         await("PackNav $pack: Plume settings did not open from the hold menu") {
             live.findViewById<View>(R.id.settingsScrim).isShown
         }
-        runner.runOnMainSync { live.closeLauncherSettings() }
+        runner.runOnMainSync {
+            live.closeLauncherSettings()
+            check(live.settingsList.childCount == 0) {
+                "PackNav $pack: closed settings kept ${live.settingsList.childCount} rows"
+            }
+        }
         await("PackNav $pack: focus did not return after closing settings") {
             live.currentFocus?.isShown == true && !live.findViewById<View>(R.id.settingsScrim).isShown
         }
