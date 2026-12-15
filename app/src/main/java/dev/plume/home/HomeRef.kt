@@ -92,6 +92,7 @@ private fun revealAppView(scroll: View, target: View?) {
     while (node != null && node !== content) node = node.parent as? View
     if (node !== content) return
     val rect = Rect()
+    target.getDrawingRect(rect)
     content.offsetDescendantRectToMyCoords(target, rect)
     scroll.requestChildRectangleOnScreen(content, rect, true)
 }
