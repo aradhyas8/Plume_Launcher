@@ -1,6 +1,7 @@
 package dev.plume.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +38,21 @@ class ItemWidthTest {
         assertEquals(listOf(207, 207), List(2) { itemWidth(207 * 2 + 12 + 1, 2, 12, railMax, it) })
         // Cell 206 with 1 px left over: under the cap, so the first column takes it and reaches the cap, never past.
         assertEquals(listOf(207, 206), List(2) { itemWidth(206 * 2 + 12 + 1, 2, 12, railMax, it) })
+    }
+
+    @Test fun aOnePixelResizeIsSeenEvenWhenTheFirstTileKeepsItsWidth() {
+        val at883 = List(8) { shareWidth(883, 8, 12, it) }
+        val at884 = List(8) { shareWidth(884, 8, 12, it) }
+        val at885 = List(8) { shareWidth(885, 8, 12, it) }
+        assertEquals(listOf(100, 100, 100, 100, 100, 100, 100, 99), at883)
+        assertEquals(List(8) { 100 }, at884)
+        assertEquals(at883[0], at884[0]) // a first-tile check sees no change either way
+        // 883 to 884 and back: the base (the last tile, which takes no leftover pixel) changes, so the row rebuilds.
+        assertTrue(rowNeedsRebuild(at883[7], at884[7]))
+        assertTrue(rowNeedsRebuild(at884[7], at883[7]))
+        // 884 to 885: the same base, only a leftover pixel moves, so the tiles are resized in place.
+        assertEquals(listOf(101, 100, 100, 100, 100, 100, 100, 100), at885)
+        assertFalse(rowNeedsRebuild(at884[7], at885[7]))
     }
 
     @Test fun aRunOfSharesFillsTheBoxExactly() {

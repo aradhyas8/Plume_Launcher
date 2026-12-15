@@ -104,17 +104,43 @@ class CardsFitCheck(private val runner: Instrumentation) {
         checkFill(live, pack, "cards rest", failures)
         // Scrolled to the end: the last card and the last app tile land flush with the box, still no partial item.
         for (what in listOf("cards", "apps")) {
-            val last = onMain {
-                val host = if (what == "cards") live.homeCards.host else live.homeApps.host
-                host?.let { h -> (h.getChildAt(h.childCount - 1) as? ViewGroup)?.takeIf { what == "cards" }?.getChildAt(0) ?: h.getChildAt(h.childCount - 1) }
-            }
-            checkNotNull(last) { "$pack: no last $what item" }
-            runner.runOnMainSync { last.requestFocus() }
-            runner.waitForIdleSync()
-            android.os.SystemClock.sleep(400) // the rows' glide
-            runner.waitForIdleSync()
+            scrollToEnd(live, pack, what)
             checkFill(live, pack, "$what end", failures)
         }
+    }
+
+    /**
+     * Focuses the last [what] item (a card's frame, or an app tile) and waits, bounded, until it holds focus and its
+     * scroller sits still at the end of its range. Cards build ahead as focus moves, so it follows any that appear.
+     */
+    private fun scrollToEnd(live: MainActivity, pack: String, what: String) {
+        fun host() = (if (what == "cards") live.homeCards.host else live.homeApps.host)!!
+        fun scroll() = (if (what == "cards") live.homeCards.scroll else live.layout.appScroll)!!
+        fun last(): View = host().let { h -> h.getChildAt(h.childCount - 1).let { if (what == "cards") (it as ViewGroup).getChildAt(0) else it } }
+        fun atEnd(): Boolean {
+            val s = scroll()
+            val child = (s as ViewGroup).getChildAt(0)
+            return if (s is android.widget.HorizontalScrollView) s.scrollX == maxOf(0, child.width - (s.width - s.paddingLeft - s.paddingRight))
+            else s.scrollY == maxOf(0, child.height - (s.height - s.paddingTop - s.paddingBottom))
+        }
+        val expected = if (what == "cards") 8 else 24
+        var target: View? = null
+        var lastScroll = -1
+        var refused = false
+        await("$pack: the last $what item did not take focus with its scroller still at the end") {
+            val h = host()
+            val end = last()
+            if (target !== end) { // first pass, or cards built ahead since: focus the new last one
+                target = end
+                if (!end.requestFocus()) { refused = true; return@await true }
+            }
+            val s = scroll()
+            val pos = s.scrollX + s.scrollY
+            val settled = live.currentFocus === end && atEnd() && pos == lastScroll
+            lastScroll = pos
+            settled && h.childCount == expected
+        }
+        check(!refused) { "CardsFit $pack: the last $what item refused focus" }
     }
 
     /**

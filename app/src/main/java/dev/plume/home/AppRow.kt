@@ -102,6 +102,12 @@ internal fun shareWidth(box: Int, across: Int, gap: Int, index: Int): Int {
 }
 
 /**
+ * Whether row tiles built at base width [built] need a rebuild at base width [base]: the base sets the row scale baked
+ * into the tiles and their height. When only the leftover pixels move (see [shareWidth]), the tiles are resized in place.
+ */
+internal fun rowNeedsRebuild(built: Int, base: Int) = built != base
+
+/**
  * A column or grid tile's width: tile [index]'s share of the box ([columns] across, [gap] between), never wider than
  * [max]. The container decides the cell, the item decides its own cap: a wide box leaves the spare space after its
  * tiles, and a capped tile never takes a leftover pixel.
@@ -144,17 +150,26 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal var grabbed: View? = null
         private set
     internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
+    private var rowBase = -1 // the base tile width the row was built at
 
     init {
         if (host != null) scroll?.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
             // Not mid-move: a rebuild would drop the grabbed tile.
             if (!editing && right - left != oldRight - oldLeft && view.width > view.paddingLeft + view.paddingRight) {
-                // Row tiles bake the row scale into their insides, so a resize in place is not enough: rebuild.
+                // Row tiles bake the row scale (from the base width) into their insides: a new base needs a rebuild.
                 // Not when the scroller wraps its tiles: its width would follow theirs and the two would chase each other.
                 if (items == Items.ROW) {
-                    val first = host.getChildAt(0)
+                    // A run fills its box exactly, so a new box can change any tile, even when the first keeps its width
+                    // (883 to 884 px, 8 across, 12 px gap: the last tile goes 99 to 100), so every tile is checked. A new
+                    // base width rebuilds; leftover pixels alone resize in place, keeping focus and the scroll as they are.
                     val wraps = view.layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT
-                    if (!wraps && first != null && first.layoutParams.width != rowWidth(0)) renderApps()
+                    if (wraps || host.childCount == 0) return@addOnLayoutChangeListener
+                    if (rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
+                    else for (i in 0 until host.childCount) {
+                        val tile = host.getChildAt(i)
+                        val w = rowWidth(i)
+                        if (tile.layoutParams.width != w) tile.layoutParams = tile.layoutParams.apply { width = w }
+                    }
                     return@addOnLayoutChangeListener
                 }
                 // Auto columns follow the box width: a new count means a rebuild.
@@ -265,6 +280,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
             if (items != Items.ROW) columns = fitColumns()
             val gap = dp(look.space.gridGap)
+            if (items == Items.ROW) rowBase = rowTileWidth()
             // Heights come from the base width (the last of a run, which takes no leftover pixel): one row, one height.
             val width = if (items == Items.ROW) rowTileWidth() else itemWidth(columns - 1)
             val tileH = if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
