@@ -217,8 +217,8 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
     list.measure(View.MeasureSpec.makeMeasureSpec(menu.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
     val at = IntArray(2).also { anchor.getLocationInWindow(it) }
     menu.elevation = if (dark) 0f else dp(8).toFloat()
-    // Over the anchor's left edge, but kept inside the row's 48 dp side margin near the right of the screen.
-    val x = minOf(at[0], resources.displayMetrics.widthPixels - dp(48) - menu.width)
+    // Over the anchor's left edge, but kept 48 dp inside the window's right edge.
+    val x = minOf(at[0], anchor.rootView.width - dp(48) - menu.width)
     val y = if (below) at[1] + anchor.height + dp(8) else maxOf(dp(8), at[1] - list.measuredHeight - dp(8))
     menu.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
     list.getChildAt(0).requestFocus()

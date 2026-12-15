@@ -45,6 +45,7 @@ internal object ThemeFile {
     const val MAX_NAME = 64
     const val MAX_DP = 960
     const val MAX_WEIGHT = 100
+    const val MAX_GAP = 64
     const val MAX_COLUMNS = 8
 
     val ID = Regex("[a-z][a-zA-Z0-9-]{0,31}")
@@ -52,7 +53,7 @@ internal object ThemeFile {
     private val TOP_KEYS = setOf("schema", "id", "name", "layout", "style")
     private val COMMON_KEYS = setOf("type", "component", "id", "children", "width", "height", "weight", "padding", "margin", "gravity")
     private val NODE_KEYS = COMMON_KEYS + setOf(
-        "size", "face", "order", "items", "columns", "rowSize", "align", "names", "show", "rows", "drop", "title", "lock",
+        "size", "face", "order", "items", "columns", "rowSize", "align", "names", "show", "rows", "drop", "title", "lock", "gap",
     )
     private val REQUIRED = setOf(Component.APPS, Component.CARDS, Component.TOP_BAR)
 
@@ -188,6 +189,7 @@ internal object ThemeFile {
             // a known one that belongs to a component is refused here, never dropped.
             if (type != null) {
                 for (other in json.keys()) {
+                    if (other == "gap" && (type == NodeType.ROW || type == NodeType.COLUMN)) continue
                     if (other in NODE_KEYS && other !in COMMON_KEYS) fail("$key$other is not a property of a container")
                 }
             }
@@ -213,6 +215,12 @@ internal object ThemeFile {
             val padding = if (present(json, "padding")) insets(required(json, "padding", "${key}padding"), "${key}padding") else null
             val margin = if (present(json, "margin")) insets(required(json, "margin", "${key}margin"), "${key}margin") else null
             val gravity = if (present(json, "gravity")) gravity(required(json, "gravity", "${key}gravity"), "${key}gravity") else null
+            // Only a row or column takes gap; the loop above refuses it on a stack, a spacer and every component.
+            val gap = if (type == NodeType.ROW || type == NodeType.COLUMN) {
+                given(json, "gap", "${key}gap")?.let { integer(it, "${key}gap").also { value -> if (value !in 0..MAX_GAP) fail("${key}gap must be 0-$MAX_GAP") } }
+            } else {
+                null
+            }
             if (root) {
                 for (property in listOf("width", "height", "margin", "weight", "gravity")) {
                     if (present(json, property)) fail("layout.$property is not allowed at the root")
@@ -250,7 +258,7 @@ internal object ThemeFile {
             if (type != null) {
                 return Node(
                     type, name = name, children = children(json, key, type), width = width, height = height, weight = weight,
-                    padding = padding, margin = margin, gravity = gravity,
+                    padding = padding, margin = margin, gravity = gravity, gap = gap,
                 )
             }
 
@@ -308,7 +316,7 @@ internal object ThemeFile {
             } ?: Items.ROW
             val columns = given(json, "columns", "${key}columns")?.let {
                 if (items != Items.GRID) fail("${key}columns is only allowed when items is \"grid\"")
-                integer(it, "${key}columns").also { value -> if (value !in 1..MAX_COLUMNS) fail("${key}columns must be 1-$MAX_COLUMNS") }
+                columnCount(it, "${key}columns")
             }
             if (items == Items.GRID && columns == null) fail("${key}columns is required when items is \"grid\"")
             if (items != Items.ROW) {
@@ -457,6 +465,14 @@ internal object ThemeFile {
             val value = string(raw, path)
             if (value !in allowed) fail("$path has an unknown value \"$value\"")
             return value
+        }
+
+        /** A fixed column count 1-[MAX_COLUMNS], or the string "auto" ([AUTO_COLUMNS]). */
+        private fun columnCount(raw: Any?, path: String): Int {
+            val message = "$path must be 1-$MAX_COLUMNS or \"auto\""
+            if (raw == "auto") return AUTO_COLUMNS
+            if (raw is String) fail(message)
+            return integer(raw, path).also { if (it !in 1..MAX_COLUMNS) fail(message) }
         }
 
         private fun weight(raw: Any?, path: String): Int = integer(raw, path).also {

@@ -62,6 +62,7 @@ A node is either a container or spacer (`"type"`) or a component (`"component"`)
 | `margin` | dp 0–960, or `[top, start, bottom, end]` | 0 | |
 | `gravity` | `start`, `end`, `center_horizontal`, `top`, `bottom`, `center_vertical`, `center`, joined with `\|` | none | See the parent rules |
 | `padding` | as `margin` | 0 | Containers only |
+| `gap` | dp 0–64 | 0 | `row` and `column` only. Space between child boxes, added on top of each child's own `margin`. A hidden child leaves no extra gap. It is space between component boxes, not between visible tiles: scrollers use negative bleed margins, so the visible distance can differ. |
 
 ### 3.2 Parent rules
 
@@ -85,7 +86,7 @@ refused.
 | | `face` | `light`, `bold`, `serif` | `clock_style` | always |
 | `topBar` | `order` | list of top-bar icon keys; must keep `"plume"`; no repeats | `top_bar` | always |
 | `apps` | `items` | `row` (default), `column`, `grid` | none | always |
-| | `columns` | 1–8 | none | required with `grid`, refused otherwise |
+| | `columns` | 1–8, or `"auto"` | none | required with `grid`, refused otherwise |
 | | `rowSize` | `standard`, `large`, `largest` | `row_size` | `items` = `row` |
 | | `align` | keys of `ROW_ALIGN` | `row_align` | `items` = `row` |
 | | `names` | values of App names | `names` | always |
@@ -101,6 +102,11 @@ Components take no `padding` and no `children`.
 - `apps` with `items: "row"`, and `cards`: `width` must be `fill` or dp. A `wrap` scroller never scrolls.
 - `apps` with `items: "column"` or `"grid"`: the height must be bounded: dp, `weight`, cross-axis `fill`,
   or a `stack` parent.
+- `apps` with `items: "grid"` and `columns: "auto"`: the grid shows as many columns as fit its box, at the
+  size home row tiles have at the user's Row size (Standard, Large or Largest), up to 8. A fixed number keeps
+  the same count on every screen.
+- `cards` show up to 4 cards across. When the box is too narrow for 4 at 180 dp each, they show fewer,
+  bigger cards.
 
 Settings hides a row whose property does not apply to the placed component (for example the apps Size and
 Position rows when the apps are a column or grid, and the cards drop switch when the cards sit in a `stack`).
