@@ -1,6 +1,8 @@
 package dev.plume.home
 
 import android.content.Context
+import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -306,11 +308,27 @@ internal object HomeBuilder {
             visibility = View.GONE
         })
         // The same bleed as a scroller row, turned: across (the sides) outside the box, along (top and bottom) only as
-        // far as there is room. It clips to its own box, so scrolled tiles never pass over the clock above.
-        addView(ScrollView(ctx).apply {
+        // far as there is room. Along the scroll axis the clip reaches the block's room: to the screen edge when the
+        // block sits at the root's padding, and never past a gap, so scrolled tiles never pass over a sibling. A
+        // negative bottom margin cannot do this: LinearLayout drops negative margins on weighted children.
+        addView(object : ScrollView(ctx) {
+            // Focus scrolls the tile into the padded area, as the rows do, so its lift never meets the clip edge.
+            // ScrollView's own scroll puts it flush with the box, under the padding, after scrolling back up.
+            override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) =
+                SnapScrollView.snapDelta(rect.top, rect.bottom, scrollY, paddingTop, height - paddingTop - paddingBottom)
+        }.apply {
             id = R.id.appScroll
+            clipChildren = false
             clipToPadding = false
-            outlineProvider = ViewOutlineProvider.BOUNDS
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    val block = view.parent as ViewGroup
+                    // The editing or moving hint above the list is a sibling too: then the clip starts below it.
+                    val title = block.getChildAt(0)
+                    val top = if (title.visibility == View.VISIBLE) title.bottom else -ctx.dp(room.top)
+                    outline.setRect(0, top - view.top, view.width, block.height - view.top + ctx.dp(room.bottom))
+                }
+            }
             clipToOutline = true
             isVerticalScrollBarEnabled = false
             setPaddingRelative(ctx.dp(BLEED_SIDE), ctx.dp(BLEED_TOP), ctx.dp(BLEED_SIDE), ctx.dp(BLEED_TOP))
@@ -322,7 +340,7 @@ internal object HomeBuilder {
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             marginStart = -ctx.dp(BLEED_SIDE); marginEnd = -ctx.dp(BLEED_SIDE)
-            topMargin = -ctx.dp(minOf(BLEED_TOP, room.top)); bottomMargin = -ctx.dp(minOf(BLEED_TOP, room.bottom))
+            topMargin = -ctx.dp(minOf(BLEED_TOP, room.top))
         })
     }
 

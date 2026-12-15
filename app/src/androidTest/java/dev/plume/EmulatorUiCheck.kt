@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.os.ParcelFileDescriptor
@@ -51,6 +53,7 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
 
 /**
  * Emulator-only UI checks: run `adb shell instrument -w -e class dev.plume.EmulatorUiCheck dev.plume.test/dev.plume.ActivityTest`
@@ -512,6 +515,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         awaitHomeFallbackFocus("Rail focus is not homeFallback(saved tile)")
         await("Crash-guard count did not clear after the first draw") { live.prefs.getInt("theme_fails", -1) == 0 }
         checkPackNav(live, "rail")
+        checkScrollEdge(live, "rail", tileTag.get())
 
         switchTo("wall", reopenPackRow = true, restored = {
             it.findViewById<View>(R.id.settingsScrim).isShown && it.settingsList.indexOfChild(it.currentFocus) == 1
@@ -532,6 +536,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         await("Closing settings did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         awaitHomeFallbackFocus("Wall focus is not homeFallback(saved tile)")
         checkPackNav(live, "wall")
+        checkScrollEdge(live, "wall", tileTag.get())
 
         switchTo("classic", restored = { it.currentFocus?.tag == tileTag.get() })
         check(live.homePack.id == "classic") { "Expected classic pack, home is ${live.homePack.id}" }
@@ -1478,6 +1483,197 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             move(KeyEvent.KEYCODE_DPAD_LEFT)
             check(row.getChildAt(0) === first) { "Grabbed tile did not land back first" }
             apps.endEdit()
+        }
+    }
+
+    /**
+     * The vertical apps list (Rail, Wall) with 48 fixture apps: its clip reaches the block's room, which is the screen
+     * edge on both packs, and never a sibling; the focused tile and the last tile after scrolling to the end, as drawn
+     * (focus scale and rise applied), stay fully inside the clip. Restores the apps and focus on [tag] after.
+     */
+    private fun checkScrollEdge(live: MainActivity, pack: String, tag: String?) {
+        val saved = AtomicReference<List<App>>()
+        val fixture = List(48) { App("dev.plume.test.edge$it", "Edge fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
+        runner.runOnMainSync { saved.set(live.apps); live.apps = fixture; live.homeApps.renderApps() }
+        // Window rect of a view as drawn: every matrix (scale, translation) up the tree, and the scroll offsets.
+        fun drawn(v: View): Rect {
+            val f = RectF(0f, 0f, v.width.toFloat(), v.height.toFloat())
+            var c = v
+            while (true) {
+                c.matrix.mapRect(f)
+                f.offset(c.left.toFloat(), c.top.toFloat())
+                val p = c.parent as? View ?: break
+                f.offset(-p.scrollX.toFloat(), -p.scrollY.toFloat())
+                c = p
+            }
+            return Rect(f.left.roundToInt(), f.top.roundToInt(), f.right.roundToInt(), f.bottom.roundToInt())
+        }
+        fun clip(scroll: View): Rect {
+            val o = Outline()
+            scroll.outlineProvider.getOutline(scroll, o)
+            val r = Rect()
+            check(o.getRect(r)) { "ScrollEdge $pack: apps clip is not a rect" }
+            val at = IntArray(2)
+            scroll.getLocationInWindow(at)
+            r.offset(at[0], at[1])
+            return r
+        }
+        fun siblings(): Map<String, Rect> = linkedMapOf<String, View?>(
+            "clock" to live.layout.clock.column,
+            "topBar" to live.homeTop.bar,
+            "cards" to live.homeCards.scroll.takeIf { pack != "wall" }, // Wall's cards are an overlay over the apps
+        ).mapNotNull { (name, v) ->
+            if (v == null || !v.isShown || v.width == 0) return@mapNotNull null
+            val r = drawn(v)
+            if (v is HorizontalScrollView) r.set(r.left + v.paddingLeft, r.top + v.paddingTop, r.right - v.paddingRight, r.bottom - v.paddingBottom)
+            name to r
+        }.toMap()
+        fun overlap(a: Rect, b: Rect) = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        // No tile's visible part (drawn rect inside the clip) lies over a sibling.
+        fun checkTiles(state: String) = runner.runOnMainSync {
+            val scroll = checkNotNull(live.layout.appScroll) { "ScrollEdge $pack: appScroll missing" }
+            val c = clip(scroll)
+            val host = checkNotNull(live.homeApps.host)
+            val others = siblings()
+            for (i in 0 until host.childCount) {
+                val visible = Rect(drawn(host.getChildAt(i)))
+                if (!visible.intersect(c)) continue
+                for ((name, r) in others) check(!overlap(visible, r)) { "ScrollEdge $pack $state: tile $i visible $visible over $name $r" }
+            }
+        }
+        // Focuses tile [index] and waits until its drawn rect stops moving (scroll and focus animation done).
+        fun settle(index: Int): Rect {
+            // Via a neighbour: a tile focused by the re-render before its first layout keeps scale 1 until focus moves.
+            runner.runOnMainSync { live.homeApps.host!!.getChildAt(if (index == 0) 1 else index - 1).requestFocus() }
+            runner.waitForIdleSync()
+            runner.runOnMainSync { check(live.homeApps.host!!.getChildAt(index).requestFocus()) { "ScrollEdge $pack: tile $index took no focus" } }
+            var last: Rect? = null
+            var result = Rect()
+            await("ScrollEdge $pack: tile $index did not settle") {
+                val tile = live.homeApps.host!!.getChildAt(index)
+                val now = drawn(tile)
+                val done = live.currentFocus === tile && tile.scaleX > 1f && now == last
+                last = now; result = now
+                done
+            }
+            return result
+        }
+        try {
+            runner.waitForIdleSync()
+            val count = AtomicReference(0)
+            runner.runOnMainSync {
+                val scroll = checkNotNull(live.layout.appScroll) as ScrollView
+                val c = clip(scroll)
+                val decor = live.window.decorView
+                count.set(live.homeApps.host!!.childCount)
+                Log.i("ScrollEdge", "$pack clip=$c scroller=${drawn(scroll)} decor=${decor.width}x${decor.height} siblings=${siblings()}")
+                check(kotlin.math.abs(c.bottom - decor.height) <= 1) { "ScrollEdge $pack: clip bottom ${c.bottom} is not the screen edge ${decor.height}" }
+                // Along the scroll axis, inside the block's width (the side bleed is focus room, not this check's).
+                val block = drawn(scroll.parent as View)
+                val along = Rect(block.left, c.top, block.right, c.bottom)
+                for ((name, r) in siblings()) check(!overlap(along, r)) { "ScrollEdge $pack: clip $along reaches over $name $r" }
+                check(count.get() == fixture.size) { "ScrollEdge $pack: ${count.get()} tiles, expected ${fixture.size}" }
+            }
+            checkTiles("rest")
+            val first = settle(0)
+            val firstClip = AtomicReference<Rect>()
+            runner.runOnMainSync { firstClip.set(clip(live.layout.appScroll!!)) }
+            check(firstClip.get().contains(first)) { "ScrollEdge $pack: focused first tile $first outside clip ${firstClip.get()}" }
+            val lastTile = settle(count.get() - 1)
+            runner.runOnMainSync {
+                val scroll = live.layout.appScroll!!
+                val c = clip(scroll)
+                Log.i("ScrollEdge", "$pack first=$first last=$lastTile clip=$c scrollY=${scroll.scrollY}")
+                check(!scroll.canScrollVertically(1)) { "ScrollEdge $pack: not scrolled to the end at the last tile" }
+                check(c.contains(lastTile)) { "ScrollEdge $pack: focused last tile $lastTile outside clip $c" }
+            }
+            checkTiles("end")
+            // Edit and single-app move modes show appsTitle above the list: walking the whole list with real keys, no
+            // tile may draw over it, and the focused tile stays inside the clip. Back ends the mode and the clip
+            // returns to the block's room. endEdit saves the order, so the order prefs are put back after.
+            val order = live.prefs.getString("order", null)
+            val sort = live.prefs.getString("sort", null)
+            for (once in listOf(false, true)) {
+                val mode = if (once) "move" else "edit"
+                runner.runOnMainSync {
+                    val host = live.homeApps.host!!
+                    live.homeApps.startEdit(if (once) host.getChildAt(0) else null, once)
+                }
+                runner.waitForIdleSync()
+                fun checkTitle(step: String) = runner.runOnMainSync {
+                    val title = checkNotNull(live.layout.appsTitle) { "ScrollEdge $pack: appsTitle missing" }
+                    check(title.isShown && title.height > 0) { "ScrollEdge $pack $mode: appsTitle not shown" }
+                    val t = drawn(title)
+                    val scroll = live.layout.appScroll!!
+                    val c = clip(scroll)
+                    check(c.top >= t.bottom) { "ScrollEdge $pack $mode $step: clip $c reaches over appsTitle $t" }
+                    val host = live.homeApps.host!!
+                    for (i in 0 until host.childCount) {
+                        val visible = Rect(drawn(host.getChildAt(i)))
+                        if (visible.intersect(c)) check(!overlap(visible, t)) { "ScrollEdge $pack $mode $step: tile $i visible $visible over appsTitle $t" }
+                    }
+                    val focus = live.currentFocus
+                    if (focus?.parent === host) check(c.contains(drawn(focus))) {
+                        "ScrollEdge $pack $mode $step: focused tile ${drawn(focus)} outside clip $c"
+                    }
+                }
+                checkTitle("start")
+                val keys = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP)
+                for (key in keys) {
+                    var moved = true
+                    var step = 0
+                    while (moved) {
+                        val before = AtomicReference<Int>()
+                        runner.runOnMainSync { before.set(live.homeApps.host!!.indexOfChild(live.currentFocus)) }
+                        runner.sendKeyDownUpSync(key)
+                        runner.waitForIdleSync()
+                        checkTitle("${KeyEvent.keyCodeToString(key)} $step")
+                        runner.runOnMainSync { moved = live.homeApps.host!!.indexOfChild(live.currentFocus) != before.get() }
+                        check(++step <= fixture.size) { "ScrollEdge $pack $mode: ${KeyEvent.keyCodeToString(key)} never stopped" }
+                    }
+                    // The end of the walk: focus settled, the focused tile fully inside the clip.
+                    var focusRect = Rect()
+                    var lastRect: Rect? = null
+                    await("ScrollEdge $pack $mode: focus did not settle") {
+                        val f = live.currentFocus!!
+                        val now = drawn(f)
+                        val done = now == lastRect && f.scaleX > 1f
+                        lastRect = now; focusRect = now
+                        done
+                    }
+                    runner.runOnMainSync {
+                        val c = clip(live.layout.appScroll!!)
+                        check(c.contains(focusRect)) { "ScrollEdge $pack $mode: settled focus $focusRect outside clip $c" }
+                        Log.i("ScrollEdge", "$pack $mode ${KeyEvent.keyCodeToString(key)} steps=$step focus=$focusRect clip=$c title=${drawn(live.layout.appsTitle!!)}")
+                    }
+                }
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                runner.waitForIdleSync()
+                runner.runOnMainSync {
+                    check(!live.homeApps.editing) { "ScrollEdge $pack $mode: Back did not end the mode" }
+                    check(live.layout.appsTitle?.isShown != true) { "ScrollEdge $pack $mode: appsTitle still shown" }
+                    val scroll = live.layout.appScroll!!
+                    val block = drawn(scroll.parent as View)
+                    val c = clip(scroll)
+                    check(c.top == block.top && kotlin.math.abs(c.bottom - live.window.decorView.height) <= 1) {
+                        "ScrollEdge $pack $mode: clip $c after the mode is not the block's room (block $block)"
+                    }
+                }
+                live.prefs.edit().putString("order", order).putString("sort", sort).commit()
+            }
+        } finally {
+            runner.runOnMainSync {
+                live.apps = saved.get()
+                live.homeApps.renderApps()
+                live.layout.appScroll?.scrollTo(0, 0)
+            }
+            runner.waitForIdleSync()
+            runner.runOnMainSync {
+                val host = live.homeApps.host
+                val tile = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it) }.firstOrNull { it.tag == tag } }
+                (tile ?: live.homeApps.first())?.requestFocus()
+            }
+            await("ScrollEdge $pack: focus not restored") { live.currentFocus?.tag == tag }
         }
     }
 
