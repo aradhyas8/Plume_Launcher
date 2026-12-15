@@ -354,3 +354,35 @@ on `main` (`5a16c5d1`):
 7. Shipped `rail/theme.json` differs from plan §7.2 (Cue at `top|start` beside the top bar); #378 says
    they match exactly.
 8. Rail cards title contrast and the Wall overlay covering the last grid row: design calls, not gates.
+
+### 8.7 Completion status — approved criteria met (2026-12-15)
+
+Final stabilization and physical TV acceptance for PR #412 (head `95c61ba4`, final release APK
+615,038 B, sha256 `ABBD0873…005E1`) are **complete under the approved criteria** (2026-12-12/14
+reduced validation plus warm-up-separated memory criterion). Evidence:
+`output/functional-perf-final/`, `output/timing-perf-final5/`,
+`output/timing-perf-final4/`, `output/timing-perf-final3/`, and
+`investigation/2026-12-15-final-acceptance/REPORT.md`.
+
+- **Refactor and theme engine:** S0–S8 split complete on `main`; theme engine v2 T0–T5b
+  implementation complete on `main`; PR #412 adds the validated memory fixes, restores cached
+  `Baked` tile fills (Wall jank fix), and stops background update checks from re-rendering an open
+  settings page (`UpdateFlow`, `95c61ba4`).
+- **Memory:** approved warm-up-separated criterion met — batches 2–3 within +2 MB (+507 kB max)
+  and ~56 MB plateau after batch 1. The original cold-to-batch-1 gate failure remains recorded
+  unchanged in §8.1 / the acceptance report.
+- **Physical TV functional:** Classic/Rail/Wall cold-start focus, bounds signature, persistence
+  after force-stop, and hold-OK → Plume settings all PASS.
+- **Wall jank:** 3 runs each — Classic 0.95/0.32/0.66 %, Rail 2.51/0.64/0.49 %, Wall
+  2.34/2.27/2.27 % (median 2.27 %, down from ~16.1 %). Open item 4 closed.
+- **Switch timing / blank frames:** `timing-perf-final5` PASS — 10/10 switches ≤ 500 ms
+  (max 500 ms from key-down B; exact key-delivery max 451 ms), longest black run 0 ms all,
+  Theme-pack-row focus 10/10 PASS. `timing-perf-final4` had one 509 ms first-switch sample;
+  no sustained outlier reproduced. Open item 1 closed.
+- **CI:** build/checks (run `49460124284`) and changes/emulator API 30/API 31 (run
+  `49460124299`) passed; PR #412 merged to `main` as `db4a5203` (2026-12-15).
+- **Closed intermittent items:** #400 Activity retention fixed by PR #410; #401 settings focus
+  fixed by PR #408 / `95c61ba4`. Remaining items 3, 5, 6, 7, 8 are documented design calls or
+  non-blocking tracked targets, not acceptance gates.
+- **Release:** not published. TV restored to Classic Home, panel closed, screensaver and
+  animation scales unchanged (`1`, `0.6 / 1.0 / 1.0`).
