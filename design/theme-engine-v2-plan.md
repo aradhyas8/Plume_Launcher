@@ -1,6 +1,6 @@
 # Theme engine v2: audit of S9 and a smaller plan
 
-Status: **revision 2, approved in principle (2026-12-12).** Decisions recorded in §12. No application code yet.
+Status: **complete under the approved criteria (2026-12-15).** Decisions recorded in §12. T0–T5b implementation is complete on `main`; final stabilization and physical TV acceptance for PR #412 (merged as `db4a5203`) are recorded in `design/theme-engine-v2-baseline.md` §8.5–8.7. No release published.
 
 Baseline: `main` at `08d0d9a4` (S0–S8, S9a, gate tools). PR #363 is read at its local tip `24a77c98`
 (`.worktrees/intg`); `origin/refactor/s9-engine` is three commits behind it (`384bb45f`).
