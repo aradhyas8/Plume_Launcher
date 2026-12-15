@@ -316,6 +316,15 @@ internal object HomeBuilder {
             // ScrollView's own scroll puts it flush with the box, under the padding, after scrolling back up.
             override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) =
                 SnapScrollView.snapDelta(rect.top, rect.bottom, scrollY, paddingTop, height - paddingTop - paddingBottom)
+
+            // ScrollView's default animates the first-layout focus scroll from a transient tile; that pending
+            // animation would otherwise override a recreated Home's restored scroll on the next frame.
+            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+                val smooth = isSmoothScrollingEnabled
+                setSmoothScrollingEnabled(false)
+                super.onSizeChanged(w, h, oldw, oldh)
+                setSmoothScrollingEnabled(smooth)
+            }
         }.apply {
             id = R.id.appScroll
             clipChildren = false

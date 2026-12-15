@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
@@ -76,6 +77,24 @@ internal fun MainActivity.restoreAppScroll() {
     pendingAppScroll = false
     val (appX, appY) = restoredScroll(pendingAppScrollX, pendingAppScrollY, horizontal)
     scroll.scrollTo(appX, appY)
+    // A saved offset from another density, or one landing before the focused tile was reattached, can leave
+    // the restored app outside the new viewport. Keep the saved offset when valid and only nudge it to reveal
+    // the app that recreation is restoring focus to.
+    val target = pendingHomeRef?.takeIf { it.group == Component.APPS.storedName }?.let { homeViewFor(it) }
+    revealAppView(scroll, target)
+}
+
+/** Scrolls [target] inside the padded viewport of [scroll], the same way focus scrolling would. */
+private fun revealAppView(scroll: View, target: View?) {
+    val content = (scroll as? ViewGroup)?.getChildAt(0) as? ViewGroup ?: return
+    target ?: return
+    var node: View? = target
+    while (node != null && node !== content) node = node.parent as? View
+    if (node !== content) return
+    val rect = Rect()
+    target.getDrawingRect(rect)
+    content.offsetDescendantRectToMyCoords(target, rect)
+    scroll.requestChildRectangleOnScreen(content, rect, true)
 }
 
 /**
@@ -115,4 +134,5 @@ internal fun MainActivity.restoreHomeRef() {
     val target = homeFallback(view, homeApps, homeCards, homeTop)
     val focused = target?.requestFocus() ?: false
     if (!focused) pendingHomeRef = ref // views not attached/shown yet: retry at the next hook
+    else if (ref.group == Component.APPS.storedName) layout.appScroll?.let { revealAppView(it, target) }
 }
