@@ -10,8 +10,8 @@ internal data class Face(
     val appsTitleSize: Int = 15, val rowTitleSize: Int = 14, val tileLabelSize: Int = 13,
 )
 
-/** Gaps in dp: between tiles. */
-internal data class Space(val gridGap: Int = 16)
+/** Gaps in dp: between tiles, and from the Continue watching title to its cards (the visible space, not the box). */
+internal data class Space(val gridGap: Int = 16, val titleGap: Int = 16)
 
 /** Corners in dp. */
 internal data class Shape(val tileRadius: Int = 8, val cardRadius: Int = 8)

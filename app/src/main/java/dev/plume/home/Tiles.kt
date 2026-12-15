@@ -83,7 +83,7 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
         tag = a.pkg
         setOnClickListener { launch(a) }
     }
-    style(col, dp(look.shape.tileRadius), card = false, lift = 1.12f) { focused ->
+    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT)) { focused ->
         if (!grey) dim.animate().alpha(if (focused) 0f else look.bannerDim).setDuration(look.focus.duration).start()
         if (!grey) return@style
         pic.colorFilter = if (focused) null else GREYSCALE
@@ -262,12 +262,45 @@ internal fun MainActivity.cachedAccent(a: App): Int? {
     return c.takeIf { if (dark) lum > 0.08f else lum < 0.6f }
 }
 
+/** How much more a banner grows than an icon tile: the theme's lift times this, as growth over 1. */
+internal const val BANNER_LIFT = 1.5f
+
+/** How much more a Continue watching card grows than an icon tile. */
+internal const val CARD_LIFT = 1.25f
+
+/**
+ * The theme's [lift] for a part that grows [part] times as much: Classic's 1.08 gives banners 1.12 and cards 1.1,
+ * as they always had, and a theme with no lift (1.0) gets none anywhere.
+ */
+internal fun partLift(lift: Float, part: Float) = 1 + (lift - 1) * part
+
+/**
+ * The scale a focused tile or card of [width] px grows to. It stops short of the gap ([gap] px), so even at the
+ * largest size it doesn't cover its neighbours: each side grows by at most 0.6 of the gap, and never past the
+ * scroller's [side] bleed, where it would be clipped.
+ */
+internal fun focusGrow(lift: Float, gap: Float, width: Float, side: Float) = minOf(lift, 1 + minOf(gap * 1.2f, side * 2) / width)
+
+/** Classic's rise in dp: a theme's rise scales the lift-up against it. */
+internal const val CLASSIC_RISE = 4
+
+/**
+ * How far a focused tile or card of [height] px rises: 6 % of its height, at least [floor] (4 dp), scaled by the
+ * theme's [rise] against [CLASSIC_RISE]. Classic is unchanged, a theme's 2 rises half as far and 0 not at all. It
+ * stops where the tile, grown to [grow], would leave the [top] room above it (the scroller's bleed, or a row title's gap).
+ */
+internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top: Float): Float {
+    val classic = maxOf(height * 0.06f, floor)
+    val scaled = classic * rise / CLASSIC_RISE
+    return minOf(scaled, maxOf(0f, top - height * (grow - 1) / 2))
+}
+
 /**
  * tvOS-style focus, no outline: the focused card lifts (scale + shadow). Light mode adds a soft
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
  * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
  */
-internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
+internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, top: Int = BLEED_TOP, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
     fun gradient(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
         cornerRadius = radius.toFloat()
         setDither(true)
@@ -289,12 +322,10 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
         else if (card) v.background = if (focused) lit else rest
         if (frosted) glass.kick(260) // the lift moves the tile: its blur follows
-        // The selected tile rises out of the row's line. Its growth stops short of the gap, so at the
-        // largest size it still doesn't cover its neighbours.
-        val grow = if (focused && v.width > 0) minOf(lift, 1 + dp(look.space.gridGap) * 1.2f / v.width) else 1f
+        val grow = if (focused && v.width > 0) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
         v.animate()
             .scaleX(grow).scaleY(grow)
-            .translationY(if (focused && rise) -maxOf(v.height * 0.06f, dp(look.focus.rise).toFloat()) else 0f)
+            .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f)
             .translationZ(if (focused) dp(14).toFloat() else 0f)
             .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
         onFocus?.invoke(focused)

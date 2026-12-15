@@ -54,6 +54,26 @@ class ThemeFileTest {
 
     private fun clocks(count: Int) = (0 until count).joinToString(",") { "{\"component\":\"clock\",\"id\":\"c$it\"}" }
 
+    private fun spaceWith(space: String) = classic().put("style", JSONObject("""{"space":$space}"""))
+
+    @Test fun titleGapParsesAndDefaultsToSixteen() {
+        assertEquals(16, parse(classic()).style.space.titleGap) // Classic has no style block
+        val space = parse(spaceWith("""{"titleGap":24}""")).style.space
+        assertEquals(24, space.titleGap)
+        assertEquals(16, space.gridGap)
+    }
+
+    @Test fun titleGapClampsToEightThirtyTwo() {
+        // clamped() coerces into the range: out-of-range numbers are clamped, not refused.
+        assertEquals(32, parse(spaceWith("""{"titleGap":99}""")).style.space.titleGap)
+        assertEquals(8, parse(spaceWith("""{"titleGap":-5}""")).style.space.titleGap) // below 8 a focused card would cover the title
+        assertEquals(32, parse(spaceWith("""{"gridGap":99}""")).style.space.gridGap)
+    }
+
+    @Test fun unknownSpaceKeyIsRefused() {
+        rejected(spaceWith("""{"titleGapp":8}"""), "style.space.titleGapp")
+    }
+
     @Test fun classicPackParsesToItsStructure() {
         val pack = ThemeFile.parse(classicBytes, "classic", VOCAB)
         assertEquals("classic", pack.id)

@@ -307,7 +307,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             watchTitle.compoundDrawablePadding = dp(8)
             watchTitle.setOnFocusChangeListener { _, focused ->
                 watchTitle.chip = focused
-                watchTitle.animate().alpha(if (focused) 1f else titleAlpha).setDuration(160).start()
+                watchTitle.animate().alpha(if (focused) 1f else titleAlpha).setDuration(look.focus.duration).start()
                 showTitle()
             }
             (watchTitle.parent as ViewGroup).clipChildren = false // the chip can shrink past the label's new width
@@ -337,7 +337,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             val side = if (cycle) dp(12) else 0
             watchTitle.setPaddingRelative(side, dp(4), side, dp(4))
             val lp = watchTitle.layoutParams as LinearLayout.LayoutParams
-            val start = -side
+            // The title starts where the first card does: the scroller's padding less the bleed it puts outside its box.
+            val inset = scroll?.let { it.paddingStart + ((it.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart ?: 0) } ?: 0
+            val start = inset - side
             if (lp.marginStart != start) { lp.marginStart = start; watchTitle.layoutParams = lp }
             val room = (gridWidth() * 2 / 3).toFloat()
             val name = TextUtils.ellipsize(rowTitle(), watchTitle.paint, room, TextUtils.TruncateAt.END)
@@ -462,6 +464,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
                 ShowRows.Vis.SHOWN -> View.VISIBLE
             }
             watchScroll.visibility = if (overlay && place.hidden) View.GONE else vis
+            if (overlay) coverApps(watchScroll.visibility == View.VISIBLE)
             watchTitle.visibility = titleVisibility(watchScroll.visibility)
             val rowY = if (overlay) 0f else ShowRows.drop(show, has, rowDrops(), rowOut, dropSpan(), dp(24).toFloat())
             watchTitle.rowSlide(rowY, if (place.hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha, animate)
@@ -470,6 +473,44 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             // The rows are layers: they move and fade without a layout, so the frost has to be told to follow them.
             glass.kick(if (animate) 320 else 0)
         }
+    }
+
+    /** The apps scroller's bottom padding as Home set it, read once before [coverApps] first changes it. */
+    private var appsPadBottom = -1
+
+    /**
+     * An overlay row covers the bottom of the apps grid. While it shows, the apps scroller gets padding for the part it
+     * covers and scrolls to its end, so the last rows sit above the row; on hide the padding goes back. Only a vertical
+     * apps ScrollView is handled: a horizontal row is not covered this way.
+     */
+    private fun coverApps(shown: Boolean) {
+        val apps = a.layout.appScroll as? android.widget.ScrollView ?: return
+        if (appsPadBottom < 0) appsPadBottom = apps.paddingBottom
+        val block = scroll?.parent as? View ?: return
+        if (!shown) {
+            apps.setPadding(apps.paddingLeft, apps.paddingTop, apps.paddingRight, appsPadBottom)
+            return
+        }
+        fun fit(v: View) {
+            // The cards may have been hidden again before this layout pass: then there is nothing to cover.
+            if (scroll?.visibility != View.VISIBLE) return
+            val appAt = IntArray(2).also { apps.getLocationInWindow(it) }
+            val blockAt = IntArray(2).also { v.getLocationInWindow(it) }
+            val covered = maxOf(0, appAt[1] + apps.height - blockAt[1])
+            apps.setPadding(apps.paddingLeft, apps.paddingTop, apps.paddingRight, appsPadBottom + covered)
+            val child = apps.getChildAt(0)
+            val end = maxOf(0, (child?.height ?: 0) + apps.paddingTop + apps.paddingBottom - apps.height)
+            apps.smoothScrollTo(0, end)
+            a.glass.kick(320) // the scroll moves the tiles: the frost follows
+        }
+        // The cards' place is only known after their layout pass; when none is pending, it is known now.
+        if (!block.isLayoutRequested) fit(block)
+        else block.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                v.removeOnLayoutChangeListener(this)
+                fit(v)
+            }
+        })
     }
 
     /**
@@ -525,7 +566,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             val frame = FrameLayout(this)
             // The poster fills the card, so frost under it would never show and would only cost work on every frame.
-            style(frame, dp(look.shape.cardRadius), card = true, lift = 1.1f, frost = false) { focused ->
+            style(frame, dp(look.shape.cardRadius), card = true, lift = partLift(look.focus.lift, CARD_LIFT), frost = false,
+                // The title sits titleGap above the cards: a focused card rises no further than that.
+                top = minOf(BLEED_TOP, look.space.titleGap)) { focused ->
                 title.isSelected = focused
                 title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
                 if (focused) {
