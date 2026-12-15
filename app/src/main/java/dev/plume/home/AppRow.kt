@@ -1,7 +1,9 @@
 package dev.plume.home
 
+import dev.plume.theme.AUTO_COLUMNS
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
+import dev.plume.theme.ThemeFile
 import dev.plume.MainActivity.Companion.ROW_SIZES
 import dev.plume.MainActivity.Companion.ROW_TILES
 import dev.plume.MainActivity.Companion.DECELERATE
@@ -106,7 +108,8 @@ internal fun swapChildren(row: ViewGroup, i: Int, j: Int) {
 class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private val scroll: View?) {
     private val appsNode = a.component(Component.APPS)
     private val items = appsNode?.items ?: Items.ROW
-    private val columns = appsNode?.columns ?: 1
+    private val autoColumns = appsNode?.columns == AUTO_COLUMNS
+    private var columns = if (autoColumns) 1 else appsNode?.columns ?: 1 // auto: renderApps sets the real count
     internal var lastApp: View? = null
     internal var editing = false
     internal var grabbed: View? = null
@@ -114,8 +117,22 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
 
     init {
-        if (items != Items.ROW && host != null) scroll?.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft && view.width > view.paddingLeft + view.paddingRight) {
+        if (host != null) scroll?.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
+            // Not mid-move: a rebuild would drop the grabbed tile.
+            if (!editing && right - left != oldRight - oldLeft && view.width > view.paddingLeft + view.paddingRight) {
+                // Row tiles bake the row scale into their insides, so a resize in place is not enough: rebuild.
+                // Not when the scroller wraps its tiles: its width would follow theirs and the two would chase each other.
+                if (items == Items.ROW) {
+                    val first = host.getChildAt(0)
+                    val wraps = view.layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT
+                    if (!wraps && first != null && first.layoutParams.width != rowTileWidth()) renderApps()
+                    return@addOnLayoutChangeListener
+                }
+                // Auto columns follow the box width: a new count means a rebuild.
+                if (autoColumns && fitColumns() != columns) {
+                    renderApps()
+                    return@addOnLayoutChangeListener
+                }
                 val width = rowTileWidth(columns).coerceAtLeast(1)
                 val banner = isBannerStyle(iconStyle())
                 for (index in 0 until host.childCount) {
@@ -217,6 +234,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             // the top bar sits inside content, so a hasFocus guard there would always block the first tile.
             val firstFill = appRow.childCount == 0
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
+            if (items != Items.ROW) columns = fitColumns()
             val gap = dp(look.space.gridGap)
             val width = if (items == Items.ROW) rowTileWidth() else rowTileWidth(columns).coerceAtLeast(1)
             val tileH = if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
@@ -227,7 +245,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(-24) + maxOf(0, dp(76) - tileH) / 2
                 requestLayout()
             }
+            val lastTag = lastApp?.tag as? String // the rebuilt row remembers the same app, even when focus is elsewhere
             appRow.removeAllViews()
+            (appRow as? GridLayout)?.columnCount = columns // after removeAllViews: GridLayout rejects a count below its children's
             val hidden = rowHiddenSet()
             val nameMode = rowNames()
             val tiles = sortedApps().filter { inRow(it.pkg, hidden, it.extra) }.map {
@@ -258,6 +278,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     showRowLabel(v, focused)
                 }
             }
+            lastApp = lastTag?.let { viewFor(it) }
             showNames()
             alignRow()
             if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
@@ -296,6 +317,17 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
 
     /** Width of a home row tile: [across] of them fill the row, eight at Standard size. */
     internal fun rowTileWidth(across: Int = rowTiles()) = (gridWidth() - a.dp(a.look.space.gridGap) * (across - 1)) / across
+
+    /**
+     * Columns of the grid or column now. Auto: as many as fit the box at the home row's tile size, so the grid's
+     * tiles match the row's. A fixed count from the theme stays as it is.
+     */
+    private fun fitColumns(): Int {
+        if (!autoColumns) return appsNode?.columns ?: 1
+        val gap = a.dp(a.look.space.gridGap)
+        val minTile = (a.dp(864) - gap * (rowTiles() - 1)) / rowTiles() // a row tile on the standard 864 dp row
+        return fitAcross(gridWidth(), minTile, gap, ThemeFile.MAX_COLUMNS)
+    }
 
     /** How much bigger the row's tiles are than at Standard size: their height and the space around the mark grow with it. */
     internal fun rowScale() = if (items == Items.ROW) rowTileWidth().toFloat() / rowTileWidth(ROW_TILES) else 1f

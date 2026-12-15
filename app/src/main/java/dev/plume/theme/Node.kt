@@ -99,12 +99,14 @@ internal data class Node(
     val height: Size = Size.WRAP,
     val weight: Int? = null,
     val padding: Insets? = null,
+    val gap: Int? = null,
     val margin: Insets? = null,
     val gravity: Gravity? = null,
     val clockSize: Int? = null,
     val clockFace: String? = null,
     val order: List<String>? = null,
     val items: Items? = null,
+    /** Grid columns, or [AUTO_COLUMNS]: as many as fit the box at the home row's tile size. */
     val columns: Int? = null,
     val rowSize: String? = null,
     val align: String? = null,
@@ -147,3 +149,6 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
         else -> true
     }
 }
+
+/** `"columns": "auto"` in a theme file: the grid fits as many columns as its box holds. */
+const val AUTO_COLUMNS = 0

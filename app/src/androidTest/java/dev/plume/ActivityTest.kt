@@ -36,6 +36,7 @@ class ActivityTest : Instrumentation() {
     private var iconsOnly = false
     private var uploadsOnly = false
     private var uiOnly = false
+    private var cardsFitOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -49,6 +50,7 @@ class ActivityTest : Instrumentation() {
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
         uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
+        cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
         start()
     }
 
@@ -57,6 +59,11 @@ class ActivityTest : Instrumentation() {
             val uiCheck = EmulatorUiCheck(this)
             test("emulatorUiDpadThemeLayoutAndRestore") { uiCheck.run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n${uiCheck.timings}\n") })
+            return
+        }
+        if (cardsFitOnly) {
+            test("cardsFitPerPack") { CardsFitCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
         if (uploadsOnly) {

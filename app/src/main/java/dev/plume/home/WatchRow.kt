@@ -90,6 +90,12 @@ internal fun watchStep(at: Int, key: Int, count: Int): Int {
     }
 }
 
+/** How many cards of at least [min] px (with [gap] between) fit in [width], clamped to 1..[max]: the row adapts to its box. */
+internal fun fitAcross(width: Int, min: Int, gap: Int, max: Int): Int = ((width + gap) / (min + gap)).coerceIn(1, max)
+
+/** The narrowest a Continue-watching card may get, in dp: a box too narrow for four at this width shows fewer, bigger cards. */
+internal const val CARD_MIN_DP = 180
+
 class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, internal val title: CrossfadeLabel?, internal val scroll: View?) {
     private val cardsNode = a.component(Component.CARDS)
     internal val overlay = cardsNode?.parent == NodeType.STACK
@@ -109,6 +115,33 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     /** Where the new content of a source change comes from: +1 right or below, -1 left or above (the key's direction). */
     internal var switchX = 0
     internal var switchY = 0
+
+    init {
+        // Cards built before the first layout used the screen formula. When the box's real width arrives, resize them
+        // in place, as the apps grid does: no rebuild, so focus, the last card and the scroll all stay as they are.
+        scroll?.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) host?.let { fitCards(it) }
+        }
+    }
+
+    /** Width of one card: as many as fit the box at [CARD_MIN_DP], up to four. */
+    private fun cardWidth() = with(a) {
+        val gap = dp(look.space.gridGap)
+        val across = fitAcross(gridWidth(), dp(CARD_MIN_DP), gap, 4)
+        (gridWidth() - gap * (across - 1)) / across
+    }
+
+    /** Gives every built card (and the stand-in) the current [cardWidth]: the column, its poster at 2:1, its progress bar. */
+    private fun fitCards(row: LinearLayout) {
+        val w = cardWidth()
+        for (i in 0 until row.childCount) {
+            val col = row.getChildAt(i) as? LinearLayout ?: continue
+            if (col.layoutParams.width == w) continue
+            col.layoutParams = col.layoutParams.apply { width = w }
+            col.getChildAt(0)?.let { it.layoutParams = it.layoutParams.apply { width = w; height = w / 2 } }
+            col.getChildAt(1)?.let { it.layoutParams = it.layoutParams.apply { width = w } }
+        }
+    }
 
     /** The card that [key] names, with the cards built up to it; null when it left the row (hidden, off the list). */
     internal fun viewFor(key: String): View? {
@@ -306,7 +339,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             val lp = watchTitle.layoutParams as LinearLayout.LayoutParams
             val start = -side
             if (lp.marginStart != start) { lp.marginStart = start; watchTitle.layoutParams = lp }
-            val room = ((resources.displayMetrics.widthPixels - dp(96)) * 2 / 3).toFloat()
+            val room = (gridWidth() * 2 / 3).toFloat()
             val name = TextUtils.ellipsize(rowTitle(), watchTitle.paint, room, TextUtils.TruncateAt.END)
             val text: CharSequence = if (cardsMode() == ShowRows.MIXED || cardSources.size < 2 || at < 0) name else {
                 val count = if (cardSources.size <= 5) cardSources.indices.joinToString(" ") { if (it == at) "●" else "○" }
@@ -460,13 +493,13 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     }
 
     /**
-     * Four posters across, each two apps-row columns wide. Progress sits on the artwork's bottom edge;
-     * title and details (source, episode, time left) go underneath.
+     * Up to four posters across, as many as fit the row's width at [CARD_MIN_DP] minimum, so a narrow box gets fewer,
+     * bigger ones. Progress sits on the artwork's bottom edge; title and details (source, episode, time left) go underneath.
      */
     internal fun watchCard(p: Prog, gapBefore: Boolean): View {
         with(a) {
             val gap = dp(look.space.gridGap)
-            val w = (gridWidth() - gap * 3) / 4
+            val w = cardWidth()
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false

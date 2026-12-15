@@ -2,6 +2,7 @@ package dev.plume.home
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -60,6 +61,14 @@ internal object HomeBuilder {
             null -> componentBlock(ctx, node)
         }
         view.layoutParams = layoutParams(ctx, node, parent)
+        val gap = node.gap
+        if ((node.type == NodeType.ROW || node.type == NodeType.COLUMN) && gap != null && gap > 0) {
+            // LinearLayout skips dividers next to GONE children, so a hidden component leaves no double gap.
+            (view as LinearLayout).apply {
+                dividerDrawable = GradientDrawable().apply { setSize(ctx.dp(gap), ctx.dp(gap)) }
+                showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            }
+        }
         if (node.type == NodeType.ROW || node.type == NodeType.COLUMN || node.type == NodeType.STACK) {
             node.padding?.let { (view as ViewGroup).setPaddingRelative(ctx.dp(it.start), ctx.dp(it.top), ctx.dp(it.end), ctx.dp(it.bottom)) }
             val group = view as ViewGroup
@@ -131,7 +140,8 @@ internal object HomeBuilder {
             LayoutInflater.from(ctx).inflate(R.layout.home_top_icons, this, true)
         }
         Component.APPS -> when (node.items) {
-            Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns ?: 1)
+            // AUTO_COLUMNS (0) is not a GridLayout count: AppRow.renderApps sets the real one.
+            Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1)
             else -> appsBlock(ctx)
         }
         Component.CARDS -> cardsBlock(ctx)

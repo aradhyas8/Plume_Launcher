@@ -415,6 +415,24 @@ class ThemeFileTest {
         column("""{"type":"stack","children":[{"component":"cue","gravity":"center"}]}""")
     }
 
+    @Test fun gapParsesOnARowOrColumnAndIsNullWhenOmitted() {
+        assertEquals(8, column("""{"type":"row","gap":8,"children":[{"component":"clock"}]}""").layout.children[0].gap)
+        assertEquals(0, column("""{"type":"column","gap":0,"children":[{"component":"clock"}]}""").layout.children[0].gap)
+        assertEquals(null, column("""{"type":"row","children":[{"component":"clock"}]}""").layout.children[0].gap)
+        assertEquals(null, ThemeFile.parse(classicBytes, "classic", VOCAB).layout.gap)
+    }
+
+    @Test fun gapIsRefusedOnAStackSpacerOrComponent() {
+        rejectedLayout("""{"type":"column","children":[{"type":"stack","gap":4,"children":[{"component":"clock"}]}]}""", "layout.children[0].gap", "gap")
+        rejectedLayout("""{"type":"column","children":[{"type":"spacer","weight":1,"gap":4}]}""", "layout.children[0].gap", "gap")
+        rejectedLayout("""{"type":"column","children":[{"component":"clock","gap":4}]}""", "layout.children[0].gap", "gap")
+    }
+
+    @Test fun gapIsZeroToSixtyFour() {
+        rejectedLayout("""{"type":"column","children":[{"type":"row","gap":65,"children":[{"component":"clock"}]}]}""", "layout.children[0].gap", "0-64")
+        rejectedLayout("""{"type":"column","children":[{"type":"row","gap":-1,"children":[{"component":"clock"}]}]}""", "layout.children[0].gap", "0-64")
+    }
+
     @Test fun aComponentTakesOnlyItsOwnProperties() {
         rejectedLayout("""{"type":"stack","children":[{"component":"cue","size":48}]}""", "size", "cue")
         rejectedLayout("""{"type":"stack","children":[{"component":"cue","items":"row"}]}""", "items", "cue")
@@ -464,6 +482,22 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":9}]}""", "columns")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","columns":3,"width":"fill"}]}""", "columns")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","columns":3,"weight":1,"width":"fill"}]}""", "columns")
+    }
+
+    @Test fun columnsAcceptsAutoOnlyOnAGrid() {
+        assertEquals(AUTO_COLUMNS, column("""{"component":"apps","items":"grid","columns":"auto","weight":1}""").layout.children[0].columns)
+        assertEquals(AUTO_COLUMNS, read(everyRuleGridLayout().replace("\"columns\":6", "\"columns\":\"auto\"")).layout.children[0].columns)
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","columns":"auto","weight":1,"width":"fill"}]}""", "columns")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"row","columns":"auto","width":"fill"}]}""", "columns")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":"many","weight":1}]}""", "columns", "auto")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":"0","weight":1}]}""", "columns", "auto")
+    }
+
+    @Test fun columnsZeroIsNotANumber() {
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":0,"weight":1}]}""", "columns", "1-8")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":9,"weight":1}]}""", "columns", "1-8")
+        column("""{"component":"apps","items":"grid","columns":1,"weight":1}""")
+        column("""{"component":"apps","items":"grid","columns":8,"weight":1}""")
     }
 
     @Test fun rowSizeAndAlignAreOnlyForARowOfApps() {
