@@ -91,11 +91,32 @@ internal const val REF_ROW_DP = 864
 internal const val LARGEST_TILES = 4
 
 /**
- * A column or grid tile's width: the box's share per column ([columns] across, [gap] between), never wider than [max].
- * The container decides the cell, the item decides its own cap: a wide box leaves the spare space after its tiles.
+ * Item [index]'s width when [across] items with [gap] between fill [box]: the share, plus one of the leftover pixels for
+ * the first items of each run of [across]. Any [across] items in a row and their gaps then fill the box exactly, so the
+ * next item starts past its edge, and the last of a run never takes a leftover pixel.
  */
-internal fun itemWidth(box: Int, columns: Int, gap: Int, max: Int): Int =
-    minOf((box - gap * (columns - 1)) / columns.coerceAtLeast(1), max).coerceAtLeast(1)
+internal fun shareWidth(box: Int, across: Int, gap: Int, index: Int): Int {
+    val n = across.coerceAtLeast(1)
+    val inner = box - gap * (n - 1)
+    return inner / n + if (index % n < inner % n) 1 else 0
+}
+
+/**
+ * Whether row tiles built at base width [built] need a rebuild at base width [base]: the base sets the row scale baked
+ * into the tiles and their height. When only the leftover pixels move (see [shareWidth]), the tiles are resized in place.
+ */
+internal fun rowNeedsRebuild(built: Int, base: Int) = built != base
+
+/**
+ * A column or grid tile's width: tile [index]'s share of the box ([columns] across, [gap] between), never wider than
+ * [max]. The container decides the cell, the item decides its own cap: a wide box leaves the spare space after its
+ * tiles, and a capped tile never takes a leftover pixel.
+ */
+internal fun itemWidth(box: Int, columns: Int, gap: Int, max: Int, index: Int): Int {
+    val n = columns.coerceAtLeast(1)
+    val cell = (box - gap * (n - 1)) / n
+    return (if (cell >= max) max else minOf(shareWidth(box, n, gap, index), max)).coerceAtLeast(1)
+}
 
 /**
  * Swaps the children at [i] and [j] together with their LayoutParams. A remove-and-insert would rotate the
@@ -122,23 +143,33 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     private val appsNode = a.component(Component.APPS)
     private val items = appsNode?.items ?: Items.ROW
     private val autoColumns = appsNode?.columns == AUTO_COLUMNS
-    private var columns = if (autoColumns) 1 else appsNode?.columns ?: 1 // auto: renderApps sets the real count
+    internal var columns = if (autoColumns) 1 else appsNode?.columns ?: 1 // auto: renderApps sets the real count
+        private set
     internal var lastApp: View? = null
     internal var editing = false
     internal var grabbed: View? = null
         private set
     internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
+    private var rowBase = -1 // the base tile width the row was built at
 
     init {
         if (host != null) scroll?.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
             // Not mid-move: a rebuild would drop the grabbed tile.
             if (!editing && right - left != oldRight - oldLeft && view.width > view.paddingLeft + view.paddingRight) {
-                // Row tiles bake the row scale into their insides, so a resize in place is not enough: rebuild.
+                // Row tiles bake the row scale (from the base width) into their insides: a new base needs a rebuild.
                 // Not when the scroller wraps its tiles: its width would follow theirs and the two would chase each other.
                 if (items == Items.ROW) {
-                    val first = host.getChildAt(0)
+                    // A run fills its box exactly, so a new box can change any tile, even when the first keeps its width
+                    // (883 to 884 px, 8 across, 12 px gap: the last tile goes 99 to 100), so every tile is checked. A new
+                    // base width rebuilds; leftover pixels alone resize in place, keeping focus and the scroll as they are.
                     val wraps = view.layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT
-                    if (!wraps && first != null && first.layoutParams.width != rowTileWidth()) renderApps()
+                    if (wraps || host.childCount == 0) return@addOnLayoutChangeListener
+                    if (rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
+                    else for (i in 0 until host.childCount) {
+                        val tile = host.getChildAt(i)
+                        val w = rowWidth(i)
+                        if (tile.layoutParams.width != w) tile.layoutParams = tile.layoutParams.apply { width = w }
+                    }
                     return@addOnLayoutChangeListener
                 }
                 // Auto columns follow the box width: a new count means a rebuild.
@@ -146,14 +177,14 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     renderApps()
                     return@addOnLayoutChangeListener
                 }
-                val width = itemWidth()
-                val banner = isBannerStyle(iconStyle())
+                val bannerH = if (isBannerStyle(iconStyle())) itemWidth(columns - 1) * 9 / 16 else 0
                 for (index in 0 until host.childCount) {
                     val tile = host.getChildAt(index)
                     val params = tile.layoutParams
-                    if (params.width == width) continue
+                    val width = itemWidth(index % columns)
+                    if (params.width == width && (bannerH == 0 || params.height == bannerH)) continue
                     params.width = width
-                    if (banner) params.height = width * 9 / 16
+                    if (bannerH > 0) params.height = bannerH
                     tile.layoutParams = params
                 }
             }
@@ -249,7 +280,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
             if (items != Items.ROW) columns = fitColumns()
             val gap = dp(look.space.gridGap)
-            val width = if (items == Items.ROW) rowTileWidth() else itemWidth()
+            if (items == Items.ROW) rowBase = rowTileWidth()
+            // Heights come from the base width (the last of a run, which takes no leftover pixel): one row, one height.
+            val width = if (items == Items.ROW) rowTileWidth() else itemWidth(columns - 1)
             val tileH = if (isBannerStyle(iconStyle())) width * 9 / 16 else (dp(76) * rowScale()).toInt() // 16:9 like a banner
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
             // centre stays where the card row's is, between the clock and Continue Watching. A taller row (Large,
@@ -271,10 +304,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             tiles.forEachIndexed { i, t ->
                 t.id = View.generateViewId()
                 val params = if (items == Items.ROW) {
-                    LinearLayout.LayoutParams(width, tileH).apply { if (i > 0) marginStart = gap }
+                    LinearLayout.LayoutParams(rowWidth(i), tileH).apply { if (i > 0) marginStart = gap }
                 } else {
                     GridLayout.LayoutParams(GridLayout.spec(i / columns), GridLayout.spec(i % columns)).apply {
-                        this.width = width
+                        this.width = itemWidth(i % columns)
                         height = tileH
                         if (i % columns != 0) marginStart = gap
                         if (i >= columns) topMargin = gap
@@ -331,6 +364,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** Width of a home row tile: [across] of them fill the row, eight at Standard size. */
     internal fun rowTileWidth(across: Int = rowTiles()) = (gridWidth() - a.dp(a.look.space.gridGap) * (across - 1)) / across
 
+    /** Row tile [index]'s width: [rowTileWidth] plus its leftover pixel, so a run of tiles fills the row exactly. */
+    private fun rowWidth(index: Int) = shareWidth(gridWidth(), rowTiles(), a.dp(a.look.space.gridGap), index)
+
     /**
      * Columns of the grid or column now. Auto: as many as fit the box at the home row's tile size, so the grid's
      * tiles match the row's. A fixed count from the theme stays as it is.
@@ -343,8 +379,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** A tile of the standard [REF_ROW_DP] row with [across] of them: Standard, Large or Largest size. */
     private fun refTile(across: Int) = (a.dp(REF_ROW_DP) - a.dp(a.look.space.gridGap) * (across - 1)) / across
 
-    /** A column or grid tile: its share of the box, capped at a Largest-size tile so a wide box does not stretch it. */
-    internal fun itemWidth() = itemWidth(gridWidth(), columns, a.dp(a.look.space.gridGap), refTile(LARGEST_TILES))
+    /** Column [column]'s tile: its share of the box, capped at a Largest-size tile so a wide box does not stretch it. */
+    internal fun itemWidth(column: Int) = itemWidth(gridWidth(), columns, a.dp(a.look.space.gridGap), maxItem(), column)
+
+    /** The widest a column or grid tile gets: a Largest-size tile. */
+    internal fun maxItem() = refTile(LARGEST_TILES)
 
     /** How much bigger the row's tiles are than at Standard size: their height and the space around the mark grow with it. */
     internal fun rowScale() = if (items == Items.ROW) rowTileWidth().toFloat() / rowTileWidth(ROW_TILES) else 1f

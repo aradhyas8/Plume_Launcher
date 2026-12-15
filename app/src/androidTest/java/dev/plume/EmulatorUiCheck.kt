@@ -1415,6 +1415,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         check(columnRow is GridLayout && columnRow.columnCount == 1) { "Column items did not build a 1-column grid: $columnRow" }
         check(columnHome.findViewById<View>(R.id.appScroll) is ScrollView) { "Column apps did not build a vertical scroller" }
 
+        checkRowResize(activity, homePackField)
         // Cells wider than the item cap: a wide single column and a 2-column grid. Tiles stop at a Largest tile, sit at
         // the start with the gap between them, leave the spare space after, and D-pad steps follow the cells.
         checkCappedItems(activity, homePackField, pack("""{"schema":1,"id":"classic","name":"T",
@@ -1697,6 +1698,52 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             SystemClock.sleep(50)
         } while (SystemClock.uptimeMillis() < until)
         error(message)
+    }
+
+    /**
+     * Classic's apps row, built off screen with twelve apps, resized by one pixel across a rounding boundary: at box B the
+     * first tiles carry a leftover pixel and the last does not, at B + 1 every tile has the next width up. The first tile
+     * keeps its width both ways, so only a full check sees it (a rebuild: the base changed); at B + 2 only a leftover pixel
+     * moves (a resize in place). Every tile must match its share after each resize.
+     */
+    private fun checkRowResize(activity: MainActivity, homePackField: java.lang.reflect.Field) {
+        val pack = homePackField.get(activity) as dev.plume.theme.Pack
+        val savedApps = activity.apps
+        activity.apps = List(12) { App("dev.plume.test.resize$it", "Resize fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
+        try {
+            val home = HomeBuilder.buildHome(activity, pack)
+            val scroll = home.findViewById<View>(R.id.appScroll)
+            check(scroll is HorizontalScrollView) { "Row resize: ${pack.id} apps are not a row" }
+            val host = home.findViewById<ViewGroup>(R.id.appRow)
+            val apps = AppRow(activity, host, scroll)
+            apps.renderApps()
+            val height = activity.window.decorView.height
+            fun lay(width: Int) = repeat(2) { // the first layout resizes the box and the listener rebuilds, the second places the tiles
+                home.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                home.layout(0, 0, width, height)
+            }
+            fun inner() = scroll.width - scroll.paddingLeft - scroll.paddingRight
+            val window = activity.window.decorView.width
+            lay(window)
+            val outside = window - inner() // the home's width around the row's box
+            val gap = activity.dp(activity.look.space.gridGap)
+            val across = apps.rowTiles()
+            // B: leftover across - 1, so B + 1 has none and a base one higher; the first tile is base + 1 at both.
+            val base = (inner() - gap * (across - 1)) / across - 1
+            val b = gap * (across - 1) + across * base + across - 1
+            for (box in listOf(b, b + 1, b + 2, b + 1, b)) { // a new base each way at b | b + 1, leftover pixels only at b + 2
+                lay(box + outside)
+                check(inner() == box) { "Row resize: box ${inner()} px, expected $box" }
+                // The widths the row gives its tiles (their params): off screen, a rebuild during layout is placed later.
+                val widths = (0 until host.childCount).map { host.getChildAt(it).layoutParams.width }
+                val expected = List(widths.size) { dev.plume.home.shareWidth(box, across, gap, it) }
+                Log.i("RowResize", "box=$box across=$across gap=$gap widths=${widths.take(across)}")
+                check(widths == expected) { "Row resize: at $box px the tiles are ${widths.take(across + 1)}, expected ${expected.take(across + 1)}" }
+            }
+        } finally {
+            activity.apps = savedApps
+        }
     }
 
     /** Builds [pack] off screen with six apps, lays it out at the window size and checks the capped tiles (see checkGridPacks). */
