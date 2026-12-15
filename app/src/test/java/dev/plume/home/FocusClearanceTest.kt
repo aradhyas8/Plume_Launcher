@@ -36,7 +36,7 @@ class FocusClearanceTest {
         val top = h * (grow - 1) / 2 + riseDp
         assertTrue(
             "$pack $part $size: side reach %.2f dp exceeds $BLEED_SIDE dp (w=%.2f, grow=%.4f)".format(side, w, grow),
-            side <= BLEED_SIDE,
+            side <= minOf(BLEED_SIDE.toFloat(), gap),
         )
         assertTrue(
             "$pack $part $size: top reach %.2f dp exceeds $BLEED_TOP dp (h=%.2f, grow=%.4f, rise=%.2f)".format(top, h, grow, riseDp),
@@ -104,5 +104,13 @@ class FocusClearanceTest {
             check("extreme", "gap 32 lift 1.25 rise 16", "${w}x$h", w, h, 1.25f, 32f, 16)
             check("extreme", "gap 0 lift 1.0 rise 0", "${w}x$h", w, h, 1f, 0f, 0)
         }
+    }
+
+    /** A focused card stops below its row title, even at the smallest titleGap (8) and the largest rise. */
+    @Test fun cardsStayBelowTheTitleGap() {
+        val (w, h) = 204f to 102f
+        val grow = focusGrow(partLift(1.25f, CARD_LIFT), 32f, w, BLEED_SIDE.toFloat())
+        val top = h * (grow - 1) / 2 + focusRise(h, grow, CLASSIC_RISE.toFloat(), 16, 8f)
+        assertTrue("card top reach %.2f dp exceeds the 8 dp title gap".format(top), top <= 8f)
     }
 }

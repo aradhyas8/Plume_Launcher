@@ -286,14 +286,13 @@ internal const val CLASSIC_RISE = 4
 
 /**
  * How far a focused tile or card of [height] px rises: 6 % of its height, at least [floor] (4 dp), scaled by the
- * theme's [rise] against [CLASSIC_RISE]. Classic is unchanged, a theme's 2 rises half as far and 0 not at all. A rise
- * above Classic's stops where the tile, grown to [grow], would leave the scroller's [top] bleed, but never below
- * Classic's own.
+ * theme's [rise] against [CLASSIC_RISE]. Classic is unchanged, a theme's 2 rises half as far and 0 not at all. It
+ * stops where the tile, grown to [grow], would leave the [top] room above it (the scroller's bleed, or a row title's gap).
  */
 internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top: Float): Float {
     val classic = maxOf(height * 0.06f, floor)
     val scaled = classic * rise / CLASSIC_RISE
-    return if (rise <= CLASSIC_RISE) scaled else maxOf(classic, minOf(scaled, top - height * (grow - 1) / 2))
+    return minOf(scaled, maxOf(0f, top - height * (grow - 1) / 2))
 }
 
 /**
@@ -301,7 +300,7 @@ internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top:
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
  * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
  */
-internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
+internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, top: Int = BLEED_TOP, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
     fun gradient(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
         cornerRadius = radius.toFloat()
         setDither(true)
@@ -326,7 +325,7 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         val grow = if (focused && v.width > 0) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
         v.animate()
             .scaleX(grow).scaleY(grow)
-            .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(BLEED_TOP).toFloat()) else 0f)
+            .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f)
             .translationZ(if (focused) dp(14).toFloat() else 0f)
             .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
         onFocus?.invoke(focused)

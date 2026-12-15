@@ -29,6 +29,7 @@ import dev.plume.theme.Vertical
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.FittingLabel
 import dev.plume.ui.SnapScrollView
+import dev.plume.ui.Space
 import dev.plume.ui.dp
 
 /**
@@ -66,12 +67,12 @@ internal fun childRoom(parent: Node, room: Insets, index: Int): Insets {
 internal object HomeBuilder {
 
     fun buildHome(ctx: Context, pack: Pack): ViewGroup {
-        val root = buildNode(ctx, pack.layout, parent = null, titleGap = pack.style.space.titleGap, room = Insets.ZERO) as ViewGroup
+        val root = buildNode(ctx, pack.layout, parent = null, space = pack.style.space, room = Insets.ZERO) as ViewGroup
         root.id = R.id.content
         return root
     }
 
-    private fun buildNode(ctx: Context, node: Node, parent: NodeType?, titleGap: Int, room: Insets): View {
+    private fun buildNode(ctx: Context, node: Node, parent: NodeType?, space: Space, room: Insets): View {
         // Containers never clip: a focused tile's lift and a scroller's bleed may cross their edges. Scrollers clip
         // themselves, to their own box.
         val view = when (node.type) {
@@ -90,7 +91,7 @@ internal object HomeBuilder {
                 clipToPadding = false
             }
             NodeType.SPACER -> View(ctx)
-            null -> componentBlock(ctx, node, titleGap, room)
+            null -> componentBlock(ctx, node, space, room)
         }
         view.layoutParams = layoutParams(ctx, node, parent)
         val gap = node.gap
@@ -104,7 +105,7 @@ internal object HomeBuilder {
         if (node.type == NodeType.ROW || node.type == NodeType.COLUMN || node.type == NodeType.STACK) {
             node.padding?.let { (view as ViewGroup).setPaddingRelative(ctx.dp(it.start), ctx.dp(it.top), ctx.dp(it.end), ctx.dp(it.bottom)) }
             val group = view as ViewGroup
-            node.children.forEachIndexed { i, child -> group.addView(buildNode(ctx, child, node.type, titleGap, childRoom(node, room, i))) }
+            node.children.forEachIndexed { i, child -> group.addView(buildNode(ctx, child, node.type, space, childRoom(node, room, i))) }
         }
         return view
     }
@@ -162,7 +163,7 @@ internal object HomeBuilder {
     }
 
     // Component blocks: the views and sizes activity_main.xml used to declare, built in code.
-    private fun componentBlock(ctx: Context, node: Node, titleGap: Int, room: Insets): View = when (node.component!!) {
+    private fun componentBlock(ctx: Context, node: Node, space: Space, room: Insets): View = when (node.component!!) {
         Component.CLOCK -> clockBlock(ctx)
         Component.TOP_BAR -> LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -174,9 +175,9 @@ internal object HomeBuilder {
         Component.APPS -> when (node.items) {
             // AUTO_COLUMNS (0) is not a GridLayout count: AppRow.renderApps sets the real one.
             Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1, room)
-            else -> appsBlock(ctx, room)
+            else -> appsBlock(ctx, space.gridGap, room)
         }
-        Component.CARDS -> cardsBlock(ctx, titleGap, room)
+        Component.CARDS -> cardsBlock(ctx, space, room)
         Component.CUE -> LinearLayout(ctx).apply {
             id = R.id.cue
             orientation = LinearLayout.VERTICAL
@@ -244,23 +245,25 @@ internal object HomeBuilder {
      * the row, where content scrolls, they do so only as far as there is [room], or scrolled tiles would slide over a
      * neighbour; the rest of the bleed stays inside the box.
      */
-    private fun scroller(ctx: Context, id: Int, top: Int, gone: Boolean, room: Insets): SnapScrollView =
-        SnapScrollView(ctx, null).apply {
+    private fun scroller(ctx: Context, id: Int, top: Int, gone: Boolean, gap: Int, room: Insets): SnapScrollView {
+        val side = minOf(BLEED_SIDE, gap) // wider than the gap, the bleed would show a sliver of the next tile
+        return SnapScrollView(ctx, null).apply {
             this.id = id
             isHorizontalScrollBarEnabled = false
             isVerticalScrollBarEnabled = false
             clipToPadding = false
-            setPaddingRelative(ctx.dp(BLEED_SIDE), ctx.dp(BLEED_TOP), ctx.dp(BLEED_SIDE), ctx.dp(BLEED_TOP))
+            setPaddingRelative(ctx.dp(side), ctx.dp(BLEED_TOP), ctx.dp(side), ctx.dp(BLEED_TOP))
             if (gone) visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginStart = -ctx.dp(minOf(BLEED_SIDE, room.start)); topMargin = ctx.dp(top)
-                bottomMargin = ctx.dp(-BLEED_TOP); marginEnd = -ctx.dp(minOf(BLEED_SIDE, room.end))
+                marginStart = -ctx.dp(minOf(side, room.start)); topMargin = ctx.dp(top)
+                bottomMargin = ctx.dp(-BLEED_TOP); marginEnd = -ctx.dp(minOf(side, room.end))
             }
         }
+    }
 
-    private fun appsBlock(ctx: Context, room: Insets): View = LinearLayout(ctx).apply {
+    private fun appsBlock(ctx: Context, gap: Int, room: Insets): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
@@ -270,7 +273,7 @@ internal object HomeBuilder {
         }, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = ctx.dp(8) })
-        addView(scroller(ctx, R.id.appScroll, top = -BLEED_TOP, gone = false, room = room).apply {
+        addView(scroller(ctx, R.id.appScroll, top = -BLEED_TOP, gone = false, gap = gap, room = room).apply {
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
@@ -323,7 +326,7 @@ internal object HomeBuilder {
         })
     }
 
-    private fun cardsBlock(ctx: Context, titleGap: Int, room: Insets): View = LinearLayout(ctx).apply {
+    private fun cardsBlock(ctx: Context, space: Space, room: Insets): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
@@ -339,7 +342,7 @@ internal object HomeBuilder {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = ctx.dp(10) })
         // The scroller pads 24 dp above its cards for the focus lift; the title gap is what shows above the cards.
-        addView(scroller(ctx, R.id.watchScroll, top = titleGap - BLEED_TOP, gone = true, room = room).apply {
+        addView(scroller(ctx, R.id.watchScroll, top = space.titleGap - BLEED_TOP, gone = true, gap = space.gridGap, room = room).apply {
             addView(LinearLayout(ctx).apply {
                 id = R.id.watchRow
                 orientation = LinearLayout.HORIZONTAL

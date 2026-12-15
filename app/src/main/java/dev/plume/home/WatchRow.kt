@@ -566,7 +566,9 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             val frame = FrameLayout(this)
             // The poster fills the card, so frost under it would never show and would only cost work on every frame.
-            style(frame, dp(look.shape.cardRadius), card = true, lift = partLift(look.focus.lift, CARD_LIFT), frost = false) { focused ->
+            style(frame, dp(look.shape.cardRadius), card = true, lift = partLift(look.focus.lift, CARD_LIFT), frost = false,
+                // The title sits titleGap above the cards: a focused card rises no further than that.
+                top = minOf(BLEED_TOP, look.space.titleGap)) { focused ->
                 title.isSelected = focused
                 title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
                 if (focused) {
