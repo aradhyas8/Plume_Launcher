@@ -194,6 +194,9 @@ internal fun MainActivity.closeLauncherSettings() {
     pageExit?.invoke()
     pageExit = null
     pageBack = null
+    // The hidden panel does not keep its last page alive: its rows hold views, drawables and thumbnails,
+    // and keeping them made every theme switch report +88 Views. The next open rebuilds the page.
+    settingsList.removeAllViews()
     settingsScrim.visibility = View.GONE
     homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
     val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)

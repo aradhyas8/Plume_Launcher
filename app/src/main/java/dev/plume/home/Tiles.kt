@@ -273,8 +273,12 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         setDither(true)
     }
     val sheenLayer = Baked(baked, sheenKey(look, lookRev, radius), gradient(look.sheenTop, look.sheenBottom)).apply { alpha = 0 }
-    val rest = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = false), gradient(look.cardRestTop, look.cardRestBottom)) else null
-    val lit = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = true), gradient(look.cardLitTop, look.cardLitBottom)) else null
+    // Solid card fills draw live; a bitmap adds churn and nothing to a flat colour.
+    fun cardFill(top: Int, bottom: Int, lit: Boolean): Drawable =
+        if (top == bottom) GradientDrawable().apply { cornerRadius = radius.toFloat(); setColor(top) }
+        else Baked(baked, cardBakeKey(look, lookRev, radius, lit), gradient(top, bottom))
+    val rest = if (card) cardFill(look.cardRestTop, look.cardRestBottom, lit = false) else null
+    val lit = if (card) cardFill(look.cardLitTop, look.cardLitBottom, lit = true) else null
     val frosted = frost && card && glassActive()
     if (frosted) glass.add(v, radius.toFloat(), sheen)
     v.background = if (dark && card) rimCard(radius, false, frosted = frosted) else rest ?: GradientDrawable().apply { cornerRadius = radius.toFloat() }
@@ -315,19 +319,21 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
         style != null -> look.glass.tile(lit) to look.glass.tile(lit)
         else -> top to bottom
     }
+    // Glass has no outline (its sheen and shadow give its shape, see GlassLayer); a solid card keeps its rim.
+    if (style != null && stops.first == stops.second) return GradientDrawable().apply { cornerRadius = radius.toFloat(); setColor(stops.first) }
     val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(stops.first, stops.second)).apply {
         cornerRadius = radius.toFloat()
         if (style == null) setStroke(1, if (lit) look.rimSideLit else look.rimSide) // 1px, not 1dp: a hairline stays crisp
         setDither(true) // near black the gradient has ~8 steps; dithered, they don't show as bands
     }
-    // Glass has no outline (its sheen and shadow give its shape, see GlassLayer); a solid card keeps its rim.
     if (style != null) return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = true), body)
-    return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = false), LayerDrawable(arrayOf(body, ColorDrawable(if (lit) look.rimTopLit else look.rimTop))).apply {
+    val layers = LayerDrawable(arrayOf(body, ColorDrawable(if (lit) look.rimTopLit else look.rimTop))).apply {
         setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
         setLayerHeight(1, 1)
         setLayerInsetLeft(1, radius)
         setLayerInsetRight(1, radius)
-    })
+    }
+    return Baked(baked, rimBakeKey(look, lookRev, radius, lit, solid, frosted = false), layers)
 }
 
 /**

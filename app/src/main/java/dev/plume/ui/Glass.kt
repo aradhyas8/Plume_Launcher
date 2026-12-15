@@ -59,16 +59,26 @@ internal fun boxBlur(px: IntArray, w: Int, h: Int, radius: Int, passes: Int = 2)
  * deep shadow under a pane no longer fights the text, and its colours richer (35% more saturation), so the evened
  * frost still looks alive. Light mode lifts them a tenth of the way to white. A thin tint ([glassHue]) goes on top.
  */
-internal fun glassTone(px: IntArray, dark: Boolean): IntArray = IntArray(px.size) {
-    val p = px[it]
-    val c = IntArray(3) { k -> p shr (16 - 8 * k) and 0xFF }
-    val grey = (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000
-    val even = (if (dark) 108 else 128) + (grey - 128) * 60 / 100
-    for (k in 0..2) {
-        c[k] = (even + (c[k] - grey) * 135 / 100).coerceIn(0, 255)
-        if (!dark) c[k] += (255 - c[k]) / 10
+internal fun glassTone(px: IntArray, dark: Boolean): IntArray {
+    val out = IntArray(px.size)
+    for (i in px.indices) {
+        val p = px[i]
+        val r = p shr 16 and 0xFF
+        val g = p shr 8 and 0xFF
+        val b = p and 0xFF
+        val grey = (r * 299 + g * 587 + b * 114) / 1000
+        val even = (if (dark) 108 else 128) + (grey - 128) * 60 / 100
+        var rr = (even + (r - grey) * 135 / 100).coerceIn(0, 255)
+        var gg = (even + (g - grey) * 135 / 100).coerceIn(0, 255)
+        var bb = (even + (b - grey) * 135 / 100).coerceIn(0, 255)
+        if (!dark) {
+            rr += (255 - rr) / 10
+            gg += (255 - gg) / 10
+            bb += (255 - bb) / 10
+        }
+        out[i] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
     }
-    (0xFF shl 24) or (c[0] shl 16) or (c[1] shl 8) or c[2]
+    return out
 }
 
 /** The mean colour of [px] (opaque ARGB), opaque: what the glass is tinted with. */
@@ -335,11 +345,13 @@ internal fun glassBlur(screen: IntArray, radius: Int, dark: Boolean) = glassTone
  * The fine grain of frosted glass: a 64 px tile of soft light and dark specks, repeated. Made once; about 6% strong,
  * so it shows as texture, not as noise.
  */
-internal fun grainShader(): BitmapShader {
+internal fun grainShader(): BitmapShader = BitmapShader(grainBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+
+private val grainBitmap: Bitmap by lazy {
     val n = 64
     val r = java.util.Random(7) // the same grain every time
     val px = IntArray(n * n) { if (r.nextBoolean()) (r.nextInt(0x10) shl 24) or 0xFFFFFF else r.nextInt(0x10) shl 24 }
-    return BitmapShader(Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
 }
 
 /**
@@ -543,9 +555,11 @@ internal class GlassLayer(context: Context) : View(context) {
     }
 
     /** The blurred wallpaper, or null for none (a plain background has nothing to blur). */
-    fun setBlur(px: IntArray?) {
-        blur = px?.let { Bitmap.createBitmap(it, GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
-        shader = blur?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+    fun setBlur(px: IntArray?) = setBlurBitmap(px?.let { Bitmap.createBitmap(it, GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) })
+
+    fun setBlurBitmap(b: Bitmap?) {
+        blur = b
+        shader = b?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
         invalidate()
     }
 

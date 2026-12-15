@@ -151,10 +151,17 @@ internal fun MainActivity.applyGlass() {
     glassShown = look to px
     val shown = px?.takeIf { look.glass.active != null }
     glass.setSharp(sharpPixels?.takeIf { look.glass.active == CLEAR }, io)
-    glass.setBlur(shown?.let { glassBlur(it, look.glass.active!!.radius, look.dark) })
+    val reusable = retainedWallpaper?.takeIf { it.screen === px && it.glassLook == look.glass }
+    glass.setBlurBitmap(if (shown != null) reusable?.blur ?: Bitmap.createBitmap(glassBlur(shown, look.glass.active!!.radius, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) else null)
     val frost = if (look.glass.active == CLEAR) 4 else FROSTED.radius
     surfaceBlur = if (look.glass.active?.radius == frost) glass.blur
-        else shown?.let { Bitmap.createBitmap(glassBlur(it, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
+        else if (shown != null) reusable?.surfaceBlur ?: Bitmap.createBitmap(glassBlur(shown, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888)
+        else null
+    retainedWallpaper?.takeIf { it.screen === px }?.let {
+        it.glassLook = look.glass
+        it.blur = glass.blur
+        it.surfaceBlur = surfaceBlur
+    }
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
     if (was?.first != look) refreshHome() // the card tints and which tiles get frost follow the whole look
@@ -197,6 +204,9 @@ internal class RetainedWallpaper(
     val screen: IntArray?,
     val sharp: Bitmap?,
     val thumb: Bitmap?,
+    var glassLook: GlassLook? = null,
+    var blur: Bitmap? = null,
+    var surfaceBlur: Bitmap? = null,
 )
 
 internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
@@ -313,7 +323,8 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
                 applyGlass()
                 view.setImageBitmap(shown)
                 if (shown != null && !video && !slideshow)
-                    retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb)
+                    retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb,
+                        glassShown?.first?.glass, glass.blur, surfaceBlur)
                 if (uhd != null) {
                     val fallback = view.drawable
                     photoWallpaper.show(uhd) { drewUhd ->
