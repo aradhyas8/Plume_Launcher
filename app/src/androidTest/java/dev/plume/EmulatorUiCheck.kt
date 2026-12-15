@@ -1588,6 +1588,79 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 check(c.contains(lastTile)) { "ScrollEdge $pack: focused last tile $lastTile outside clip $c" }
             }
             checkTiles("end")
+            // Edit and single-app move modes show appsTitle above the list: walking the whole list with real keys, no
+            // tile may draw over it, and the focused tile stays inside the clip. Back ends the mode and the clip
+            // returns to the block's room. endEdit saves the order, so the order prefs are put back after.
+            val order = live.prefs.getString("order", null)
+            val sort = live.prefs.getString("sort", null)
+            for (once in listOf(false, true)) {
+                val mode = if (once) "move" else "edit"
+                runner.runOnMainSync {
+                    val host = live.homeApps.host!!
+                    live.homeApps.startEdit(if (once) host.getChildAt(0) else null, once)
+                }
+                runner.waitForIdleSync()
+                fun checkTitle(step: String) = runner.runOnMainSync {
+                    val title = checkNotNull(live.layout.appsTitle) { "ScrollEdge $pack: appsTitle missing" }
+                    check(title.isShown && title.height > 0) { "ScrollEdge $pack $mode: appsTitle not shown" }
+                    val t = drawn(title)
+                    val scroll = live.layout.appScroll!!
+                    val c = clip(scroll)
+                    check(c.top >= t.bottom) { "ScrollEdge $pack $mode $step: clip $c reaches over appsTitle $t" }
+                    val host = live.homeApps.host!!
+                    for (i in 0 until host.childCount) {
+                        val visible = Rect(drawn(host.getChildAt(i)))
+                        if (visible.intersect(c)) check(!overlap(visible, t)) { "ScrollEdge $pack $mode $step: tile $i visible $visible over appsTitle $t" }
+                    }
+                    val focus = live.currentFocus
+                    if (focus?.parent === host) check(c.contains(drawn(focus))) {
+                        "ScrollEdge $pack $mode $step: focused tile ${drawn(focus)} outside clip $c"
+                    }
+                }
+                checkTitle("start")
+                val keys = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP)
+                for (key in keys) {
+                    var moved = true
+                    var step = 0
+                    while (moved) {
+                        val before = AtomicReference<Int>()
+                        runner.runOnMainSync { before.set(live.homeApps.host!!.indexOfChild(live.currentFocus)) }
+                        runner.sendKeyDownUpSync(key)
+                        runner.waitForIdleSync()
+                        checkTitle("${KeyEvent.keyCodeToString(key)} $step")
+                        runner.runOnMainSync { moved = live.homeApps.host!!.indexOfChild(live.currentFocus) != before.get() }
+                        check(++step <= fixture.size) { "ScrollEdge $pack $mode: ${KeyEvent.keyCodeToString(key)} never stopped" }
+                    }
+                    // The end of the walk: focus settled, the focused tile fully inside the clip.
+                    var focusRect = Rect()
+                    var lastRect: Rect? = null
+                    await("ScrollEdge $pack $mode: focus did not settle") {
+                        val f = live.currentFocus!!
+                        val now = drawn(f)
+                        val done = now == lastRect && f.scaleX > 1f
+                        lastRect = now; focusRect = now
+                        done
+                    }
+                    runner.runOnMainSync {
+                        val c = clip(live.layout.appScroll!!)
+                        check(c.contains(focusRect)) { "ScrollEdge $pack $mode: settled focus $focusRect outside clip $c" }
+                        Log.i("ScrollEdge", "$pack $mode ${KeyEvent.keyCodeToString(key)} steps=$step focus=$focusRect clip=$c title=${drawn(live.layout.appsTitle!!)}")
+                    }
+                }
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                runner.waitForIdleSync()
+                runner.runOnMainSync {
+                    check(!live.homeApps.editing) { "ScrollEdge $pack $mode: Back did not end the mode" }
+                    check(live.layout.appsTitle?.isShown != true) { "ScrollEdge $pack $mode: appsTitle still shown" }
+                    val scroll = live.layout.appScroll!!
+                    val block = drawn(scroll.parent as View)
+                    val c = clip(scroll)
+                    check(c.top == block.top && kotlin.math.abs(c.bottom - live.window.decorView.height) <= 1) {
+                        "ScrollEdge $pack $mode: clip $c after the mode is not the block's room (block $block)"
+                    }
+                }
+                live.prefs.edit().putString("order", order).putString("sort", sort).commit()
+            }
         } finally {
             runner.runOnMainSync {
                 live.apps = saved.get()

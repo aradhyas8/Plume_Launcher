@@ -2,6 +2,7 @@ package dev.plume.home
 
 import android.content.Context
 import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -310,14 +311,22 @@ internal object HomeBuilder {
         // far as there is room. Along the scroll axis the clip reaches the block's room: to the screen edge when the
         // block sits at the root's padding, and never past a gap, so scrolled tiles never pass over a sibling. A
         // negative bottom margin cannot do this: LinearLayout drops negative margins on weighted children.
-        addView(ScrollView(ctx).apply {
+        addView(object : ScrollView(ctx) {
+            // Focus scrolls the tile into the padded area, as the rows do, so its lift never meets the clip edge.
+            // ScrollView's own scroll puts it flush with the box, under the padding, after scrolling back up.
+            override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) =
+                SnapScrollView.snapDelta(rect.top, rect.bottom, scrollY, paddingTop, height - paddingTop - paddingBottom)
+        }.apply {
             id = R.id.appScroll
             clipChildren = false
             clipToPadding = false
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    val block = view.parent as View
-                    outline.setRect(0, -view.top - ctx.dp(room.top), view.width, block.height - view.top + ctx.dp(room.bottom))
+                    val block = view.parent as ViewGroup
+                    // The editing or moving hint above the list is a sibling too: then the clip starts below it.
+                    val title = block.getChildAt(0)
+                    val top = if (title.visibility == View.VISIBLE) title.bottom else -ctx.dp(room.top)
+                    outline.setRect(0, top - view.top, view.width, block.height - view.top + ctx.dp(room.bottom))
                 }
             }
             clipToOutline = true
