@@ -604,12 +604,14 @@ internal class GlassLayer(context: Context) : View(context) {
                 t.image = null; t.imageShader = null; t.prevShader = null; t.area.setEmpty()
                 continue
             }
-            // A row scroller doesn't clip its children (room for the focus lift), so the visible rect runs past
-            // its edge: cut it there, or the next tile's frost shows as a grey stub at the screen edge.
+            // The frost is drawn here, not inside the scroller, so the scroller's clip doesn't reach it: cut it at
+            // the scroller's box, or a scrolled tile's frost shows past it (a grey stub at the edge, a panel over the clock).
             if (!t.scrollerFound) {
                 t.scrollerFound = true
-                t.scroller = v.ancestor<SnapScrollView>()
-                    ?.let { WeakReference(it) }
+                // Rows scroll sideways, the Rail and Wall apps up and down: both clip the frost to their box.
+                var p = v.parent
+                while (p != null && p !is android.widget.ScrollView && p !is android.widget.HorizontalScrollView) p = p.parent
+                t.scroller = (p as? View)?.let { WeakReference(it) }
             }
             val scroller = t.scroller?.get()
             if (scroller != null && (!scroller.getGlobalVisibleRect(row) || !visible.intersect(row))) {
