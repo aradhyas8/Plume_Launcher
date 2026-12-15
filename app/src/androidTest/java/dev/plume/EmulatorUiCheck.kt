@@ -1410,6 +1410,17 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         check(columnRow is GridLayout && columnRow.columnCount == 1) { "Column items did not build a 1-column grid: $columnRow" }
         check(columnHome.findViewById<View>(R.id.appScroll) is ScrollView) { "Column apps did not build a vertical scroller" }
 
+        // Cells wider than the item cap: a wide single column and a 2-column grid. Tiles stop at a Largest tile, sit at
+        // the start with the gap between them, leave the spare space after, and D-pad steps follow the cells.
+        checkCappedItems(activity, homePackField, pack("""{"schema":1,"id":"classic","name":"T",
+            "layout":{"type":"column","children":[
+              {"component":"apps","items":"column","width":600,"height":400},
+              {"component":"cards","width":"fill"}]}}"""), columns = 1)
+        checkCappedItems(activity, homePackField, pack("""{"schema":1,"id":"classic","name":"T",
+            "layout":{"type":"column","children":[
+              {"component":"apps","items":"grid","columns":2,"width":640,"height":400},
+              {"component":"cards","width":"fill"}]}}"""), columns = 2)
+
         // The swap behind a grabbed tile move, non-adjacent: indices 1 and 4 of a 3-column grid.
         val tiles = (0 until 6).map { i ->
             View(activity).apply {
@@ -1491,4 +1502,58 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         } while (SystemClock.uptimeMillis() < until)
         error(message)
     }
+
+    /** Builds [pack] off screen with six apps, lays it out at the window size and checks the capped tiles (see checkGridPacks). */
+    private fun checkCappedItems(activity: MainActivity, homePackField: java.lang.reflect.Field, pack: dev.plume.theme.Pack, columns: Int) {
+        val savedPack = homePackField.get(activity)
+        val savedApps = activity.apps
+        homePackField.set(activity, pack)
+        activity.apps = List(6) { App("dev.plume.test.cap$it", "Capped fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
+        try {
+            val home = HomeBuilder.buildHome(activity, pack)
+            val grid = home.findViewById<GridLayout>(R.id.appRow)
+            val apps = AppRow(activity, grid, home.findViewById(R.id.appScroll))
+            apps.renderApps()
+            val width = activity.window.decorView.width
+            val height = activity.window.decorView.height
+            repeat(2) { // the first layout gives the box its width, the scroller's listener resizes the tiles, the second places them
+                home.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                home.layout(0, 0, width, height)
+            }
+            val gap = activity.dp(activity.look.space.gridGap)
+            val max = (activity.dp(dev.plume.home.REF_ROW_DP) - gap * (dev.plume.home.LARGEST_TILES - 1)) / dev.plume.home.LARGEST_TILES
+            val box = grid.width
+            val tiles = (0 until grid.childCount).map { grid.getChildAt(it) }
+            val label = "capped $columns-column"
+            check(tiles.size == 6) { "$label: ${tiles.size} tiles" }
+            val tileH = if (dev.plume.home.isBannerStyle(apps.iconStyle())) max * 9 / 16 else activity.dp(76)
+            check((box - gap * (columns - 1)) / columns > max) { "$label: cell is not wider than the cap (box $box, max $max)" }
+            tiles.forEachIndexed { i, t ->
+                check(t.width == max && t.height == tileH) { "$label: tile $i is ${t.width}x${t.height} px, expected ${max}x$tileH" }
+                val col = i % columns
+                val row = i / columns
+                check(t.left == col * (max + gap)) { "$label: tile $i left ${t.left}, expected ${col * (max + gap)}" }
+                if (row > 0) check(t.top == tiles[i - columns].bottom + gap) { "$label: tile $i top ${t.top} not one gap under tile ${i - columns}" }
+            }
+            check(tiles.maxOf { it.right } < box) { "$label: no spare space after the tiles in a $box px box" }
+            fun step(i: Int, key: Int) = apps.step(tiles[i], key)?.let { tiles.indexOf(it) } ?: -1
+            for (i in tiles.indices) {
+                val right = step(i, KeyEvent.KEYCODE_DPAD_RIGHT)
+                val down = step(i, KeyEvent.KEYCODE_DPAD_DOWN)
+                if (right >= 0) check(tiles[right].left > tiles[i].right && tiles[right].top == tiles[i].top) { "$label: Right from $i went to $right" }
+                if (down >= 0) check(tiles[down].top > tiles[i].bottom && tiles[down].left == tiles[i].left) { "$label: Down from $i went to $down" }
+                if (right >= 0) check(step(right, KeyEvent.KEYCODE_DPAD_LEFT) == i) { "$label: Left from $right did not return to $i" }
+                if (down >= 0) check(step(down, KeyEvent.KEYCODE_DPAD_UP) == i) { "$label: Up from $down did not return to $i" }
+                val expectRight = if (i % columns < columns - 1) i + 1 else -1
+                check(right == expectRight) { "$label: Right from $i went to $right, expected $expectRight" }
+                check(down == (if (i + columns < tiles.size) i + columns else -1)) { "$label: Down from $i went to $down" }
+            }
+            Log.i("CappedItems", "$label box=$box max=$max gap=$gap tiles=${tiles.map { "${it.left},${it.top} ${it.width}x${it.height}" }}")
+        } finally {
+            homePackField.set(activity, savedPack)
+            activity.apps = savedApps
+        }
+    }
+
 }
