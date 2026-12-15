@@ -13,8 +13,9 @@ import org.junit.Test
  *
  * Sizes in dp on the 960x540 dp TV canvas (measured on device):
  *   icon tile, Standard row: width = (box - gap*7) / 8, height 76. Largest: 4 across, height 76 * width / Standard width.
- *     Apps box: classic 864 (the row), rail 244 (a column, one across: width 244, height 76),
- *     wall 880 (grid of 6 columns: width = (box - gap*5) / 6, height 76).
+ *     Apps box: classic 864 (the row), rail 300 (a column, one across: width min(300, max) = 207, height 76),
+ *     wall 880 (grid of 6 columns: width = (box - gap*5) / 6, height 76). Column and grid tiles stop at
+ *     max = a Largest tile on the 864 row, (864 - gap*3) / 4.
  *   banner tile: the same widths, height = width * 9 / 16, lift partLift(lift, BANNER_LIFT).
  *   card: across = fitAcross(box, 180, gap, 4) over the cards box (classic 864, rail 604, wall 880);
  *     width = (box - gap*(across - 1)) / across, height = width / 2, lift partLift(lift, CARD_LIFT).
@@ -72,9 +73,10 @@ class FocusClearanceTest {
         val lift = s.focus.lift
         val rise = s.focus.rise
 
-        // Rail's apps are one column of 244 px tiles.
-        check("rail", "icon", "column", 244f, 76f, lift, g, rise)
-        check("rail", "banner", "column", 244f, 244f * 9 / 16, partLift(lift, BANNER_LIFT), g, rise)
+        // Rail's apps are one column, its 300 dp box capped at a Largest tile.
+        val colW = itemWidth(300, 1, gap, (REF_ROW_DP - gap * (LARGEST_TILES - 1)) / LARGEST_TILES).toFloat()
+        check("rail", "icon", "column", colW, 76f, lift, g, rise)
+        check("rail", "banner", "column", colW, colW * 9 / 16, partLift(lift, BANNER_LIFT), g, rise)
 
         val across = fitAcross(604, 180, gap, 4)
         val cardW = (604 - g * (across - 1)) / across
