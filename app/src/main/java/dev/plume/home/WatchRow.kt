@@ -124,21 +124,23 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         }
     }
 
-    /** Width of one card: as many as fit the box at [CARD_MIN_DP], up to four. */
-    private fun cardWidth() = with(a) {
-        val gap = dp(look.space.gridGap)
-        val across = fitAcross(gridWidth(), dp(CARD_MIN_DP), gap, 4)
-        (gridWidth() - gap * (across - 1)) / across
-    }
+    private fun cardsAcross() = with(a) { fitAcross(gridWidth(), dp(CARD_MIN_DP), dp(look.space.gridGap), 4) }
 
-    /** Gives every built card (and the stand-in) the current [cardWidth]: the column, its poster at 2:1, its progress bar. */
+    /**
+     * Width of card [index]: as many as fit the box at [CARD_MIN_DP], up to four, filling it exactly (see [shareWidth]).
+     * Card [cardsAcross] - 1 takes no leftover pixel: its width is the base the poster heights come from.
+     */
+    private fun cardWidth(index: Int) = with(a) { shareWidth(gridWidth(), cardsAcross(), dp(look.space.gridGap), index) }
+
+    /** Gives every built card (and the stand-in) its current [cardWidth]: the column, its poster at 2:1, its progress bar. */
     private fun fitCards(row: LinearLayout) {
-        val w = cardWidth()
+        val h = cardWidth(cardsAcross() - 1) / 2
         for (i in 0 until row.childCount) {
             val col = row.getChildAt(i) as? LinearLayout ?: continue
-            if (col.layoutParams.width == w) continue
+            val w = cardWidth(i)
+            if (col.layoutParams.width == w && col.getChildAt(0)?.layoutParams?.height == h) continue
             col.layoutParams = col.layoutParams.apply { width = w }
-            col.getChildAt(0)?.let { it.layoutParams = it.layoutParams.apply { width = w; height = w / 2 } }
+            col.getChildAt(0)?.let { it.layoutParams = it.layoutParams.apply { width = w; height = h } }
             col.getChildAt(1)?.let { it.layoutParams = it.layoutParams.apply { width = w } }
         }
     }
@@ -456,7 +458,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             val has = watchList.isNotEmpty()
             val place = ShowRows.placement(show, has, overlay || rowDrops(), rowOut)
             // With no shows, an invisible stand-in card holds the row's height, so the apps don't fall to the bottom.
-            if (!has && place.spacer && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), false))
+            if (!has && place.spacer && watchRow.childCount == 0) watchRow.addView(watchCard(Prog(" ", " ", 0, null, null, null), 0))
             else if (!has && !place.spacer && watchRow.childCount > 0) watchRow.removeAllViews()
             val vis = when (place.vis) {
                 ShowRows.Vis.GONE -> View.GONE
@@ -522,7 +524,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         val watchRow = host ?: return
         with(a) {
             while (watchRow.childCount <= minOf(last, watchList.size - 1)) {
-                watchRow.addView(watchCard(watchList[watchRow.childCount], watchRow.childCount > 0))
+                watchRow.addView(watchCard(watchList[watchRow.childCount], watchRow.childCount))
             }
         }
     }
@@ -537,15 +539,15 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
      * Up to four posters across, as many as fit the row's width at [CARD_MIN_DP] minimum, so a narrow box gets fewer,
      * bigger ones. Progress sits on the artwork's bottom edge; title and details (source, episode, time left) go underneath.
      */
-    internal fun watchCard(p: Prog, gapBefore: Boolean): View {
+    internal fun watchCard(p: Prog, index: Int): View {
         with(a) {
             val gap = dp(look.space.gridGap)
-            val w = cardWidth()
+            val w = cardWidth(index)
             val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
                 layoutParams = LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    if (gapBefore) marginStart = gap
+                    if (index > 0) marginStart = gap
                 }
             }
             val img = ImageView(this).apply {
@@ -579,7 +581,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             frame.addView(img, MATCH_PARENT, MATCH_PARENT)
             frame.setOnClickListener { (frame.getTag(R.id.watchRow) as? Prog)?.let { open(it) } }
             // 2:1 keeps logos and badges that providers bake into 16:9 art.
-            col.addView(frame, LinearLayout.LayoutParams(w, w / 2))
+            col.addView(frame, LinearLayout.LayoutParams(w, cardWidth(cardsAcross() - 1) / 2))
             // Thin bar under the poster, card width. Kept (invisible) when there's no progress so titles line up.
             col.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100

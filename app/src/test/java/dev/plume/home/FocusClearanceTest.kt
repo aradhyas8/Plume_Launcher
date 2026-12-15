@@ -74,7 +74,7 @@ class FocusClearanceTest {
         val rise = s.focus.rise
 
         // Rail's apps are one column, its 300 dp box capped at a Largest tile.
-        val colW = itemWidth(300, 1, gap, (REF_ROW_DP - gap * (LARGEST_TILES - 1)) / LARGEST_TILES).toFloat()
+        val colW = itemWidth(300, 1, gap, (REF_ROW_DP - gap * (LARGEST_TILES - 1)) / LARGEST_TILES, 0).toFloat()
         check("rail", "icon", "column", colW, 76f, lift, g, rise)
         check("rail", "banner", "column", colW, colW * 9 / 16, partLift(lift, BANNER_LIFT), g, rise)
 
