@@ -141,10 +141,18 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `rowTitleSize` | sp | 8–48 | 14 |
 | | `tileLabelSize` | sp | 8–48 | 13 |
 | `space` | `gridGap` | dp | 0–32 | 16 |
+| | `titleGap` | dp | 8–32 | 16 |
 | `shape` | `tileRadius`, `cardRadius` | dp | 0–32 | 8 |
 | `focus` | `lift` | scale | 1.0–1.25 | 1.08 |
 | | `rise` | dp | 0–16 | 4 |
 | | `duration` | ms | 0–500 | 160 |
+
+`titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
+
+`lift` is how much a focused icon tile grows. Banners grow 1.5 times as much and Continue watching cards 1.25 times
+(Classic's 1.08 gives 1.12 and 1.1), so `1.0` means nothing grows. Growth always stops short of the gap, so a focused
+tile never covers its neighbour. `rise` is how far a focused standard tile moves up; taller tiles and cards move up
+in proportion, and `0` means nothing rises. `duration` also times the fades that follow focus (row and card titles).
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 

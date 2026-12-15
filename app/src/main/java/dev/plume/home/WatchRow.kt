@@ -307,7 +307,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             watchTitle.compoundDrawablePadding = dp(8)
             watchTitle.setOnFocusChangeListener { _, focused ->
                 watchTitle.chip = focused
-                watchTitle.animate().alpha(if (focused) 1f else titleAlpha).setDuration(160).start()
+                watchTitle.animate().alpha(if (focused) 1f else titleAlpha).setDuration(look.focus.duration).start()
                 showTitle()
             }
             (watchTitle.parent as ViewGroup).clipChildren = false // the chip can shrink past the label's new width
@@ -525,7 +525,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             val frame = FrameLayout(this)
             // The poster fills the card, so frost under it would never show and would only cost work on every frame.
-            style(frame, dp(look.shape.cardRadius), card = true, lift = 1.1f, frost = false) { focused ->
+            style(frame, dp(look.shape.cardRadius), card = true, lift = partLift(look.focus.lift, CARD_LIFT), frost = false) { focused ->
                 title.isSelected = focused
                 title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
                 if (focused) {

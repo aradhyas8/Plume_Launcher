@@ -140,7 +140,7 @@ internal object ThemeFile {
                 return given(this, key, path)?.let { integer(it, path).coerceIn(range) } ?: default
             }
             val type = group("type", "dateSize", "weatherSize", "featuredSize", "appsTitleSize", "rowTitleSize", "tileLabelSize")
-            val space = group("space", "gridGap")
+            val space = group("space", "gridGap", "titleGap")
             val shape = group("shape", "tileRadius", "cardRadius")
             val focus = group("focus", "lift", "rise", "duration")
             fun sp(key: String, default: Int) = type.clamped("type", key, default, 8..48)
@@ -154,7 +154,9 @@ internal object ThemeFile {
                     Face(sp("dateSize", dateSize), sp("weatherSize", weatherSize), sp("featuredSize", featuredSize),
                         sp("appsTitleSize", appsTitleSize), sp("rowTitleSize", rowTitleSize), sp("tileLabelSize", tileLabelSize))
                 },
-                space = Space().run { Space(space.clamped("space", "gridGap", gridGap, 0..32)) },
+                space = Space().run {
+                    Space(space.clamped("space", "gridGap", gridGap, 0..32), space.clamped("space", "titleGap", titleGap, 8..32))
+                },
                 shape = Shape().run {
                     Shape(shape.clamped("shape", "tileRadius", tileRadius, 0..32), shape.clamped("shape", "cardRadius", cardRadius, 0..32))
                 },

@@ -393,7 +393,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     ink(label, appsInk) // the row's colour (see fitInk): one colour, not a new one under each tile
                 }
                 if (v.width > 0 && label.width > 0) place() else v.post { if (v.isFocused) place() }
-                label.animate().alpha(if (dark) 0.85f else 1f).setDuration(160).start()
+                label.animate().alpha(if (dark) 0.85f else 1f).setDuration(look.focus.duration).start()
             } else {
                 ui.post {
                     if (currentFocus?.parent !== host || editing) {
