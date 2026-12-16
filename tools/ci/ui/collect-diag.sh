@@ -1,5 +1,6 @@
 #!/bin/sh
-# Collects failure diagnostics into diag/ (8 files) for upload by the calling
+# Collects failure diagnostics into diag/ (8 files, plus layoutfit/ screencaps when
+# LayoutFitCheck failed) for upload by the calling
 # workflow: logcat (all buffers), activity and window dumps, meminfo and
 # gfxinfo for dev.plume, a screencap, the uiautomator hierarchy (20 s timeout)
 # and the failed-checks list from run-checks.sh. The combined instrument.log
@@ -57,6 +58,8 @@ else
     run_adb 30 "$adb" shell dumpsys meminfo dev.plume > diag/meminfo.txt 2>&1
     run_adb 30 "$adb" shell dumpsys gfxinfo dev.plume > diag/gfxinfo.txt 2>&1
     run_adb 30 "$adb" exec-out screencap -p > diag/screencap.png 2>&1
+    # LayoutFitCheck leaves one screencap per failing pack/style/display combination.
+    run_adb 30 "$adb" pull /data/local/tmp/layoutfit diag/ > /dev/null 2>&1
 
     run_adb 20 "$adb" shell uiautomator dump /sdcard/window_dump.xml > /dev/null 2>&1
     run_adb 30 "$adb" pull /sdcard/window_dump.xml diag/uiautomator.xml > /dev/null 2>&1
