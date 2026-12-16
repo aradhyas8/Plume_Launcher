@@ -759,7 +759,6 @@ internal class CueView(private val a: MainActivity) {
     fun start() = a.cueStart()
     fun stop() = a.cueStop()
     fun key(key: Int, below: () -> View?) = a.cueKey(key, below)
-    fun ok() = a.cueOk()
     fun menu(anchor: View) = a.timerMenu(anchor)
     fun hold() = a.cueHoldMenu()
     fun started(key: String) = a.cueStarted(key)

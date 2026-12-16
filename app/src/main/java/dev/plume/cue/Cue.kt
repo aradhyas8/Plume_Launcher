@@ -52,10 +52,6 @@ internal class CueItem(
     val description: String? = null,
     val photo: Bitmap? = null, // a camera's snapshot, shown wide above the text when open
 ) {
-    /** The same item with another second line (a battery level that lands after the connect). */
-    fun withSub(sub: String?) = CueItem(key, kind, title, sub, icon, mono, image, imageUri, image2Uri, progress, tick, since, until,
-        peekUntil, actions, description, photo)
-
     /** What Cue shows of it: the same text and times mean nothing to redraw. */
     val shown get() = "$key|$kind|$title|$sub|$progress|$since|$until|$peekUntil"
 }
