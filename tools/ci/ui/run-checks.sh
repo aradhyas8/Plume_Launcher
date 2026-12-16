@@ -19,6 +19,8 @@ adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 t_install=${ADB_INSTALL_TIMEOUT:-120}
 t_instrument=${ADB_INSTRUMENT_TIMEOUT:-240}
 t_instrument_small=${ADB_INSTRUMENT_SMALL_TIMEOUT:-60}
+# LayoutFitCheck: 18 pack x icon x display combinations plus restores, ~80 s locally.
+t_instrument_layout=${ADB_INSTRUMENT_LAYOUT_TIMEOUT:-600}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
 
@@ -31,6 +33,24 @@ run_adb() {
         "$@"
     fi
 }
+
+# LayoutFit disables the Play Store so its package-change broadcasts do not
+# disturb the seeded fixture. Restore only if this script disabled it.
+play_store_disabled=0
+restore_play_store() {
+    [ "${play_store_disabled:-0}" = 1 ] || return 0
+    if run_adb "$t_shell" "$adb" shell pm enable --user 0 com.android.vending >/dev/null 2>&1; then
+        play_store_disabled=0
+    fi
+}
+cleanup() {
+    _rc=$?
+    restore_play_store
+    exit "$_rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 run_adb "$t_install" "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
@@ -70,6 +90,21 @@ run_check SettingsTransfer dev.plume.SettingsTransferCheck
 run_check WallpaperUploads dev.plume.WallpaperUploadsCheck
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
+# Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
+# display itself, also on failure; the reset here covers a killed run. Runs last among device checks so
+# leaked app state or display cannot affect earlier checks.
+if [ "$(run_adb "$t_shell" "$adb" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = 1 ] &&
+    run_adb "$t_shell" "$adb" shell pm list packages --user 0 -e com.android.vending 2>/dev/null | grep -qx "package:com.android.vending"; then
+    play_store_disabled=1
+    if run_adb "$t_shell" "$adb" shell pm disable-user --user 0 com.android.vending >/dev/null 2>&1; then
+        # Let the package-change broadcast settle before fixture seeding.
+        run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+    fi
+fi
+run_check LayoutFit dev.plume.LayoutFitCheck "$t_instrument_layout"
+run_adb "$t_shell" "$adb" shell wm size reset || true
+run_adb "$t_shell" "$adb" shell wm density reset || true
+restore_play_store
 
 echo "=== Upgrade (v1.8 -> current) ==="
 if ! sh tools/ci/upgrade/upgrade-check.sh; then
@@ -95,4 +130,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads AppPictures GalleryPreview Upgrade"
+echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads AppPictures GalleryPreview LayoutFit Upgrade"

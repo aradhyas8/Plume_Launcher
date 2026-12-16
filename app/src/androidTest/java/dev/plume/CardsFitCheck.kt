@@ -16,6 +16,7 @@ import dev.plume.ui.dp
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
 /**
  * Emulator-only: how many watch-next cards fit across the cards scroller per pack, and that the cards and the app tiles
@@ -38,7 +39,7 @@ class CardsFitCheck(private val runner: Instrumentation) {
                 val activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
                 try {
-                    measure(activity, pack, failures)
+                    measure(activity, pack, if (pack == "rail") 3 else 4, failures)
                 } finally {
                     runOnMainSync { if (!activity.isDestroyed) activity.finish() }
                     waitForIdleSync()
@@ -60,60 +61,130 @@ class CardsFitCheck(private val runner: Instrumentation) {
         check(failures.isEmpty()) { failures.joinToString("; ") }
     }
 
-    private fun measure(live: MainActivity, pack: String, failures: MutableList<String>) {
+    /**
+     * Checks the live Home's cards and app tiles; [label] labels every message (LayoutFitCheck passes
+     * "[pack/style/display]"). [expectedAcross]: the cards a 960 dp wide screen fits in this pack, or null where none.
+     * [prepared]: the live Home already holds [appsCount] laid-out fixture apps (LayoutFitCheck seeded them).
+     */
+    internal fun measure(
+        live: MainActivity,
+        label: String,
+        expectedAcross: Int?,
+        failures: MutableList<String>,
+        prepared: Boolean = false,
+        appsCount: Int = 24,
+    ) {
         val density = live.resources.displayMetrics.density
-        awaitValue("$pack: apps did not load") { onMain { live.homeApps.host?.childCount?.takeIf { it > 0 } } }
-        // Wait for the onResume cards refresh to land before seeding, as EmulatorUiCheck does.
-        await("$pack: initial cards refresh did not settle") { live.homeCards.watchKey != null }
-        val drained = CountDownLatch(1)
-        live.io.execute { drained.countDown() }
-        check(drained.await(5, TimeUnit.SECONDS)) { "$pack: onResume cards refresh did not drain" }
-        // Enough apps and cards to scroll past the box in every pack.
-        runner.runOnMainSync {
-            live.apps = List(24) { App("dev.plume.test.fit$it", "Fit fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
-            live.homeApps.renderApps()
+        if (!prepared) {
+            awaitValue("$label: apps did not load") { onMain { live.homeApps.host?.childCount?.takeIf { it > 0 } } }
+            // Wait for the onResume cards refresh to land before seeding, as EmulatorUiCheck does.
+            await("$label: initial cards refresh did not settle") { live.homeCards.watchKey != null }
+            val drained = CountDownLatch(1)
+            live.io.execute { drained.countDown() }
+            check(drained.await(5, TimeUnit.SECONDS)) { "$label: onResume cards refresh did not drain" }
         }
+        var apps = appsCount
+        if (!prepared) seedApps(live, apps)
+        var appRange = onMain { scrollRange(live.layout.appScroll) }
+        if (appRange == 0 && apps < 48) {
+            apps = 48
+            seedApps(live, apps)
+            appRange = onMain { scrollRange(live.layout.appScroll) }
+        }
+        check(appRange > 0) { "$label: apps scroller has no scroll range with $apps apps" }
+        runner.runOnMainSync { live.layout.appScroll?.scrollTo(0, 0) }
         runner.waitForIdleSync()
-        checkFill(live, pack, "apps rest", failures)
-        runner.runOnMainSync {
-            live.homeCards.showWatchNext(Cards(emptyList(), null, List(8) {
-                Prog("Fixture $it", "", 50, null, null, "dev.plume.test.card$it")
-            }))
+        checkFill(live, label, "apps rest", failures)
+
+        var cards = 8
+        showCards(live, label, cards)
+        var cardRange = onMain { scrollRange(live.homeCards.scroll) }
+        if (cardRange == 0) {
+            cards = 16
+            showCards(live, label, cards)
+            cardRange = onMain { scrollRange(live.homeCards.scroll) }
         }
-        if (pack == "wall") {
-            val tile = onMain { live.homeApps.host?.let { it.getChildAt(it.childCount - 1) } }
-            checkNotNull(tile) { "$pack: no app tile to reveal cards from" }
-            runner.runOnMainSync { check(tile.requestFocus()) { "$pack: last tile did not take focus" } }
-            runner.waitForIdleSync()
-            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-            runner.waitForIdleSync()
-            await("$pack: cards did not show after Down") { live.homeCards.scroll?.isShown == true }
-        }
-        val snap = awaitValue("$pack: cards did not lay out with 4 columns") {
+        check(cardRange > 0) { "$label: cards scroller has no scroll range with $cards cards" }
+        val snap = awaitValue("$label: cards did not lay out with 4 columns") {
             onMain { snapshot(live) }
         }
         val cardWidth = snap.widths.min() // the first cards of a run may carry a leftover pixel
         val across = (snap.inner + snap.gap) / (cardWidth + snap.gap)
-        Log.i("CardsFit", "pack=$pack inner=${snap.inner} density=$density gap=${snap.gap} " +
+        Log.i("CardsFit", "pack=$label inner=${snap.inner} density=$density gap=${snap.gap} " +
             "cardWidths=${snap.widths} across=$across")
         // The counts are the 960 dp design's; a wider screen in dp (1080p at 240 dpi is 1280 dp) fits more.
-        val expected = if (pack == "rail") 3 else 4
-        if (live.resources.configuration.screenWidthDp == 960 && across != expected) failures += "$pack across=$across expected $expected"
-        if (snap.widths.max() - snap.widths.min() > 1) failures += "$pack card widths differ by more than 1 px ${snap.widths}"
-        if (snap.widths.min() < 180 * density) failures += "$pack card width ${snap.widths.min()} < 180dp (${180 * density}px)"
-        checkFill(live, pack, "cards rest", failures)
+        // 1280x720 at 213 dpi is 961 dp wide.
+        if (expectedAcross != null && abs(live.resources.configuration.screenWidthDp - 960) <= 1 && across != expectedAcross)
+            failures += "$label across=$across expected $expectedAcross"
+        if (snap.widths.max() - snap.widths.min() > 1) failures += "$label card widths differ by more than 1 px ${snap.widths}"
+        if (snap.widths.min() < 180 * density) failures += "$label card width ${snap.widths.min()} < 180dp (${180 * density}px)"
+        checkFill(live, label, "cards rest", failures)
         // Scrolled to the end: the last card and the last app tile land flush with the box, still no partial item.
         for (what in listOf("cards", "apps")) {
-            scrollToEnd(live, pack, what)
-            checkFill(live, pack, "$what end", failures)
+            scrollToEnd(live, label, what, if (what == "cards") cards else apps)
+            checkFill(live, label, "$what end", failures)
         }
+    }
+
+    private fun seedApps(live: MainActivity, apps: Int) {
+        runner.runOnMainSync {
+            live.apps = List(apps) { App("dev.plume.test.fit$it", "Fit fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
+            live.homeApps.renderApps()
+            live.layout.appScroll?.scrollTo(0, 0)
+        }
+        runner.waitForIdleSync()
+        await("$apps fixture apps did not lay out") {
+            val h = live.homeApps.host
+            h != null && h.childCount == apps && !h.isLayoutRequested && h.getChildAt(0).width > 0
+        }
+    }
+
+    /** Shows [cards] fixture cards, reveals a hidden row (Wall) with Down, and waits for the first batch to lay out. */
+    private fun showCards(live: MainActivity, label: String, cards: Int) {
+        runner.runOnMainSync {
+            live.homeCards.showWatchNext(Cards(emptyList(), null, List(cards) {
+                Prog("Fixture $it", "", 50, null, null, "dev.plume.test.card$it")
+            }))
+        }
+        runner.waitForIdleSync()
+        if (onMain { live.homeCards.rowShow() == "down" }) {
+            val tile = onMain { live.homeApps.host?.let { it.getChildAt(it.childCount - 1) } }
+            checkNotNull(tile) { "$label: no app tile to reveal cards from" }
+            runner.runOnMainSync { check(tile.requestFocus()) { "$label: last tile did not take focus" } }
+            runner.waitForIdleSync()
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            runner.waitForIdleSync()
+            await("$label: cards did not show after Down") { live.homeCards.scroll?.isShown == true }
+        }
+        await("$label: cards did not build") {
+            val host = live.homeCards.host
+            val scroll = live.homeCards.scroll
+            host != null && scroll != null && scroll.isShown && host.childCount >= minOf(cards, 8) && scroll.width > 0
+        }
+        if (cards > 8) {
+            runner.runOnMainSync { live.homeCards.addCardsTo(cards - 1) }
+            runner.waitForIdleSync()
+            await("$label: cards did not build to $cards") {
+                val host = live.homeCards.host
+                host != null && !host.isLayoutRequested && host.childCount == cards &&
+                    (0 until host.childCount).all { host.getChildAt(it).width > 0 && host.getChildAt(it).height > 0 }
+            }
+        }
+    }
+
+    private fun scrollRange(scroll: View?): Int {
+        scroll ?: return 0
+        val inner = (scroll as? ViewGroup)?.getChildAt(0) ?: return 0
+        return if (scroll is android.widget.HorizontalScrollView)
+            maxOf(0, inner.width - (scroll.width - scroll.paddingLeft - scroll.paddingRight))
+        else maxOf(0, inner.height - (scroll.height - scroll.paddingTop - scroll.paddingBottom))
     }
 
     /**
      * Focuses the last [what] item (a card's frame, or an app tile) and waits, bounded, until it holds focus and its
      * scroller sits still at the end of its range. Cards build ahead as focus moves, so it follows any that appear.
      */
-    private fun scrollToEnd(live: MainActivity, pack: String, what: String) {
+    private fun scrollToEnd(live: MainActivity, pack: String, what: String, expected: Int) {
         fun host() = (if (what == "cards") live.homeCards.host else live.homeApps.host)!!
         fun scroll() = (if (what == "cards") live.homeCards.scroll else live.layout.appScroll)!!
         fun last(): View = host().let { h -> h.getChildAt(h.childCount - 1).let { if (what == "cards") (it as ViewGroup).getChildAt(0) else it } }
@@ -123,7 +194,6 @@ class CardsFitCheck(private val runner: Instrumentation) {
             return if (s is android.widget.HorizontalScrollView) s.scrollX == maxOf(0, child.width - (s.width - s.paddingLeft - s.paddingRight))
             else s.scrollY == maxOf(0, child.height - (s.height - s.paddingTop - s.paddingBottom))
         }
-        val expected = if (what == "cards") 8 else 24
         var target: View? = null
         var lastScroll = -1
         var refused = false

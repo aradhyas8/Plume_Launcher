@@ -37,6 +37,7 @@ class ActivityTest : Instrumentation() {
     private var uploadsOnly = false
     private var uiOnly = false
     private var cardsFitOnly = false
+    private var layoutFitOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -51,6 +52,7 @@ class ActivityTest : Instrumentation() {
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
         uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
         cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
+        layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         start()
     }
 
@@ -63,6 +65,11 @@ class ActivityTest : Instrumentation() {
         }
         if (cardsFitOnly) {
             test("cardsFitPerPack") { CardsFitCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (layoutFitOnly) {
+            test("layoutFitPacksStylesDisplays") { LayoutFitCheck(this).run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -230,7 +237,7 @@ class ActivityTest : Instrumentation() {
         val result = Bundle().apply {
             putString("class", this@ActivityTest.javaClass.name)
             putString("test", name)
-            putInt("numtests", if (previewOnly || transferOnly || muteOnly || picturesOnly || protectedLaunchOnly || iconsOnly || uiOnly) 1 else 13)
+            putInt("numtests", if (previewOnly || transferOnly || muteOnly || picturesOnly || protectedLaunchOnly || iconsOnly || uiOnly || layoutFitOnly) 1 else 13)
             putInt("current", ++current)
             if (homeOnly) putInt("numtests", 4)
         }
