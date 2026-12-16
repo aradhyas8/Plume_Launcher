@@ -98,7 +98,7 @@
           <li><strong>Install Downloader.</strong> Find Downloader by AFTVnews in the app store on your TV: Google Play on Google TV and Android TV, the Amazon Appstore on Fire TV.</li>
           <li><strong>Allow Downloader to install apps.</strong> Your TV asks the first time. If it does not, open <strong>Settings → Apps → Security &amp; restrictions → Unknown sources</strong> and turn on Downloader. Menu names vary by TV.</li>
           <li><strong>Enter <code>2125356</code>.</strong> Select <strong>Go</strong>, then install. The code always points to the latest Plume release.</li>
-          <li><strong>Open Plume</strong> from your apps. The Home button setup starts by itself. See <a href="#set-home">Make Home open Plume</a>.</li>
+          <li><strong>Open Plume</strong> from your apps. Allow <strong>TV listings</strong> when asked; Continue Watching needs that permission. The Home button setup starts by itself. See <a href="#set-home">Make Home open Plume</a>.</li>
         </ol>
         <h3>Which file to use</h3>
         <p>Use <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Plume.apk</a> from the latest GitHub release. Use the GitHub build to get updates from <strong>Plume settings → Updates</strong>.</p>
@@ -114,10 +114,10 @@ adb install Plume.apk</code></pre>
         <p>This guide covers the public GitHub build. Google Play distribution and features can differ.</p>
 
         <h3 id="adb-script">Automated setup from a computer</h3>
-        <p>From a checkout of the repository, run the helper script from the repository root against your TV's address. It detects the TV, shows what it will change and asks first, grants <code>WRITE_SECURE_SETTINGS</code>, turns on the Home button service, and checks each change. It writes a recovery record to <code>/data/local/tmp/plume-install.state</code> before making a change; <code>--undo</code> reverts only what the script changed and does not uninstall Plume.</p>
+        <p>Turn on adb debugging on the TV, then from a computer on the same network run the helper script from a repository checkout. It detects the Fire OS version, Google TV, or Android TV, shows what it will change and asks first, grants <code>WRITE_SECURE_SETTINGS</code>, turns on the Home button service, and checks each change. It writes a recovery record to <code>/data/local/tmp/plume-install.state</code> before making a change; <code>--undo</code> reverts only what the script changed and does not uninstall Plume.</p>
 <pre><code>sh tools/plume-install.sh 192.168.1.20   # add -a plume.apk to install Plume first; -n shows the plan only
 sh tools/plume-install.sh --undo</code></pre>
-        <p>The script is in <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/tools/plume-install.sh"><code>tools/plume-install.sh</code></a>. Tests run against a fake <code>adb</code>: <code>sh tools/plume-install-test/run.sh</code>.</p>
+        <p>The script is in <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/tools/plume-install.sh"><code>tools/plume-install.sh</code></a>. Tests run against a fake <code>adb</code> with no TV needed: <code>sh tools/plume-install-test/run.sh</code>.</p>
       </section>
 
       <section id="set-home" aria-labelledby="set-home-title">
@@ -152,7 +152,7 @@ sh tools/plume-install.sh --undo</code></pre>
         <p>Use a computer, or a phone adb app, on the same network as the TV.</p>
         <ol>
           <li>On the TV, open <strong>Settings → System → About</strong>. Press <strong>Android TV OS build</strong> seven times to turn on Developer options.</li>
-          <li>If your TV offers <strong>Wireless debugging</strong>, open it and select <strong>Pair device with pairing code</strong>. On TVs with legacy network debugging, enable that option and skip the pairing command.</li>
+          <li>If your TV offers <strong>Wireless debugging</strong>, open it and select <strong>Pair device with pairing code</strong>. On TVs with legacy network debugging, enable that option and skip the pairing command. You can also use <strong>USB debugging</strong>: connect the TV by USB and confirm the computer sees it with <code>adb devices</code>.</li>
           <li>For Wireless debugging, pair with the address, port, and code shown in the pairing dialog. Then connect to the separate address and port shown on the Wireless debugging screen. For older network debugging, connect to the address and port shown by the TV:</li>
         </ol>
 <pre><code>adb pair &lt;tv-address&gt;:&lt;pairing-port&gt;
@@ -162,7 +162,7 @@ adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pr
           <li>Enter the pairing code if prompted, then accept the ADB authorization prompt on the TV.</li>
           <li>Select <strong>Try again</strong> in Plume. Plume turns on its Home button service by itself.</li>
         </ol>
-        <p>The GitHub build can use this grant to restore its Home service after a force-stop, and to set the Gallery screensaver where available.</p>
+        <p>The GitHub build can use this grant to restore its Home service after a force-stop, and to set the Gallery screensaver where available. Everything else works without it.</p>
       </section>
 
       <section id="your-tv" aria-labelledby="your-tv-title">
@@ -187,6 +187,7 @@ adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pr
           </table>
         </div>
         <h3>Xiaomi TV</h3>
+        <p>HyperOS 3 opens Xiaomi's home even with Plume as the Home app, and hides <strong>Allow restricted settings</strong>. Set it up once from a computer:</p>
         <ol>
           <li>Open <strong>Settings → About</strong>. Press <strong>Product model</strong> seven times, then turn on ADB debugging.</li>
           <li>Follow the <a href="#android-13">adb unlock</a>. Plume turns on its Home button service by itself.</li>
@@ -195,7 +196,7 @@ adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pr
         </ol>
 <pre><code>adb shell settings put system str_killbackgroud_pkg_white_list dev.plume
 adb reboot</code></pre>
-        <p><strong>Screen off</strong> still closes Plume and its Home button service. If Home opens Xiaomi’s home, open Plume once to turn the service back on.</p>
+        <p>This also covers the TV turning itself off. <strong>Screen off</strong> still closes Plume and its Home button service. If Home opens Xiaomi’s home, open Plume once to turn the service back on.</p>
       </section>
 
       <section id="fire-tv" aria-labelledby="fire-tv-title">
@@ -207,10 +208,10 @@ adb reboot</code></pre>
         </ol>
         <h3>Known limits in Plume 1.8</h3>
         <ul>
-          <li><strong>Home behavior varies.</strong> Fire TV controls the Home key. Plume may appear over Amazon’s home screen, and timing can vary by device and Fire OS version. We do not claim the same behavior across models.</li>
+          <li><strong>Home behavior varies.</strong> Fire TV controls the Home key. Plume may appear over Amazon’s home screen, and timing can vary by device and Fire OS version. Without the optional <code>WRITE_SECURE_SETTINGS</code> grant, Fire OS 7 can hold app starts for about 5 seconds after Home. We do not claim the same behavior across models.</li>
           <li><strong>Remote keys cannot be set.</strong> Fire OS does not pass the keys to Plume.</li>
           <li><strong>Recent apps opens a different way.</strong> Pressing Home twice does not work. Hold OK on the All apps icon instead.</li>
-          <li><strong>Amazon’s Network status screen opens with no highlighted button</strong> while the service is on. Press Down until <strong>Advanced</strong> is highlighted.</li>
+          <li><strong>Amazon’s Network status screen opens with no highlighted button</strong> while the service is on. Press Down until <strong>Advanced</strong> is highlighted, or turn the service off for a moment.</li>
         </ul>
         <p>If Home does not reach Plume, run <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/tools/plume-firetv-probe.sh"><code>tools/plume-firetv-probe.sh</code></a> and post the result in <a href="https://github.com/aradhyas8/Plume_Launcher/issues/153">issue 153</a>.</p>
       </section>
