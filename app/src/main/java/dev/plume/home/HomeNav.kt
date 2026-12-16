@@ -90,19 +90,22 @@ internal fun <T> navFlow(
     }
     // 4. Down, with a show:"down" component hidden, reveals it and focus goes to its entry.
     if (key == KeyEvent.KEYCODE_DPAD_DOWN && hidden != null) return Nav.Reveal(hidden, hidden.entry(from, key))
-    // 5. The component's own edge: a row wraps on Right, the first top icon reaches the Cue, otherwise focus stays.
+    // 5. The component's own edge: a row wraps on Right, otherwise focus stays.
     if (inStop != null) inStop.first.edge(inStop.second, key)?.let { return Nav.Focus(it) }
     return Nav.None
 }
 
 /** The key as a [View.FOCUS_LEFT] and friends direction, or 0 for a key that does not move focus. */
-private fun focusDir(key: Int) = when (key) {
+internal fun focusDir(key: Int) = when (key) {
     KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
     KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP
     KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
     KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
     else -> 0
 }
+
+/** Whether [to] lies [key]'s way from [from], by [nextBox]'s rule. */
+internal fun liesToward(key: Int, from: Box, to: Box): Boolean = focusDir(key).let { it != 0 && nextBox(listOf(to), from, it) != null }
 
 /**
  * The key [v] moved focus to, or null to let Android handle it. The three components are stops in §4.5's flow, so

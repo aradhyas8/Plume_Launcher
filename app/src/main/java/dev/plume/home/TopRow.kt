@@ -82,22 +82,37 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
         return if (at < 0) null else shown.getOrNull(to)?.let { icons[it] }
     }
 
-    /** §4.5's top bar: its Left edge reaches the Cue pill when it is on screen, and its ends otherwise keep focus. */
+    /**
+     * §4.5's top bar. Left and Right step the icons (rule 1); the bar's end icon reaches the Cue pill when the Cue lies that
+     * way, before any box can claim the key ([cueBeside]). Otherwise the ends keep focus.
+     */
     internal fun stop() = Stop<View>(
         id = a.component(Component.TOP_BAR)?.name ?: "topBar",
         box = { viewBox(bar)?.takeIf { shownTop().isNotEmpty() } },
         entry = { _, _ -> entry() },
         owns = { v -> v.parent === bar },
-        step = { v, key -> stepIcon(v, key) },
+        step = { v, key -> stepIcon(v, key) ?: cueBeside(v, key) },
         edge = { v, key -> when (key) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == shownTop().firstOrNull()) cue() ?: v else null
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (v.id == shownTop().firstOrNull()) v else null
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (v.id == shownTop().lastOrNull()) v else null
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> v // nothing above; nothing below when both rows are gone
             else -> null
         } },
     )
 
-    /** The Cue pill, while it is on screen: the bar's first icon is how focus enters it. */
+    /**
+     * The Cue pill, when it is on screen and lies [key]'s way from [v] (Left from the bar's first icon, Right from its last).
+     * Rule 1 of [navFlow] calls this before the box search, so a box further left, like the apps column in Rail, cannot take it.
+     */
+    private fun cueBeside(v: View, key: Int): View? {
+        if (key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return null
+        val cue = cue() ?: return null
+        val from = viewBox(v) ?: return null
+        val to = viewBox(cue) ?: return null
+        return cue.takeIf { liesToward(key, from, to) }
+    }
+
+    /** The Cue pill, while it is on screen. Focus reaches it from the bar's end icon, see [cueBeside]. */
     private fun cue(): View? = with(a) { isl.cue.takeIf { it.visibility == View.VISIBLE } }
 
     /** The icons the bar shows, in order: the saved list, or all of them. Plume settings is always on it. */
