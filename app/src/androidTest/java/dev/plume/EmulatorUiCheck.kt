@@ -524,6 +524,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         await("Crash-guard count did not clear after the first draw") { live.prefs.getInt("theme_fails", -1) == 0 }
         checkPackNav(live, "rail")
         checkScrollEdge(live, "rail", tileTag.get())
+        checkBarCueEntry(live, "rail")
 
         switchTo("wall", reopenPackRow = true, restored = {
             it.findViewById<View>(R.id.settingsScrim).isShown && it.settingsList.indexOfChild(it.currentFocus) == 1
@@ -545,6 +546,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         awaitHomeFallbackFocus("Wall focus is not homeFallback(saved tile)")
         checkPackNav(live, "wall")
         checkScrollEdge(live, "wall", tileTag.get())
+        checkBarCueEntry(live, "wall")
 
         switchTo("classic", restored = { it.currentFocus?.tag == tileTag.get() })
         check(live.homePack.id == "classic") { "Expected classic pack, home is ${live.homePack.id}" }
@@ -553,6 +555,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
         await("Classic did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         awaitHomeFallbackFocus("Classic focus is not homeFallback(saved tile)")
+        checkBarCueEntry(live, "classic")
 
         // The real picker, classic to rail: disk prefs must already hold rail when Right returns,
         // a fresh prefs read and the rebuilt homePack must agree, and Settings must reopen on the
@@ -1146,6 +1149,35 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             runner.runOnMainSync { CueTimers.cancelTimer(live.applicationContext) }
             await("CueDown $pack: Cue pill stayed after its timer was cancelled") { cue.visibility != View.VISIBLE }
             runner.runOnMainSync { live.homeApps.first()?.requestFocus() }
+        }
+    }
+
+    /**
+     * Left from the top bar's first icon reaches the Cue pill on every pack. Rail's apps column lies left of the bar, so
+     * the box search used to take the key first; TopRow's step now asks for the Cue before the box search does.
+     */
+    private fun checkBarCueEntry(live: MainActivity, pack: String) {
+        val cue = live.isl.cue
+        // Put focus back where it was: the next pack switch checks that the focused tile is restored.
+        val before = AtomicReference<View?>()
+        runner.runOnMainSync { before.set(live.currentFocus) }
+        try {
+            runner.runOnMainSync { CueTimers.startTimer(live.applicationContext, 10 * 60_000L) }
+            await("BarCueEntry $pack: Cue pill did not show for the timer") { cue.visibility == View.VISIBLE }
+            runner.runOnMainSync {
+                val icon = live.findViewById<View>(live.homeTop.shownTop().first())
+                check(icon.requestFocus()) { "BarCueEntry $pack: first top icon did not take focus" }
+            }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+            runner.waitForIdleSync()
+            runner.runOnMainSync {
+                val landed = live.currentFocus
+                check(landed === cue) { "BarCueEntry $pack: Left from the first icon landed on $landed, expected the Cue" }
+            }
+        } finally {
+            runner.runOnMainSync { CueTimers.cancelTimer(live.applicationContext) }
+            await("BarCueEntry $pack: Cue pill stayed after its timer was cancelled") { cue.visibility != View.VISIBLE }
+            runner.runOnMainSync { (before.get() ?: live.homeApps.first())?.requestFocus() }
         }
     }
 

@@ -1,8 +1,11 @@
 package dev.plume.home
 
+import android.view.KeyEvent
 import android.view.View
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -41,7 +44,7 @@ class NextBoxTest {
     }
 
     @Test fun nothingLiesLeftOfTheFirstTopIcon() {
-        // The apps' viewport ends past the icon's left edge, so it is not to the left of it: the bar's edge rule takes
+        // The apps' viewport ends past the icon's left edge, so it is not to the left of it: the bar's Cue rule takes
         // the key instead (the Cue pill, see TopRow.stop).
         assertNull(nextBox(classic, firstIcon, View.FOCUS_LEFT))
     }
@@ -119,6 +122,26 @@ class NextBoxTest {
         assertNull(offscreen.clipped(viewport))
         val partly = Box(1700, 397, 1900, 549)
         assertEquals(Box(1700, 397, 1856, 549), partly.clipped(viewport))
+    }
+
+    @Test fun railCueLiesLeftOfTheFirstTopIconNotRight() {
+        // 1080p at 320 dp, measured: the Cue sits left of the bar, so it is the way Left goes from the first icon.
+        val railIcon = Box(1400, 48, 1472, 120)
+        val railCue = Box(656, 48, 835, 120)
+        assertTrue(liesToward(KeyEvent.KEYCODE_DPAD_LEFT, railIcon, railCue))
+        assertFalse(liesToward(KeyEvent.KEYCODE_DPAD_RIGHT, railIcon, railCue))
+    }
+
+    @Test fun classicCueLiesLeftOfTheFirstTopIcon() {
+        val cue = Box(860, 60, 1160, 96)
+        assertTrue(liesToward(KeyEvent.KEYCODE_DPAD_LEFT, firstIcon, cue))
+    }
+
+    @Test fun cueRightOfTheBarLiesRightOfTheLastTopIcon() {
+        val cue = Box(1600, 54, 1800, 126)
+        val last = Box(1500, 54, 1572, 126)
+        assertTrue(liesToward(KeyEvent.KEYCODE_DPAD_RIGHT, last, cue))
+        assertFalse(liesToward(KeyEvent.KEYCODE_DPAD_LEFT, last, cue))
     }
 
     @Test fun nothingThatWayAndNoBoxesAtAllGiveNull() {

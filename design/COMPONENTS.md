@@ -105,8 +105,8 @@ Bundled pack reference geometry at 960×540 dp:
 - **Resize and overflow:** order filters unknown/repeated keys, appends `plume`;
   hides `sources` when no TV sources exist; caps at 5 shown; bar does not scroll.
 - **Focus and navigation:** entry = last focused icon while attached, else Plume
-  settings/plume, else first shown. Left/Right steps shown icons; Left from first
-  moves to visible Cue, otherwise stays; Right at last stays. Up/Down rely on
+  settings/plume, else first shown. Left/Right steps shown icons; at either end the
+  visible Cue takes the key when it lies that way, before any box search; otherwise focus stays. Up/Down rely on
   geometry. Hold OK edits: Left/Right moves lifted icon, OK places, Down removes
   (not Plume), tray OK adds/swaps, Back undoes/ends. Locked `order` refuses edit.
 - **Theme configuration:**
