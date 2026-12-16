@@ -32,7 +32,7 @@
       "description": "Install Plume on Google TV or Android TV, set up the Home button, review Fire TV limits, and return to your original home screen.",
       "image": "https://plumelauncher.xyz/home-dark.webp",
       "datePublished": "2026-12-08",
-      "dateModified": "2026-12-08",
+      "dateModified": "2026-12-16",
       "author": {
         "@type": "Organization",
         "name": "Plume Launcher",
@@ -88,7 +88,7 @@
       <figcaption>Plume with the Sand Dunes wallpaper and Frosted glass tiles.</figcaption>
     </figure>
     <div class="wrap doc guide-copy">
-      <p class="date">Updated <time datetime="2026-12-08">8 December 2026</time> · Plume 1.8</p>
+      <p class="date">Updated <time datetime="2026-12-16">16 December 2026</time> · Plume 1.8</p>
 
       <section id="install" aria-labelledby="install-title">
         <h2 id="install-title">Install Plume</h2>
@@ -112,6 +112,12 @@ adb connect &lt;tv-address&gt;:&lt;connection-port&gt;
 adb install Plume.apk</code></pre>
         <p>For Wireless debugging, enter the pairing code from the TV after <code>adb pair</code>. Then connect using the separate connection address and port shown by the TV. On older network-debugging menus, use the address and port shown there; do not assume a fixed port. <a href="https://developer.android.com/tools/adb#wireless-android11-command-line">Android wireless debugging instructions</a></p>
         <p>This guide covers the public GitHub build. Google Play distribution and features can differ.</p>
+
+        <h3 id="adb-script">Automated setup from a computer</h3>
+        <p>From a checkout of the repository, run the helper script from the repository root against your TV's address. It detects the TV, shows what it will change and asks first, grants <code>WRITE_SECURE_SETTINGS</code>, turns on the Home button service, and checks each change. It writes a recovery record to <code>/data/local/tmp/plume-install.state</code> before making a change; <code>--undo</code> reverts only what the script changed and does not uninstall Plume.</p>
+<pre><code>sh tools/plume-install.sh 192.168.1.20   # add -a plume.apk to install Plume first; -n shows the plan only
+sh tools/plume-install.sh --undo</code></pre>
+        <p>The script is in <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/tools/plume-install.sh"><code>tools/plume-install.sh</code></a>. Tests run against a fake <code>adb</code>: <code>sh tools/plume-install-test/run.sh</code>.</p>
       </section>
 
       <section id="set-home" aria-labelledby="set-home-title">
@@ -206,7 +212,7 @@ adb reboot</code></pre>
           <li><strong>Recent apps opens a different way.</strong> Pressing Home twice does not work. Hold OK on the All apps icon instead.</li>
           <li><strong>Amazon’s Network status screen opens with no highlighted button</strong> while the service is on. Press Down until <strong>Advanced</strong> is highlighted.</li>
         </ul>
-        <p>If Home does not reach Plume, report it in <a href="https://github.com/aradhyas8/Plume_Launcher/issues/153">issue 153</a>.</p>
+        <p>If Home does not reach Plume, run <a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/tools/plume-firetv-probe.sh"><code>tools/plume-firetv-probe.sh</code></a> and post the result in <a href="https://github.com/aradhyas8/Plume_Launcher/issues/153">issue 153</a>.</p>
       </section>
 
       <section id="home-stopped-working" aria-labelledby="stopped-title">
@@ -250,7 +256,7 @@ adb reboot</code></pre>
         </details>
         <details class="more">
           <summary>Will Plume slow down my TV?</summary>
-          <div class="more-body"><p>The Plume 1.8 APK is about 563 KB. Older project notes report memory figures from one Hisense Android 12 TV, but those figures are not current measurements for Plume 1.8. They do not establish performance on other TVs. See the <a href="https://github.com/aradhyas8/Plume_Launcher#how-it-compares">project notes</a> for context.</p></div>
+          <div class="more-body"><p>The Plume 1.8 APK is about 563 KB. Older project notes report memory figures from one Hisense Android 12 TV, but those figures are not current measurements for Plume 1.8 and do not establish performance on other TVs. There is no current head-to-head benchmark.</p></div>
         </details>
         <details class="more">
           <summary>Does Plume work without a Google account?</summary>
@@ -271,6 +277,10 @@ adb reboot</code></pre>
       <section aria-labelledby="related-title">
         <h2 id="related-title">Related guides</h2>
         <ul class="guide-links" role="list">
+        <li><a href="../using-plume/">Use Plume on your TV</a></li>
+        <li><a href="../wallpapers-and-screensavers/">Wallpapers and screensavers</a></li>
+        <li><a href="../icon-packs/">App icon packs</a></li>
+        <li><a href="../backup-and-restore/">Back up and restore settings</a></li>
         <li><a href="../chromecast-launcher/">Set up Plume on Chromecast with Google TV</a></li>
         <li><a href="../hisense-tcl-launcher/">Set up Plume on Hisense or TCL</a></li>
         <li><a href="../remove-google-tv-ads/">Remove Google TV home screen ads</a></li>
