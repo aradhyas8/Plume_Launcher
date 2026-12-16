@@ -6,7 +6,26 @@
   "intro": "Keep one shared Home simple, or set up separate spaces for each viewer.",
   "plumeFit": "Use one shared Home with favorites, Continue Watching, and Cue. Wallpapers and app artwork are free.",
   "rivalFit": "Set up profiles, per-app PIN locks, and media rows. Monet has a free core and one-time Premium upgrade.",
-  "screenshotUrl": "https://play.google.com/store/apps/details?id=com.klevico.monet",
+  "price": {
+    "plume": "Free",
+    "rival": "$4.99 Premium",
+    "note": "Both have a free version. Monet charges once for advanced customization. US direct-purchase price; check your store."
+  },
+  "screens": {
+    "plume": {
+      "src": "home-dark.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "Plume Home shows favorite apps and Continue Watching over a dunes wallpaper.",
+      "note": "Shared Home"
+    },
+    "rival": {
+      "src": "https://play-lh.googleusercontent.com/Zwa4d1_YdUOlqWuOiOEb-nuFFHGuICZLr2oMcYnvOhAFVlAKllwolhtbAta3aa1OPmyhW1oaw7zyQEP00A_dWw=w1052-h592",
+      "alt": "Monet home with media cards and two app rows. The image shows three theme colors.",
+      "note": "Google Play Home preview",
+      "mediaClass": "comparison-screen-media--monet"
+    }
+  },
   "rows": [
     {
       "feature": "Home screen focus",
@@ -17,7 +36,7 @@
     {
       "feature": "Customization and price",
       "plume": "Free and open source, with custom wallpapers and app artwork.",
-      "rival": "Core features are free. Monet offers a one-time premium unlock for advanced customization. The exact current premium feature gates are not verified here.",
+      "rival": "Free core. The developer lists a $4.99 one-time direct purchase for Premium. Check the in-app price on Google Play.",
       "source": "https://play.google.com/store/apps/details?id=com.klevico.monet"
     },
     {
@@ -75,6 +94,10 @@
     {
       "label": "Monet Launcher on Google Play",
       "url": "https://play.google.com/store/apps/details?id=com.klevico.monet"
+    },
+    {
+      "label": "Monet developer’s direct-purchase price",
+      "url": "https://www.reddit.com/r/monetlauncher/comments/1v9uj9f/monet_launcher_premium_can_now_be_bought_without/"
     },
     {
       "label": "Monet Launcher official GitHub repository",

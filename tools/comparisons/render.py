@@ -12,30 +12,8 @@ HERE = Path(__file__).resolve().parent
 DOCS = HERE.parents[1] / "docs"
 BASE = "https://plumelauncher.xyz"
 TEMPLATE = Template((HERE / "page.html").read_text(encoding="utf-8-sig"))
-DATE = "2026-12-08"
-PLUME_SOURCE = "https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md"
-HOME_SCREEN = (
-    "home-light.webp", 1920, 1080,
-    "A row of favorite apps above Continue Watching on Plume Home.",
-    "Plume · Favorites and Continue Watching",
-)
-SCREENS = {
-    "plume-vs-at4k": (
-        "readme/live-home.jpg", 1280, 720,
-        "Plume’s app tiles and Continue Watching over a frame from a live wallpaper.",
-        "Plume · Live wallpaper",
-    ),
-    "plume-vs-projectivy": (
-        "feature-clear.webp", 1920, 1080,
-        "A single row of favorite apps across the bottom of Plume’s aurora wallpaper.",
-        "Plume · One row of favorites",
-    ),
-    "plume-vs-monet": (
-        "home-dark.webp", 1920, 1080,
-        "Plume Home shows favorite apps and Continue Watching over a dunes wallpaper.",
-        "Plume · A shared Home screen",
-    ),
-}
+DATE = "2026-12-09"
+DATE_TEXT = "9 December 2026"
 
 
 def link(url, label, accessible_label=None):
@@ -48,7 +26,10 @@ def link(url, label, accessible_label=None):
 def render(page, related):
     name = page["name"]
     headline = f"Plume vs {name}"
-    image_path, image_width, image_height, image_alt, image_caption = SCREENS.get(page["slug"], HOME_SCREEN)
+    plume_screen = page["screens"]["plume"]
+    rival_screen = page["screens"]["rival"]
+    image_path = plume_screen["src"]
+    image_alt = plume_screen.get("ogAlt", plume_screen["alt"])
     url = f"{BASE}/{page['slug']}/"
     metadata = {
         "@context": "https://schema.org",
@@ -74,13 +55,10 @@ def render(page, related):
     }
     rows = []
     for row in page["rows"]:
-        source = ""
-        if row.get("source"):
-            source = " " + link(row["source"], "Source", f"Source for {row['feature']}")
         rows.append(
             f'            <tr role="row"><th scope="row" role="rowheader">{escape(row["feature"])}</th>'
             f'<td role="cell"><span class="comparison-cell-name" aria-hidden="true">Plume</span>{escape(row["plume"])}</td>'
-            f'<td role="cell"><span class="comparison-cell-name" aria-hidden="true">{escape(name)}</span>{escape(row["rival"])}{source}</td></tr>'
+            f'<td role="cell"><span class="comparison-cell-name" aria-hidden="true">{escape(name)}</span>{escape(row["rival"])}</td></tr>'
         )
     sections = []
     for section in page["sections"]:
@@ -88,14 +66,20 @@ def render(page, related):
         parts.extend(f"        <p>{escape(paragraph)}</p>" for paragraph in section["paragraphs"])
         parts.append("      </section>")
         sections.append("\n".join(parts))
-    source_labels = {source["url"]: source["label"] for source in page["sources"]}
-    source_labels.setdefault(PLUME_SOURCE, "Plume v1.8 features and source")
-    sources = "\n".join(f"          <li>{link(url, label)}</li>" for url, label in source_labels.items())
+    sources = "\n".join(
+        f'          <li>{link(source["url"], source["label"])}</li>' for source in page["sources"]
+    )
     links = "\n".join(
         f'<li><a href="../{other["slug"]}/">Plume vs {escape(other["name"])}</a></li>'
         for other in related
         if other["slug"] != page["slug"]
     )
+    rival_dims = ""
+    if "width" in rival_screen:
+        rival_dims = f' width="{rival_screen["width"]}" height="{rival_screen["height"]}"'
+    rival_media_class = ""
+    if rival_screen.get("mediaClass"):
+        rival_media_class = f' {rival_screen["mediaClass"]}'
     return TEMPLATE.substitute(
         title=escape(page["title"]),
         headline=escape(headline),
@@ -104,12 +88,21 @@ def render(page, related):
         intro=escape(page["intro"]),
         plume_fit=escape(page["plumeFit"]),
         rival_fit=escape(page["rivalFit"]),
-        rival_screenshots=link(page["screenshotUrl"], f"Official {name} preview"),
+        price_plume=escape(page["price"]["plume"]),
+        price_rival=escape(page["price"]["rival"]),
+        price_note=escape(page["price"]["note"]),
+        plume_src=image_path,
+        plume_width=plume_screen["width"],
+        plume_height=plume_screen["height"],
+        plume_alt=escape(plume_screen["alt"]),
+        plume_note=escape(plume_screen["note"]),
+        rival_src=escape(rival_screen["src"]),
+        rival_alt=escape(rival_screen["alt"]),
+        rival_note=escape(rival_screen["note"]),
+        rival_dims=rival_dims,
+        rival_media_class=rival_media_class,
         image_path=image_path,
-        image_width=image_width,
-        image_height=image_height,
         image_alt=escape(image_alt),
-        image_caption=escape(image_caption),
         rows="\n".join(rows),
         sections="\n".join(sections),
         sources=sources,
@@ -117,6 +110,7 @@ def render(page, related):
         canonical=url,
         structured=json.dumps(metadata, ensure_ascii=False, indent=2).replace("<", "\\u003c"),
         date=DATE,
+        date_text=DATE_TEXT,
     )
 
 
