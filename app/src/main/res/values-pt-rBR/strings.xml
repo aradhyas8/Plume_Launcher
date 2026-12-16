@@ -11,10 +11,6 @@
     <string name="photo_added">Adicionada \"%1$s\". Envie outra ou pressione Concluir.</string>
     <string name="video_wallpapers">Papéis de parede animados</string>
     <string name="surprise_me">Surpreenda-me</string>
-    <string name="random_scene">Cena aleatória</string>
-    <string name="nasa_earth">NASA Earth</string>
-    <string name="apple_aerial">Apple Aerial</string>
-    <string name="amazon_fire_tv">Amazon Fire TV</string>
     <string name="video_added">Adicionado \"%1$s\". Escolha Usar este vídeo para aplicá-lo.</string>
     <string name="use_video">Usar este vídeo</string>
     <string name="remove_video">Remover um vídeo…</string>
@@ -54,9 +50,7 @@
     <string name="photos_permission">O Plume precisa de acesso às fotos para mostrar suas pastas</string>
     <string name="home_off_hint">Desligue \"Plume: botão Início\" em Config. → Sistema → Acessibilidade</string>
     <string name="home_on_hint">Ligue \"Plume: botão Início\" em Config. → Sistema → Acessibilidade</string>
-    <string name="dark_wallpaper">Papel de parede escuro</string>
     <string name="wallpaper">Papel de parede</string>
-    <string name="light_wallpaper">Papel de parede claro</string>
     <string name="folder_photo_changes">Trocar foto a cada</string>
     <string name="no_photos">Nenhuma foto encontrada. Copie algumas para a TV ou conecte um pen drive com fotos.</string>
     <string name="choose_folder">Escolher uma pasta</string>
@@ -117,7 +111,6 @@
     <string name="home_button">Início abre o Plume</string>
     <string name="smooth_volume">Volume contínuo</string>
     <string name="default_launcher">App de início</string>
-    <string name="plume_press_change">Plume: pressione para mudar</string>
     <string name="press_to_set">Pressione para definir</string>
     <string name="updates">Atualizações</string>
     <string name="updating">Atualizando…</string>
@@ -208,7 +201,6 @@
     <string name="auto_note_down">O Automático fica escuro hoje: o sol não nasce em %1$s.</string>
     <string name="auto_note_clock">O Automático fica claro das %1$s às %2$s. Defina um local em Clima para seguir o nascer e o pôr do sol.</string>
     <string name="your_area">sua região</string>
-    <string name="help_appearance">Claro ou escuro, e a imagem atrás dos seus apps.</string>
     <string name="help_clock_weather">O clima abaixo do relógio e o local a que se refere.</string>
     <string name="help_apps_row">Quais apps ficam na fileira, a ordem e a aparência deles.</string>
     <string name="help_shows_row">A fileira abaixo dos apps: Continuar assistindo e os canais que seus apps adicionam.</string>
@@ -277,7 +269,6 @@
     <string name="align_left">Esquerda</string>
     <string name="align_centre">Centro</string>
     <string name="align_right">Direita</string>
-    <string name="section_appearance">Papel de parede e tema</string>
     <string name="section_app_row">Fileira de apps</string>
     <string name="section_screensaver">Protetor de tela</string>
     <string name="sources">Fontes</string>
@@ -350,10 +341,7 @@
     <string name="help_screensaver_pick">Quadros, Aerial Views, suas fotos ou o protetor de tela da própria TV.</string>
     <string name="help_preview">Inicia o protetor de tela agora. Pressione qualquer botão para parar.</string>
     <string name="help_photo_every">Com que frequência a próxima imagem aparece.</string>
-    <string name="help_add_from_phone">Escaneie o QR code com o celular e envie uma foto ou vídeo.</string>
-    <string name="help_folder">Uma apresentação das fotos de uma pasta nesta TV ou em um pen drive.</string>
     <string name="help_my_uploads">As fotos e vídeos que você enviou do celular.</string>
-    <string name="help_surprise">Reproduz uma cena escolhida ao acaso.</string>
     <string name="help_built_in">As imagens que vêm com o Plume, e uma cor lisa.</string>
     <string name="theme_wallpaper">Papel de parede</string>
     <string name="help_theme_wallpaper">Papel de parede escolhe claro ou escuro a partir da sua imagem, e o vidro assume as cores dela.</string>

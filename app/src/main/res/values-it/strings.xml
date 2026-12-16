@@ -39,8 +39,6 @@
     <string name="photos_permission">Plume deve accedere alle foto per mostrare le cartelle</string>
     <string name="home_off_hint">Disattiva \"Plume: pulsante Home\" in Impostazioni → Sistema → Accessibilità</string>
     <string name="home_on_hint">Attiva \"Plume: pulsante Home\" in Impostazioni → Sistema → Accessibilità</string>
-    <string name="dark_wallpaper">Sfondo scuro</string>
-    <string name="light_wallpaper">Sfondo chiaro</string>
     <string name="folder_photo_changes">Cambia foto ogni</string>
     <string name="no_photos">Nessuna foto trovata. Copiane sulla TV o collega una USB con foto.</string>
     <string name="choose_folder">Scegli una cartella</string>
@@ -101,7 +99,6 @@
     <string name="home_button">Pulsante Home</string>
     <string name="smooth_volume">Volume continuo</string>
     <string name="default_launcher">Launcher predefinito</string>
-    <string name="plume_press_change">Plume: premi per cambiare</string>
     <string name="press_to_set">Premi per impostare</string>
     <string name="updates">Aggiornamenti</string>
     <string name="updating">Aggiornamento…</string>
@@ -191,7 +188,6 @@
     <string name="auto_note_down">Auto resta scuro oggi: il sole non sorge in %1$s.</string>
     <string name="auto_note_clock">Auto è chiaro dalle %1$s alle %2$s. Imposta una località in Orologio e meteo per seguire alba e tramonto.</string>
     <string name="your_area">la tua zona</string>
-    <string name="help_appearance">Chiaro o scuro, e l\'immagine dietro le app.</string>
     <string name="help_clock_weather">Il meteo sotto l\'orologio, e il luogo a cui si riferisce.</string>
     <string name="help_apps_row">Quali app sono nella riga, il loro ordine e il loro aspetto.</string>
     <string name="help_shows_row">La riga sotto le app: Continua a guardare e i canali che le app aggiungono.</string>
@@ -260,7 +256,6 @@
     <string name="align_left">Sinistra</string>
     <string name="align_centre">Centro</string>
     <string name="align_right">Destra</string>
-    <string name="section_appearance">Sfondo e tema</string>
     <string name="section_app_row">Riga app</string>
     <string name="section_screensaver">Salvaschermo</string>
     <string name="sources">Ingressi</string>

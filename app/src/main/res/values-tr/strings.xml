@@ -38,8 +38,6 @@
     <string name="photos_permission">Plume\'un klasörlerinizi gösterebilmesi için fotoğraflara erişim izni gerekiyor</string>
     <string name="home_off_hint">Ayarlar → Sistem → Erişilebilirlik bölümünden \"Plume: Ana Ekran tuşu\" seçeneğini kapatın</string>
     <string name="home_on_hint">Ayarlar → Sistem → Erişilebilirlik bölümünden \"Plume: Ana Ekran tuşu\" seçeneğini açın</string>
-    <string name="dark_wallpaper">Karanlık mod duvar kağıdı</string>
-    <string name="light_wallpaper">Aydınlık mod duvar kağıdı</string>
     <string name="folder_photo_changes">Klasör fotoğrafı değişim sıklığı</string>
     <string name="no_photos">Fotoğraf bulunamadı. TV\'ye fotoğraf kopyalayın veya içinde fotoğraf olan bir USB bellek takın.</string>
     <string name="choose_folder">Bir klasör seçin</string>
@@ -84,7 +82,6 @@
     <string name="screensaver_timing">Ekran koruyucu süresi</string>
     <string name="home_button">Ana Ekran tuşu</string>
     <string name="default_launcher">Varsayılan başlatıcı</string>
-    <string name="plume_press_change">Plume: değiştirmek için basın</string>
     <string name="press_to_set">Ayarlamak için basın</string>
     <string name="updates">Güncellemeler</string>
     <string name="updating">Güncelleniyor…</string>
@@ -205,7 +202,6 @@
     <string name="align_left">Sol</string>
     <string name="align_centre">Orta</string>
     <string name="align_right">Sağ</string>
-    <string name="section_appearance">Görünüm</string>
     <string name="section_app_row">Uygulama satırı</string>
     <string name="section_screensaver">Ekran Koruyucu</string>
     <string name="sources">Kaynaklar</string>
