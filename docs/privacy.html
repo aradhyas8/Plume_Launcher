@@ -28,7 +28,7 @@
 
 <main class="wrap doc">
   <h1>Privacy Policy</h1>
-  <p class="date">Last updated: 8 December 2026</p>
+  <p class="date">Last updated: 16 December 2026</p>
 
   <p>Plume Launcher ("Plume") is a home screen app for Android TV and Google TV, made by aradhyas8. This policy explains what Plume reads, what it sends, and to whom.</p>
 
@@ -50,7 +50,7 @@
     <li><strong>Your settings</strong>, such as layout, theme, PIN and remote keys. They are stored in Plume's private storage on the TV.</li>
     <li><strong>Recent app history and previews.</strong> Plume keeps the Recent apps list on the TV. The <strong>App window previews</strong> setting is off by default. When it is on, Plume captures the current screen when you press Home or open Recent apps from another app. It keeps the last screen of up to six apps in private storage on the TV. These images are not included in backups and are deleted when you turn the setting off.</li>
     <li><strong>Notifications and what is playing</strong>, only if you give Plume <strong>Notification access</strong>. Cue uses it to show what plays in other apps, and alerts such as calls and messages. Plume reads each notification's app, title, text, image and buttons, and keeps current alerts in memory only. It saves the names of apps that sent an alert, so you can turn them off in <strong>Alert apps</strong>. <strong>Alert privacy</strong> sets how much an alert shows. Plume does not send notification content anywhere.</li>
-    <li><strong>Your approximate location</strong>, only if you turn on the weather or choose a city. Besides the weather, the Auto theme uses it to work out sunrise and sunset on the TV. That calculation sends nothing. Plume keeps the location on the TV after you turn the weather off, so the Auto theme still works. Clearing Plume's data in Android settings removes it.</li>
+    <li><strong>Your approximate location</strong>, only if you turn on the weather or choose a city. Besides the weather, Cue rain alerts use it to get rain and snow forecasts from Open-Meteo, and the Auto theme uses it to work out sunrise and sunset on the TV. That calculation sends nothing. Plume keeps the location on the TV after you turn the weather off, so the Auto theme and Cue rain alerts can still use it. Clearing Plume's data in Android settings removes it.</li>
   </ul>
 
   <h2>Services Plume connects to</h2>
@@ -58,7 +58,7 @@
   <div class="table-scroll" role="region" aria-label="External services table" tabindex="0"><table>
     <tr><th>Service</th><th>Why</th><th>When</th></tr>
     <tr><td>ipwho.is</td><td>Find your approximate city from your IP address, for the weather</td><td>Only if weather is on and set to automatic location</td></tr>
-    <tr><td>Open-Meteo (api.open-meteo.com, geocoding-api.open-meteo.com)</td><td>Get the weather, and find a city you type</td><td>Only if weather is on</td></tr>
+    <tr><td>Open-Meteo (api.open-meteo.com, geocoding-api.open-meteo.com)</td><td>Get the weather, get rain and snow forecasts for Cue rain alerts, and find a city you type</td><td>Only if weather is on, or if Cue and Cue rain alerts are on with a saved location</td></tr>
     <tr><td>Bing (www.bing.com)</td><td>Provide the default daily wallpaper image. Requests include a market code from the TV's language and country (or en-US if no country is set).</td><td>By default, while the Bing wallpaper is in use; Plume checks while it is open and connected to the internet</td></tr>
     <tr><td>ESPN (site.api.espn.com and image hosts named by ESPN)</td><td>Get scores, team lists and team logos for games and teams you select in Cue. Score requests include league details and can omit dates; Plume sends no account or device ID.</td><td>When you open Cue's Games settings, and while Plume Home is open with selected games or teams and Cue and Sports are enabled</td></tr>
     <tr><td>TMDB (api.themoviedb.org, image.tmdb.org)</td><td>Verify your API key and use it to find artwork by show title</td><td>When you add a key, and when Your shows needs artwork</td></tr>
