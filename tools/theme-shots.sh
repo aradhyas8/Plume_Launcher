@@ -1,11 +1,12 @@
 #!/bin/sh
-# theme-shots.sh: gate 6 of design/theme-engine-plan.md (section 5.12). Six masked Home shots:
+# theme-shots.sh: gate 6 of design/theme-engine-v2-plan.md (section 9). Six masked Home shots:
 # light and dark, each with glass Off, Frosted and Clear. A shot is two raw frames one second apart;
 # their unmasked pixels must be identical, which proves only the masked parts (the live clock, the
 # Cue pill, the card art) moved. Each shot prints five sha256 region hashes: four quadrants and the
 # full frame, with the masked rects zeroed.
 #
 #   theme-shots.sh capture DIR     take the six shots into DIR
+#   theme-shots.sh set THEME GLASS set and verify one state without taking a shot (light|dark, off|frosted|clear)
 #   theme-shots.sh hash DIR        print the hashes of the shots in DIR, to DIR/hashes.txt
 #   theme-shots.sh compare A B     compare two directories; exit 1 unless every region matches
 #

@@ -1,7 +1,6 @@
 # Cue alerts: one design on Home and over apps
 
 Status: built in the Cue alerts PR (replaces PR 287).
-Owner: you (junior developer). Reviewer: the lead.
 
 ## 1. Problem
 
@@ -243,7 +242,7 @@ After the alert time ends, a normal alert is gone from Cue (A). The sending app 
 **TV (Hisense), one scripted pass:**
 - Each alert type on Home and over Netflix: pill, open, Left/Right, OK, Back, Dismiss, Open.
 - Light and Dark × Clear, Frosted and Off: screenshots of the open card on Home. Over apps: Light and Dark.
-- Use `hidkey.sh` for Up, because `input keyevent` does not reach the Home service.
+- Send Up through the TV's input device rather than `input keyevent`, because `input keyevent` does not reach the Home service. The `hidkey.sh` helper used in testing is not in this repository.
 
 **Not testable here:** Fire OS, Android 13/14.
 

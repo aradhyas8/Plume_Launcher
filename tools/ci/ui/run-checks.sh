@@ -120,7 +120,7 @@ if [ -n "$failed" ]; then
             echo ""
             echo "Failing checks:$failed"
             echo ""
-            echo "Diagnostics are uploaded as the \`diag\` artifact (see the failed run)."
+            echo "Diagnostics are uploaded as the \`diag-<api>\` artifact (for example \`diag-30\`; see the failed run)."
         } >> "$GITHUB_STEP_SUMMARY"
     fi
     # The crash buffer survives the dead process.
