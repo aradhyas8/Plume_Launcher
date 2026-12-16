@@ -71,7 +71,7 @@ Detailed instructions live on the [Plume website](https://plumelauncher.xyz/).
 
 ## Privacy
 
-Plume has no account, ads, or analytics and no server of its own. Settings, recent apps, and previews stay on the TV. Continue Watching posters, update checks, weather, Cue scores, and wallpaper downloads run only for features you enable; the [privacy policy](https://plumelauncher.xyz/privacy.html) lists services, permissions, and on-device data.
+Plume has no account, ads, or analytics and no server of its own. Settings, recent apps, and previews stay on the TV. Online requests support features in use, including default update checks and Bing's daily wallpaper, plus optional Continue Watching posters, weather, Cue scores, and wallpaper downloads; the [privacy policy](https://plumelauncher.xyz/privacy.html) lists services, permissions, and on-device data.
 
 ## Contributing
 
