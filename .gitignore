@@ -9,3 +9,13 @@ keystore.properties
 *.keystore
 # gate.sh keeps the evidence of a failed run here; a passing run still leaves its logs
 .gate-failures/
+# local CI/device diagnostic outputs (run-checks, collect-diag, measure, mem-objects, probe)
+instrument.log
+instrument-*.log
+failed-checks.txt
+crash.log
+diag/
+metrics.env
+framestats-raw.txt
+meminfo-*.txt
+plume-probe-*/
