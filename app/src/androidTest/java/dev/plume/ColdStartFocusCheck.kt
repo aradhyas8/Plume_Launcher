@@ -7,7 +7,14 @@ import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.View
 import dev.plume.home.App
+import dev.plume.home.BLEED_SIDE
+import dev.plume.home.BLEED_TOP
+import dev.plume.home.CLASSIC_RISE
+import dev.plume.home.focusGrow
+import dev.plume.home.focusRise
 import dev.plume.home.homeFallback
+import dev.plume.ui.dp
+import kotlin.math.abs
 
 /**
  * Cold-start focus: Android gives the default focus to the top bar, which sits inside content, so
@@ -39,6 +46,16 @@ class ColdStartFocusCheck(private val runner: Instrumentation) {
             await("Cold start: first fill did not focus the first app tile") {
                 activity.currentFocus === homeFallback(
                     activity.homeApps.first(), activity.homeApps, activity.homeCards, activity.homeTop)
+            }
+            await("Cold start: first tile did not apply focus scale and rise") {
+                val first = activity.homeApps.first()
+                if (activity.currentFocus !== first || first == null || first.width <= 0 || first.height <= 0) return@await false
+                val grow = focusGrow(activity.look.focus.lift, activity.dp(activity.look.space.gridGap).toFloat(),
+                    first.width.toFloat(), activity.dp(BLEED_SIDE).toFloat())
+                val rise = -focusRise(first.height.toFloat(), grow, activity.dp(CLASSIC_RISE).toFloat(),
+                    activity.look.focus.rise, activity.dp(BLEED_TOP).toFloat())
+                abs(first.scaleX - grow) < 0.01f && abs(first.scaleY - grow) < 0.01f &&
+                    abs(first.translationY - rise) < 0.5f
             }
         } finally {
             runOnMainSync {
