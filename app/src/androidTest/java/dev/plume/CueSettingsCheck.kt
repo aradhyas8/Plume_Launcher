@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.cue.CueTimers
 import dev.plume.cue.cueGrantHere
 import dev.plume.cue.pickCueTimer
 import dev.plume.cue.pickLeagueGames
@@ -12,12 +13,14 @@ import android.app.Dialog
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import dev.plume.cue.CueSports
 import dev.plume.cue.SPORTS_PIN
@@ -77,6 +80,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
             home = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             val activity = home
             await { activity.hasWindowFocus() }
+            checkEmptyCueResets(activity, prefs)
             runOnMainSync { activity.findViewById<View>(R.id.launcherSettings).performClick() }
             checkTimerPage(activity)
             checkLetterJumps(activity)
@@ -236,6 +240,49 @@ class CueSettingsCheck(private val runner: Instrumentation) {
             }
         } finally {
             if (saved == null) boards.remove(key) else boards[key] = saved
+        }
+    }
+
+    /** Cue opened, then emptied while open, must come back as a pill: no stale open width or margins. */
+    private fun checkEmptyCueResets(activity: MainActivity, prefs: SharedPreferences) {
+        val cue = activity.findViewById<View>(R.id.cue)
+        val timerMs = 10 * 60_000L
+        try {
+            // A running timer is the only item: Cue has nothing else on, so emptying it is one cancel.
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", true).commit()
+                CueTimers.startTimer(activity.applicationContext, timerMs)
+            }
+            await { cue.visibility == View.VISIBLE }
+            lateinit var rest: IntArray
+            runner.runOnMainSync {
+                val lp = cue.layoutParams as FrameLayout.LayoutParams
+                rest = intArrayOf(lp.width, lp.topMargin, lp.bottomMargin)
+            }
+            runner.runOnMainSync { cue.requestFocus() }
+            await { activity.isl.cueOpen }
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", false).commit()
+                CueTimers.cancelTimer(activity.applicationContext)
+            }
+            await { cue.visibility == View.GONE }
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", true).commit()
+                CueTimers.startTimer(activity.applicationContext, timerMs)
+            }
+            await { cue.visibility == View.VISIBLE }
+            runner.runOnMainSync {
+                val lp = cue.layoutParams as FrameLayout.LayoutParams
+                check(!activity.isl.cueOpen) { "Cue came back open" }
+                check(lp.width == rest[0] && lp.topMargin == rest[1] && lp.bottomMargin == rest[2]) {
+                    "Cue came back with width/top/bottom ${lp.width}/${lp.topMargin}/${lp.bottomMargin}, rest was ${rest.toList()}"
+                }
+            }
+        } finally {
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", false).commit()
+                CueTimers.cancelTimer(activity.applicationContext)
+            }
         }
     }
 

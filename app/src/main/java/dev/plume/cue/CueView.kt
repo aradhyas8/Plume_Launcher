@@ -310,9 +310,12 @@ internal class CueView(private val a: MainActivity) {
         if (cueList.isEmpty()) {
             if (cue.isFocused) findViewById<View?>(homeTop.shownTop().first())?.requestFocus()
             if (homeTop.last === cue) homeTop.last = null
-            cue.visibility = View.GONE
-            cueOpen = false
             cueWant = null
+            // Back to the rest size and margins: an open width or hang must not outlive the tile. Only when open, so
+            // an empty refresh does not restart the bounds transition and the glass.
+            if (cueOpen) reshapeCue(false)
+            cueOpen = false
+            cue.visibility = View.GONE
             return
         }
         // An alert takes the pill for its moment (Alert time), only while nothing else is going on on the screen.
