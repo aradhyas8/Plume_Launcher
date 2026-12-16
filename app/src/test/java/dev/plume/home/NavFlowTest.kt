@@ -182,6 +182,28 @@ class NavFlowTest {
         assertEquals("cards.card", nav.view)
     }
 
+    // The cards entry as WatchRow writes it: from apps, the title when the apps sit above the cards, else a card.
+    private fun cardsEnteredFrom(appsBox: Box, cardsBox: Box) = stop("cards", box = cardsBox, entry = { from ->
+        if (from == APPS_ID && !appsBox.isColumnLeftOf(cardsBox)) "cards.title" else "cards.card"
+    })
+
+    @Test fun q4SideBySideAppsEnterACardWithRight() {
+        // Rail: the apps column is left of the cards, so Right from a tile lands on a card, not the title.
+        val railAppsBox = Box(56, 178, 656, 1024)
+        val railApps = stop("apps", box = railAppsBox)
+        val nav = navFlow(
+            listOf(railApps, cardsEnteredFrom(railAppsBox, Box(624, 660, 1896, 1072)), topBar),
+            "apps.1", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(96, 397, 616, 549),
+        )
+        assertEquals("cards.card", nav.view)
+    }
+
+    @Test fun q4StackedAppsEnterTheTitleWithDown() {
+        // Classic and Wall: the apps lie above the cards, so Down from a tile still lands on the title.
+        val nav = navFlow(listOf(apps, cardsEnteredFrom(appsBox, cardsBox), topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile)
+        assertEquals("cards.title", nav.view)
+    }
+
     @Test fun leftFromFirstCardStaysOnCardInClassic() {
         // Classic boxes: nothing lies left of the first card, so rule 3 finds no box and the edge (rule 5) keeps focus.
         val nav = navFlow(listOf(apps, cardsStop(cardsBox), topBar), "cards.0", KeyEvent.KEYCODE_DPAD_LEFT, srcBox = Box(96, 703, 536, 805))

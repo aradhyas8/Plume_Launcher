@@ -2,7 +2,9 @@ package dev.plume.home
 
 import android.view.View
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -126,5 +128,12 @@ class NextBoxTest {
         val above = Box(880, 300, 1080, 400)
         assertNull(nextBox(listOf(above), src, View.FOCUS_DOWN))
         assertNull(nextBox(emptyList(), src, View.FOCUS_DOWN))
+    }
+
+    @Test fun aSidebarColumnIsLeftOfTheCardsButAFullWidthRowIsNot() {
+        // Rail's apps column against its cards (the scroller's focus-lift bleed still counts), and Classic's full-width rows.
+        assertTrue(Box(56, 178, 656, 1024).isColumnLeftOf(Box(624, 660, 1896, 1072)))
+        assertFalse(apps.isColumnLeftOf(cards))
+        assertFalse(cards.isColumnLeftOf(apps))
     }
 }

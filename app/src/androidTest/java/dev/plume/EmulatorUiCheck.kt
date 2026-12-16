@@ -783,6 +783,30 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             } == true
         }
 
+        // Q4 from the apps row, with the title focusable (By title, two sources). Rail's apps are a column left of the
+        // cards, so Right from an app tile must land on a card, not the title (the Down-to-title rule is for stacked rows).
+        if (pack == "rail") {
+            // Two sources make the By title row's title focusable (canCycle); the probes below keep the plain fixture.
+            val sources = listOf(CardSource("fixture-a", "Fixture A"), CardSource("fixture-b", "Fixture B"))
+            val fixture = List(4) { Prog("Fixture $it", "", 50, null, null, "dev.plume.test.card$it") }
+            runner.runOnMainSync { live.homeCards.showWatchNext(Cards(sources, sources[0], fixture)) }
+            runner.waitForIdleSync()
+            runner.runOnMainSync {
+                check(live.homeCards.title?.isFocusable == true) { "PackNav $pack: cards title is not focusable (By title, 2 sources)" }
+                check(entryTile()?.requestFocus() == true) { "PackNav $pack: entry tile did not take focus for the sidebar Right" }
+            }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
+            runner.waitForIdleSync()
+            runner.runOnMainSync {
+                val focus = live.currentFocus
+                check(focus?.getTag(R.id.watchRow) is Prog) {
+                    "PackNav $pack: Right from the apps column landed on ${focus?.tag} (title=${focus === live.homeCards.title}), expected a card"
+                }
+                live.homeCards.showWatchNext(Cards(emptyList(), null, fixture))
+            }
+            runner.waitForIdleSync()
+        }
+
         runner.runOnMainSync {
             val appsHost = live.homeApps.host
             val cardsBlock = (live.homeCards.host?.parent as? View)?.parent as? View
