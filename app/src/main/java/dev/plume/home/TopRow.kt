@@ -86,7 +86,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
     internal fun stop() = Stop<View>(
         id = a.component(Component.TOP_BAR)?.name ?: "topBar",
         box = { viewBox(bar)?.takeIf { shownTop().isNotEmpty() } },
-        entry = { entry() },
+        entry = { _, _ -> entry() },
         owns = { v -> v.parent === bar },
         step = { v, key -> stepIcon(v, key) },
         edge = { v, key -> when (key) {

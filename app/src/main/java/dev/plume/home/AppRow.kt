@@ -218,7 +218,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal fun stop() = Stop<View>(
         id = a.component(Component.APPS)?.name ?: APPS_ID,
         box = { contentBox(a.layout.appScroll)?.takeIf { appTileCount() > 0 } },
-        entry = { entry() },
+        entry = { _, _ -> entry() },
         owns = { v -> v.parent === host },
         step = { v, key -> step(v, key) },
         edge = { v, key -> when (key) {
