@@ -25,6 +25,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppRow
 import dev.plume.home.BLEED_SIDE
@@ -1091,10 +1092,37 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val focus = live.currentFocus
             focus != null && focus.tag == entryTagRef.get() && focus.parent === live.homeApps.host
         }
+        checkCueDown(live, pack)
         // The seeded fixture is left in place: the next pack switch recreates this activity and its
         // onResume refresh replaces the cards with the provider's (empty) result, and the later
         // checks (retention, reorder, grid packs) only run on recreated activities or their own
         // detached rows, so none of them need the fixture cleared here.
+    }
+
+    /** Cue Down lands on the box under the Cue: Rail has the cards there, Wall the apps grid. A timer makes the pill. */
+    private fun checkCueDown(live: MainActivity, pack: String) {
+        val expected = if (pack == "rail") "cards" else "apps"
+        val cue = live.findViewById<View>(R.id.cue)
+        try {
+            runner.runOnMainSync { CueTimers.startTimer(live.applicationContext, 10 * 60_000L) }
+            await("CueDown $pack: Cue pill did not show for the timer") { cue.visibility == View.VISIBLE }
+            runner.runOnMainSync { cue.requestFocus() }
+            repeat(6) { if (live.currentFocus === cue) runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN) }
+            runner.waitForIdleSync()
+            runner.runOnMainSync {
+                val landed = live.currentFocus
+                val actual = when {
+                    landed?.parent === live.homeApps.host -> "apps"
+                    landed?.getTag(R.id.watchRow) is Prog || landed === live.homeCards.title -> "cards"
+                    else -> "$landed"
+                }
+                check(actual == expected) { "CueDown $pack: Cue Down landed on $actual, expected $expected" }
+            }
+        } finally {
+            runner.runOnMainSync { CueTimers.cancelTimer(live.applicationContext) }
+            await("CueDown $pack: Cue pill stayed after its timer was cancelled") { cue.visibility != View.VISIBLE }
+            runner.runOnMainSync { live.homeApps.first()?.requestFocus() }
+        }
     }
 
     // A thread still running a destroyed screen's work (a blocked fetch, say) holds that screen through

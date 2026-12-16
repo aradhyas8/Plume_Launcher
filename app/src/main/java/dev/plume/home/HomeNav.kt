@@ -117,9 +117,15 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         homeCards.placeRow(animate = false)
         return stop.entry(from.orEmpty())
     }
-    // Cue owns its keys until Down leaves its bottom control.
+    // Cue owns its keys until Down leaves its bottom control. Down goes to the box under the Cue's centre (apps, cards,
+    // or a revealed overlay), never back up to the bar; apps-first is only the fallback when no box lies below. The
+    // centre, not the whole box: a vertical apps scroller's focus bleed reaches past its column, under a Cue beside it.
     if (v === cue) return isl.key(key) {
-        homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
+        when (val move = navFlow(stops.take(2), null, key, viewBox(cue)?.let(::centreLine), hidden = hidden)) {
+            is Nav.Focus -> move.view
+            is Nav.Reveal -> reveal(move.stop, null)
+            else -> null
+        } ?: homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
     }
     val owner = stops.firstOrNull { it.owns(v) }
     // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
@@ -143,6 +149,9 @@ internal fun viewBox(v: View?): Box? {
     v.getLocationInWindow(at)
     return Box(at[0], at[1], at[0] + v.width, at[1] + v.height)
 }
+
+/** [b]'s vertical centre line, 1 px wide: what lies straight under (or over) it. */
+internal fun centreLine(b: Box): Box = ((b.left + b.right) / 2).let { Box(it, b.top, it + 1, b.bottom) }
 
 /** Overlays (All apps, launcher settings) sit on top of the home rows; keep focus from slipping behind them. */
 internal fun MainActivity.homeFocusable(on: Boolean) {
