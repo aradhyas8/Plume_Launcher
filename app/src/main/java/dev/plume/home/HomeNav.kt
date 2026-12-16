@@ -117,9 +117,14 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         homeCards.placeRow(animate = false)
         return stop.entry(from.orEmpty())
     }
-    // Cue owns its keys until Down leaves its bottom control.
+    // Cue owns its keys until Down leaves its bottom control. Down goes to the box under the Cue (apps, cards, or a
+    // revealed overlay), never back up to the bar; apps-first is only the fallback when no box lies below.
     if (v === cue) return isl.key(key) {
-        homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
+        when (val move = navFlow(stops.take(2), null, key, viewBox(cue), hidden = hidden)) {
+            is Nav.Focus -> move.view
+            is Nav.Reveal -> reveal(move.stop, null)
+            else -> null
+        } ?: homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
     }
     val owner = stops.firstOrNull { it.owns(v) }
     // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
@@ -142,6 +147,15 @@ internal fun viewBox(v: View?): Box? {
     val at = IntArray(2)
     v.getLocationInWindow(at)
     return Box(at[0], at[1], at[0] + v.width, at[1] + v.height)
+}
+
+/**
+ * [v]'s box less its padding: what a component shows. A scroller's padding is focus-lift room that its negative margins
+ * put outside the component (HomeBuilder's bleed), so its whole box would reach under the components beside it.
+ */
+internal fun contentBox(v: View?): Box? = viewBox(v)?.let { b ->
+    Box(b.left + v!!.paddingLeft, b.top + v.paddingTop, b.right - v.paddingRight, b.bottom - v.paddingBottom)
+        .takeIf { it.width > 0 && it.height > 0 }
 }
 
 /** Overlays (All apps, launcher settings) sit on top of the home rows; keep focus from slipping behind them. */

@@ -218,4 +218,27 @@ class NavFlowTest {
         assertTrue(nav is Nav.Focus<*>)
         assertEquals("cards.3", nav.view)
     }
+
+    // Cue Down (HomeNav.homeNav): the source is the Cue's box, and only the apps and cards stops are candidates.
+    @Test fun cueDownRailPicksTheCardsBelowItBesideTheAppsSidebar() {
+        // Rail on the emulator (1080p @320). The apps scroller's whole box, Box(24, 178, 688, 1024), reaches 32 px past
+        // its column under the Cue's left edge (its 16 dp focus-lift bleed) and would pick the nearer apps. The stops
+        // use the content box, less the scroller's padding, so only the cards lie under the Cue.
+        val bleed = stop("apps", box = Box(24, 178, 688, 1024), entry = { "apps.entry" })
+        val railApps = stop("apps", box = Box(56, 226, 656, 976), entry = { "apps.entry" })
+        val railCards = stop("cards", box = Box(680, 726, 1864, 1024), entry = { "cards.entry" })
+        val cue = Box(656, 48, 835, 120)
+        assertEquals("apps.entry", navFlow(listOf(bleed, railCards), null, KeyEvent.KEYCODE_DPAD_DOWN, srcBox = cue).view)
+        val nav = navFlow(listOf(railApps, railCards), null, KeyEvent.KEYCODE_DPAD_DOWN, srcBox = cue)
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("cards.entry", nav.view)
+    }
+
+    @Test fun cueDownStackedClassicLandsOnAppsNotCards() {
+        // Classic: the Cue above the apps row, which is above the cards; apps is the nearer box in the beam.
+        val cue = Box(860, 60, 1160, 96)
+        val nav = navFlow(listOf(apps, cards), null, KeyEvent.KEYCODE_DPAD_DOWN, srcBox = cue)
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("apps.entry", nav.view)
+    }
 }
