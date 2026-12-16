@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       - id: diff
         run: |
-          if git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- app/src/main app/src/androidTest app/build.gradle.kts gradle/libs.versions.toml build.gradle.kts settings.gradle.kts "tools/ci/**" | grep -q .; then
+          if git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- app/src/main app/src/androidTest app/build.gradle.kts build.gradle.kts settings.gradle.kts "tools/ci/ui/**" "tools/ci/upgrade/**" | grep -q .; then
             echo run=true >> "$GITHUB_OUTPUT"
           else
             echo run=false >> "$GITHUB_OUTPUT"
@@ -90,7 +90,7 @@ jobs:
       # failed-checks list for diagnosing emulator-only failures.
       - name: Diagnostics
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: diag-${{ matrix.api }}
           path: diag/
