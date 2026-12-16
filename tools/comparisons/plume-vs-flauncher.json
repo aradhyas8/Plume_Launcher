@@ -6,7 +6,26 @@
   "intro": "Choose a Home for your apps, or go straight back to an eligible episode.",
   "plumeFit": "Open your favorite apps, then resume eligible episodes from Continue Watching. Add your own photo or video wallpaper for free.",
   "rivalFit": "Organize apps into categories. FLauncher is free, open source, and available on Google Play.",
-  "screenshotUrl": "https://play.google.com/store/apps/details?id=me.efesser.flauncher",
+  "price": {
+    "plume": "Free",
+    "rival": "Free",
+    "note": "Both launchers are free and open source."
+  },
+  "screens": {
+    "plume": {
+      "src": "home-dark.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "Plume Home shows favorite apps and Continue Watching over a dunes wallpaper.",
+      "ogAlt": "A row of favorite apps above Continue Watching on Plume Home.",
+      "note": "Favorites and Continue Watching"
+    },
+    "rival": {
+      "src": "https://play-lh.googleusercontent.com/AbDBv8VgcEWzSrQExmhk8uhxm-IEMCMQZEp_YIy2eMRYzDTcCQ5jqVsA9Sx9_PF-Y6GPvqipY7nG0TtwvLMJU_Y=w1052-h592",
+      "alt": "FLauncher Home with Favorites and Applications categories on a starry background.",
+      "note": "Official Google Play screenshot"
+    }
+  },
   "rows": [
     {
       "feature": "Price and license",
@@ -65,6 +84,10 @@
   "sources": [
     {
       "label": "FLauncher on Google Play",
+      "url": "https://play.google.com/store/apps/details?id=me.efesser.flauncher"
+    },
+    {
+      "label": "FLauncher official Home screenshot",
       "url": "https://play.google.com/store/apps/details?id=me.efesser.flauncher"
     },
     {

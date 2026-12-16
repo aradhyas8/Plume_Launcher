@@ -6,7 +6,28 @@
   "intro": "Keep your favorite apps close, or build a larger Home with app-specific Watch Next.",
   "plumeFit": "Keep a short favorites row, with your own photos, video wallpapers, and individual app artwork for free.",
   "rivalFit": "Choose your own video and app artwork. AT4K offers focused-app Watch Next; custom art and a sixth app per row are Premium.",
-  "screenshotUrl": "https://play.google.com/store/apps/details?id=com.overdevs.at4k",
+  "price": {
+    "plume": "Free",
+    "rival": "$4.99 Premium",
+    "note": "Both have a free version. AT4K charges once for custom wallpapers and icons. US price; check your store."
+  },
+  "screens": {
+    "plume": {
+      "src": "feature-clear.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "Plume Home with one row of favorite apps over an aurora wallpaper.",
+      "ogAlt": "Plume’s favorites row over an aurora wallpaper.",
+      "note": "One favorites row"
+    },
+    "rival": {
+      "src": "https://at4klauncher.com/wallpapers.png",
+      "width": 1280,
+      "height": 720,
+      "alt": "AT4K Home with a starry sky wallpaper and favorite apps across the bottom.",
+      "note": "Official Home screenshot"
+    }
+  },
   "rows": [
     {
       "feature": "Home screen layout",
@@ -34,8 +55,8 @@
     },
     {
       "feature": "Price and project",
-      "plume": "Plume is free and open source.",
-      "rival": "AT4K offers a free launcher and a one-time Premium purchase for additional customization. Check the publisher for current price and included features.",
+      "plume": "Free, including customization. Open source.",
+      "rival": "Free core. Premium costs about $4.99 once in the US and adds custom wallpaper, icons, and more.",
       "source": "https://at4klauncher.com/help"
     }
   ],
@@ -81,6 +102,14 @@
     {
       "label": "AT4K Launcher on Google Play",
       "url": "https://play.google.com/store/apps/details?id=com.overdevs.at4k"
+    },
+    {
+      "label": "AT4K official Home screenshot",
+      "url": "https://at4klauncher.com/wallpapers.png"
+    },
+    {
+      "label": "AT4K Premium price reported by WIRED",
+      "url": "https://www.wired.com/story/at4k-app-makes-google-tv-actually-usable/"
     },
     {
       "label": "Plume v1.8 feature list",

@@ -6,7 +6,25 @@
   "intro": "Choose a short favorites row or organize apps and channels into categories.",
   "plumeFit": "Keep your daily apps in one favorites row. Add free video wallpapers, icon packs, and individual app artwork.",
   "rivalFit": "Use categories and channels to organize a broader Home. Projectivy has a free core and a one-time Premium upgrade.",
-  "screenshotUrl": "https://projectivylauncher.com/",
+  "price": {
+    "plume": "Free",
+    "rival": "€6.99 Premium",
+    "note": "Both have a free version. Projectivy lists €6.99 for its external lifetime license. Google Play prices vary."
+  },
+  "screens": {
+    "plume": {
+      "src": "feature-clear.webp",
+      "width": 1920,
+      "height": 1080,
+      "alt": "A single row of favorite apps across the bottom of Plume’s aurora wallpaper.",
+      "note": "One favorites row"
+    },
+    "rival": {
+      "src": "https://projectivylauncher.com/assets/screenshots/atv.jpg",
+      "alt": "Projectivy home screen with Watch Next and favorite apps.",
+      "note": "Official Home screenshot"
+    }
+  },
   "rows": [
     {
       "feature": "Home layout",
@@ -17,7 +35,7 @@
     {
       "feature": "Price",
       "plume": "Free and open source under GPL-3.0.",
-      "rival": "Free core with a one-time Premium purchase.",
+      "rival": "Free core. Its external lifetime Premium license costs €6.99. Check Google Play for your local price.",
       "source": "https://projectivylauncher.com/#faq"
     },
     {
@@ -72,12 +90,24 @@
       "url": "https://projectivylauncher.com/#faq"
     },
     {
+      "label": "Projectivy external Premium price",
+      "url": "https://premium.projectivylauncher.com/"
+    },
+    {
+      "label": "Projectivy official screenshot",
+      "url": "https://projectivylauncher.com/assets/screenshots/atv.jpg"
+    },
+    {
       "label": "Earlier Plume memory measurements",
       "url": "https://github.com/aradhyas8/Plume_Launcher/blob/main/README.md#how-it-compares"
     },
     {
       "label": "Reported Google TV Home override changes",
       "url": "https://www.androidauthority.com/google-tv-update-blocks-projectivy-override-3649445/"
+    },
+    {
+      "label": "Plume v1.8 features and source",
+      "url": "https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/README.md"
     }
   ]
 }
