@@ -164,13 +164,6 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     /** The title when By title makes it selectable, as it is for the cards' entry rule (Q4), else null. */
     private fun titleOrNull(): View? = title?.takeIf { it.isFocusable && it.visibility == View.VISIBLE }
 
-    /** Q4's sidebar case: apps beside the cards (Rail's column) rather than above them, so entry goes to a card. */
-    private fun appsLeftOfCards(): Boolean {
-        val apps = viewBox(a.layout.appScroll) ?: return false
-        val cards = viewBox(scroll) ?: return false
-        return apps.isColumnLeftOf(cards)
-    }
-
     /** The card's place in the row; -1 for the title and for anything else. */
     private fun cardIndex(v: View): Int = (v.parent as? View)?.let { host?.indexOfChild(it) } ?: -1
 
@@ -196,8 +189,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     internal fun stop() = Stop<View>(
         id = a.component(Component.CARDS)?.name ?: "cards",
         box = { contentBox(scroll)?.takeIf { watchList.isNotEmpty() && !(overlay && rowShow() == "down" && !rowOut) } },
-        // Q4, the one rule of any theme: from the apps row it lands on the title when that can take focus, else on a card.
-        entry = { from -> if (from == a.component(Component.APPS)?.name && !appsLeftOfCards()) titleOrNull() ?: first() else first() },
+        // Q4, the one rule of any theme: Down from the apps lands on the title when it can take focus; any other way in lands on a card.
+        entry = { from, key -> if (from == a.component(Component.APPS)?.name && key == KeyEvent.KEYCODE_DPAD_DOWN) titleOrNull() ?: first() else first() },
         owns = { v -> v === title || v.getTag(R.id.watchRow) is Prog },
         step = { v, key -> step(v, key) },
         edge = { v, key ->

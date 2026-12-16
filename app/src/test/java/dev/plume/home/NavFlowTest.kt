@@ -20,7 +20,7 @@ class NavFlowTest {
     private fun stop(
         id: String,
         box: Box? = null,
-        entry: (String) -> String? = { "$id.entry" },
+        entry: (String, Int) -> String? = { _, _ -> "$id.entry" },
         owns: (String) -> Boolean = { it.startsWith("$id.") },
         step: (String, Int) -> String? = { _, _ -> null },
         edge: (String, Int) -> String? = { _, _ -> null },
@@ -83,7 +83,7 @@ class NavFlowTest {
         // Up out of a revealed component would go back where it came from, but the component's own step comes first.
         val cards = stop(
             "cards", box = cardsBox,
-            entry = { "apps.last" },
+            entry = { _, _ -> "apps.last" },
             step = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_UP) "cards.title" else null },
         )
         val nav = navFlow(
@@ -96,8 +96,8 @@ class NavFlowTest {
 
     @Test fun ruleTwoUpOutOfARevealedComponentGoesBackWhereItCameFrom() {
         // The overlay's own entry names its inside; the component it was revealed from owns where focus returns (§4.5 rule 2).
-        val overlay = stop("overlay", box = cardsBox, entry = { "overlay.1" })
-        val apps = stop(APPS_ID, box = appsBox, entry = { "apps.last" })
+        val overlay = stop("overlay", box = cardsBox, entry = { _, _ -> "overlay.1" })
+        val apps = stop(APPS_ID, box = appsBox, entry = { _, _ -> "apps.last" })
         val nav = navFlow(
             listOf(apps, cards, topBar, overlay), "overlay.1", KeyEvent.KEYCODE_DPAD_UP, srcBox = Box(96, 703, 536, 805),
             revealed = overlay, revealedFrom = APPS_ID, hidden = null,
@@ -108,7 +108,7 @@ class NavFlowTest {
 
     @Test fun ruleThreeTheBoxThatLiesThatWayIsEnteredByItsOwnRuleOfTheComponentLeaving() {
         var seen = ""
-        val cards = stop("cards", box = cardsBox, entry = { from -> seen = from; if (from == APPS_ID) "cards.title" else "cards.1" })
+        val cards = stop("cards", box = cardsBox, entry = { from, _ -> seen = from; if (from == APPS_ID) "cards.title" else "cards.1" })
         val nav = navFlow(listOf(apps, cards, topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile)
         assertEquals(APPS_ID, seen) // Q4: the cards row reads which component focus is leaving
         assertEquals("cards.title", nav.view)
@@ -127,7 +127,7 @@ class NavFlowTest {
     }
 
     @Test fun ruleFourDownRevealsAHiddenComponent() {
-        val hidden = stop("cards", box = null, entry = { "cards.1" })
+        val hidden = stop("cards", box = null, entry = { _, _ -> "cards.1" })
         val nav = navFlow(listOf(apps, hidden, topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile, hidden = hidden)
         assertTrue(nav is Nav.Reveal<*>)
         assertSame(hidden, (nav as Nav.Reveal<*>).stop)
@@ -135,7 +135,7 @@ class NavFlowTest {
     }
 
     @Test fun ruleThreeComesBeforeRuleFourSoAVisibleBoxWins() {
-        val hidden = stop("cards", box = null, entry = { "cards.1" })
+        val hidden = stop("cards", box = null, entry = { _, _ -> "cards.1" })
         val nav = navFlow(listOf(apps, cards, topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile, hidden = hidden)
         assertTrue(nav is Nav.Focus<*>)
         assertEquals("cards.entry", nav.view)
@@ -151,7 +151,7 @@ class NavFlowTest {
 
     @Test fun ruleThreeBeatsTheAppsRowsRightEdgeWrap() {
         // A panel to the right of the row gets Right before the row's own wrap (plan §4.5, Edges).
-        val side = stop("side", box = Box(1900, 397, 2100, 549), entry = { "side.1" })
+        val side = stop("side", box = Box(1900, 397, 2100, 549), entry = { _, _ -> "side.1" })
         val nav = navFlow(listOf(apps, stop("cards"), topBar, side), "apps.8", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = onLastTile)
         assertTrue(nav is Nav.Focus<*>)
         assertEquals("side.1", nav.view)
@@ -170,21 +170,21 @@ class NavFlowTest {
 
     @Test fun q4TheCardsRowLandsOnItsTitleFromTheAppsRow() {
         // By title mode: the title can take focus, so entering from the apps row lands on it.
-        val cards = stop("cards", box = cardsBox, entry = { from -> if (from == APPS_ID) "cards.title" else "cards.card" })
+        val cards = stop("cards", box = cardsBox, entry = { from, _ -> if (from == APPS_ID) "cards.title" else "cards.card" })
         val nav = navFlow(listOf(apps, cards, topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile)
         assertEquals("cards.title", nav.view)
     }
 
     @Test fun q4TheCardsRowLandsOnACardFromTheTopBar() {
         // By title mode too, but entered from anywhere else the title is skipped, so the top bar drops onto a card.
-        val cards = stop("cards", box = cardsBox, entry = { from -> if (from == APPS_ID) "cards.title" else "cards.card" })
+        val cards = stop("cards", box = cardsBox, entry = { from, _ -> if (from == APPS_ID) "cards.title" else "cards.card" })
         val nav = navFlow(listOf(cards, topBar), "topBar.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstIcon)
         assertEquals("cards.card", nav.view)
     }
 
-    // The cards entry as WatchRow writes it: from apps, the title when the apps sit above the cards, else a card.
-    private fun cardsEnteredFrom(appsBox: Box, cardsBox: Box) = stop("cards", box = cardsBox, entry = { from ->
-        if (from == APPS_ID && !appsBox.isColumnLeftOf(cardsBox)) "cards.title" else "cards.card"
+    // The cards entry as WatchRow writes it: Down from the apps lands on the title, any other way in lands on a card.
+    private fun cardsEnteredByKey(box: Box) = stop("cards", box = box, entry = { from, key ->
+        if (from == APPS_ID && key == KeyEvent.KEYCODE_DPAD_DOWN) "cards.title" else "cards.0"
     })
 
     @Test fun q4SideBySideAppsEnterACardWithRight() {
@@ -192,16 +192,26 @@ class NavFlowTest {
         val railAppsBox = Box(56, 178, 656, 1024)
         val railApps = stop("apps", box = railAppsBox)
         val nav = navFlow(
-            listOf(railApps, cardsEnteredFrom(railAppsBox, Box(624, 660, 1896, 1072)), topBar),
+            listOf(railApps, cardsEnteredByKey(Box(624, 660, 1896, 1072)), topBar),
             "apps.1", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(96, 397, 616, 549),
         )
-        assertEquals("cards.card", nav.view)
+        assertEquals("cards.0", nav.view)
     }
 
     @Test fun q4StackedAppsEnterTheTitleWithDown() {
         // Classic and Wall: the apps lie above the cards, so Down from a tile still lands on the title.
-        val nav = navFlow(listOf(apps, cardsEnteredFrom(appsBox, cardsBox), topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile)
+        val nav = navFlow(listOf(apps, cardsEnteredByKey(cardsBox), topBar), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile)
         assertEquals("cards.title", nav.view)
+    }
+
+    @Test fun q4AppsToTheRightOfTheCardsEnterACardWithLeft() {
+        // Apps lie right of the cards: Left from a tile is not Down, so it lands on a card, not the title.
+        val rightApps = stop("apps", box = Box(1040, 178, 1900, 1024))
+        val nav = navFlow(
+            listOf(rightApps, cardsEnteredByKey(Box(56, 660, 1000, 1072)), topBar),
+            "apps.1", KeyEvent.KEYCODE_DPAD_LEFT, srcBox = Box(1100, 397, 1320, 549),
+        )
+        assertEquals("cards.0", nav.view)
     }
 
     @Test fun leftFromFirstCardStaysOnCardInClassic() {
@@ -246,9 +256,9 @@ class NavFlowTest {
         // Rail on the emulator (1080p @320). The apps scroller's whole box, Box(24, 178, 688, 1024), reaches 32 px past
         // its column under the Cue's left edge (its 16 dp focus-lift bleed) and would pick the nearer apps. The stops
         // use the content box, less the scroller's padding, so only the cards lie under the Cue.
-        val bleed = stop("apps", box = Box(24, 178, 688, 1024), entry = { "apps.entry" })
-        val railApps = stop("apps", box = Box(56, 226, 656, 976), entry = { "apps.entry" })
-        val railCards = stop("cards", box = Box(680, 726, 1864, 1024), entry = { "cards.entry" })
+        val bleed = stop("apps", box = Box(24, 178, 688, 1024), entry = { _, _ -> "apps.entry" })
+        val railApps = stop("apps", box = Box(56, 226, 656, 976), entry = { _, _ -> "apps.entry" })
+        val railCards = stop("cards", box = Box(680, 726, 1864, 1024), entry = { _, _ -> "cards.entry" })
         val cue = Box(656, 48, 835, 120)
         assertEquals("apps.entry", navFlow(listOf(bleed, railCards), null, KeyEvent.KEYCODE_DPAD_DOWN, srcBox = cue).view)
         val nav = navFlow(listOf(railApps, railCards), null, KeyEvent.KEYCODE_DPAD_DOWN, srcBox = cue)

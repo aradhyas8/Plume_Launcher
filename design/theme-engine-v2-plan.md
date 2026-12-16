@@ -365,7 +365,7 @@ Using Android's own rule gives authors the behaviour they know from every Androi
 | Scrolling | Rule 1 moves inside the component, and the scroller brings the tile into view (as today). Boxes use viewports. |
 | Hidden or empty | Excluded; `show:"down"` uses rule 4 |
 | Edges | Geometry first, then the component's own edge rule (rule 5). In Classic nothing lies beside the apps row, so Right still wraps. In a layout with a box to the right, Right moves there instead of trapping focus. |
-| Entry | The component's last-focused view, else its first. **`cards` entry rule (Q4, keeps Classic):** entered from `apps`, it lands on its title when the title can take focus (By title) and the apps lie above the cards, else on a card (apps beside the cards, a column left of them, as Rail: a card); entered from any other component, it lands on a card. This is a rule of the `cards` component, written once in `WatchRow.stop()`, not a rule of any theme. In `rail` and `wall` it gives the same result for the same pair of components. |
+| Entry | The component's last-focused view, else its first. **`cards` entry rule (Q4, keeps Classic):** entered from `apps` with Down, it lands on its title when the title can take focus (By title); entered from `apps` with Left or Right, or from any other component, it lands on a card. This is a rule of the `cards` component, written once in `WatchRow.stop()`, not a rule of any theme. In `rail` and `wall` it gives the same result for the same pair of components. |
 
 **Classic, checked case by case against main `HomeNav.kt:19-60`:**
 

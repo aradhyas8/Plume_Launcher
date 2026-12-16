@@ -22,8 +22,11 @@ internal class Stop<T>(
     val id: String,
     /** The component's visible viewport in window coordinates; null when it is not there: GONE, INVISIBLE, empty or 0 px. */
     val box: () -> Box?,
-    /** The view focus lands on, its last one while that is alive else its first. [from] is the id of the component focus is leaving. */
-    val entry: (from: String) -> T?,
+    /**
+     * The view focus lands on, its last one while that is alive else its first. [from] is the id of the component focus
+     * is leaving; [key] is the key focus arrives with (a rule such as Q4 can depend on it).
+     */
+    val entry: (from: String, key: Int) -> T?,
     /** Whether [v] is one of this component's own views. */
     val owns: (T) -> Boolean,
     /** Rule 1: the view [key] moves focus to inside the component; null at its edge, or on a key it does not use. */
@@ -76,17 +79,17 @@ internal fun <T> navFlow(
     if (inStop != null) inStop.first.step(inStop.second, key)?.let { return Nav.Focus(it) }
     // 2. Up out of a revealed show:"down" component goes back where it came from, and the component hides again.
     if (key == KeyEvent.KEYCODE_DPAD_UP && revealed != null && inStop != null && revealed.owns(inStop.second))
-        return Nav.Unreveal(stops.firstOrNull { it.id == revealedFrom }?.entry(revealed.id))
+        return Nav.Unreveal(stops.firstOrNull { it.id == revealedFrom }?.entry(revealed.id, key))
     // 3. The box that lies that way. Each box is read now, once per component, so nothing is stale during a slide.
     val dir = focusDir(key)
     if (srcBox != null && dir != 0) {
         val boxes = stops.mapNotNull { stop -> stop.box()?.let { stop to it } }.filter { it.first !== inStop?.first }
         nextBox(boxes.map { it.second }, srcBox, dir)?.let { hit ->
-            boxes.firstOrNull { it.second === hit }?.first?.entry(from)?.let { return Nav.Focus(it) }
+            boxes.firstOrNull { it.second === hit }?.first?.entry(from, key)?.let { return Nav.Focus(it) }
         }
     }
     // 4. Down, with a show:"down" component hidden, reveals it and focus goes to its entry.
-    if (key == KeyEvent.KEYCODE_DPAD_DOWN && hidden != null) return Nav.Reveal(hidden, hidden.entry(from))
+    if (key == KeyEvent.KEYCODE_DPAD_DOWN && hidden != null) return Nav.Reveal(hidden, hidden.entry(from, key))
     // 5. The component's own edge: a row wraps on Right, the first top icon reaches the Cue, otherwise focus stays.
     if (inStop != null) inStop.first.edge(inStop.second, key)?.let { return Nav.Focus(it) }
     return Nav.None
@@ -115,7 +118,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         homeCards.revealedFromCue = v === cue
         homeCards.rowOut = true
         homeCards.placeRow(animate = false)
-        return stop.entry(from.orEmpty())
+        return stop.entry(from.orEmpty(), KeyEvent.KEYCODE_DPAD_DOWN) // a reveal only happens on Down
     }
     // Cue owns its keys until Down leaves its bottom control. Down goes to the box under the Cue (apps, cards, or a
     // revealed overlay), never back up to the bar; apps-first is only the fallback when no box lies below.

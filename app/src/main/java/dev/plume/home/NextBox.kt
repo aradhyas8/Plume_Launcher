@@ -12,13 +12,6 @@ internal data class Box(val left: Int, val top: Int, val right: Int, val bottom:
     val width get() = right - left
     val height get() = bottom - top
 
-    /**
-     * Whether this box is a column left of [other]: [other] starts past this box's centre. A sidebar's column is
-     * left of a row that starts beside it, while a full-width row's [other] starts near the left edge. Centre, not edge,
-     * so a scroller's focus-lift bleed cannot turn a sidebar into a stacked row.
-     */
-    fun isColumnLeftOf(other: Box) = other.left >= (left + right) / 2
-
     /** This box cut down to [inside]; null when they do not overlap: a tile in a scrolled row lies partly outside its row's viewport. */
     fun clipped(inside: Box?): Box? {
         if (inside == null) return this

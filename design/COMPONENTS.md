@@ -234,9 +234,8 @@ first 4, then 8; more as focus reaches them.
   `show:"never"` is `INVISIBLE` (no drop) or `GONE` (drop). Stack overlay adds
   bottom padding to vertical apps equal to covered height and scrolls to end;
   restores on hide (horizontal apps not covered).
-- **Focus and navigation:** entry from apps lands on focusable title else last
-  card/first, except when the apps sit beside the cards (a column left of them, as Rail): then last card/first;
-  from others last card/first. Title Down → first card; card Up →
+- **Focus and navigation:** Down from apps lands on focusable title else last
+  card/first; Left or Right from apps, or entry from other rows, lands on last card/first. Title Down → first card; card Up →
   focusable title else geometry; Left/Right steps cards; Left at first falls to
   geometry/edge; Right at last stays; Down stays. Hold OK: hide from CW, open
   app, Plume settings (locked variant limits). In stack overlay, Down reveals;
