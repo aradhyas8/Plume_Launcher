@@ -1,5 +1,5 @@
 #!/bin/sh
-# gate.sh [BASE]: the mechanical gates of design/theme-engine-plan.md section 10, run in one go, and
+# gate.sh [BASE]: the mechanical gates of design/theme-engine-v2-plan.md section 9, run in one go, and
 # the evidence kept when one fails. Every run writes a fresh directory under .gate-failures/<stamp>/
 # so a failing report can never be overwritten by the next run.
 #

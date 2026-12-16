@@ -1,5 +1,6 @@
 # S7: Architecture and theme readiness audit
 
+> **Archived:** completed audit; kept for history in `design/archive/`.
 > **Status:** final. Reviewed and merged in PR #355. Audit only. No application code changed.
 > **Baseline:** `main` at `5511aa7c` (S6 complete). All line numbers refer to that commit.
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/` or `.github/`.
@@ -9,7 +10,7 @@
 - **Goal:** find what must change before two later phases:
   - **Component independence:** each Home component owns its views and state.
   - **Theme engine (Level 1):** a code-free theme (layout document, styles, assets) places native components and sets their look.
-- **Inputs:** PR #346 and `design/refactor-plan.md` (branch `docs/refactor-plan`), merged PRs #347–#354, the code on `main`.
+- **Inputs:** PR #346 and `design/archive/refactor-plan.md` (branch `docs/refactor-plan`), merged PRs #347–#354, the code on `main`.
 - **Method:** four read-only audits ran in parallel (coupling, components and look values, D-pad and lifecycle, performance and debt). The main session checked the key lines again and set the severity. No build or TV test ran for this audit.
 
 **Severity:**
@@ -145,10 +146,10 @@ Release build has R8 and resource shrinking on (`app/build.gradle.kts:71-73`).
 |---|---|---|---|---|
 | T1 | P1 | Necessary | A device test loads a class by its old name. `CueSports` moved to package `dev.plume.cue` in S1, so this line throws `ClassNotFoundException` at run time. | `app/src/androidTest/java/dev/plume/CueSettingsCheck.kt:165` (`"dev.plume.CueSports\$Shown"`) |
 | T2 | P1 | Necessary | Device tests still read fields by name. When rows become classes, these fields move and the tests fail only at run time. Device tests were never run after S4–S6. | `ActivityTest.kt:258` (`returnTo`), `:293`; `AppPicturesCheck.kt:148`; `CueSettingsCheck.kt:102-103`; `IconPacksCheck.kt:84-85`, `:104`, `:108` (all in `app/src/androidTest/java/dev/plume/`) |
-| T3 | P1 | Necessary | Smoke tests 4 (reorder, hide, HDMI pin), 5 (Continue Watching source and paging) and 6 (glass and light/dark after S4b/S4g) never ran. The row-class work changes this code. Run them once before that work starts. | `design/refactor-plan.md` "Tests not run" |
+| T3 | P1 | Necessary | Smoke tests 4 (reorder, hide, HDMI pin), 5 (Continue Watching source and paging) and 6 (glass and light/dark after S4b/S4g) never ran. The row-class work changes this code. Run them once before that work starts. | `design/archive/refactor-plan.md` "Tests not run" |
 | T4 | P1 | Necessary | No test covers view code: rows, tiles, `Baked`, focus memory, rebuild triggers. Add JVM tests only for new pure code (layout parse, value resolve, navigation order). Keep the golden focus trace as the TV check. | 38 test files in `app/src/test`, all pure logic |
 | T5 | P2 | Optional | Lint baseline entry points to `MainActivity.kt` line 2934. The code is now at `home/TopBarEdit.kt:346`. Lint matches by text, not line, so this is cosmetic. | `app/lint-baseline.xml:30-34` |
-| T6 | P2 | Optional | Weather line, wallpaper apply and cold start were never checked during the refactor. | `design/refactor-plan.md` "Tests not run" |
+| T6 | P2 | Optional | Weather line, wallpaper apply and cold start were never checked during the refactor. | `design/archive/refactor-plan.md` "Tests not run" |
 | T7 | P2 | Optional | No `TODO`, `FIXME` or `HACK` comments. Known limits use `ponytail:` notes. | `MainActivity.kt:1235` |
 
 ## 10. What to resolve, and in which order

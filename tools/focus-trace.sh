@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Golden focus trace for the MainActivity refactor (design/refactor-plan.md).
+# Golden focus trace for the MainActivity refactor (design/archive/refactor-plan.md).
 # Opens Plume's Home, sends a fixed list of D-pad keys and prints the focused element after each key.
 # It never sends OK, Home or Back. It stops when focus leaves Plume's Home screen or a dump fails,
 # because a stray Left/Right in a settings page changes a setting.

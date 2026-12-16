@@ -1,9 +1,10 @@
 # S8: Component independence plan
 
-> **Status:** merged in PR #357. Implemented on branch `refactor/s8-components` (S8a–S8f). Results in section 10, closeout verification in section 11.
+> **Archived:** completed plan; kept for history in `design/archive/`.
+> **Status:** merged in PR #357. Implemented on branch `refactor/s8-components` (S8a-S8f). Results in section 10, closeout verification in section 11.
 > **Baseline:** `main` at `5511aa7c` (S6 complete). Line numbers refer to that commit.
 > **Paths:** relative to `app/src/main/java/dev/plume/` unless a path starts with `app/`, `tools/` or `design/`.
-> **Inputs:** `design/refactor-plan.md` (PR #346, branch `docs/refactor-plan`), `design/architecture-audit.md` (S7, PR #355, branch `docs/architecture-audit`).
+> **Inputs:** `design/archive/refactor-plan.md` (PR #346, branch `docs/refactor-plan`), `design/archive/architecture-audit.md` (S7, PR #355, branch `docs/architecture-audit`).
 
 ## 1. Goal
 
@@ -66,7 +67,7 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
 
 - **Findings:** T3, T1, T2 (members that stay in `MainActivity`).
 - **Changes:**
-  - Copy `tools/focus-trace.sh` from branch `docs/refactor-plan` to `main`. It is not on `main`.
+  - `tools/focus-trace.sh` is already on `main`.
   - `CueSettingsCheck.kt:165`: use the class name `dev.plume.cue.CueSports$Shown`.
   - Device tests: change reflection to direct calls where the member stays in `MainActivity`. Make the member `internal` if it is `private`. Sites: `IconPacksCheck.kt:84-85`, `:104`, `:108` (`refreshApps`, `iconPack`); `AppPicturesCheck.kt:148` (`upload`); `CueSettingsCheck.kt:102` (`cueAdbEndpoint`, `cueAdbSocket`, `cueAdbDialog`).
   - Keep reflection for private members of other classes: `CueSports` (`CueSettingsCheck.kt:103`, `:165`) and `HomePress.previous` (`ActivityTest.kt:293`).
@@ -162,7 +163,7 @@ One branch `refactor/s8-components`, one PR, one commit per step (the S4b–S6 p
   - New `MainActivity.refreshHome()` holds the sequence at `wallpaper/WallpaperLoad.kt:163-169`: `applyTheme()`, clear `baked` and the glass tiles, `homeApps.render()`, `homeCards.redraw()`, `isl.style()`.
   - `wallpaper/WallpaperLoad.kt:163-169` calls `refreshHome()`.
   - `settings/SettingsPanel.kt` keeps its single-row calls, for example `homeApps.render()` after a row-size change. One row and one setting need no wrapper.
-  - Update `design/refactor-plan.md` ("Activity coupling left") and the status of `design/architecture-audit.md` with the S8 result.
+  - Update `design/archive/refactor-plan.md` ("Activity coupling left") and the status of `design/archive/architecture-audit.md` with the S8 result.
 - **Depends on:** S8c.
 - **Acceptance:**
   - Smoke 6 passes: glass Off, Frosted, Clear, and light/dark.
@@ -289,7 +290,7 @@ Accepted behaviour notes (default layout unchanged):
 
 - `decode` moved to `ui/Ui.kt` with `openStream`, because `decode` calls `openStream`, and Cue and Recent apps use `decode`.
 - `homeFallback` is a top-level function that takes the three rows. It is not a `MainActivity` extension (refactor plan rule 6).
-- `design/refactor-plan.md` and `design/architecture-audit.md` are on their own open branches (#346, #355), not on `main`. They are not updated here.
+- `design/archive/refactor-plan.md` and `design/archive/architecture-audit.md` are merged on `main` (#346, #355) and archived in `design/archive/`. They are not updated here.
 
 ## 11. Closeout verification (2026-12-11)
 

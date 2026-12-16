@@ -1,5 +1,6 @@
 # Split MainActivity: refactor plan
 
+> **Archived:** completed plan; kept for history in `design/archive/`.
 > **Status: complete (2026-12-11).** S0–S6 are merged to `main`; the last S6 commit is `5511aa7c`. `MainActivity.kt` went from 8,315 to 1,429 lines. See Final status at the end. After this plan, the S7 audit (#355) and S8 component independence (#357) are merged. Follow-on theme engine v2 implementation and physical TV acceptance are complete under the approved criteria (2026-12-15); see `design/theme-engine-v2-baseline.md` §8.5–8.7.
 
 > **For agentic workers:** use superpowers:executing-plans or superpowers:subagent-driven-development. Each step is one branch and one PR off `main`. Steps use checkboxes.

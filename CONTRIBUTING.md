@@ -19,7 +19,7 @@ These will be declined, however well they're built:
 - New third-party libraries or SDKs (AndroidX included)
 - Services, workers or alarms that run while Plume isn't on screen. One exception: on a Fire TV, the Home button service sets a single alarm for "now" after each Home press, to skip Android's 5-second hold on app starts (see `HomeAlarm`). It fires once, and nothing repeats or waits in the background.
 - Cue uses Android's notification listener only with permission for media sessions and alerts. A running countdown uses a one-shot alarm. Android can delay the alarm if Plume's process no longer runs.
-- Online metadata services that need an API key, such as TMDB
+- Online metadata services that need an API key, apart from the existing optional TMDB artwork lookup (off unless you add a key)
 - Rows, widgets or sections that copy the scrolling layouts of other launchers
 
 More of your own content on the home screen, such as Up next or more of Continue Watching, is welcome as a design first. Open a feature request that shows how it keeps the screen calm. A clear description is enough; sketches and mockups help.
