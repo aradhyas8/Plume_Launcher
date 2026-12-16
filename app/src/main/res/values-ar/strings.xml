@@ -38,8 +38,6 @@
     <string name="photos_permission">يحتاج Plume إلى إذن الصور لعرض مجلداتك</string>
     <string name="home_off_hint">أوقف \"Plume: زر الرئيسية\" من الإعدادات ← النظام ← تسهيل الاستخدام</string>
     <string name="home_on_hint">شغّل \"Plume: زر الرئيسية\" من الإعدادات ← النظام ← تسهيل الاستخدام</string>
-    <string name="dark_wallpaper">خلفية الوضع الداكن</string>
-    <string name="light_wallpaper">خلفية الوضع الفاتح</string>
     <string name="folder_photo_changes">تغيير صور المجلد</string>
     <string name="no_photos">لا توجد صور. انسخ بعضها إلى التلفاز أو أدخل ذاكرة USB فيها صور.</string>
     <string name="choose_folder">اختر مجلدًا</string>
@@ -84,7 +82,6 @@
     <string name="screensaver_timing">توقيت شاشة التوقف</string>
     <string name="home_button">زر الرئيسية</string>
     <string name="default_launcher">المشغّل الافتراضي</string>
-    <string name="plume_press_change">Plume: اضغط للتغيير</string>
     <string name="press_to_set">اضغط للتعيين</string>
     <string name="updates">التحديثات</string>
     <string name="updating">جارٍ التحديث…</string>
@@ -220,7 +217,6 @@
     <string name="align_left">يسار</string>
     <string name="align_centre">وسط</string>
     <string name="align_right">يمين</string>
-    <string name="section_appearance">المظهر</string>
     <string name="section_app_row">صف التطبيقات</string>
     <string name="section_screensaver">شاشة التوقف</string>
     <string name="bing_daily">صورة اليوم من Bing</string>

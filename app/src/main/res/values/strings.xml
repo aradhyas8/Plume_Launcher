@@ -11,10 +11,6 @@
     <string name="photo_added">Added \"%1$s\". Send another, or press Done.</string>
     <string name="video_wallpapers">Live wallpapers</string>
     <string name="surprise_me">Surprise me</string>
-    <string name="random_scene">Random scene</string>
-    <string name="nasa_earth">NASA Earth</string>
-    <string name="apple_aerial">Apple Aerial</string>
-    <string name="amazon_fire_tv">Amazon Fire TV</string>
     <string name="video_added">Added \"%1$s\". Choose Use this video to apply it.</string>
     <string name="use_video">Use this video</string>
     <string name="remove_video">Remove a video…</string>
@@ -54,9 +50,7 @@
     <string name="photos_permission">Plume needs access to photos to show your folders</string>
     <string name="home_off_hint">Turn off \"Plume: Home button\" in Settings → System → Accessibility</string>
     <string name="home_on_hint">Turn on \"Plume: Home button\" in Settings → System → Accessibility</string>
-    <string name="dark_wallpaper">Dark wallpaper</string>
     <string name="wallpaper">Wallpaper</string>
-    <string name="light_wallpaper">Light wallpaper</string>
     <string name="folder_photo_changes">Change photo every</string>
     <string name="no_photos">No photos found. Copy some to the TV or plug in a USB drive with photos.</string>
     <string name="choose_folder">Choose a folder</string>
@@ -125,7 +119,6 @@
     <string name="home_button">Home opens Plume</string>
     <string name="smooth_volume">Smooth volume</string>
     <string name="default_launcher">Home app</string>
-    <string name="plume_press_change">Plume: press to change</string>
     <string name="press_to_set">Press to set</string>
     <string name="updates">Updates</string>
     <string name="updating">Updating…</string>
@@ -254,7 +247,6 @@
     <string name="auto_note_down">Auto stays dark today: the sun does not rise in %1$s.</string>
     <string name="auto_note_clock">Auto is light from %1$s to %2$s. Set a location in Weather to follow sunrise and sunset.</string>
     <string name="your_area">your area</string>
-    <string name="help_appearance">Light or dark, and the picture behind your apps.</string>
     <string name="help_clock_weather">The weather under the clock, and the place it is for.</string>
     <string name="help_apps_row">Which apps are in the row, their order and how they look.</string>
     <string name="help_shows_row">The row under your apps: Continue Watching and the channels your apps add.</string>
@@ -341,7 +333,6 @@
     <string name="align_left">Left</string>
     <string name="align_centre">Centre</string>
     <string name="align_right">Right</string>
-    <string name="section_appearance">Wallpaper &amp; theme</string>
     <string name="section_app_row">Apps row</string>
     <string name="section_screensaver">Screensaver</string>
     <string name="sources">Sources</string>
@@ -431,10 +422,7 @@
     <string name="help_screensaver_pick">Paintings, Aerial Views, your photos, or the TV\'s own screensaver.</string>
     <string name="help_preview">Starts the screensaver now. Press any button to stop it.</string>
     <string name="help_photo_every">How often the next picture shows.</string>
-    <string name="help_add_from_phone">Scan the QR code with your phone, then send a photo or a video.</string>
-    <string name="help_folder">A slideshow of the photos in a folder on this TV or a USB drive.</string>
     <string name="help_my_uploads">The photos and videos you sent from your phone.</string>
-    <string name="help_surprise">Plays a scene picked at random.</string>
     <string name="help_built_in">The pictures that come with Plume, and a plain colour.</string>
     <string name="get_wallpaper_pack">More photos (%1$s)</string>
     <string name="downloading_wallpapers">Downloading wallpapers (%1$s)…</string>

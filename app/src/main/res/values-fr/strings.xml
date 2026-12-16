@@ -38,8 +38,6 @@
     <string name="photos_permission">Plume a besoin d\'accéder aux photos pour afficher vos dossiers</string>
     <string name="home_off_hint">Désactivez « Plume : bouton Accueil » dans Paramètres → Système → Accessibilité</string>
     <string name="home_on_hint">Activez « Plume : bouton Accueil » dans Paramètres → Système → Accessibilité</string>
-    <string name="dark_wallpaper">Fond d\'écran du mode sombre</string>
-    <string name="light_wallpaper">Fond d\'écran du mode clair</string>
     <string name="folder_photo_changes">Changement de photo du dossier</string>
     <string name="no_photos">Aucune photo trouvée. Copiez-en sur la TV ou branchez une clé USB contenant des photos.</string>
     <string name="choose_folder">Choisir un dossier</string>
@@ -90,7 +88,6 @@
     <string name="screensaver_timing">Délai de l\'écran de veille</string>
     <string name="home_button">Bouton Accueil</string>
     <string name="default_launcher">Lanceur par défaut</string>
-    <string name="plume_press_change">Plume : appuyez pour changer</string>
     <string name="press_to_set">Appuyez pour définir</string>
     <string name="updates">Mises à jour</string>
     <string name="updating">Mise à jour…</string>
@@ -231,7 +228,6 @@
     <string name="align_left">Gauche</string>
     <string name="align_centre">Centre</string>
     <string name="align_right">Droite</string>
-    <string name="section_appearance">Apparence</string>
     <string name="section_app_row">Ligne d\'applis</string>
     <string name="section_screensaver">Écran de veille</string>
     <string name="sources">Sources</string>
