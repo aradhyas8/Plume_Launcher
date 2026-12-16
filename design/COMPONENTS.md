@@ -296,8 +296,8 @@ first 4, then 8; more as focus reaches them.
 - **Focus and navigation:** not a geometric target; reached only by Left from
   first shown top-bar icon (returns to first icon with Right from last cell).
   While focused, Up/Down moves rows (marks, seek bar, actions); Down from last
-  row leaves to the apps/cards box under the Cue's centre (`navFlow` rules 3–4,
-  never the bar), else apps entry → cards → hidden overlay reveal; Left/Right moves
+  row leaves to the apps/cards box under the Cue (`navFlow` rules 3–4, never
+  the bar), else apps entry → cards → hidden overlay reveal; Left/Right moves
   cells/seeks; OK activates; Back handled by Home/overlay flow. No scale.
   Automatic peeks are announced for accessibility.
 - **Theme configuration:** **No component properties.** Only node layout

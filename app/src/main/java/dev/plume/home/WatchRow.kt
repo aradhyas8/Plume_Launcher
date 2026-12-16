@@ -188,7 +188,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     /** §4.5's cards row: its title and its cards, entered by the Q4 rule, with the cards' own Up/Down and edges. */
     internal fun stop() = Stop<View>(
         id = a.component(Component.CARDS)?.name ?: "cards",
-        box = { viewBox(scroll)?.takeIf { watchList.isNotEmpty() && !(overlay && rowShow() == "down" && !rowOut) } },
+        box = { contentBox(scroll)?.takeIf { watchList.isNotEmpty() && !(overlay && rowShow() == "down" && !rowOut) } },
         // Q4, the one rule of any theme: from the apps row it lands on the title when that can take focus, else on a card.
         entry = { from -> if (from == a.component(Component.APPS)?.name) titleOrNull() ?: first() else first() },
         owns = { v -> v === title || v.getTag(R.id.watchRow) is Prog },

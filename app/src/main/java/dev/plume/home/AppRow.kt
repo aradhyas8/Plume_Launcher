@@ -214,10 +214,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         return if (at < 0) null else appRow.getChildAt(at)
     }
 
-    /** §4.5's apps row: its scroller is the box, and its own edges stay on Left and Down. */
+    /** §4.5's apps row: its scroller's content (less the focus-lift bleed) is the box, and its own edges stay on Left and Down. */
     internal fun stop() = Stop<View>(
         id = a.component(Component.APPS)?.name ?: APPS_ID,
-        box = { viewBox(a.layout.appScroll)?.takeIf { appTileCount() > 0 } },
+        box = { contentBox(a.layout.appScroll)?.takeIf { appTileCount() > 0 } },
         entry = { entry() },
         owns = { v -> v.parent === host },
         step = { v, key -> step(v, key) },
