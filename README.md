@@ -9,7 +9,10 @@
 </p>
 
 <p align="center">
-  <a href="https://plumelauncher.xyz/#guides">Plume Launcher setup guides</a>
+  <a href="https://plumelauncher.xyz/">Website</a> ·
+  <a href="https://plumelauncher.xyz/setup/">Setup guide</a> ·
+  <a href="https://github.com/aradhyas8/Plume_Launcher/releases">Releases</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 <p align="center">
@@ -21,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/home-dunes-dark-frosted.png" alt="Plume home screen with Sossusvlei Dunes wallpaper, dark theme and frosted glass tiles" width="100%">
+  <img src=".github/readme/home-dunes-dark-frosted.webp" alt="Plume home screen with Sossusvlei Dunes wallpaper, dark theme and frosted glass tiles" width="100%">
 </p>
 
 <p align="center"><em>Sossusvlei Dunes · Dark theme · Frosted glass</em></p>
@@ -29,12 +32,12 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src=".github/readme/home-whale-light-frosted.png" alt="Plume home screen with Humpback Whale wallpaper, light theme and frosted glass tiles" width="100%">
+      <img src=".github/readme/home-whale-light-frosted.webp" alt="Plume home screen with Humpback Whale wallpaper, light theme and frosted glass tiles" width="100%">
       <br>
       <em>Humpback Whale · Light theme · Frosted glass</em>
     </td>
     <td width="50%" align="center">
-      <img src=".github/readme/home-moonlit-dark-clear.png" alt="Plume home screen with Moonlit Ridge wallpaper, dark theme and clear glass tiles" width="100%">
+      <img src=".github/readme/home-moonlit-dark-clear.webp" alt="Plume home screen with Moonlit Ridge wallpaper, dark theme and clear glass tiles" width="100%">
       <br>
       <em>Moonlit Ridge · Dark theme · Clear glass</em>
     </td>
@@ -50,10 +53,13 @@ Plume replaces the cluttered stock home screen with the two things you actually 
   <p align="center">
     <img src="docs/readme/focus.webp" alt="The selected tile rises and its edge catches the light" width="80%">
   </p>
+
 - **Live wallpapers and Aerial Views, built in.** 250+ Apple, Amazon and NASA scenes as your wallpaper or screensaver, or your own MP4. Each scene downloads once, only when you pick it.
 - **Wallpapers your way.** New installs use Bing's photo of the day. You can also use the optional 4K pack, pictures of your shows, a photo folder or USB drive, or photos sent from your phone by QR code. The **Wallpaper** theme picks light or dark from the picture.
-- **Continue Watching** from Android TV's Watch Next list and from apps with their own channel, such as Stremio and Nuvio.
-- **Clean apps row.** Monochrome logos, colour logos or banners in three sizes. Rearrange, hide, or sort by most used. A PIN keeps the layout safe from small hands.
+- **Cue at a glance.** A live glass tile for music, timers, alerts, rain and live scores. Pin a game or follow your teams, and let alerts show over other apps.
+- **Continue Watching** from Android TV's Watch Next list and from apps with their own channel, such as Stremio and Nuvio. Show all sources in one row, or switch between them by title or per channel.
+- **Recent apps.** Press Home twice to see up to 12 recently opened apps, with optional app window previews on Android 11 and later.
+- **Clean apps row.** Monochrome logos, colour logos or banners in three sizes. Rearrange, hide, or sort by most used. Use an installed icon pack, set custom app pictures, and lock the layout with a PIN.
 - **Home button on Google TV**, even where the stock launcher can't be replaced. Holding Home still opens the Google TV dashboard.
 - **Remote keys and Sources.** Remap the TV, Netflix or Settings button, with a separate action on hold. Switch HDMI inputs from the top bar.
 - **Tiny and fast.** A small APK with no third-party libraries. It updates itself from GitHub.
@@ -94,10 +100,11 @@ Android can use Plume as the selected Home app on devices that offer that choice
 | **Fire TV** | The Home button service covers Amazon's home with Plume. See [Fire TV](#fire-tv). |
 | **Xiaomi TV** | The Home button service needs an adb grant and two HyperOS settings. See [Xiaomi TV](#xiaomi-tv). |
 | **Any TV, from a computer** | Run [`tools/plume-install.sh`](tools/plume-install.sh). See [Set up over adb](#set-up-over-adb). |
+
 > [!WARNING]
 > **Keep the stock launcher enabled.** Disabling it can break setup screens, input switching, or startup. Use the Home app choice or Plume's Home button service instead.
 
-<a id="home-button-on-android-13-and-newer"></a>
+<a id="android-13-and-newer"></a>
 
 <details>
 <summary><b>Android 13 and newer</b></summary>
@@ -120,7 +127,8 @@ adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS
 
 Accept any prompt on the TV, then choose **Try again** in Plume. Plume turns the service on by itself.
 
-The same grant also lets Plume set the Gallery screensaver and turn its Home service back on after a force-stop. Everything else works without it.
+The same grant also lets Plume set the Gallery screensaver and turn its Home service back on after a force-stop. Everything else works without it. More detail: [unlock steps](https://plumelauncher.xyz/setup/#android-13).
+
 </details>
 
 <details>
@@ -130,11 +138,12 @@ The same grant also lets Plume set the Gallery screensaver and turn its Home ser
 
 On supported Android-based Fire TV devices, the Home button service can show Plume after Home opens Amazon's home. It does not replace the stock launcher. Fire TV support starts at Fire OS 7; it excludes Fire OS 5 and 6 and Vega OS. See [Amazon's device and OS list](https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html). Limits:
 
-- **On Fire OS 7, Plume shows about 5 seconds after Home.** Android holds back app starts for 5 seconds after Home. See [#153](../../issues/153).
+- **On Fire OS 7, Plume shows about 5 seconds after Home.** Android holds back app starts for 5 seconds after Home. See [#153](https://github.com/aradhyas8/Plume_Launcher/issues/153).
 - **Amazon's Network status screen opens with no highlighted button** while the service is on. Press Down until **Advanced** is highlighted, or turn the service off for a moment.
 - **Remote keys can't be set.** Fire OS doesn't pass the keys to Plume.
 
-If Home doesn't reach Plume, run [`tools/plume-firetv-probe.sh`](tools/plume-firetv-probe.sh) and post the result in [#153](../../issues/153).
+If Home doesn't reach Plume, run [`tools/plume-firetv-probe.sh`](tools/plume-firetv-probe.sh) and post the result in [#153](https://github.com/aradhyas8/Plume_Launcher/issues/153). More detail: [Fire TV setup](https://plumelauncher.xyz/setup/#fire-tv).
+
 </details>
 
 <details>
@@ -155,6 +164,7 @@ HyperOS 3 opens Xiaomi's home even with Plume as the Home app, and hides **Allow
    ```
 
 This also covers the TV turning itself off. **Screen off** still closes Plume and its Home button service. If Home opens Xiaomi's home, open Plume once to turn the service back on.
+
 </details>
 
 <details>
@@ -162,15 +172,16 @@ This also covers the TV turning itself off. **Screen off** still closes Plume an
 
 #### Set up over adb
 
-Turn on adb debugging on the TV, then from a computer on the same network:
+Turn on adb debugging on the TV, then from a computer on the same network, run the script from the repository root:
 
 ```sh
-./plume-install.sh 192.168.1.20      # add -a plume.apk to install Plume first; -n shows the plan only
+sh tools/plume-install.sh 192.168.1.20   # add -a plume.apk to install Plume first; -n shows the plan only
 ```
 
-The script detects the TV (Fire OS version, Google TV or Android TV), shows what it will change and asks first. It grants `WRITE_SECURE_SETTINGS`, turns on the Home button service and checks each change on the TV. It writes each change to a recovery record (`/data/local/tmp/plume-install.state`) before it makes it. `./plume-install.sh --undo` reverts only what the script changed; it does not uninstall Plume.
+The script detects the TV (Fire OS version, Google TV or Android TV), shows what it will change and asks first. It grants `WRITE_SECURE_SETTINGS`, turns on the Home button service and checks each change on the TV. It writes each change to a recovery record (`/data/local/tmp/plume-install.state`) before it makes it. `sh tools/plume-install.sh --undo` reverts only what the script changed; it does not uninstall Plume.
 
 Tests run against a fake `adb`, no TV needed: `sh tools/plume-install-test/run.sh`.
+
 </details>
 
 <details>
@@ -178,6 +189,7 @@ Tests run against a fake `adb`, no TV needed: `sh tools/plume-install-test/run.s
 
 - **Holding Volume moves one step?** Many TVs act on the volume keys before an accessibility service sees them. Turn on **Plume settings → Home & remote → Smooth volume**. In exchange, Home shows Google TV for about a second first. Smooth volume stays off while any Remote keys are set.
 - Plume's Home accessibility service listens for Home, your Remote keys and app window changes. Enable **App window previews** to allow screen capture on Home and Recent apps actions.
+
 </details>
 
 ## Using Plume
@@ -205,9 +217,9 @@ Upload a PNG, JPEG or WebP file up to 5 MB. Select **Reset picture** to restore 
 
 ### Rows of the shows row
 
-**Plume settings → Shows row → Rows** opens a page with three choices. Select one: it gets a tick, and a line under the list says what it does and which buttons to press. **Mixed** (the default) puts every source in one row. **By title** shows one source at a time: push **Down** from the apps to the row's title, then **Left** or **Right** to show another source. **Per channel** also shows one source at a time, as a row of its own: push **Down** on a card for the next source and **Up** for the one before. The row's title names the source on screen. Dots after it (or "2 / 7" with more than five sources) show where it is in the list, and the arrows by the title show where you can go. The first and last sources are the ends: there is no jump round.
+**Plume settings → Shows row → Rows** offers **Mixed** (the default), **By title** and **Per channel**. **Mixed** puts every source in one row. **By title** shows one source at a time: press **Down** from the apps to the row's title, then **Left** or **Right** to switch. **Per channel** also shows one source at a time as a row of its own: press **Down** on a card for the next source and **Up** for the one before. The row's title names the source on screen; dots after it (or "2 / 7" with more than five sources) show the position, and arrows by the title show where you can go. The first and last sources are ends: there is no jump round.
 
-The sources are Android TV's Watch Next and every channel that is on in **Plume settings → Shows row → Channels**. In **By title** and **Per channel**, Watch Next comes first, then the channels named "Continue Watching", then the others. A source with nothing in it is left out. The cards stay where they are when the source changes: only their poster, title and progress change. The content slides in the direction of the button you push. Plume loads the first posters of the other sources early; a poster that is not there yet fades in when it arrives. With only one source that has shows, By title and Per channel look like Mixed, and the Rows page says so.
+Sources are Android TV's Watch Next and every channel enabled in **Plume settings → Shows row → Channels**. In **By title** and **Per channel**, Watch Next comes first, then channels named "Continue Watching", then the others. Empty sources are left out. Cards stay put when the source changes — only poster, title and progress change — and content slides in the direction you press. Plume preloads the first posters of other sources; a poster that has not arrived fades in. With only one source, **By title** and **Per channel** look like **Mixed**, and the Rows page says so.
 
 <p align="center">
   <img src="docs/readme/size-largest.jpg" alt="Largest app size" width="60%"><br>
@@ -218,13 +230,11 @@ Remote keys can open an app or input, send a media key, or open Back, Recent app
 
 Select **Plume All apps** or **Plume recent apps** as the Press or Hold action under **Home &amp; remote → Remote keys**.
 
-**Recent apps** shows up to 12 recently opened apps in a horizontal row. Hold OK on the **All apps** icon and select **Recent apps**.
-Press Left or Right to center an app window. Press OK to open it.
-On Android 11 or later, enable **App window previews** under **Home &amp; remote** to capture the current screen when you press Home from an app. Windows use app banners or icons when a capture is unavailable.
-When the Home button service receives Home presses, press Home twice to open the list. A single press opens Home. If previews are on, Plume gives capture up to 220 ms before opening Home.
-Press Back to close the list and stay in Plume. This list switches apps; it does not show running tasks or close apps.
-The list includes apps opened from Plume and apps observed while the Home button service runs.
-Fire TV does not send Home presses to the service. Smooth volume can also turn Home key filtering off.
+### Recent apps
+
+**Recent apps** shows up to 12 recently opened apps in a horizontal row. Hold **OK** on the **All apps** icon and select **Recent apps**, or press Home twice when the Home button service receives Home presses. Press **Left** or **Right** to center an app window, **OK** to open it, and **Back** to close the list and stay in Plume. This list switches apps; it does not show running tasks or close apps. It includes apps opened from Plume and apps observed while the Home button service runs.
+
+On Android 11 or later, enable **App window previews** under **Home & remote** to capture the current screen when you press Home from an app. Windows use app banners or icons when a capture is unavailable. If previews are on, Plume gives capture up to 220 ms before opening Home. A single Home press opens Home. Fire TV does not send Home presses to the service, and Smooth volume can also turn Home key filtering off.
 
 ## Wallpapers and screensavers
 
@@ -233,7 +243,7 @@ Fire TV does not send Home presses to the service. Smooth volume can also turn H
   <img src="docs/readme/live-home.jpg" alt="Live wallpaper behind the home screen" width="49%">
 </p>
 
-- **Live wallpapers:** **Plume settings → Style → Wallpaper → Live wallpapers**. Browse [Apple Aerial](https://github.com/theothernt/AerialViews/blob/master/app/src/main/res/raw/tvos26.json) (139), [Amazon Fire TV](https://github.com/theothernt/AerialViews/blob/master/app/src/main/res/raw/fireos8.json) (112) and [NASA](https://svs.gsfc.nasa.gov/4019) (4) scenes, or **Surprise me**. **Add your video from phone…** takes an H.264 or HEVC MP4 up to 1080p and 350 MB. Videos play muted and stop when you leave Home.
+- **Live wallpapers:** **Plume settings → Style → Wallpaper → Live wallpapers**. Browse [Apple Aerial](https://github.com/theothernt/AerialViews/blob/master/app/src/main/res/raw/tvos27.json), [Amazon Fire TV](https://github.com/theothernt/AerialViews/blob/master/app/src/main/res/raw/fireos8.json) and [NASA](https://svs.gsfc.nasa.gov/4019) scenes, or **Surprise me**. **Add your video from phone…** takes an H.264 or HEVC MP4 up to 1080p and 350 MB. Videos play muted and stop when you leave Home.
 - **Your photos:** **Add from phone…** shows a QR code. Scan it on the same Wi-Fi and upload. Or pick **Choose a folder on this TV…** for a folder or USB drive that rotates on a timer. Or copy files over adb:
 
   ```sh
@@ -294,33 +304,18 @@ The file can contain the manual weather location. Keep the exported file private
 
 ## Privacy
 
-Recent apps stores app package names and their last-opened times on the TV, in Plume's settings. It sends this history nowhere.
-If you enable App window previews, the Home accessibility service captures the screen when you press Home or the Recent apps shortcut. Plume keeps up to six preview images in its private on-device storage and does not include them in backups. Turning previews off deletes the saved images. Stopping the Home service keeps them on the TV for the next time it runs. This matches the [v1.8 preview storage code](https://github.com/aradhyas8/Plume_Launcher/blob/v1.8/app/src/main/java/dev/plume/RecentApps.kt).
-Without the Home button service, the history includes only apps opened from Plume. Clearing Plume's data removes the history.
+Plume has no account, no ads and no analytics. It has no server of its own: settings, recent apps and preview images, and other data stay on the TV.
 
-Plume has no analytics, no ads and no account. It only connects to the internet to:
-- load poster images for your Continue Watching items
-- check this repository's GitHub releases for a new version, once a day, and download it when you choose to update
-- download the Gallery paintings from this repository, **only if you choose that screensaver**
-- check this repository for wallpapers **when you open Built-in**. Plume updates photos you already downloaded. New photos download only when you select them.
-- get the Bing picture of the day (about 300 KB) while it is your wallpaper. New installs use this option by default. Plume sends a request to [bing.com](https://www.bing.com) while Home is open. It retries once a minute until it has the first picture, then once an hour until it has the new picture for that day. Bing sees the TV's IP address and its language and country. Plume keeps one picture and deletes it when you choose another wallpaper.
-- fetch game scores and team logos from ESPN when you browse Cue games, pin a game, or follow a team. Plume polls your picks only while Cue is on and Home is open.
-- fetch precipitation from Open-Meteo when you enable Cue rain alerts. Plume uses your saved weather coordinates and stops requesting forecasts when Cue is off.
-- find artwork through [TMDB](https://www.themoviedb.org) **only if you add an API key and use Your shows**. TMDB receives the key to authenticate requests and the show title when Plume needs a backdrop. Plume stores the key on the TV and excludes it from backups. The QR form sends it over unencrypted HTTP on your local network. Select **Turn off TMDB and remove key** to stop lookups.
-- download one NASA Earth video from [svs.gsfc.nasa.gov](https://svs.gsfc.nasa.gov/4019), **only when you select that scene**. NASA sees the TV's IP address.
-- download an Apple Aerial video from [sylvan.apple.com](https://sylvan.apple.com) or an Amazon Fire TV video from [Amazon's Fire TV CDN](https://aebcs-cdn-prod-na.services.firetv.amazon.dev), **only when you select that scene**. The source sees the TV's IP address.
-- fetch the weather, **only if you turn it on**. It looks up your approximate location from your IP address via [ipwho.is](https://ipwho.is), then gets the forecast from [Open-Meteo](https://open-meteo.com). The Auto theme uses the same location for sunrise and sunset, with no extra request. Clearing Plume's data removes it.
+Plume connects to the internet only for the features you use, including Continue Watching posters, GitHub updates and wallpapers, Bing's default photo of the day, Cue scores from ESPN, weather and Cue rain alerts from Open-Meteo (using your saved weather location when alerts are enabled), TMDB artwork when you add a key, and live wallpaper or Aerial Views scene downloads. Photos and videos sent from your phone go directly to the TV over your home network.
 
-**Add from phone…** and **Change picture** run an upload page on the TV.
-The page works only on your home network while its screen stays open.
-Photos and videos go straight from your phone to the TV and nowhere else.
+Read the full [Privacy Policy](https://plumelauncher.xyz/privacy.html) for the list of services, permissions and on-device data.
 
 ## Troubleshooting
 
 <details>
 <summary><b>The Home button still opens the old home screen</b></summary>
 
-Check that **Plume settings → Home & remote → Home opens Plume** shows **On**. If the app was force-stopped, Android turns its accessibility service off; open Plume once (or grant the optional adb permission above) to restore it.
+Check that **Plume settings → Home & remote → Home opens Plume** shows **On**. If the app was force-stopped, Android turns its accessibility service off; open Plume once (or grant the optional adb permission above) to restore it. More help: [Home button stopped opening Plume](https://plumelauncher.xyz/setup/#home-stopped-working).
 </details>
 
 <details>
@@ -334,6 +329,8 @@ Make sure the TV listings permission is allowed (**Settings → Apps → Plume �
 
 Google TV hides third-party screensavers from its own settings, so Plume needs the one-time `WRITE_SECURE_SETTINGS` grant shown above to switch it for you.
 </details>
+
+More help is on the [setup guide](https://plumelauncher.xyz/setup/) and in the [issue tracker](https://github.com/aradhyas8/Plume_Launcher/issues).
 
 ## Building from source
 
@@ -360,6 +357,7 @@ Bug reports, design ideas, translations and pull requests are welcome. Plume sta
 - **Aerial Views:** the Apple Aerial scene list comes from the [Aerial Views](https://github.com/theothernt/AerialViews) project (GPL-3.0). Plume's Aerial Views screensaver is not part of that app. NASA scenes: NASA Goddard Space Flight Center Scientific Visualization Studio and Earth Observatory.
 - **App logos:** [Simple Icons](https://simpleicons.org) (CC0). All trademarks belong to their respective owners.
 - **HDMI input and settings icons:** [Material Symbols](https://fonts.google.com/icons) by Google (Apache 2.0)
+- **Clock font:** Fraunces subset (SIL Open Font License 1.1)
 
 ## License
 
