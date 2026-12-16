@@ -8,32 +8,9 @@
         errorLine2="                 ~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/MainActivity.kt"
-            line="810"
+            line="688"
             column="18"/>
     </issue>
-
-    <issue
-        id="GestureBackNavigation"
-        message="If intercepting back events, this should be handled through the registration of callbacks; see https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture"
-        errorLine1="    if (e.keyCode == KeyEvent.KEYCODE_BACK) {"
-        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/dev/plume/home/AppRow.kt"
-            line="257"
-            column="22"/>
-    </issue>
-
-    <issue
-        id="GestureBackNavigation"
-        message="If intercepting back events, this should be handled through the registration of callbacks; see https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture"
-        errorLine1="            e.keyCode == KeyEvent.KEYCODE_BACK -&gt; if (e.action == KeyEvent.ACTION_UP) endTopMove(false)"
-        errorLine2="                         ~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/dev/plume/MainActivity.kt"
-            line="2934"
-            column="26"/>
-    </issue>
-
 
     <issue
         id="ApplySharedPref"
@@ -42,7 +19,7 @@
         errorLine2="                                                                                                ~~~~~~~~">
         <location
             file="src/main/java/dev/plume/settings/SettingsPanel.kt"
-            line="394"
+            line="410"
             column="97"/>
     </issue>
 
@@ -64,7 +41,7 @@
         errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/wallpaper/WallpaperUpload.kt"
-            line="155"
+            line="175"
             column="28"/>
     </issue>
 
@@ -75,7 +52,7 @@
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="150"
+            line="151"
             column="62"/>
     </issue>
 
@@ -86,7 +63,7 @@
         errorLine2="                                                                                                 ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="225"
+            line="226"
             column="98"/>
     </issue>
 
@@ -97,7 +74,7 @@
         errorLine2="                               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="148"
+            line="149"
             column="32"/>
     </issue>
 
@@ -108,7 +85,7 @@
         errorLine2="                                                                                ~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="148"
+            line="149"
             column="81"/>
     </issue>
 
@@ -119,7 +96,7 @@
         errorLine2="                                     ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="150"
+            line="151"
             column="38"/>
     </issue>
 
@@ -130,7 +107,7 @@
         errorLine2="                               ~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="191"
+            line="192"
             column="32"/>
     </issue>
 
@@ -141,7 +118,7 @@
         errorLine2="                                                                                ~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="191"
+            line="192"
             column="81"/>
     </issue>
 
@@ -152,7 +129,7 @@
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="225"
+            line="226"
             column="74"/>
     </issue>
 
@@ -163,7 +140,7 @@
         errorLine2="                                                ~~~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/setup/HomeSetupFlow.kt"
-            line="225"
+            line="226"
             column="49"/>
     </issue>
 
@@ -185,19 +162,8 @@
         errorLine2="                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="15"
+            line="16"
             column="36"/>
-    </issue>
-
-    <issue
-        id="VectorRaster"
-        message="Limit vector icons sizes to 200×200 to keep icon drawing fast; see https://developer.android.com/studio/write/vector-asset-studio#when for more"
-        errorLine1="    android:width=&quot;320dp&quot;"
-        errorLine2="                   ~~~~~">
-        <location
-            file="src/main/res/drawable/banner.xml"
-            line="4"
-            column="20"/>
     </issue>
 
     <issue
@@ -218,7 +184,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="49"
+            line="84"
             column="13"/>
     </issue>
 
@@ -229,7 +195,7 @@
         errorLine2="    ^">
         <location
             file="src/main/res/values-es/strings.xml"
-            line="69"
+            line="99"
             column="5"/>
     </issue>
 
@@ -240,7 +206,7 @@
         errorLine2="    ^">
         <location
             file="src/main/res/values-es/strings.xml"
-            line="148"
+            line="214"
             column="5"/>
     </issue>
 
@@ -251,7 +217,7 @@
         errorLine2="    ^">
         <location
             file="src/main/res/values-fr/strings.xml"
-            line="229"
+            line="266"
             column="5"/>
     </issue>
 
@@ -262,7 +228,7 @@
         errorLine2="    ^">
         <location
             file="src/main/res/values-es/strings.xml"
-            line="277"
+            line="369"
             column="5"/>
     </issue>
 
@@ -273,24 +239,8 @@
         errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/strings.xml"
-            line="6"
+            line="24"
             column="5"/>
-    </issue>
-
-    <issue
-        id="UnsafeIntentLaunch"
-        message="This intent could be coming from an untrusted source. It is later launched by an unprotected component dev.plume.MainActivity. You could either make the component dev.plume.MainActivity protected; or sanitize this intent using androidx.core.content.IntentSanitizer."
-        errorLine1="            intent.getParcelableExtra&lt;Intent>(Intent.EXTRA_INTENT)?.let { startActivity(it) }"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/dev/plume/update/UpdateFlow.kt"
-            line="240"
-            column="13"/>
-        <location
-            file="src/main/java/dev/plume/update/UpdateFlow.kt"
-            line="3196"
-            column="13"
-            message="The unsafe intent is launched here."/>
     </issue>
 
     <issue
@@ -300,7 +250,7 @@
         errorLine2="                 ~~~~~~~~~">
         <location
             file="src/main/java/dev/plume/Updated.kt"
-            line="214"
+            line="11"
             column="18"/>
     </issue>
 
@@ -327,24 +277,13 @@
     </issue>
 
     <issue
-        id="UnusedResources"
-        message="The resource `R.drawable.ic_profile` appears to be unused"
-        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/drawable/ic_profile.xml"
-            line="2"
-            column="1"/>
-    </issue>
-
-    <issue
         id="RtlSymmetry"
         message="When you define `paddingStart` you should probably also define `paddingEnd` for right-to-left symmetry"
         errorLine1="                android:paddingStart=&quot;14dp&quot;"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_main.xml"
-            line="292"
+            line="125"
             column="17"/>
     </issue>
 
@@ -355,7 +294,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/layout/activity_main.xml"
-            line="301"
+            line="134"
             column="17"/>
     </issue>
 
