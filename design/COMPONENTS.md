@@ -40,7 +40,7 @@ Bundled pack reference geometry at 960×540 dp:
 | Pack | Layout | Geometry |
 |---|---|---|
 | **Classic** | Column `[27,48,32,48]`; header stack (clock + top bar, Cue); spacer; apps row; cards | 864 dp content; 8 × 94 × 76 dp tiles; 4 × 204 dp cards |
-| **Rail** | Row `[24,28,28,28]`; 300 dp left column (clock + apps column); right column (top bar/Cue, spacer, cards) | Right box 604 dp; column tiles capped at 207 dp (gap 12); 3 cards ≈193 dp |
+| **Rail** | Row `[24,28,28,28]`; 300 dp left column (example width; clock + apps column); right column (top bar/Cue, spacer, cards) | Right box 604 dp; column tiles capped at 207 dp (gap 12); 3 cards ≈193 dp. Sidebar width derives from content, clearance, and available space ([DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) §9) |
 | **Wall** | Stack; full column `[24,40,24,40]` (clock + top bar, Cue, 6-col grid); cards `show:"down"` bottom overlay | 880 dp box; 6 × 135 × 76 dp tiles (gap 14); 4 cards 210/209 dp |
 
 ## 2. `clock`

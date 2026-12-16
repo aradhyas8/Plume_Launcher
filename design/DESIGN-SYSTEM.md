@@ -89,13 +89,6 @@ max 64 nodes, depth 8, 16 children per container. `fill` is refused on a
 row/column main axis (use `weight` 1–100). Main-axis gravity is refused; use
 weights/spacers. A scroller needs a bounded scroll box.
 
-| Pattern | Current example | Alignment rule |
-|---|---|---|
-| Header + rows | Classic | Clock takes remaining header width; top bar end; apps/cards share content edges |
-| Fixed sidebar | Rail | Left column fixed width; right column `weight:1` |
-| Grid wall | Wall | Full-width grid; bottom cards overlay |
-| Capped column/grid | Rail/Wall | Tiles start at box start; spare width stays after tiles |
-
 **Mandatory:** rows/cards fill their run exactly (spread whole-pixel
 remainders among first items; ≤1 px difference; no next-item sliver); capped
 column/grid tiles never stretch (cap at Largest tile; spare space stays after);
@@ -104,7 +97,8 @@ row that overflows starts at start so all items stay reachable.
 
 **Recommended:** use the 12-column / 20 dp reference for new themes; start-align
 most TV content, centre only short headers/Cue/single short row; use 4–8 tile
-columns or 280–320 dp sidebars; keep related items on one content edge.
+columns or a sidebar derived from content and available space (§9); keep related
+items on one content edge.
 
 ## 5. Spacing scale
 
@@ -247,37 +241,111 @@ height, one focus scheme, and every control D-pad reachable
 Plume has no dedicated sidebar/dock component; a sidebar is a layout
 composition. Existing patterns:
 
-| Pattern | Theme structure | Rules |
+| Pattern | Theme structure | Alignment / overlay note |
 |---|---|---|
 | Header + rows (Classic) | Header stack (clock weight 1 + topBar), spacer, apps row, cards | Shared horizontal content edges |
-| Fixed sidebar (Rail) | Row: fixed left column (clock + vertical apps); right column `weight:1` (topBar/Cue, spacer, cards) | Sidebar 280–320 dp; right content keeps room for ≥3 cards at 180 dp |
+| Fixed sidebar (Rail) | Row: fixed left column (clock + vertical apps); right column `weight:1` (topBar/Cue, spacer, cards) | Width is derived below |
 | Grid wall (Wall) | Stack: full column (header + apps grid); bottom cards overlay `show:"down"` | Lock `show`; apps scroll adds bottom padding while overlay is shown |
 | Top bar | Utility icons in header | Max 5 shown; `plume` always present; first icon Left reaches Cue |
 | Future dock/side rail | Not built | Must define focus entry/exit, max items, overflow, content safe area |
 
-**Mandatory:** one focus at a time; every visible control reachable (bundled
-packs checked within 6 D-pad moves); initial focus exists; no dead focus on
-empty/hidden components; overlays block background focus; Back closes
-menu/overlay and restores focus; Down reveals a hidden `show:"down"` stack
-overlay, Up hides and returns to origin; hidden/empty/`never`/GONE components
-are skipped; Settings reachable via hold OK on app/card or OK with empty Home;
-sidebar/dock does not consume more than about one third of 960 dp unless content
-still passes navigation/card-fit checks; fixed sidebar width is dp, remaining
-content uses `weight`.
+### Sidebar width is content-driven
 
-**Recommended:** stable navigation region (left/top); 3–6 future sidebar
-destinations; no mixed icon-only/text-only items; 5 top-bar icons max; 48 dp hit
-area for new components (current 36 dp top bar is a limitation); reading-order
-focus (header → apps → cards; sidebar → content; grid → cards overlay); use
-Rail's 300 dp sidebar; 280–320 dp range.
+A sidebar width is a result, not a fixed step. **280–320 dp is an example
+range, not a rule.** Rail uses 300 dp; another theme can be narrower or wider if
+the derivation below holds.
 
-**D-pad flow (existing, `HomeNav.kt:63-93`):** 1) focused component moves
-inside itself; 2) Up from a revealed stack overlay returns to origin and hides
-it; 3) nearest component box in the pressed direction gets focus; 4) Down with
-a hidden stack overlay reveals it; 5) component edge rule (apps row Right wraps;
-top-bar Left reaches Cue) or focus stays. Themes cannot write focus rules;
-placement/order/visibility changes the geometry. Walk initial focus, every
-component/item end, Down/Up reveal, Cue, hold menus, and Back for each theme.
+**Mandatory constraints**
+
+- Derive sidebar width from its content, spacing, focus clearance, and the
+  available space left for the main content. Do not pick a width first and
+  squeeze the main content afterward.
+- Express sidebar width as a dp value and give the remaining content `weight`.
+  The schema has no breakpoint keys, so components inside refit from the
+  changed box.
+- Focused items must clear adjacent content. For side clearance
+  `F = min(0.6 × gridGap, 16 dp)`, keep the widest focusable sidebar item at
+  least `F` away from the next component. Use trailing sidebar padding or the
+  parent row `gap`; do not count the same space twice. Root padding (≥24 dp)
+  covers the leading side.
+- The main content box must remain bounded and usable: its scroller must fit at
+  least one card/item without clipping, and every visible control must still
+  pass D-pad reachability and focus restore.
+- If Cue is placed inside the sidebar, allow for its 300 dp minimum open width
+  or move Cue to the main column.
+
+**Design preferences**
+
+- For a 960×540 sidebar layout, target 3 cards at ≥180 dp in the main column;
+  target up to 4 cards when the box has room (for example 1280×720 dp). One card
+  is the mandatory minimum; 3–4 is the comfort target.
+- Choose the sidebar content width from the clock, apps, and optional top bar:
+  clock block width (measured or bounded by the sidebar so text ellipsizes);
+  apps column inner width `Wa` (its cell), where tile width is
+  `min(Wa, (864 − 3 × gridGap) / 4)` and spare width stays after the tiles;
+  top bar width `count × 36 + (count − 1) × 8` (five icons = 212 dp). Narrower
+  sidebar means smaller tiles; wider than the cap only adds spare space.
+- Use a stable navigation region (left/top), 3–6 future sidebar destinations,
+  no mixed icon-only/text-only items, reading-order focus, and the top-bar/hit
+  target preferences in §14.
+
+### Width check
+
+Let `V` be the viewport width, `P` root side padding, `Ws` sidebar outer width,
+`Wc` the widest focusable sidebar item (apps/top bar; clock text is bounded by
+the sidebar and ellipsizes), `G` the parent row `gap`, `g` the `gridGap`, and
+`N` the preferred card count in the main column:
+
+```text
+F = min(0.6 × g, 16 dp)                    focus clearance per side
+Ws - columnStartPadding - Wc + G >= F      clearance to main content
+Wmain = V - Pstart - Pend - Ws - G         available main width
+Wmain >= N × 180 + (N - 1) × g             preferred N cards at 180 dp minimum
+```
+
+With recommended parent gap `G = 16–32 dp`, clearance is automatic because
+`F ≤ 16 dp`; if `G` is smaller (for example Rail has no parent gap), the
+sidebar's spare width must cover the difference: `Ws - Wc + G >= F`. A sidebar
+can be narrower than the example range when its content and clock fit; it can
+be wider only while the main-column check passes.
+
+Worked checks for a 960×540 box with recommended parent gap `G = 16 dp` and the
+3-card preference at ≥180 dp
+(`Ws_max = 960 - 2 × rootSide - 16 - (3×180 + 2×g)`):
+
+| Root side padding | `g = 12 dp` | `g = 16 dp` | `g = 20 dp` |
+|---:|---:|---:|---:|
+| 28 dp (Rail compact) | 324 | 316 | 308 |
+| 40 dp | 300 | 292 | 284 |
+| 48 dp | 284 | 276 | 268 |
+
+Reading: the 300 dp example fits 3 cards at all gaps with 28 dp root sides and
+only at `g = 12` with 40 dp sides; with 48 dp sides it misses the 3-card
+preference at every recommended gap. The 320 dp example fits only at `g = 12`
+with 28 dp sides. With 48 dp sides, even a 280 dp sidebar misses the 3-card
+preference at `g = 16/20` (maximum 276/268 dp); derive a narrower sidebar or
+accept 2 cards.
+
+Example (Rail): root sides 28 dp, no parent gap, `Ws = 300 dp`, `g = 12 dp`.
+Main width `960 - 56 - 300 = 604 dp`; 3 cards at 180 dp need 564 dp, so 300 dp
+works. The widest expected app tile is the Largest cap, 207 dp; spare
+`300 - 207 = 93 dp` clears `F = 7.2 dp`. The clock wraps within 300 dp and long
+lines ellipsize. At 1280×720 dp the same sidebar leaves 924 dp, enough for 4
+cards (minimum 756 dp at gap 12). Rail's 300 dp is one worked example; the
+formula and table give the width for each theme.
+
+### D-pad flow
+
+Existing `HomeNav.kt:63-93` rules: 1) focused component moves inside itself;
+2) Up from a revealed stack overlay returns to origin and hides it; 3) nearest
+component box in the pressed direction gets focus; 4) Down with a hidden stack
+overlay reveals it; 5) component edge rule (apps row Right wraps; top-bar Left
+reaches Cue) or focus stays. Themes cannot write focus rules; placement, order,
+and visibility change the geometry. Remote, focus, Back, and accessibility
+requirements are in §14.
+
+Each theme walkthrough must cover initial focus, every component/item end,
+Down/Up reveal, Cue, hold menus, and Back.
 
 ## 10. Component sizing and overflow
 
@@ -535,7 +603,7 @@ parser/builder change first; never add unknown JSON keys.
 | `style.shape.tileRadius` / `cardRadius` |  |  |
 | `style.type.*` |  |  |
 | `style.focus.lift` / `rise` / `duration` |  |  |
-| Container gaps / sidebar width / tile or card formulas |  |  |
+| Container gaps / sidebar width derivation / tile or card formulas |  |  |
 
 ## 4. States and behaviour
 | Component / item | Rest | Focused | Pressed / selected / open | Empty / hidden / disabled | Loading |
