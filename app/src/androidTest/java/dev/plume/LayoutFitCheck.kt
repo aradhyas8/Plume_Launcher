@@ -16,10 +16,14 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import dev.plume.home.App
+import dev.plume.home.fitAcross
 import dev.plume.home.isBannerStyle
+import dev.plume.home.shareWidth
+import dev.plume.theme.ThemeFile
 import dev.plume.ui.dp
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -126,6 +130,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
             CardsFitCheck(runner).measure(live, "[$label]", expectedCards(pack), failures, prepared = true, appsCount = apps)
             checkComponents(live, "cards shown")
             checkCards(live)
+            if (style == "mono") checkAllApps(live)
         } catch (e: Throwable) {
             fail("aborted: ${e.message}")
         } finally {
@@ -392,6 +397,31 @@ class LayoutFitCheck(private val runner: Instrumentation) {
                 if (canScrollAwayFrom(scroll, atEnd))
                     fail("card $end: expected the cards scroller at its ${if (atEnd) "end" else "start"}, actual ${scroll.scrollX}")
                 checkFocused(live, "card $end", r, scroll)
+            }
+        }
+    }
+
+    /** All apps columns, tile widths and gaps match the measured overlay box and the theme grid gap. */
+    private fun checkAllApps(live: MainActivity) {
+        runner.runOnMainSync { live.openAllApps() }
+        await("All apps did not open") {
+            live.findViewById<View>(R.id.allApps).isShown && live.findViewById<GridLayout>(R.id.allAppsGrid).childCount > 0
+        }
+        runner.waitForIdleSync()
+        runner.runOnMainSync {
+            val all = live.findViewById<View>(R.id.allApps)
+            val grid = live.findViewById<GridLayout>(R.id.allAppsGrid)
+            val box = all.width - all.paddingLeft - all.paddingRight
+            val gap = live.dp(live.look.space.gridGap)
+            val columns = fitAcross(box, live.dp(130), gap, ThemeFile.MAX_COLUMNS)
+            if (grid.columnCount != columns) fail("All apps columns: expected $columns, actual ${grid.columnCount}")
+            if (grid.width != box) fail("All apps grid width: expected $box, actual ${grid.width}")
+            for (i in 0 until minOf(grid.childCount, columns)) {
+                val lp = grid.getChildAt(i).layoutParams as GridLayout.LayoutParams
+                val wantWidth = shareWidth(box, columns, gap, i)
+                if (lp.width != wantWidth) fail("All apps tile $i width: expected $wantWidth, actual ${lp.width}")
+                val wantEnd = if (i < columns - 1) gap else 0
+                if (lp.rightMargin != wantEnd) fail("All apps tile $i end margin: expected $wantEnd, actual ${lp.rightMargin}")
             }
         }
     }

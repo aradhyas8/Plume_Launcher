@@ -167,13 +167,17 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
      * others smaller beside it. Under the selected window: Remove.
      */
     private fun build(list: List<App>, focus: String?, clear: View, onRemove: (View, String, Int) -> Unit) {
-        val screen = a.resources.displayMetrics
-        val width = minOf(screen.widthPixels * 45 / 100, screen.heightPixels * 4 / 5)
+        val allApps = a.allApps
+        val containerWidth = allApps.width.takeIf { it > 0 } ?: a.window.decorView.width.takeIf { it > 0 }
+            ?: a.resources.displayMetrics.widthPixels
+        val containerHeight = allApps.height.takeIf { it > 0 } ?: a.window.decorView.height.takeIf { it > 0 }
+            ?: a.resources.displayMetrics.heightPixels
+        val width = minOf(containerWidth * 45 / 100, containerHeight * 4 / 5)
         val inset = a.dp(8)
         val bar = a.dp(44)
         val height = bar + (width - inset * 2) * 9 / 16 + inset
         val gap = a.dp(a.look.space.gridGap)
-        val edge = (screen.widthPixels - width) / 2
+        val edge = (containerWidth - width) / 2
         row.setPadding(edge, a.dp(16), edge, a.dp(8))
         motion?.cancel()
         val previews = a.prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false)

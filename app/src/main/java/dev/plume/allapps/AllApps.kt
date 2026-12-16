@@ -14,7 +14,10 @@ import dev.plume.HomeOverride
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.appTile
+import dev.plume.home.fitAcross
 import dev.plume.home.homeFocusable
+import dev.plume.home.shareWidth
+import dev.plume.theme.ThemeFile
 import dev.plume.ui.pill
 import dev.plume.ui.dp
 import dev.plume.wallpaper.glassActive
@@ -67,13 +70,24 @@ internal class AllApps(private val a: MainActivity) {
     fun open() {
         val list = a.homeApps.sortedApps().let { all -> if (showMobileApps()) all else all.filter { !it.extra } }
         frame(recent = false, empty = list.isEmpty())
-        val gap = a.dp(10)
-        val width = (a.resources.displayMetrics.widthPixels - a.dp(96) - gap * 5) / 6
-        for (app in list) {
+        val gap = a.dp(a.look.space.gridGap)
+        val allApps = a.allApps
+        val containerWidth = allApps.width.takeIf { it > 0 } ?: a.window.decorView.width.takeIf { it > 0 }
+            ?: a.resources.displayMetrics.widthPixels
+        val box = containerWidth - allApps.paddingLeft - allApps.paddingRight
+        val columns = fitAcross(box, a.dp(130), gap, ThemeFile.MAX_COLUMNS)
+        grid.columnCount = columns
+        val rows = (list.size + columns - 1) / columns
+        for ((index, app) in list.withIndex()) {
             grid.addView(a.appTile(app), GridLayout.LayoutParams().apply {
-                this.width = width
+                width = shareWidth(box, columns, gap, index)
                 height = a.dp(76)
-                setMargins(0, 0, gap, gap)
+                setMargins(
+                    0,
+                    0,
+                    if (index < list.size - 1 && index % columns < columns - 1) gap else 0,
+                    if (index / columns < rows - 1) gap else 0,
+                )
             })
         }
         reveal(recent = false)
@@ -88,10 +102,12 @@ internal class AllApps(private val a: MainActivity) {
     /** The shared frame, empty, for All apps or for Recent apps ([recent]); [empty] when the list has nothing. */
     fun frame(recent: Boolean, empty: Boolean) {
         val allApps = a.allApps
+        val containerHeight = allApps.height.takeIf { it > 0 } ?: a.window.decorView.height.takeIf { it > 0 }
+            ?: a.resources.displayMetrics.heightPixels
         grid.removeAllViews()
         grid.visibility = if (recent) View.GONE else View.VISIBLE
         val margin = if (recent) 0 else a.dp(48)
-        allApps.setPadding(margin, if (recent) a.resources.displayMetrics.heightPixels / 14 else a.dp(28), margin, a.dp(28))
+        allApps.setPadding(margin, if (recent) containerHeight / 14 else a.dp(28), margin, a.dp(28))
         // Recent apps sits on the bare wallpaper, like the home screen: no scrim (text colour and shadow give contrast).
         allApps.setBackgroundColor(if (recent || a.glassActive()) Color.TRANSPARENT else a.ground)
         // Recent apps titles itself like Continue Watching; All apps keeps its own title.
@@ -111,7 +127,7 @@ internal class AllApps(private val a: MainActivity) {
             // Without the Home service Plume sees only the apps it opens itself.
             setText(if (HomeOverride.running != null) R.string.recent_apps_empty_any else R.string.recent_apps_empty)
             textSize = 18f
-            (layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (recent) a.resources.displayMetrics.heightPixels / 4 else a.dp(26)
+            (layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (recent) containerHeight / 4 else a.dp(26)
         }
         val extras = a.apps.count { it.extra }
         mobileAppsButton.visibility = if (!recent && extras > 0) View.VISIBLE else View.GONE

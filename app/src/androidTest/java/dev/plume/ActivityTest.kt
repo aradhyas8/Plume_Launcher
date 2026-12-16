@@ -16,10 +16,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.accessibility.AccessibilityEvent
+import android.widget.GridLayout
 import android.widget.TextView
 import dev.plume.allapps.HomePress
+import dev.plume.home.fitAcross
+import dev.plume.home.shareWidth
 import dev.plume.home.startApp
 import dev.plume.remote.Remap
+import dev.plume.theme.ThemeFile
+import dev.plume.ui.dp
 
 /** Framework-only device tests: run connectedDebugAndroidTest on an awake TV with HDMI and tuner inputs. */
 class ActivityTest : Instrumentation() {
@@ -164,6 +169,59 @@ class ActivityTest : Instrumentation() {
             withAllApps { activity ->
                 check(!activity.intent.getBooleanExtra(Remap.OPEN_ALL_APPS, false)) { "Request was not consumed" }
                 check(activity.currentFocus?.isDescendantOf(activity.findViewById(R.id.allApps)) == true)
+                val live = activity as MainActivity
+                waitForIdleSync()
+                runOnMainSync {
+                    val grid = live.findViewById<GridLayout>(R.id.allAppsGrid)
+                    val all = live.findViewById<View>(R.id.allApps)
+                    val box = all.width - all.paddingLeft - all.paddingRight
+                    val gap = live.dp(live.look.space.gridGap)
+                    check(box > 0) { "All apps box was not measured" }
+                    if (grid.childCount >= grid.columnCount) {
+                        check(grid.width == box) { "All apps grid width ${grid.width} != box $box" }
+                    }
+                    val widthDp = live.resources.configuration.screenWidthDp
+                    val columns = fitAcross(box, live.dp(130), gap, ThemeFile.MAX_COLUMNS)
+                    val expected = when (widthDp) {
+                        960 -> 6
+                        1280 -> 8
+                        else -> columns
+                    }
+                    check(columns == expected) { "All apps columns at ${widthDp}dp: expected $expected, computed $columns" }
+                    check(grid.columnCount == columns) { "All apps columns: expected $columns, actual ${grid.columnCount}" }
+                    val firstRow = minOf(grid.childCount, grid.columnCount)
+                    for (i in 0 until firstRow) {
+                        val lp = grid.getChildAt(i).layoutParams as GridLayout.LayoutParams
+                        check(lp.width == shareWidth(box, grid.columnCount, gap, i)) { "All apps tile $i width ${lp.width}" }
+                        val end = if (i < firstRow - 1) gap else 0
+                        check(lp.rightMargin == end) { "All apps tile $i end margin ${lp.rightMargin}, expected $end" }
+                    }
+                }
+                val key = "t_${live.homeApps.sortedApps().first().pkg}"
+                val old = live.prefs.all[key]
+                live.prefs.edit().putLong(key, SystemClock.uptimeMillis()).commit()
+                try {
+                    runOnMainSync { live.openAllApps(recent = true) }
+                    await("Recent apps did not show a window") {
+                        live.findViewById<ViewGroup>(R.id.recentWindowRow).childCount > 0
+                    }
+                    waitForIdleSync()
+                    runOnMainSync {
+                        val all = live.findViewById<View>(R.id.allApps)
+                        val row = live.findViewById<ViewGroup>(R.id.recentWindowRow)
+                        val width = minOf(all.width * 45 / 100, all.height * 4 / 5)
+                        check(row.getChildAt(0).layoutParams.width == width) {
+                            "Recent window width ${row.getChildAt(0).layoutParams.width}, expected $width"
+                        }
+                        check(row.paddingLeft == (all.width - width) / 2) {
+                            "Recent edge ${row.paddingLeft}, expected ${(all.width - width) / 2}"
+                        }
+                    }
+                } finally {
+                    live.prefs.edit().apply {
+                        if (old == null) remove(key) else putLong(key, old as Long)
+                    }.commit()
+                }
             }
         }
         test("repeatedRemoteActionAndHomeAndBack") {
