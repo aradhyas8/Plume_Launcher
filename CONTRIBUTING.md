@@ -66,6 +66,10 @@ The `tools/` directory contains helper scripts for testing:
 
 - `tools/plume-install.sh`: sets Plume up over adb for the kind of TV it finds (Fire TV, Google TV, Android TV), asks before it changes anything, checks each change, and puts back what it changed with `--undo` (not the APK). See the README, "Set up over adb". `tools/plume-install-test/run.sh` tests it against a fake `adb`.
 - `tools/plume-firetv-probe.sh`: collects Home button events and logs on Fire TV without changing settings. See [#87](../../issues/87).
+- `tools/ci/test-adb-timeouts.sh`: manual regression check for the adb timeouts in the emulator CI scripts. Run `bash tools/ci/test-adb-timeouts.sh`; needs GNU userland (`bash`, GNU `timeout`, GNU `sed`), standard Unix tools, `git`, and pinned commit `23f7bf73b04fe19a92c0dfb49f1c56084df0d581` in local history (a shallow clone must fetch it). Uses a stub `adb`, so no device is needed. See [Manual regression checks](docs/TESTING-POLICY.md#manual-regression-checks).
+- `tools/ci/release/test-prev-tag.sh`: manual regression check for the baseline-tag, versionCode and permission logic in `tools/ci/release/validate-release.sh`. Run `bash tools/ci/release/test-prev-tag.sh`; needs `bash` (not `sh`), `git` and standard Unix tools, uses a throwaway repo, and needs no device, host tags or full history. See [Manual regression checks](docs/TESTING-POLICY.md#manual-regression-checks).
+
+Neither CI regression helper is invoked by a workflow; they are manual checks, not part of the automatic PR tiers in [docs/TESTING-POLICY.md](docs/TESTING-POLICY.md).
 
 ## Building
 

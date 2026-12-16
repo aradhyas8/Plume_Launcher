@@ -11,3 +11,23 @@ CI is tiered so most changes never need the physical TV.
 Mandatory before asking for review: `sh tools/gate.sh` locally (unit tests, lint, release build, pr-rules).
 
 Physical TV testing is required only when a change touches: D-pad/focus remapping behaviour, HDMI/tuner inputs, screensaver, app launch intents, boot/home intent handling, or anything the emulator cannot exercise (Fire OS quirks, real TvInputManager). Also spot-check on the TV before a release when tier 2 or 3 flagged anything. Pixel-perfect visual comparison stays manual and only for wallpaper/glass rendering changes. Never weaken a CI check to make a PR pass; discuss the check in an issue instead.
+
+## Manual regression checks
+
+These helper scripts test CI scripts that the workflows call, but no workflow runs the tests themselves. They are not part of the automatic PR tiers above. Run them by hand when changing the code they cover, and before merging such a change.
+
+### Adb timeout regression test
+
+Command: `bash tools/ci/test-adb-timeouts.sh` (`KEEP_WORK=1` keeps the temporary directory).
+
+- Guards the per-call adb timeouts in `tools/ci/ui/run-checks.sh`, `tools/ci/upgrade/upgrade-check.sh` and `tools/ci/perf/measure.sh`. It uses a stub `adb` that hangs on instrument, pull and dumpsys, then checks that the patched scripts finish in bounded time, mark a timed-out check as failed, keep running later checks, and collect diagnostics. It also runs the original scripts from pinned pre-change commit `23f7bf73b04fe19a92c0dfb49f1c56084df0d581` and asserts that they still block until an outer 20s `timeout` kills them (exit code 124).
+- Prerequisites: GNU userland (`bash`, GNU `timeout`, GNU `sed` for `sed -i` without a backup suffix) plus `git` and standard Unix tools (`grep`, `mktemp`, `sleep`, `cmp`, `date`). BSD/macOS `sed` is not supported. No Android SDK, adb, emulator or device is needed. The pinned commit `23f7bf73b04fe19a92c0dfb49f1c56084df0d581` must exist in the local git history; a shallow clone must fetch it first (for example `git fetch --unshallow`), or the script exits with `FAIL: pinned baseline commit ... is not available`.
+- Run when changing adb calls, timeout values or `ADB_*_TIMEOUT` overrides in those scripts, or `tools/ci/ui/collect-diag.sh`. Expect 17 PASS lines, `SUMMARY pass=17 fail=0`, and about 90s (three 20s outer timeouts are most of it; slower on Windows).
+
+### Release baseline-tag regression test
+
+Command: `bash tools/ci/release/test-prev-tag.sh`.
+
+- Guards the baseline-tag, versionCode and permission logic (`prev_tag`, `version_code_check`, `permissions` and `gradle_field`) extracted from `tools/ci/release/validate-release.sh`, which `release.yml` uses to validate release artifacts. It builds a throwaway git repository and asserts that: the baseline is the newest `v*` tag excluding a tag on HEAD (the fixture tags are all reachable from HEAD); versionCode is skipped on a same-version development build and must increase for a release; an unchanged version on a tag build fails; permissions already present in the baseline tag are not reported as additions; and no tags skips the version check. It needs no host git history or tags of its own.
+- Prerequisites: `bash` (the script uses bash features such as `local`, `declare -F` and process substitution; run it with `bash`, not `sh`), `git` (with `git init -b` support) and standard Unix tools (`sed`, `mktemp`, `comm`). It reads the sibling `tools/ci/release/validate-release.sh` unless `VALIDATE_RELEASE_SH` points elsewhere. No Android SDK, adb, emulator, device or network is needed.
+- Run when changing `tools/ci/release/validate-release.sh` or its tag, versionCode or permission comparison logic. Expect 20 PASS lines, `RESULT: PASS (all assertions passed)`, and a runtime of a few seconds (~40–50 s on Windows Git Bash).
