@@ -1,0 +1,389 @@
+# Plume Component Catalogue
+
+Status: reflects `main` at `831a1dc5` after PRs #414–#423, 2026-12-15.
+Companion documents: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) and
+[theme-format.md](theme-format.md).
+
+This is the source of truth for what Plume can build today. Where this file and
+the code disagree, the code wins. Update this file when a component capability
+changes. Kotlin source paths omit `app/src/main/java/dev/plume/`; `res/` means
+`app/src/main/res/`.
+
+**Labels:** **Existing** = implemented and theme-placeable now; **Limited** =
+implemented with a known constraint; **Proposal (not built)** = a direction,
+not a parser key and not usable in themes yet.
+
+## 1. Theme model
+
+| Item | Existing capability | Key limits / source |
+|---|---|---|
+| Components | `clock`, `topBar`, `apps`, `cards`, `cue`; at most one of each | `ThemeFile.kt:58,207` |
+| Required | At least one of `apps`, `cards`, `topBar` | `ThemeFile.kt:58,123` |
+| Layout primitives | `row`, `column`, `stack`, `spacer` | `HomeBuilder.kt:77-145` |
+| `show:"down"` | At most one component per theme | `ThemeFile.kt:120-122` |
+| Theme file | UTF-8 JSON object ≤64 KB; depth ≤8; ≤64 nodes; 1–16 children | `ThemeFile.kt:40-49,61-125,367-377` |
+| Node sizing | `wrap`, `fill`, 0–960 dp; `weight` 1–100; `gap` 0–64 dp on row/column | `ThemeFile.kt:48,216-244,411-429` |
+| Unknown keys / duplicates | Refused with JSON path; duplicate keys refused in tests | `ThemeFile.kt:30-37,397-401` |
+| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys | `Look.kt:74-103`, `Appearance.kt:64-82` |
+
+Live style tokens (all optional; out-of-range numbers clamp):
+
+| Group | Keys | Range | Defaults |
+|---|---|---|---|
+| `type` | `dateSize`, `weatherSize`, `featuredSize`, `appsTitleSize`, `rowTitleSize`, `tileLabelSize` (sp) | 8–48 | 15, 15, 15, 15, 14, 13 |
+| `space` | `gridGap` (tile/card gap), `titleGap` (row title→cards) (dp) | 0–32, 8–32 | 16, 16 |
+| `shape` | `tileRadius`, `cardRadius` (dp) | 0–32 | 8, 8 |
+| `focus` | `lift` (scale), `rise` (dp), `duration` (ms) | 1.0–1.25, 0–16, 0–500 | 1.08, 4, 160 |
+
+Bundled pack reference geometry at 960×540 dp:
+
+| Pack | Layout | Geometry |
+|---|---|---|
+| **Classic** | Column `[27,48,32,48]`; header stack (clock + top bar, Cue); spacer; apps row; cards | 864 dp content; 8 × 94 × 76 dp tiles; 4 × 204 dp cards |
+| **Rail** | Row `[24,28,28,28]`; 300 dp left column (clock + apps column); right column (top bar/Cue, spacer, cards) | Right box 604 dp; column tiles capped at 207 dp (gap 12); 3 cards ≈193 dp |
+| **Wall** | Stack; full column `[24,40,24,40]` (clock + top bar, Cue, 6-col grid); cards `show:"down"` bottom overlay | 880 dp box; 6 × 135 × 76 dp tiles (gap 14); 4 cards 210/209 dp |
+
+## 2. `clock`
+
+- **Purpose:** shows time, date, weather, and an optional featured line. Not
+  focusable.
+- **Supported presentations (existing):** time `38|48|60` sp; faces `light`,
+  `bold`, `serif` (digits only; date stays system sans); date + weather on one
+  line; optional featured line; weather/featured are `GONE` without data.
+- **Implementation and source:** `home/HomeBuilder.kt:200-242`,
+  `home/Clock.kt:12-31`, `home/Appearance.kt:43-82`. Vertical `LinearLayout`:
+  time → date row → featured line; no background, click, or focus.
+- **Preferred/supported dimensions:**
+
+| Part | Supported / preferred |
+|---|---|
+| Time | 38, 48, or 60 sp (default 48; Classic 48; Rail/Wall 38); `tnum`, no font padding |
+| Date / weather | `style.type.dateSize` / `weatherSize` default 15 sp (Rail date 13); weather 16 dp start margin, 6 dp compound gap |
+| Featured | `style.type.featuredSize` default 15 sp; alpha 0.7; max width 560 dp |
+| Gaps / block | 2 dp time→date; 4 dp date→featured; wrap-content by default, or weighted in header row |
+
+- **Placement and alignment:** any container; commonly left of top bar (row) or
+  top of a sidebar column. Theme can omit it.
+- **Resize and overflow:** single-line; date takes remaining row width
+  (`weight:1`); weather wrap; featured ellipsizes and is capped at 560 dp or
+  parent width. No scroll.
+- **Focus and navigation:** none; not a stop and never traps focus.
+- **Theme configuration:** `clock.size` (38/48/60, pref `clock_size`, lockable);
+  `clock.face` (`light`/`bold`/`serif`, pref `clock_style`, lockable); `style.type`
+  date/weather/featured sizes; layout node props. Precedence is
+  `lock > user > theme > Classic`.
+- **Dependencies and limitations:** **Limited** — time formats are user prefs;
+  internal gaps and 560 dp featured width are constants; no per-component
+  colour; fixed-height/one-line layout has no large-font-scale reflow.
+- **Proposals (not built):** theme keys for clock gaps/featured width; measured
+  truncation checks for long localized strings.
+
+## 3. `topBar`
+
+- **Purpose:** focusable utility icons: wifi, sources, apps, system settings,
+  Plume settings, timer, power, recents, screensaver.
+- **Supported presentations (existing):** horizontal row inflated from
+  `res/layout/home_top_icons.xml`; 36×36 dp icon cells, 8 dp inner padding
+  (apps uses 9 dp), 8 dp gaps, first shown icon margin 0; hold OK enters
+  in-place edit mode with a tray panel; icons have localized
+  `contentDescription`.
+- **Implementation and source:** `HomeBuilder.kt:170-176`,
+  `home/TopRow.kt:39-523`, `home/TopBar.kt:7-41`,
+  `res/layout/home_top_icons.xml`.
+- **Preferred/supported dimensions:**
+
+| Part | Value |
+|---|---|
+| Icon cell | 36 × 36 dp; ≈20 dp glyph; 8 dp gap |
+| Shown count | Max 5; first five kept; `plume` forced into last slot if displaced |
+| Focus | Hardcoded 1.15×, 160 ms decelerate |
+| Edit tray | Min width 360 dp; padding 20/14 dp; 40 × 40 dp tray icons with 8 dp gaps; top at icon bottom + 8 dp, end-aligned |
+
+- **Placement and alignment:** usually in a header row with clock, or end-aligned
+  above a column; wraps content horizontally; node gravity controls placement.
+  Edit tray is added to the root, not theme tree.
+- **Resize and overflow:** order filters unknown/repeated keys, appends `plume`;
+  hides `sources` when no TV sources exist; caps at 5 shown; bar does not scroll.
+- **Focus and navigation:** entry = last focused icon while attached, else Plume
+  settings/plume, else first shown. Left/Right steps shown icons; Left from first
+  moves to visible Cue, otherwise stays; Right at last stays. Up/Down rely on
+  geometry. Hold OK edits: Left/Right moves lifted icon, OK places, Down removes
+  (not Plume), tray OK adds/swaps, Back undoes/ends. Locked `order` refuses edit.
+- **Theme configuration:**
+
+| Property | Values | Default | Pref | Lockable |
+|---|---|---|---|---|
+| `topBar.order` | Array of `wifi`, `sources`, `apps`, `system`, `plume`, `timer`, `power`, `recents`, `screensaver`; must include `plume`; no repeats | `wifi,sources,apps,system,plume,timer` (power/recents/screensaver opt-in) | `top_bar` | Yes |
+
+- **Dependencies and limitations:** **Limited** — 36 dp cells are below the
+  48 dp new-component target; focus scale/duration hardcoded; max 5 icons; no
+  vertical/text bar; icons are bundled drawables; edit tray fixed code; state is
+  brightness/scale, not shape.
+- **Proposals (not built):** 48 dp hit cells with unchanged glyph size; route
+  focus through `style.focus`; theme keys for icon size/spacing.
+
+## 4. `apps`
+
+- **Purpose:** app and input tiles; primary Home focus surface.
+- **Supported presentations (existing):**
+
+| `items` | Layout | Across | Height | Label modes |
+|---|---|---|---:|---|
+| `row` (default) | Horizontal `SnapScrollView` | 8 / 6 / 4 for standard / large / largest | `76 dp × rowScale`; banner 16:9 | `focus` (shared label), `always`, `never` |
+| `column` | Vertical `ScrollView` + 1-col `GridLayout` | 1 | 76 dp | Per-tile when `names != never` |
+| `grid` | Vertical `ScrollView` + `GridLayout` | fixed 1–8 or `"auto"` | 76 dp | Per-tile when `names != never` |
+
+Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
+(`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
+center-cropped; missing/too-small system banners fall back to the normal tile.
+- **Implementation and source:** `HomeBuilder.kt:268-354`,
+  `home/AppRow.kt:53-595`, `home/Tiles.kt:52-359`,
+  `ui/SnapScrollView.kt:20-83`.
+- **Preferred/supported dimensions:**
+  - Row width: `shareWidth(box, across, gridGap, index)`; leftover px spread so
+    a run fills the box exactly and widths differ by ≤1 px.
+  - Classic 864 dp / gap 16: Standard 8 × 94 × 76 dp; Large 6 × ≈131 dp; Largest
+    4 × 204 dp. Large/Largest height scales from Standard width.
+  - Column/grid tile cap: `(864 − 3 × gridGap) / 4` dp (204 dp at gap 16, 207 dp
+    at gap 12); capped tiles start at box start and leave spare width after.
+  - `columns:"auto"`: `fitAcross(box, refTile(currentRowSize), gridGap, 8)`.
+  - Banner height: `width × 9 / 16`.
+  - Scroller padding/bleed: 16 dp sides (row uses `min(16, gridGap)`), 24 dp
+    top/bottom; row focus label 200 × 20 dp, 4 dp top margin; label text
+    `tileLabelSize` (default 13 sp; Rail/Wall 12 sp).
+  - Tile glyph padding: unlabeled 20 dp vertical / 16 dp horizontal × row scale
+    (banner fallback 8 dp vertical); labeled tile image height 26 dp.
+- **Placement and alignment:** row needs width `fill`/dp/weight in a row (wrap
+  refused); column/grid need bounded height (dp, weight in column, fill in row,
+  or stack parent). Row `align` (`left`/`centre`/`right`) applies only when tile
+  count ≤ row size; longer rows force left. Column/grid always start at box
+  start. `gravity` positions the block, not tile order.
+- **Resize and overflow:** on width change, row rebuilds if base tile width
+  changes (row scale baked), else resizes in place; auto grid rebuilds only if
+  column count changes; fixed column/grid resizes in place. Horizontal rows
+  snap-scroll by whole items. Vertical lists scroll and clip to block room:
+  reaches screen edge at root padding, stops at gaps or visible edit hint. Labels
+  ellipsize; focused long labels marquee/fit. Fixed columns can shrink to 1 px
+  when the box is too narrow.
+- **Focus and navigation:** entry = last focused tile while attached, else
+  first. Row: Left/Right steps; last Right wraps to first; first Left stays;
+  Up/Down leave via geometry. Column: Up/Down steps, stops at ends; Left/Right
+  leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
+  geometry. Editing traps focus in the group, swaps grabbed tile with its
+  LayoutParams, OK places/grabs, Back ends/saves order. Focus uses theme
+  `lift`/`rise`/`duration`, 14 dp translationZ; early focus lift applies after
+  first layout.
+- **Theme configuration:**
+
+| Property / token | Values | Default | Pref | Lockable |
+|---|---|---|---|---|
+| `apps.items` | `row`, `column`, `grid` | `row` | — | — |
+| `apps.columns` | 1–8 or `"auto"`; required with `grid`, refused otherwise | — | — | — |
+| `apps.rowSize` | `standard`, `large`, `largest`; only row | `standard` | `row_size` | Yes |
+| `apps.align` | `left`, `centre`, `right`; only row | `left` | `row_align` | Yes |
+| `apps.names` | `focus`, `always`, `never` | `focus` | `names` | Yes |
+| `style.*` for apps | `gridGap`, `tileRadius`, `tileLabelSize`, `appsTitleSize`, `focus.*` | See §1 | — | — |
+
+- **Dependencies and limitations:** **Limited** — only gap/radius/label
+  sizes/focus tokens are themeable; 8/6/4 row counts, 76 dp base height, 864 dp
+  reference row, bleed/label box/glyph padding are constants; no min/max tile
+  width keys; fixed columns can become very narrow; vertical label height is
+  reserved even while hidden; empty row has no focusable view.
+- **Proposals (not built):** theme keys for max/min tile width or bleed;
+  per-theme icon style or label box; standard empty/loading state; screen-reader
+  row/column position announcements.
+
+## 5. `cards`
+
+- **Purpose:** Continue Watching / Watch Next cards row with posters, progress,
+  titles, metadata, and source switching.
+- **Supported presentations (existing):**
+
+| Property | Values | Behaviour |
+|---|---|---|
+| `show` | `always`, `down`, `never` | `down` in a stack reveals on Down; otherwise rows slide/fade by focus |
+| `rows` | `mixed`, `title`, `stack` | Mixed = one list; By title = focusable title chip cycles sources in place; Per channel = rows switch Up/Down |
+| `drop` | `true`, `false` | Row/column parent only; hidden bottom row lets apps drop into its place |
+| `title` | `true`, `false` | Hides heading, except when By title needs the switcher |
+
+Card art: 2:1 centre-cropped poster; 3 dp progress bar (always built, invisible
+when absent); 14 sp single-line title (marquee while focused); 12 sp metadata
+(alpha 0.8, leading 12 dp source mark when available). Cards are built lazily:
+first 4, then 8; more as focus reaches them.
+- **Implementation and source:** `HomeBuilder.kt:356-379`,
+  `home/WatchRow.kt:93-789`, `home/ShowRows.kt:7-75`.
+- **Preferred/supported dimensions:**
+  - Across = `fitAcross(boxWidth, 180 dp, gridGap, 4)`, clamped 1–4; narrow boxes
+    show fewer, larger cards.
+  - Width = `shareWidth(boxWidth, across, gridGap, index)`, exact fill, ≤1 px
+    spread; poster height = `baseCardWidth / 2` (2:1).
+  - Classic: 4 × 204 dp (poster 102 dp); Rail: 3 × ≈193 dp; Wall: 4 × 210/209 dp.
+  - Poster→progress 8 dp; progress 3 dp high, radius 2 dp; title top padding
+    6 dp; meta top padding 2 dp; source mark 12 dp + 6 dp gap.
+  - Title: 14 sp medium, alpha 0.7, top margin 10 dp; title→cards visible gap =
+    `titleGap` (8–32 dp, default 16). By-title chip padding 12/4 dp; 16 dp
+    chevrons with 4 dp gap; title text max 2/3 box width.
+- **Placement and alignment:** width `fill`/dp/weight in row; overlay mode
+  requires direct `stack` parent + `show:"down"` (Wall locks `show`); `drop`
+  refused in stack. Gravity/margin position in stack. Title and first card align
+  at start.
+- **Resize and overflow:** on width change, cards resize in place (no rebuild;
+  focus/scroll retained). Horizontal overflow scrolls by whole cards; Right at
+  last stays. Narrow boxes reduce count to 1. Empty: with no shows, non-`always`
+  + no drop holds height with invisible stand-in card; otherwise `GONE`.
+  `show:"never"` is `INVISIBLE` (no drop) or `GONE` (drop). Stack overlay adds
+  bottom padding to vertical apps equal to covered height and scrolls to end;
+  restores on hide (horizontal apps not covered).
+- **Focus and navigation:** entry from apps lands on focusable title else last
+  card/first; from others last card/first. Title Down → first card; card Up →
+  focusable title else geometry; Left/Right steps cards; Left at first falls to
+  geometry/edge; Right at last stays; Down stays. Hold OK: hide from CW, open
+  app, Plume settings (locked variant limits). In stack overlay, Down reveals;
+  Up hides and returns to reveal origin. By-title title chip is focusable and
+  cycles sources.
+- **Theme configuration:**
+
+| Property / token | Values | Default | Pref | Lockable |
+|---|---|---|---|---|
+| `cards.show` | `always`, `down`, `never` | `always` | `row_show` | Yes |
+| `cards.rows` | `mixed`, `title`, `stack` | `mixed` | `cards_rows` | Yes |
+| `cards.drop` | `true`, `false`; row/column only | `false` | `row_drop` | Yes |
+| `cards.title` | `true`, `false` | `true` | — | — |
+| `style.*` for cards | `gridGap`, `titleGap`, `cardRadius`, `rowTitleSize`, `focus.*` | See §1 | — | — |
+
+- **Dependencies and limitations:** **Limited** — 2:1 ratio, 180 dp min, 4 max,
+  progress/title/meta sizes are constants. Height is content-driven; cards in a
+  stack can cover most of the screen (parser does not bound card height like
+  apps). `show:"down"` reveal is implemented for stack overlay; row/column `down`
+  relies on focus slide/fade. Lock `show` when layout depends on overlay.
+  Per-channel mode relies on separate Home key handling; test it in every theme
+  walkthrough. Data comes from TV listings/Watch Next/app channels. Text sits
+  below art except progress.
+- **Proposals (not built):** theme keys for aspect ratio/min width/card count;
+  fixed-size loading placeholder; larger art/caption overlay variant.
+
+## 6. `cue`
+
+- **Purpose:** contextual now/alert tile for music, timers, alerts, live sports,
+  weather, updates, network notices.
+- **Supported presentations (existing):** rest pill (36 dp high, radius 24 dp,
+  28 dp art/icon, 13 sp title/detail); open card when focused (300–400 dp wide,
+  padding 14/14/16/14 dp, art up to 80 dp, title 16 sp / sports 22 sp, marks,
+  seek bar, action buttons, chips); peek without focus for alerts; `GONE` when
+  empty or disabled.
+- **Implementation and source:** `HomeBuilder.kt:183-191`,
+  `res/layout/cue_body.xml`, `cue/CueView.kt`, `cue/CueViews.kt`, `cue/Cue.kt`.
+  Styled with `style()` at `lift=1`, `rise=false`, `sheen=false`; follows card
+  glass/colour and focus duration, never lifts/rises.
+- **Preferred/supported dimensions:**
+
+| Part | Value |
+|---|---|
+| Rest / open padding | 4/4/14/4 dp; 14/14/16/14 dp |
+| Open width | Min 300 dp; measured fit up to 400 dp avoiding clock text and first top-bar icon; opens below bar if fit < 300 dp |
+| Art | 28 dp rest; 80 dp open (sports 40 dp); second art 26 dp |
+| Text | Rest/title 13 sp; open title 16 sp (sports 22 sp); detail 13 sp alpha 0.8; times 12 sp alpha 0.85; rest title max 260 dp |
+| Chips / actions | Marks 24 dp; chips 30 dp high, label 12 sp max 72 dp; action icons 36/44 dp or pills; button gap 14 dp |
+| Progress | 2 dp rest, 4 dp open, 8 dp selected |
+
+- **Placement and alignment:** parent must be a `stack`; usually top-center in
+  header stack or top-start in right column. Open width measures against clock
+  column and first top-bar icon; unusual placements can clamp or open below.
+- **Resize and overflow:** rest wraps width/height; open clamps 300–400 dp and
+  wraps height; opens by hanging over rows via negative bottom margin so rows
+  below do not move; long text ellipsizes; if Cue empties while focused, focus
+  moves to first shown top-bar icon.
+- **Focus and navigation:** not a geometric target; reached only by Left from
+  first shown top-bar icon (returns to first icon with Right from last cell).
+  While focused, Up/Down moves rows (marks, seek bar, actions); Down from last
+  row leaves to apps entry → cards → hidden overlay reveal; Left/Right moves
+  cells/seeks; OK activates; Back handled by Home/overlay flow. No scale.
+  Automatic peeks are announced for accessibility.
+- **Theme configuration:** **No component properties.** Only node layout
+  props/gravity/margin and global style tokens affecting card/glass surface and
+  focus duration. Cannot be locked or shown in Settings rows.
+- **Dependencies and limitations:** **Limited** — radius, 36 dp rest height,
+  300–400 dp width, padding, type, and gaps are constants; data depends on user
+  settings/notification/media permissions; Home Cue and over-app Cue overlay are
+  separate surfaces; 260 dp rest title max can truncate long locales; placement
+  away from header weakens width calculation.
+- **Proposals (not built):** theme keys for radius/rest height/open width range;
+  overlay-safe placement contract; narrow-sidebar variant.
+
+## 7. Layout containers and spacer
+
+- **Purpose:** place and size components; not focus stops themselves.
+- **Supported presentations (existing):**
+
+| Type | Android view | Children | Sizing |
+|---|---|---:|---|
+| `row` | Horizontal `LinearLayout` | 1–16 | `wrap`/dp main axis; weight children omit width |
+| `column` | Vertical `LinearLayout` | 1–16 | `wrap`/dp main axis; weight children omit height |
+| `stack` | `FrameLayout` (overlap) | 1–16 | Any; child gravity applies |
+| `spacer` | Plain `View` | None | Weight or main-axis dp, not both; no stack |
+
+- **Implementation and source:** `HomeBuilder.kt:77-145`, `Node.kt:16-110`,
+  `ThemeFile.kt:171-264`. Containers never clip; scrollers clip themselves.
+  `gap` uses a middle divider so GONE children leave no extra gap.
+- **Preferred/supported dimensions:** root fills screen with id `content`;
+  margin/padding scalar or `[top,start,bottom,end]` 0–960 dp; `gap` 0–64 dp;
+  `weight` 1–100; gravity tokens validated by parent axis (row vertical only,
+  column horizontal only, stack any, root none).
+- **Placement and alignment:** use weight for flexible main-axis fill; fill only
+  on cross axis/stack; main-axis gravity refused. Use `gap` between component
+  boxes so hidden children leave no gap. Stack children need explicit sizes and
+  margins; the engine does not bound them.
+- **Resize and overflow:** containers reflow by native weights/fixed boxes;
+  scrollers/components refit from their boxes. Containers do not clip, so
+  careless stack dimensions can overlap or leave the viewport. JSON margins are
+  0–960 dp; negative margins are code-only internals for scroller bleed.
+- **Focus and navigation:** none of their own; they affect navigation through
+  component geometry/order. Do not cover a focusable child with another
+  focusable layer without an overlay rule.
+- **Theme configuration:** all node props in `design/theme-format.md` §3; no
+  style tokens apply directly.
+- **Dependencies and limitations:** **Limited** — no min/max constraints,
+  percentages, breakpoints, or multiple component instances; only one of each
+  component per theme.
+- **Proposals (not built):** min/max bounds on weighted children; multiple
+  component instances if performance/navigation support them.
+
+## 8. Shared non-theme surfaces
+
+These reuse the look/glass system but are not placed or sized by the theme.
+
+| Surface | Source | Sizing / behaviour | Limits |
+|---|---|---|---|
+| **All Apps** | `allapps/AllApps.kt:69-145`, `activity_main.xml:31-98` | Overlay ScrollView padding 48/28 dp; 20 sp title; columns `fitAcross(box,130 dp,gridGap,8)` (6 at 960 dp/gap16; 8 at 1280 dp); 76 dp labeled tiles; gap from `gridGap`; mobile-apps pill; transparent with glass else ground | Padding, 130 dp min column, 20 sp title are fixed; grid only, no dedicated empty copy |
+| **Recent Apps** | `allapps/RecentApps.kt`, `RecentWindows.kt` | Window width `min(45% container, 80% height)`; height 44 dp bar + `(width−16) × 9/16` + inset; side scale 0.78; gap `gridGap`; 300 ms glide; Clear all pill | Fixed formulas/scale; bare-wallpaper title; no theme keys |
+| **Launcher Settings** | `activity_main.xml:100-167`, `settings/` | Fixed 440 dp panel over `#99000000` scrim; padding 28/40/40/16; 24 sp title; rows 56/68 dp min, title 16 sp, value 15 sp, icon 24 dp; help max 3 lines; focus plate fade 140 ms | Fixed width/type/padding/focus; not theme-configurable |
+| **Menus / popup / hold** | `home/HoldMenus.kt:190-225`, `settings/Rows.kt` | Glass radius 14 dp or solid radius 12 dp; padding 6 dp; row min height 40 dp; width `[anchor, max(anchor,360)]`; first row focused; anchored 8 dp above/below; Back/outside dismisses | 40 dp rows below 48 dp target; top-bar edit tray separate (min 360 dp); not layout nodes |
+| **Cue overlay** | `cue/CueOverlay.kt` | Solid-tint alert card over apps; opened with Up while visible; idle/Back closes; not focusable at rest | Separate styling from Home Cue; not theme-layout controlled |
+| **Shared primitives** | `style()`, `tile()`, `appTile()`, `SnapScrollView`, `FittingLabel`, `GlassLayer`, `pill()` | Focus lift/rise, translationZ 14 dp; scroll glide 150 ms; marquee 28 dp/s with 1000 ms pauses, min 900 ms; glass frost 320×180 / clear 960×540; pill padding 18/8 or 14/6 | Fixed internals; new cache-affecting tokens must enter cache keys |
+
+## 9. Future components
+
+Follow [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) before adding a component.
+
+1. **Justify it.** Layout primitives/existing components must be unable to meet
+   a real user need. Define purpose, presentations, non-goals, rest/focus
+   footprint, hit target, overflow, states, focus entry/step/edge, overlay/Back,
+   and accessibility labels before code.
+2. **Use the native stack.** `row`/`column`/`stack`/`spacer`, existing helpers
+   and native Views. No new dependencies, per-frame layout/blur/shadow, or
+   custom layout framework unless the contract proves native Views cannot do it.
+3. **Keep theme keys minimal.** Every key needs a Classic-compatible default,
+   parser range/validation, pref/lock handling if applicable, and a
+   `design/theme-format.md` update. Unknown keys still fail with paths.
+4. **Preserve invariants.** Focused items stay inside viewport/clip, clear
+   neighbours, show a non-colour cue, refit from their box, and preserve
+   focus/scroll on resize where possible.
+5. **Define all states.** Rest, focused, pressed/selected, disabled/unavailable,
+   empty, loading, and hidden. Never claim a state that code does not implement.
+6. **Update this catalogue.** Add source references and a separate **Proposals
+   (not built)** list. Add blueprint/mockup for new theme use if the workflow
+   applies.
+7. **Test and measure.** Parser/JVM tests, Classic preservation where relevant,
+   LayoutFitCheck matrix, D-pad walk, focus restore, and TV check for
+   focus/motion/rendering. Report APK, memory, and jank risk; add new tokens to
+   cache keys.
