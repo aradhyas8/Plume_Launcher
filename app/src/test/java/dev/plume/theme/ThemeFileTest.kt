@@ -520,11 +520,29 @@ class ThemeFileTest {
         column("""{"component":"apps","items":"grid","columns":8,"weight":1}""")
     }
 
+    @Test fun iconSizeIsOnlyForAColumnAndReadsBack() {
+        assertEquals(64, column("""{"component":"apps","items":"column","iconSize":64,"width":"fill","weight":1}""").layout.children[0].iconSize)
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","iconSize":64}]}""", "iconSize", "column")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":3,"iconSize":64,"weight":1}]}""", "iconSize", "column")
+    }
+
+    @Test fun iconSizeBoundsAreThirtyTwoToOneTwentyEight() {
+        column("""{"component":"apps","items":"column","iconSize":32,"width":"fill","weight":1}""")
+        column("""{"component":"apps","items":"column","iconSize":128,"width":"fill","weight":1}""")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","iconSize":31,"width":"fill","weight":1}]}""", "iconSize", "32-128")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","iconSize":129,"width":"fill","weight":1}]}""", "iconSize", "32-128")
+    }
+
+    @Test fun iconSizeMustBeAWholeNumber() {
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","iconSize":64.5,"width":"fill","weight":1}]}""", "iconSize", "whole number")
+    }
+
     @Test fun rowSizeAndAlignAreOnlyForARowOfApps() {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","weight":1,"width":"fill","rowSize":"large"}]}""", "rowSize")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","weight":1,"width":"fill","align":"left"}]}""", "align")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":3,"weight":1,"rowSize":"large"}]}""", "rowSize")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":3,"weight":1,"align":"left"}]}""", "align")
+        assertEquals("large", column("""{"component":"apps","items":"column","iconSize":64,"weight":1,"width":"fill","rowSize":"large"}""").layout.children[0].rowSize)
     }
 
     @Test fun cardsPropertiesAreChecked() {

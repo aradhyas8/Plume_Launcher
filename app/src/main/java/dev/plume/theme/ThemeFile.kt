@@ -53,7 +53,7 @@ internal object ThemeFile {
     private val TOP_KEYS = setOf("schema", "id", "name", "layout", "style")
     private val COMMON_KEYS = setOf("type", "component", "id", "children", "width", "height", "weight", "padding", "margin", "gravity")
     private val NODE_KEYS = COMMON_KEYS + setOf(
-        "size", "face", "order", "items", "columns", "rowSize", "align", "names", "show", "rows", "drop", "title", "lock", "gap",
+        "size", "face", "order", "items", "columns", "iconSize", "rowSize", "align", "names", "show", "rows", "drop", "title", "lock", "gap",
     )
     private val REQUIRED = setOf(Component.APPS, Component.CARDS, Component.TOP_BAR)
 
@@ -269,7 +269,7 @@ internal object ThemeFile {
             val allowed = when (component!!) {
                 Component.CLOCK -> setOf("size", "face")
                 Component.TOP_BAR -> setOf("order")
-                Component.APPS -> setOf("items", "columns", "rowSize", "align", "names")
+                Component.APPS -> setOf("items", "columns", "iconSize", "rowSize", "align", "names")
                 Component.CARDS -> setOf("show", "rows", "drop", "title")
                 Component.CUE -> emptySet()
             }
@@ -321,14 +321,21 @@ internal object ThemeFile {
                 columnCount(it, "${key}columns")
             }
             if (items == Items.GRID && columns == null) fail("${key}columns is required when items is \"grid\"")
+            val iconSize = given(json, "iconSize", "${key}iconSize")?.let {
+                if (items != Items.COLUMN) fail("${key}iconSize is only allowed when items is \"column\"")
+                integer(it, "${key}iconSize").also { size -> if (size !in ICON_SIZES) fail("${key}iconSize must be ${ICON_SIZES.first}-${ICON_SIZES.last}") }
+            }
             if (items != Items.ROW) {
+                val rowSizeOk = items == Items.COLUMN && iconSize != null
                 for (property in listOf("rowSize", "align")) {
-                    if (present(json, property)) fail("$key$property is only allowed when items is \"row\"")
+                    if (present(json, property) && !(property == "rowSize" && rowSizeOk))
+                        fail("$key$property is only allowed when items is \"row\"" + if (property == "rowSize") " or an icon-size column" else "")
                 }
             }
             val result = node.copy(
                 items = items,
                 columns = columns,
+                iconSize = iconSize,
                 rowSize = given(json, "rowSize", "${key}rowSize")?.let { choice(it, "${key}rowSize", vocab.rowSizes) },
                 align = given(json, "align", "${key}align")?.let { choice(it, "${key}align", vocab.rowAligns) },
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },

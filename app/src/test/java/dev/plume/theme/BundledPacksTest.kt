@@ -35,10 +35,18 @@ class BundledPacksTest {
         fun walk(node: Node) { nodes += node; node.children.forEach { walk(it) } }
         walk(pack.layout)
         assertTrue("rail must have no locks", nodes.all { it.locks.isEmpty() })
-        assertEquals(Items.COLUMN, nodes.single { it.component == Component.APPS }.items)
-        // The cue shares the top bar's stack, so it sits in the bar's band, not over the card titles.
+        val apps = nodes.single { it.component == Component.APPS }
+        assertEquals(Items.COLUMN, apps.items)
+        assertEquals(64, apps.iconSize)
+        assertEquals("always", apps.names)
+        // The sidebar is a fixed 212 dp: 8 inset + 64 tile + 16 gap + 112 name + 12 trailing.
+        assertEquals(212, nodes.single { n -> n.children.any { it.component == Component.APPS } }.width.dp)
+        // The cue sits in the top bar's band, its own stack just before the bar, so it never covers the card titles
+        // and keeps the same gap to the bar whichever icons are shown.
         val cueStack = nodes.single { n -> n.children.any { it.component == Component.CUE } }
-        assertTrue("rail cue must share the top bar's stack", cueStack.children.any { it.component == Component.TOP_BAR })
+        val band = nodes.single { n -> cueStack in n.children }
+        assertEquals(NodeType.ROW, band.type)
+        assertEquals(Component.TOP_BAR, band.children[band.children.indexOf(cueStack) + 1].component)
     }
 
     @Test fun wallParsesAndItsFolderIsItsId() {

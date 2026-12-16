@@ -87,7 +87,8 @@ refused.
 | `topBar` | `order` | list of top-bar icon keys; must keep `"plume"`; no repeats | `top_bar` | always |
 | `apps` | `items` | `row` (default), `column`, `grid` | none | always |
 | | `columns` | 1–8, or `"auto"` | none | required with `grid`, refused otherwise |
-| | `rowSize` | `standard`, `large`, `largest` | `row_size` | `items` = `row` |
+| | `iconSize` | whole number 32–128 (dp); `column` only | none | `items` = `column` |
+| | `rowSize` | `standard`, `large`, `largest` | `row_size` | `items` = `row` or icon-size `column` |
 | | `align` | keys of `ROW_ALIGN` | `row_align` | `items` = `row` |
 | | `names` | values of App names | `names` | always |
 | `cards` | `show` | `always`, `down`, `never` | `row_show` | always |

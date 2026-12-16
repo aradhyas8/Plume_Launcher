@@ -60,7 +60,10 @@ internal fun MainActivity.fitInk() {
     // tile layout; banner tiles carry no tag and keep their own picture.
     val appHost = homeApps.host
     if (appHost != null) for (i in 0 until appHost.childCount) {
-        val mark = (appHost.getChildAt(i) as? ViewGroup)?.getChildAt(0) as? ImageView
+        val tile = appHost.getChildAt(i) as? ViewGroup
+        // An app line: its name and mono mark follow the row's adaptive ink.
+        if (tile != null && homeApps.iconRows()) { homeApps.paintRow(tile); continue }
+        val mark = tile?.getChildAt(0) as? ImageView
         if (mark?.tag == INK_MARK) mark.setColorFilter(appsInk)
     }
     val cols = homeCards.host?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()

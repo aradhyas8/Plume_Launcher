@@ -75,7 +75,8 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
             val r = l + inner
             return when {
                 left < l -> left - l
-                right > r -> right - r
+                // Taller than the viewport (a layout pass mid-rebuild): show its start, as ScrollView does.
+                right > r -> if (right - left > inner) left - l else right - r
                 else -> 0
             }
         }

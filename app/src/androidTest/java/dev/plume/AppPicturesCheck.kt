@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.ExifInterface
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -176,8 +177,9 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                     for (style in listOf("mono", "colour")) {
                         prefs.edit().putString("icon_style", style).commit()
                         runOnMainSync { app.homeApps.renderApps() }
-                        val image = (tile() as ViewGroup).getChildAt(0) as ImageView
-                        check((image.drawable.colorFilter != null) == (style == "mono")) { "Uploaded icon ignored $style style" }
+                        var image = tile() as View?
+                        while (image != null && image !is ImageView) image = (image as? ViewGroup)?.getChildAt(0)
+                        check(((image as? ImageView)?.drawable?.colorFilter != null) == (style == "mono")) { "Uploaded icon ignored $style style" }
                     }
                 }
                 runOnMainSync { list.getChildAt(list.childCount - 1).performClick() }

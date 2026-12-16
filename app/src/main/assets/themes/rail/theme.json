@@ -1,21 +1,22 @@
 {
   "schema": 1, "id": "rail", "name": "Rail",
   "style": {
-    "type":  { "dateSize": 13, "tileLabelSize": 12 },
-    "space": { "gridGap": 12 },
-    "shape": { "tileRadius": 10, "cardRadius": 12 },
-    "focus": { "lift": 1.06, "rise": 3 }
+    "type":  { "tileLabelSize": 17 },
+    "space": { "gridGap": 16 },
+    "shape": { "tileRadius": 16, "cardRadius": 14 },
+    "focus": { "lift": 1.03, "rise": 2 }
   },
   "layout": {
-    "type": "row", "padding": [24, 28, 28, 28],
+    "type": "row", "padding": [28, 36, 28, 36], "gap": 16,
     "children": [
-      { "type": "column", "width": 300, "height": "fill", "children": [
-        { "component": "clock", "size": 38 },
-        { "component": "apps", "items": "column", "width": "fill", "weight": 1 } ]},
+      { "type": "column", "width": 212, "height": "fill", "gap": 8, "children": [
+        { "component": "clock", "width": 324, "height": 90 },
+        { "component": "apps", "items": "column", "iconSize": 64, "names": "always", "width": "fill", "weight": 1 } ]},
       { "type": "column", "weight": 1, "height": "fill", "children": [
-        { "type": "stack", "width": "fill", "children": [
-          { "component": "topBar", "gravity": "end" },
-          { "component": "cue", "gravity": "top|start" } ]},
+        { "type": "row", "width": "fill", "gap": 16, "children": [
+          { "type": "stack", "weight": 1, "children": [
+            { "component": "cue", "gravity": "top|end" } ]},
+          { "component": "topBar" } ]},
         { "type": "spacer", "weight": 1 },
         { "component": "cards", "width": "fill", "rows": "title" } ]}
     ]

@@ -66,7 +66,7 @@ internal fun MainActivity.showPropertyRow(row: Int): Boolean {
         R.string.apps_when_hidden -> Prop.CARDS_DROP
         else -> return true
     }
-    return editable(prop)
+    return editable(prop) && (row != R.string.row_size || !homeApps.iconColumn() || homeApps.bannerStyle())
 }
 
 /** Where [area] sits on the screen, with some room around it; null when it has no part on screen. */
@@ -85,8 +85,13 @@ internal fun MainActivity.areaBounds(area: Int?): RectF? {
     val at = IntArray(2)
     settingsScrim.getLocationInWindow(at)
     val (ox, oy) = at[0] to at[1]
-    return views.map { v -> v.getLocationInWindow(at); RectF((at[0] - ox).toFloat(), (at[1] - oy).toFloat(), (at[0] - ox + v.width).toFloat(), (at[1] - oy + v.height).toFloat()) }
-        .reduce { a, b -> a.apply { union(b) } }.apply { inset(-dp(14).toFloat(), -dp(10).toFloat()) }
+    return views.map { v ->
+        v.getLocationInWindow(at)
+        RectF(
+            (at[0] + v.paddingLeft - ox).toFloat(), (at[1] + v.paddingTop - oy).toFloat(),
+            (at[0] + v.width - v.paddingRight - ox).toFloat(), (at[1] + v.height - v.paddingBottom - oy).toFloat(),
+        )
+    }.reduce { a, b -> a.apply { union(b) } }.apply { inset(-dp(14).toFloat(), -dp(10).toFloat()) }
 }
 
 /** The plate under the focused row: a white veil in dark, a white card in light (its shadow is the view's elevation). */

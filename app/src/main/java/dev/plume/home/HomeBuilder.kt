@@ -176,7 +176,9 @@ internal object HomeBuilder {
         }
         Component.APPS -> when (node.items) {
             // AUTO_COLUMNS (0) is not a GridLayout count: AppRow.renderApps sets the real one.
-            Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1, room)
+            // Icon-size columns keep the box's top; edit mode adds its own room below the hint.
+            Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1, room,
+                bleed = if (node.iconSize != null) 0 else BLEED_TOP)
             else -> appsBlock(ctx, space.gridGap, room)
         }
         Component.CARDS -> cardsBlock(ctx, space, room)
@@ -299,7 +301,7 @@ internal object HomeBuilder {
         })
     }
 
-    private fun verticalAppsBlock(ctx: Context, columns: Int, room: Insets): View = LinearLayout(ctx).apply {
+    private fun verticalAppsBlock(ctx: Context, columns: Int, room: Insets, bleed: Int): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
@@ -340,7 +342,7 @@ internal object HomeBuilder {
             }
             clipToOutline = true
             isVerticalScrollBarEnabled = false
-            setPaddingRelative(ctx.dp(BLEED_SIDE), ctx.dp(BLEED_TOP), ctx.dp(BLEED_SIDE), ctx.dp(BLEED_TOP))
+            setPaddingRelative(ctx.dp(BLEED_SIDE), ctx.dp(bleed), ctx.dp(BLEED_SIDE), ctx.dp(bleed))
             addView(GridLayout(ctx).apply {
                 id = R.id.appRow
                 columnCount = columns
@@ -349,7 +351,7 @@ internal object HomeBuilder {
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             marginStart = -ctx.dp(BLEED_SIDE); marginEnd = -ctx.dp(BLEED_SIDE)
-            topMargin = -ctx.dp(minOf(BLEED_TOP, room.top))
+            topMargin = -ctx.dp(minOf(bleed, room.top))
         })
     }
 
