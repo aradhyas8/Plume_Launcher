@@ -317,17 +317,43 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
     v.isFocusable = true
     v.isClickable = true
     v.setOnLongClickListener { if (!holdFired) fireHold(v); true }
-    v.setOnFocusChangeListener { _, focused ->
-        sheenLayer.alpha = if (focused) 255 else 0
-        if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
-        else if (card) v.background = if (focused) lit else rest
-        if (frosted) glass.kick(260) // the lift moves the tile: its blur follows
-        val grow = if (focused && v.width > 0) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
+    // Focus can land before the first layout (cold start, re-render, recreation): finish the lift once measured.
+    var pendingFocus: View.OnLayoutChangeListener? = null
+    fun applyFocus(focused: Boolean) {
+        if (focused && (v.width <= 0 || v.height <= 0)) {
+            if (pendingFocus == null) {
+                val onLayout = object : View.OnLayoutChangeListener {
+                    override fun onLayoutChange(view: View, left: Int, top: Int, right: Int, bottom: Int,
+                                                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                        if (view.isFocused && view.width > 0 && view.height > 0) {
+                            view.removeOnLayoutChangeListener(this)
+                            pendingFocus = null
+                            applyFocus(true)
+                        } else if (!view.isFocused) {
+                            view.removeOnLayoutChangeListener(this)
+                            pendingFocus = null
+                        }
+                    }
+                }
+                pendingFocus = onLayout
+                v.addOnLayoutChangeListener(onLayout)
+            }
+            return
+        }
+        pendingFocus?.let { v.removeOnLayoutChangeListener(it); pendingFocus = null }
+        val grow = if (focused) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
         v.animate()
             .scaleX(grow).scaleY(grow)
             .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f)
             .translationZ(if (focused) dp(14).toFloat() else 0f)
             .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
+    }
+    v.setOnFocusChangeListener { _, focused ->
+        sheenLayer.alpha = if (focused) 255 else 0
+        if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
+        else if (card) v.background = if (focused) lit else rest
+        if (frosted) glass.kick(260) // the lift moves the tile: its blur follows
+        applyFocus(focused)
         onFocus?.invoke(focused)
     }
 }

@@ -27,6 +27,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import dev.plume.home.App
 import dev.plume.home.AppRow
+import dev.plume.home.BLEED_SIDE
+import dev.plume.home.BLEED_TOP
+import dev.plume.home.CLASSIC_RISE
 import dev.plume.home.CardSource
 import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
@@ -35,6 +38,8 @@ import dev.plume.home.WatchRow
 import dev.plume.home.cardKey
 import dev.plume.home.editable
 import dev.plume.home.findComponent
+import dev.plume.home.focusGrow
+import dev.plume.home.focusRise
 import dev.plume.home.homeFallback
 import dev.plume.home.homeViewFor
 import dev.plume.home.prefersDark
@@ -53,6 +58,7 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -513,6 +519,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
         await("Rail did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         awaitHomeFallbackFocus("Rail focus is not homeFallback(saved tile)")
+        awaitTileFocusLift(live, "Rail switch")
         await("Crash-guard count did not clear after the first draw") { live.prefs.getInt("theme_fails", -1) == 0 }
         checkPackNav(live, "rail")
         checkScrollEdge(live, "rail", tileTag.get())
@@ -638,6 +645,20 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val focus = activity.currentFocus
             !recorded.isAttachedToWindow && focus != null && focus.tag == tagRef.get() &&
                 focus.parent === activity.homeApps.host
+        }
+        awaitTileFocusLift(activity, "Apps reload")
+    }
+
+    /** The focused app tile has its final focus scale and rise once laid out. */
+    private fun awaitTileFocusLift(activity: MainActivity, what: String) {
+        await("$what: focused tile did not apply focus scale and rise") {
+            val v = activity.currentFocus
+            if (v == null || v.parent !== activity.homeApps.host || v.width <= 0 || v.height <= 0) return@await false
+            val grow = focusGrow(activity.look.focus.lift, activity.dp(activity.look.space.gridGap).toFloat(),
+                v.width.toFloat(), activity.dp(BLEED_SIDE).toFloat())
+            val rise = -focusRise(v.height.toFloat(), grow, activity.dp(CLASSIC_RISE).toFloat(),
+                activity.look.focus.rise, activity.dp(BLEED_TOP).toFloat())
+            abs(v.scaleX - grow) < 0.01f && abs(v.scaleY - grow) < 0.01f && abs(v.translationY - rise) < 0.5f
         }
     }
 
