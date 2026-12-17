@@ -236,7 +236,7 @@ source mark at the bottom) and the selected wide panel fill the box exactly; hei
 by the cards block's own height (give the cards a weight to let it fill), and the wide panel takes the rest. Sizes
 come from the block's laid-out width and height, never the screen. The wide panel shows the source logo top-start,
 title (20 sp, marquee while focused), details (14 sp) and the progress bar over a subtle dark fade inside the art,
-white text with shadow. Selection changes over 270 ms (`0.2,0,0,1`; 160 ms when a press lands mid-motion), one
+white text with shadow; the text stays hidden until a panel is half open, then fades in to full as it widens. Selection changes over 270 ms (`0.2,0,0,1`; 160 ms when a press lands mid-motion), one
 interruptible animator, no layout while moving: the panels on the way are laid out wide once, then moved and
 clipped; at rest each panel is laid out at the width it shows. The selection stays wide when focus leaves and is centred where the row allows.
 Up to five dots below with a sliding indicator; none for one show. Posters use the same cache and loader, decoded
@@ -422,3 +422,21 @@ Follow [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) before adding a component.
    LayoutFitCheck matrix, D-pad walk, focus restore, and TV check for
    focus/motion/rendering. Report APK, memory, and jank risk; add new tokens to
    cache keys.
+
+### Proposals (not built)
+
+Ideas for future themes from a review of Material Carousel, Compose for TV,
+JetStream and the TV Material Catalog (2026-12). None of these exists. Each
+reuses code that does exist and must still pass the steps above before it is built.
+
+| Idea | Builds on | Smallest version | Open questions |
+|---|---|---|---|
+| Cinematic showcase (hero) | `Carousel.kt` sizing and motion | The carousel with one panel across: one full-width wide panel, same clip-and-move motion. Advance every 5 s only while the row is not focused; stop when focused, when animations are off, and for one show. | Needs art wide enough for a big panel (Watch Next posters are often small); auto-advance must never move focus. |
+| Floating dock | `apps` (`items: "row"`), `Glass.kt`, Cue pill shape | The existing apps row inside a container with the glass surface. Select on focus, return focus to the last focused app on re-entry. No scrim. | One container key (a surface) versus a new component; auto-hide only if a theme needs it. |
+| Poster rows (2:3) | `WatchRow` card row, `fitAcross`, poster cache | Portrait cards when a source gives portrait art (`poster_art_aspect_ratio`). Widths from cards across; a cut-off card at the edge shows at most 85 % of its width so it reads as more. | Most Watch Next art is landscape: needs a portrait source or the row stays landscape. |
+| Pinned focus position | `SnapScrollView` | One pivot setting: edge-flush (today), centred (the carousel), or a fixed start offset, so the focused item lands at the same place on every step. | Which rows want it; vertical Rail columns likely not. |
+| Immersive list | Wallpaper layer, poster loader | Background follows the focused show with a debounced cross-fade (about 300–500 ms), text readable by colour and shadow only. | Conflicts with "wallpaper shown as-is, no fades over it" (DESIGN-SYSTEM §13); full-screen art costs about 4 MB per image at 1080p. Needs a design decision first. |
+
+Not worth porting: Material's keyline engine (Plume's fixed five-panel shape
+already holds on every tested display), focus rings on the clip (Plume uses lift,
+not rings), and one-slide-per-press key handling (Plume keeps held-key glide).

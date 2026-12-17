@@ -41,6 +41,14 @@ class CarouselTest {
         assertEquals(0, carouselScroll(3f, 4, s, gap, 1208)) // fits: never scrolls
     }
 
+    @Test fun textStaysHiddenUntilThePanelIsHalfOpen() {
+        assertEquals(0f, textAlpha(-0.2f), 0f)
+        assertEquals(0f, textAlpha(0.5f), 0f)
+        assertEquals(0.5f, textAlpha(0.75f), 1e-6f)
+        assertEquals(1f, textAlpha(1f), 0f)
+        assertEquals(1f, textAlpha(1.3f), 0f)
+    }
+
     @Test fun theIndicatorSpreadsALongListOverFiveDots() {
         assertEquals(2f, dotSpot(2f, 4), 0f)
         assertEquals(0f, dotSpot(0f, 20), 0f)

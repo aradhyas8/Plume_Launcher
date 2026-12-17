@@ -78,6 +78,12 @@ internal fun carouselScroll(at: Float, count: Int, s: PanelSizes, gap: Int, box:
     return (centre - box / 2f).roundToInt().coerceIn(0, maxOf(0, total - box))
 }
 
+/**
+ * The text's opacity for a panel [e] of the way from narrow (0) to wide (1): none until it is half open, then up to
+ * full, so a half-open panel never shows half-faded, clipped text.
+ */
+internal fun textAlpha(e: Float): Float = ((e - 0.5f) * 2f).coerceIn(0f, 1f)
+
 /** Where the indicator sits among min(count, [DOTS]) dots for the selection at [at]. */
 internal fun dotSpot(at: Float, count: Int): Float = if (count <= DOTS) at else at * (DOTS - 1) / (count - 1)
 
@@ -219,9 +225,10 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
             }
             val e = if (s.wide > s.narrow) ((w - s.narrow).toFloat() / (s.wide - s.narrow)).coerceIn(0f, 1f) else 1f
             for (k in 1..3) col.getChildAt(k)?.translationX = c // progress, title, details keep to the shown left edge
-            col.getChildAt(1)?.alpha = e // progress
-            col.getChildAt(2)?.alpha = e // title
-            col.getChildAt(3)?.alpha = e * 0.8f // details
+            val t = textAlpha(e)
+            col.getChildAt(1)?.alpha = t // progress
+            col.getChildAt(2)?.alpha = t // title
+            col.getChildAt(3)?.alpha = t * 0.8f // details
             (col.getChildAt(0) as? ViewGroup)?.let { frame ->
                 frame.getChildAt(2)?.alpha = (1f - e) * DIM // the narrow panels' dimming
                 frame.getChildAt(3)?.alpha = 1f - e // the narrow panel's mark
