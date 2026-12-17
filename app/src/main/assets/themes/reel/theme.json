@@ -1,0 +1,23 @@
+{
+  "schema": 1, "id": "reel", "name": "Reel",
+  "style": {
+    "type":  { "tileLabelSize": 17 },
+    "space": { "gridGap": 8 },
+    "shape": { "tileRadius": 16, "cardRadius": 14 },
+    "focus": { "lift": 1.03, "rise": 2 }
+  },
+  "layout": {
+    "type": "row", "padding": [28, 36, 28, 36], "gap": 16,
+    "children": [
+      { "type": "column", "width": 212, "height": "fill", "gap": 8, "children": [
+        { "component": "clock", "width": 324, "height": 90 },
+        { "component": "apps", "items": "column", "iconSize": 64, "names": "always", "width": "fill", "weight": 1 } ]},
+      { "type": "column", "weight": 1, "height": "fill", "children": [
+        { "type": "row", "width": "fill", "gap": 16, "children": [
+          { "type": "stack", "weight": 1, "children": [
+            { "component": "cue", "gravity": "top|end" } ]},
+          { "component": "topBar" } ]},
+        { "component": "cards", "width": "fill", "weight": 1, "view": "carousel", "title": false, "show": "always" } ]}
+    ]
+  }
+}

@@ -105,6 +105,7 @@ private fun revealAppView(scroll: View, target: View?) {
 internal fun MainActivity.restoreCardScroll() {
     if (!pendingCardScroll || homeCards.watchKey == null) return
     pendingCardScroll = false
+    if (homeCards.carousel != null) return // the carousel places itself from its selection
     val (cardX, cardY) = restoredScroll(pendingCardScrollX, pendingCardScrollY, layout.watchScroll is HorizontalScrollView)
     layout.watchScroll?.post { layout.watchScroll?.scrollTo(cardX, cardY) }
 }

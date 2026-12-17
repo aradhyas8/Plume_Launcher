@@ -494,6 +494,12 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","items":"across"}]}""", "items")
     }
 
+    @Test fun cardsViewIsRowOrCarousel() {
+        assertEquals("carousel", column("""{"component":"cards","width":"fill","view":"carousel"}""").layout.children[0].view)
+        assertEquals(null, column("""{"component":"cards","width":"fill"}""").layout.children[0].view)
+        rejectedLayout("""{"type":"column","children":[{"component":"cards","width":"fill","view":"grid"}]}""", "view", "grid")
+    }
+
     @Test fun columnsAreRequiredForGridAndRefusedOtherwise() {
         column("""{"component":"apps","items":"grid","columns":1,"weight":1}""")
         column("""{"component":"apps","items":"grid","columns":8,"weight":1}""")

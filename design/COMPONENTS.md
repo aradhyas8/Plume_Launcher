@@ -41,6 +41,7 @@ Bundled pack reference geometry at 960×540 dp:
 |---|---|---|
 | **Classic** | Column `[27,48,32,48]`; header stack (clock + top bar, Cue); spacer; apps row; cards | 864 dp content; 8 × 94 × 76 dp tiles; 4 × 204 dp cards |
 | **Rail** | Row `[28,36,28,36]`, gap 16; fixed 212 dp left column, gap 8 (clock 324 × 90 dp; apps column `iconSize: 64`, names always); right column (header row: Cue in its own weight-1 stack at top-end, then top bar; spacer; cards `rows: title`) | 960 dp: five 212 × 72 dp app lines from y 126 dp (64 dp tiles, 17 sp names); banners follow Size: Standard 94 × 53 dp, Large 130 × 73 dp, Largest 204 × 115 dp; right box 660 dp; 3 cards 210/209/209 dp (4 at 1280). Sidebar width derives from content, clearance, and available space ([DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) §9) |
+| **Reel** | Rail's layout; cards `view:"carousel"`, `title:false`, weight 1 under the top bar; `gridGap` 8 | 960 dp: right box about 660 dp; panels 77 dp narrow, 318 dp wide, 227 dp tall |
 | **Wall** | Stack; full column `[24,40,24,40]` (clock + top bar, Cue, 6-col grid); cards `show:"down"` bottom overlay | 880 dp box; 6 × 135 × 76 dp tiles (gap 14); 4 cards 210/209 dp |
 
 ## 2. `clock`
@@ -224,13 +225,24 @@ the existing column behaviour.
 | `rows` | `mixed`, `title`, `stack` | Mixed = one list; By title = focusable title chip cycles sources in place; Per channel = rows switch Up/Down |
 | `drop` | `true`, `false` | Row/column parent only; hidden bottom row lets apps drop into its place |
 | `title` | `true`, `false` | Hides heading, except when By title needs the switcher |
+| `view` | `row`, `carousel` | Row = cards below; Carousel = expanding panels (below) |
 
 Card art: 2:1 centre-cropped poster; 3 dp progress bar (always built, invisible
 when absent); 14 sp single-line title (marquee while focused); 12 sp metadata
 (alpha 0.8, leading 12 dp source mark when available). Cards are built lazily:
 first 4, then 8; more as focus reaches them.
+Carousel (`view: "carousel"`): five panels across, one height. Four narrow panels (0.34 × height, dimmed art, white
+source mark at the bottom) and the selected wide panel fill the box exactly; height = (box − 4 gaps) / 2.76, capped
+by the cards block's own height (give the cards a weight to let it fill), and the wide panel takes the rest. Sizes
+come from the block's laid-out width and height, never the screen. The wide panel shows the source logo top-start,
+title (20 sp, marquee while focused), details (14 sp) and the progress bar over a subtle dark fade inside the art,
+white text with shadow. Selection changes over 270 ms (`0.2,0,0,1`; 160 ms when a press lands mid-motion), one
+interruptible animator, no layout while moving: the panels on the way are laid out wide once, then moved and
+clipped; at rest each panel is laid out at the width it shows. The selection stays wide when focus leaves and is centred where the row allows.
+Up to five dots below with a sliding indicator; none for one show. Posters use the same cache and loader, decoded
+once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 - **Implementation and source:** `HomeBuilder.kt:356-379`,
-  `home/WatchRow.kt:93-789`, `home/ShowRows.kt:7-75`.
+  `home/WatchRow.kt:93-789`, `home/ShowRows.kt:7-75`, carousel `home/Carousel.kt`.
 - **Preferred/supported dimensions:**
   - Across = `fitAcross(boxWidth, 180 dp, gridGap, 4)`, clamped 1–4; narrow boxes
     show fewer, larger cards.
@@ -253,7 +265,8 @@ first 4, then 8; more as focus reaches them.
   `show:"never"` is `INVISIBLE` (no drop) or `GONE` (drop). Stack overlay adds
   bottom padding to vertical apps equal to covered height and scrolls to end;
   restores on hide (horizontal apps not covered).
-- **Focus and navigation:** Down from apps lands on focusable title else last
+- **Focus and navigation:** (Carousel: the same rules; entry lands on the selected panel, and no scroll follows
+  focus: the selection places the row.) Down from apps lands on focusable title else last
   card/first; Left or Right from apps, or entry from other rows, lands on last card/first. Title Down → first card; card Up →
   focusable title else geometry; Left/Right steps cards; Left at first falls to
   geometry/edge; Right at last stays; Down stays. Hold OK: hide from CW, open
@@ -268,6 +281,7 @@ first 4, then 8; more as focus reaches them.
 | `cards.rows` | `mixed`, `title`, `stack` | `mixed` | `cards_rows` | Yes |
 | `cards.drop` | `true`, `false`; row/column only | `false` | `row_drop` | Yes |
 | `cards.title` | `true`, `false` | `true` | — | — |
+| `cards.view` | `row`, `carousel` | `row` | — | — |
 | `style.*` for cards | `gridGap`, `titleGap`, `cardRadius`, `rowTitleSize`, `focus.*` | See §1 | — | — |
 
 - **Dependencies and limitations:** **Limited** — 2:1 ratio, 180 dp min, 4 max,
@@ -279,7 +293,7 @@ first 4, then 8; more as focus reaches them.
   walkthrough. Data comes from TV listings/Watch Next/app channels. Text sits
   below art except progress.
 - **Proposals (not built):** theme keys for aspect ratio/min width/card count;
-  fixed-size loading placeholder; larger art/caption overlay variant.
+  fixed-size loading placeholder.
 
 ## 6. `cue`
 

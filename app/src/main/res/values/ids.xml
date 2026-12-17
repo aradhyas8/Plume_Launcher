@@ -25,4 +25,5 @@
     <item name="watchTitle" type="id" />
     <item name="watchScroll" type="id" />
     <item name="watchRow" type="id" />
+    <item name="carouselClip" type="id" />
 </resources>
