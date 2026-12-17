@@ -231,9 +231,11 @@ Card art: 2:1 centre-cropped poster; 3 dp progress bar (always built, invisible
 when absent); 14 sp single-line title (marquee while focused); 12 sp metadata
 (alpha 0.8, leading 12 dp source mark when available). Cards are built lazily:
 first 4, then 8; more as focus reaches them.
-Carousel (`view: "carousel"`): five panels across, one height. Four narrow panels (0.34 × height, dimmed art, white
-source mark at the bottom) and the selected wide panel fill the box exactly; height = (box − 4 gaps) / 2.76, capped
-by the cards block's own height (give the cards a weight to let it fill), and the wide panel takes the rest. Sizes
+Carousel (`view: "carousel"`): one wide panel (1.4 × height, the selection) and narrow panels (0.34 × height, dimmed
+art, white source mark at the bottom), all one height, filling the box's width exactly. The space decides count and
+size: the panels are as tall as the cards block's height allows while at least three fit across; a box that is wide
+for its height takes more narrow panels instead of stretching any panel (give the cards a weight so the layout hands
+them the space beside the apps and under the top bar). The shapes never change; the wide panel only absorbs rounding. Sizes
 come from the block's laid-out width and height, never the screen. The wide panel shows the source logo top-start,
 title (20 sp, marquee while focused), details (14 sp) and the progress bar over a subtle dark fade inside the art,
 white text with shadow; the text stays hidden until a panel is half open, then fades in to full as it widens. Selection changes over 270 ms (`0.2,0,0,1`; 160 ms when a press lands mid-motion), one
@@ -437,6 +439,6 @@ reuses code that does exist and must still pass the steps above before it is bui
 | Pinned focus position | `SnapScrollView` | One pivot setting: edge-flush (today), centred (the carousel), or a fixed start offset, so the focused item lands at the same place on every step. | Which rows want it; vertical Rail columns likely not. |
 | Immersive list | Wallpaper layer, poster loader | Background follows the focused show with a debounced cross-fade (about 300–500 ms), text readable by colour and shadow only. | Conflicts with "wallpaper shown as-is, no fades over it" (DESIGN-SYSTEM §13); full-screen art costs about 4 MB per image at 1080p. Needs a design decision first. |
 
-Not worth porting: Material's keyline engine (Plume's fixed five-panel shape
-already holds on every tested display), focus rings on the clip (Plume uses lift,
+Not worth porting: Material's keyline engine (the carousel's count-from-space
+rule does the same job in a few lines), focus rings on the clip (Plume uses lift,
 not rings), and one-slide-per-press key handling (Plume keeps held-key glide).

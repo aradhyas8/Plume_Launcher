@@ -8,18 +8,33 @@ import org.junit.Test
 class CarouselTest {
     private val gap = 24
 
-    @Test fun fourNarrowAndOneWidePanelFillTheBoxExactly() {
-        for (box in listOf(800, 1208, 1760)) {
-            val s = panelSizes(box, gap, 10_000)
-            assertEquals(box, 4 * (s.narrow + gap) + s.wide)
-            assertTrue(s.wide > s.height && s.narrow < s.height)
+    /** Narrow panels beside the wide one, from the box the sizes fill. */
+    private fun side(box: Int, s: PanelSizes) = (box - s.wide) / (s.narrow + gap)
+
+    @Test fun theSpaceDecidesCountAndSizeAndPanelsKeepTheirShapes() {
+        // Box sizes measured on the emulator (Reel cards block, px): 720p, 1080p at three densities, and made-up shapes.
+        for ((box, tall) in listOf(883 to 576, 1320 to 874, 1470 to 920, 1620 to 966, 2560 to 480, 3000 to 300, 600 to 1200)) {
+            val s = panelSizes(box, gap, tall)
+            val n = side(box, s)
+            assertEquals("fills $box", box, n * (s.narrow + gap) + s.wide)
+            assertTrue("fits $tall", s.height <= tall)
+            assertTrue("at least three across", n >= 2)
+            assertEquals("narrow shape", 0.34f, s.narrow.toFloat() / s.height, 0.01f)
+            assertEquals("wide shape", 1.4f, s.wide.toFloat() / s.height, 0.03f)
+            // As tall as the space allows: one more narrow panel would only make them shorter.
+            if (n > 2) assertTrue("tallest for $box x $tall", panelSizes(box, gap, s.height - 1).height < s.height)
         }
     }
 
-    @Test fun aWideBoxCapsTheHeightAndGivesTheWidePanelTheRest() {
-        val s = panelSizes(2560, gap, 480)
-        assertEquals(480, s.height)
-        assertEquals(2560, 4 * (s.narrow + gap) + s.wide)
+    @Test fun aTallBoxGetsThreeBigPanelsAndAWideOneGetsMore() {
+        assertEquals(2, side(1320, panelSizes(1320, gap, 874)))
+        assertTrue(side(2560, panelSizes(2560, gap, 480)) > 4)
+    }
+
+    @Test fun noHeightLimitMeansThreeAcross() {
+        val s = panelSizes(1208, gap, Int.MAX_VALUE)
+        assertEquals(2, side(1208, s))
+        assertEquals(1208, 2 * (s.narrow + gap) + s.wide)
     }
 
     @Test fun movingTheSelectionTradesWidthBetweenTwoPanelsOnly() {
@@ -33,7 +48,8 @@ class CarouselTest {
     }
 
     @Test fun theSelectionIsCentredExceptAtTheRowsEnds() {
-        val s = panelSizes(1208, gap, 10_000)
+        val s = panelSizes(1208, gap, 403) // a height that gives five across
+        assertEquals(4, side(1208, s))
         assertEquals(0, carouselScroll(0f, 12, s, gap, 1208))
         assertEquals(0, carouselScroll(2f, 12, s, gap, 1208)) // the third panel already sits in the middle
         assertEquals(s.narrow + gap, carouselScroll(3f, 12, s, gap, 1208))

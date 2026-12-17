@@ -24,7 +24,7 @@
 |---|---|---|
 | Root padding [top,start,bottom,end] | 28, 36, 28, 36 | Rail |
 | Sidebar width | 212 dp | Rail |
-| Panels | 5 across: 4 narrow + 1 wide fill the box; height = (box − 4 gaps) / (4 × 0.34 + 1.4), capped by the cards block's own height | Mockup shapes; sized from the box the theme allocates, never the screen |
+| Panels | 1 wide + narrow panels fill the box's width; as tall as the cards block allows with at least 3 across, more narrow panels when the box is wide for its height | Mockup shapes kept; count and size come from the box the theme allocates, never the screen |
 | At 960 dp | about 660 dp box: 77 dp narrow, 318 dp wide, 227 dp tall | Computed from the formula |
 | `style.space.gridGap` | 8 | Tight panel gaps |
 | `shape` / `focus` | 16, 14 / 1.03, 2 | Rail |
@@ -52,8 +52,8 @@
 - Hold OK: the existing card menu. OK: opens the show.
 
 ## 6. Overflow and edge cases
-- 0 shows: as the cards row (hidden or held). 1 show: one wide panel, no dots. 2–5 shows: no scrolling.
-- More than 5 shows: the row scrolls to keep the selection centred; the indicator moves across five dots.
+- 0 shows: as the cards row (hidden or held). 1 show: one wide panel, no dots. Shows that fit across: no scrolling.
+- More shows than fit across: the row scrolls to keep the selection centred; the indicator moves across five dots.
 - Long titles: one line, marquee while focused.
 
 ## 7. Validation and limitations

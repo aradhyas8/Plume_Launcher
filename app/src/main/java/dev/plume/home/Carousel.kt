@@ -33,8 +33,8 @@ import kotlin.math.roundToInt
 /** A narrow panel's width and a wide panel's width, as parts of the panels' height (the approved mockup's shapes). */
 private const val NARROW = 0.34f
 private const val WIDE = 1.4f
-/** Five panels across: four narrow, one wide. */
-private const val ACROSS = 5
+/** The fewest panels across (one wide, two narrow): the selection always has a neighbour on each side to show. */
+private const val MIN_ACROSS = 3
 /** At most this many pagination dots; a longer list moves the indicator along them in proportion. */
 internal const val DOTS = 5
 private const val EXPAND_MS = 270L
@@ -43,18 +43,22 @@ private const val RETARGET_MS = 160L
 /** How dark a narrow panel's art goes, so the wide one leads. */
 private const val DIM = 0.3f
 
-/** Panel sizes in px for one box: every panel is [height] tall, and four narrow plus one wide fill the box exactly. */
+/** Panel sizes in px for one box: every panel is [height] tall, and the narrow ones plus one wide fill the box exactly. */
 internal data class PanelSizes(val narrow: Int, val wide: Int, val height: Int)
 
 /**
- * The sizes that fill a [box] px wide with [gap] px between panels. The height comes from the box width, capped at
- * [maxHeight] so a very wide box (a full-width row) does not make the panels taller than the screen allows; the wide
- * panel takes whatever width is left, so the row always fills its box.
+ * The sizes that fill a [box] px wide and at most [maxHeight] px tall, with [gap] px between panels. The space decides
+ * the count: panels as tall as the height allows, as long as at least [MIN_ACROSS] fit across; a box too wide for that
+ * height takes more narrow panels instead of stretching the wide one. Panels keep their shapes (narrow and wide as
+ * parts of the height) and the row always fills its width; the wide panel only absorbs rounding.
  */
 internal fun panelSizes(box: Int, gap: Int, maxHeight: Int): PanelSizes {
-    val h = minOf(((box - (ACROSS - 1) * gap) / ((ACROSS - 1) * NARROW + WIDE)).toInt(), maxHeight).coerceAtLeast(1)
+    // Narrow panels that fit beside one wide panel at the full height; more panels only make them shorter.
+    val tallest = maxHeight.toFloat()
+    val side = kotlin.math.ceil((box - WIDE * tallest) / (NARROW * tallest + gap)).toInt().coerceAtLeast(MIN_ACROSS - 1)
+    val h = minOf(((box - side * gap) / (side * NARROW + WIDE)).toInt(), maxHeight).coerceAtLeast(1)
     val narrow = (h * NARROW).roundToInt().coerceAtLeast(1)
-    return PanelSizes(narrow, maxOf(narrow, box - (ACROSS - 1) * (narrow + gap)), h)
+    return PanelSizes(narrow, maxOf(narrow, box - side * (narrow + gap)), h)
 }
 
 /**
