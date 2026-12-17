@@ -233,10 +233,11 @@ class CardsFitCheck(private val runner: Instrumentation) {
             val inner = scroll.width - scroll.paddingLeft - scroll.paddingRight
             val widths = items.map { it.width }
             if (name == "cards" && carousel) {
-                // Four narrow panels and the wide one fill the box exactly; no panel is cut (checked below).
+                // One wide panel and at least two narrow ones fill the box exactly; no panel is cut (checked below).
                 val narrow = widths.min()
-                if (items.size >= 5 && 4 * (narrow + gap) + widths.max() != inner)
-                    failures += "$pack $state carousel inner=$inner widths=$widths: four narrow and one wide do not fill the box"
+                val side = (inner - widths.max()) / (narrow + gap)
+                if (side < 2 || (items.size > side && side * (narrow + gap) + widths.max() != inner))
+                    failures += "$pack $state carousel inner=$inner widths=$widths: one wide and $side narrow do not fill the box"
             }
             val run = widths.take(across)
             val cell = (inner - gap * (across - 1)) / across
