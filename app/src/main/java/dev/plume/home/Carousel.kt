@@ -272,8 +272,8 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
             // The frame neither lifts nor casts a raised shadow (that would draw it over its own text): the whole panel lifts
             // instead, so a selected panel that stays wide still shows when focus comes back to it.
             style(frame, dp(look.shape.cardRadius), card = false, lift = 1f, frost = false, rise = false, sheen = false, shadow = false) { focused ->
-                // Capped like the tiles' growth: a big panel must not grow past the gap or the scroller's focus room.
-                val lift = if (focused) focusGrow(look.focus.lift.coerceAtMost(1.05f), gap.toFloat(), col.width.toFloat().coerceAtLeast(1f),
+                // Capped like the tiles' growth at the wide width it shows when focused: never past the gap or the focus room.
+                val lift = if (focused) focusGrow(look.focus.lift.coerceAtMost(1.05f), gap.toFloat(), sizes.wide.toFloat(),
                     minOf(scroll.paddingLeft, scroll.paddingRight).toFloat()) else 1f
                 col.animate().scaleX(lift).scaleY(lift).setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
                 title.isSelected = focused
