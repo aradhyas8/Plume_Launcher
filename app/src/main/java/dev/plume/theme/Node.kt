@@ -117,6 +117,8 @@ internal data class Node(
     val rows: String? = null,
     val drop: Boolean? = null,
     val title: Boolean? = null,
+    /** Cards only: "row" (null) or "carousel". Theme-only, no user pref. */
+    val view: String? = null,
     val parent: NodeType? = null,
     val locks: Set<Prop> = emptySet(),
 )

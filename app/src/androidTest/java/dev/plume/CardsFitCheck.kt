@@ -116,10 +116,16 @@ class CardsFitCheck(private val runner: Instrumentation) {
             "cardWidths=${snap.widths} across=$across")
         // The counts are the 960 dp design's; a wider screen in dp (1080p at 240 dpi is 1280 dp) fits more.
         // 1280x720 at 213 dpi is 961 dp wide.
-        if (expectedAcross != null && abs(live.resources.configuration.screenWidthDp - 960) <= 1 && across != expectedAcross)
-            failures += "$label across=$across expected $expectedAcross"
-        if (snap.widths.max() - snap.widths.min() > 1) failures += "$label card widths differ by more than 1 px ${snap.widths}"
-        if (snap.widths.min() < 180 * density) failures += "$label card width ${snap.widths.min()} < 180dp (${180 * density}px)"
+        if (onMain { live.homeCards.carousel != null }) {
+            // Carousel: one wide panel, the rest equally narrow; four narrow and the wide one fill the box (checkFill).
+            if (snap.widths.count { it == snap.widths.max() } != 1 || snap.widths.filter { it != snap.widths.max() }.distinct().size != 1)
+                failures += "$label carousel wants one wide panel and equal narrow ones ${snap.widths}"
+        } else {
+            if (expectedAcross != null && abs(live.resources.configuration.screenWidthDp - 960) <= 1 && across != expectedAcross)
+                failures += "$label across=$across expected $expectedAcross"
+            if (snap.widths.max() - snap.widths.min() > 1) failures += "$label card widths differ by more than 1 px ${snap.widths}"
+            if (snap.widths.min() < 180 * density) failures += "$label card width ${snap.widths.min()} < 180dp (${180 * density}px)"
+        }
         checkFill(live, label, "cards rest", failures)
         // Scrolled to the end: the last card and the last app tile land flush with the box, still no partial item.
         for (what in listOf("cards", "apps")) {
@@ -221,10 +227,18 @@ class CardsFitCheck(private val runner: Instrumentation) {
      */
     private fun checkFill(live: MainActivity, pack: String, state: String, failures: MutableList<String>) = runner.runOnMainSync {
         val gap = live.dp(live.look.space.gridGap)
+        val carousel = live.homeCards.carousel != null
         fun rowFill(name: String, scroll: View?, items: List<View>, across: Int, horizontal: Boolean) {
             if (scroll == null || items.isEmpty() || !scroll.isShown) return
             val inner = scroll.width - scroll.paddingLeft - scroll.paddingRight
             val widths = items.map { it.width }
+            if (name == "cards" && carousel) {
+                // One wide panel and at least two narrow ones fill the box exactly; no panel is cut (checked below).
+                val narrow = widths.min()
+                val side = (inner - widths.max()) / (narrow + gap)
+                if (side < 2 || (items.size > side && side * (narrow + gap) + widths.max() != inner))
+                    failures += "$pack $state carousel inner=$inner widths=$widths: one wide and $side narrow do not fill the box"
+            }
             val run = widths.take(across)
             val cell = (inner - gap * (across - 1)) / across
             val log = "$pack $state $name inner=$inner across=$across widths=${widths.take(across + 1)}"
@@ -233,7 +247,7 @@ class CardsFitCheck(private val runner: Instrumentation) {
             val cap = maxOf(live.homeApps.maxItem(), live.homeApps.itemWidth(0))
             val bannerColumn = name == "apps" && !horizontal &&
                 live.homeApps.iconColumn() && isBannerStyle(live.homeApps.iconStyle())
-            if (run.size == across && cell < (cap.takeIf { name == "apps" && !horizontal } ?: Int.MAX_VALUE)) {
+            if (!(name == "cards" && carousel) && run.size == across && cell < (cap.takeIf { name == "apps" && !horizontal } ?: Int.MAX_VALUE)) {
                 if (run.sum() + gap * (across - 1) != inner) failures += "$log: a run is ${run.sum() + gap * (across - 1)}, not the box"
             }
             if (name == "apps" && !horizontal && (bannerColumn || cell >= cap)) {
@@ -244,7 +258,7 @@ class CardsFitCheck(private val runner: Instrumentation) {
                 if (widths.any { it != selected })
                     failures += "$log: " + if (bannerColumn) "banner width is not selected size $selected" else "capped tiles are not the cap $cap"
             }
-            if (widths.max() - widths.min() > 1) failures += "$log: widths differ by more than 1 px"
+            if (!(name == "cards" && carousel) && widths.max() - widths.min() > 1) failures += "$log: widths differ by more than 1 px"
             if (!horizontal) return
             // No item cut where the row is drawn (its bounds: the padded area plus the side bleed, never more than a gap):
             // each item lies wholly inside or wholly outside them. The bleed is where the old sliver of a next tile showed.

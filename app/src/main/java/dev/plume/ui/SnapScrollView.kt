@@ -29,6 +29,8 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
         }
     }
     private var target = 0
+    /** False when the content places itself (the Continue Watching carousel centres its selection): focus does not scroll. */
+    var follow = true
 
     init {
         // Clip to our own bounds. The parent can't do it: it leaves clipping off so other views can lift.
@@ -40,6 +42,7 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
     // HorizontalScrollView asks this before every focus scroll. We do the scroll and tell it 0, so its own
     // scroller (and its instant jump) never runs.
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int {
+        if (!follow) return 0
         val from = if (glide.isRunning) target else scrollX
         val d = snapDelta(rect.left, rect.right, from, paddingLeft, width - paddingLeft - paddingRight)
         if (d != 0) glideTo(from + d)

@@ -57,8 +57,11 @@ internal fun MainActivity.pill(text: String, small: Boolean = false, onClick: ()
     setOnClickListener { onClick() }
 }
 
-/** Downsamples to at least [wide] px across (halved while it stays that wide). [config] RGB_565 keeps a dozen card posters near 1-2 MB; ARGB is for large art. */
-fun Context.decode(uri: String, wide: Int = dp(220), config: Bitmap.Config = Bitmap.Config.RGB_565): Bitmap? {
+/**
+ * Downsamples to at least [wide] px across (halved while it stays that wide). [config] RGB_565 keeps a dozen card posters near 1-2 MB; ARGB is for large art.
+ * [exact] also scales the decode down to [wide] itself, for big art where a power of two can leave nearly twice the pixels.
+ */
+fun Context.decode(uri: String, wide: Int = dp(220), config: Bitmap.Config = Bitmap.Config.RGB_565, exact: Boolean = false): Bitmap? {
     val bytes = openStream(uri).use { it.readBytes() }
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -67,6 +70,8 @@ fun Context.decode(uri: String, wide: Int = dp(220), config: Bitmap.Config = Bit
     val opts = BitmapFactory.Options().apply {
         inSampleSize = sample
         inPreferredConfig = config
+        val sampled = bounds.outWidth / sample
+        if (exact && sampled > wide) { inScaled = true; inDensity = sampled; inTargetDensity = wide }
     }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
 }

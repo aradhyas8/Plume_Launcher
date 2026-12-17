@@ -95,6 +95,7 @@ refused.
 | | `rows` | `mixed`, `title`, `stack` | `cards_rows` | always |
 | | `drop` | `true`, `false` | `row_drop` | parent is `row` or `column` |
 | | `title` | `true`, `false` | none | always |
+| | `view` | `row` (default), `carousel` | none (theme-only: no pref, not lockable) | always |
 | `cue` | none | | | parent must be a `stack` |
 
 Components take no `padding` and no `children`.
@@ -108,6 +109,7 @@ Components take no `padding` and no `children`.
   the same count on every screen.
 - `cards` show up to 4 cards across. When the box is too narrow for 4 at 180 dp each, they show fewer,
   bigger cards.
+- `cards` `view: "carousel"`: expanding panels: the selected show is a wide panel, the rest narrow portrait panels; same shows, actions and navigation as the row.
 
 Settings hides a row whose property does not apply to the placed component (for example the apps Size and
 Position rows when the apps are a column or grid, and the cards drop switch when the cards sit in a `stack`).

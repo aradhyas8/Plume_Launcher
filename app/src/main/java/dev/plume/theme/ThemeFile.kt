@@ -53,7 +53,7 @@ internal object ThemeFile {
     private val TOP_KEYS = setOf("schema", "id", "name", "layout", "style")
     private val COMMON_KEYS = setOf("type", "component", "id", "children", "width", "height", "weight", "padding", "margin", "gravity")
     private val NODE_KEYS = COMMON_KEYS + setOf(
-        "size", "face", "order", "items", "columns", "iconSize", "rowSize", "align", "names", "show", "rows", "drop", "title", "lock", "gap",
+        "size", "face", "order", "items", "columns", "iconSize", "rowSize", "align", "names", "show", "rows", "drop", "title", "view", "lock", "gap",
     )
     private val REQUIRED = setOf(Component.APPS, Component.CARDS, Component.TOP_BAR)
 
@@ -270,7 +270,7 @@ internal object ThemeFile {
                 Component.CLOCK -> setOf("size", "face")
                 Component.TOP_BAR -> setOf("order")
                 Component.APPS -> setOf("items", "columns", "iconSize", "rowSize", "align", "names")
-                Component.CARDS -> setOf("show", "rows", "drop", "title")
+                Component.CARDS -> setOf("show", "rows", "drop", "title", "view")
                 Component.CUE -> emptySet()
             }
             for (other in json.keys()) {
@@ -367,6 +367,7 @@ internal object ThemeFile {
                 rows = given(json, "rows", "${key}rows")?.let { choice(it, "${key}rows", vocab.cardsRows) },
                 drop = drop,
                 title = given(json, "title", "${key}title")?.let { bool(it, "${key}title") },
+                view = given(json, "view", "${key}view")?.let { choice(it, "${key}view", setOf("row", "carousel")) },
             )
         }
 
