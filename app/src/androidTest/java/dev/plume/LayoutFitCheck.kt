@@ -69,7 +69,8 @@ class LayoutFitCheck(private val runner: Instrumentation) {
     }
 
     private fun expectedTileDp(pack: String, style: String): Pair<Int, Int>? =
-        if (pack == "rail") (if (style == "banner") 207 to 116 else 207 to 76) else null
+        // Rail's 212 dp sidebar: 64 dp tiles in 72 dp lines, or Standard 16:9 banners (existing row size rule).
+        if (pack == "rail") (if (style == "banner") 94 to 53 else 212 to 72) else null
 
     fun run() = with(runner) {
         ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
@@ -328,11 +329,15 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         val density = live.resources.displayMetrics.density
         val style = apps.iconStyle()
         val baseW = if (row) apps.rowTileWidth() else apps.itemWidth(apps.columns - 1) // the last column takes no leftover
-        val expectH = if (isBannerStyle(style)) baseW * 9 / 16 else (live.dp(76) * apps.rowScale()).toInt()
+        val lines = apps.iconRows()
+        val expectH = if (isBannerStyle(style)) baseW * 9 / 16 else if (lines) live.dp(72) else (live.dp(76) * apps.rowScale()).toInt()
+        // An icon-size column's lines and banners fill its box; its lines sit ICON_ROW_GAP apart.
+        val cap = if (row) apps.maxItem() else maxOf(apps.maxItem(), apps.itemWidth(0))
+        val lineGap = apps.itemGap()
         fun pos(v: View) = "${v.left},${v.top} ${v.width}x${v.height}"
         Log.i("LayoutFit", "[$label] $state tiles ${tiles.size} across=$across gap=$gap max=${apps.maxItem()} first=${pos(tiles[0])}")
         tiles.forEachIndexed { i, t ->
-            if (!row && t.width > apps.maxItem()) fail("$state apps tile $i: expected width <= cap ${apps.maxItem()}, actual ${pos(t)}")
+            if (!row && t.width > cap) fail("$state apps tile $i: expected width <= cap $cap, actual ${pos(t)}")
             if (abs(t.height - expectH) > 1) fail("$state apps tile $i: expected height $expectH ($style from base width $baseW), actual ${pos(t)}")
             val col = i % across
             if (col > 0) {
@@ -340,7 +345,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
                 if (t.left - prev.right != gap || t.top != prev.top) fail("$state apps tile $i: expected one gap $gap right of tile ${i - 1} ${pos(prev)}, actual ${pos(t)}")
             } else if (i >= across) {
                 val above = tiles[i - across]
-                if (t.top - above.bottom != gap || t.left != above.left) fail("$state apps tile $i: expected one gap $gap under tile ${i - across} ${pos(above)}, actual ${pos(t)}")
+                if (t.top - above.bottom != lineGap || t.left != above.left) fail("$state apps tile $i: expected one gap $lineGap under tile ${i - across} ${pos(above)}, actual ${pos(t)}")
             }
         }
         expectedTileDp(live.homePack.id, style)?.let { (w, h) ->

@@ -653,7 +653,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         awaitTileFocusLift(activity, "Apps reload")
     }
 
-    /** The focused app tile has its final focus scale and rise once laid out. */
+    /** The focused app tile (or app line) has its final focus scale and rise once laid out. */
     private fun awaitTileFocusLift(activity: MainActivity, what: String) {
         await("$what: focused tile did not apply focus scale and rise") {
             val v = activity.currentFocus
@@ -1759,9 +1759,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                     check(!live.homeApps.editing) { "ScrollEdge $pack $mode: Back did not end the mode" }
                     check(live.layout.appsTitle?.isShown != true) { "ScrollEdge $pack $mode: appsTitle still shown" }
                     val scroll = live.layout.appScroll!!
-                    val block = drawn(scroll.parent as View)
+                    val blockView = scroll.parent as View
+                    val block = drawn(blockView)
                     val c = clip(scroll)
-                    check(c.top == block.top && kotlin.math.abs(c.bottom - live.window.decorView.height) <= 1) {
+                    // Along the scroll axis the clip reaches the sibling above (a gap is room between them).
+                    val column = blockView.parent as ViewGroup
+                    val above = column.indexOfChild(blockView).takeIf { it > 0 }?.let { drawn(column.getChildAt(it - 1)).bottom }
+                    check(c.top == (above ?: block.top) && kotlin.math.abs(c.bottom - live.window.decorView.height) <= 1) {
                         "ScrollEdge $pack $mode: clip $c after the mode is not the block's room (block $block)"
                     }
                 }

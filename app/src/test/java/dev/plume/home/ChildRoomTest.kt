@@ -25,15 +25,15 @@ class ChildRoomTest {
         assertEquals(Insets(0, 48, 32, 48), childRoom(root, Insets.ZERO, 3))
     }
 
-    @Test fun railColumnsMeetWithNoGapAndTheCardsBleedOnlyAwayFromTheApps() {
+    @Test fun railColumnsAreSplitByTheRowGapAndTheCardsBleedIntoIt() {
         val root = layoutOf("rail")
-        assertEquals(Insets(24, 28, 28, 28), root.padding)
+        assertEquals(Insets(28, 36, 28, 36), root.padding)
         val leftRoom = childRoom(root, Insets.ZERO, 0)
         val rightRoom = childRoom(root, Insets.ZERO, 1)
-        assertEquals(Insets(24, 28, 28, 0), leftRoom)
-        assertEquals(Insets(24, 0, 28, 28), rightRoom)
-        assertEquals(Insets(0, 0, 28, 28), childRoom(root.children[1], rightRoom, 2))
-        assertEquals(Insets(0, 28, 28, 0), childRoom(root.children[0], leftRoom, 1))
+        assertEquals(Insets(28, 36, 28, 16), leftRoom)
+        assertEquals(Insets(28, 16, 28, 36), rightRoom)
+        assertEquals(Insets(0, 16, 28, 36), childRoom(root.children[1], rightRoom, 2))
+        assertEquals(Insets(8, 36, 28, 16), childRoom(root.children[0], leftRoom, 1))
     }
 
     @Test fun wallGridAndCardsGetPaddingAndMarginsAdded() {

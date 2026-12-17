@@ -20,6 +20,7 @@ import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -52,25 +53,16 @@ internal fun iconStyleOf(stored: String?, oldColour: Boolean) =
 internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
     if (a.pkg.startsWith(HDMI)) return null
     val banner = art ?: homeApps.appBanner(a) ?: return null
-    val w = homeApps.rowTileWidth()
     if (art == null && banner.intrinsicWidth in 1 until homeApps.rowTileWidth(ROW_TILES)) return null
     // Drawn once, centre-cropped, at the tile's exact size: a row of banners then costs ~80 KB each, not the
-    // banner's own size, and the full-size banner isn't kept.
-    val h = w * 9 / 16
-    val bw = banner.intrinsicWidth.takeIf { it > 0 } ?: w
-    val bh = banner.intrinsicHeight.takeIf { it > 0 } ?: h
-    val scale = maxOf(w.toFloat() / bw, h.toFloat() / bh)
-    val dw = (bw * scale).toInt()
-    val dh = (bh * scale).toInt()
-    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    (banner as? BitmapDrawable)?.isFilterBitmap = true
-    banner.setBounds((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh)
-    banner.draw(Canvas(bmp))
+    // banner's own size, and the full-size banner isn't kept. An icon-size column's width isn't known until layout.
+    val w = homeApps.bannerWidth()
+    val bmp = w?.let { bannerBitmap(banner, it) }
     // Monochrome banner: grey at rest, in colour while selected, as the marks brighten in dark mode.
     val grey = homeApps.iconStyle() == "bannermono"
     val rest = if (dark) 0.8f else 1f
     val pic = ImageView(this).apply {
-        setImageBitmap(bmp)
+        bmp?.let { setImageBitmap(it) }
         scaleType = ImageView.ScaleType.FIT_XY
         if (grey) { colorFilter = GREYSCALE; alpha = rest }
     }
@@ -83,13 +75,43 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
         tag = a.pkg
         setOnClickListener { launch(a) }
     }
-    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT)) { focused ->
+    if (w == null) {
+        // An icon-size column banner fills the column: rasterize once the column's box is measured, not at a row
+        // tile width.
+        val onLayout = object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, left: Int, top: Int, right: Int, bottom: Int,
+                                        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
+                val width = homeApps.bannerWidth() ?: return
+                if (right - left != width) return
+                v.removeOnLayoutChangeListener(this)
+                bannerBitmap(banner, width)?.let { pic.setImageBitmap(it) }
+            }
+        }
+        col.addOnLayoutChangeListener(onLayout)
+    }
+    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT), rise = !homeApps.iconColumn()) { focused ->
         if (!grey) dim.animate().alpha(if (focused) 0f else look.bannerDim).setDuration(look.focus.duration).start()
         if (!grey) return@style
         pic.colorFilter = if (focused) null else GREYSCALE
         pic.animate().alpha(if (focused) 1f else rest).setDuration(look.focus.duration).start()
     }
     return col
+}
+
+/** The banner centre-cropped into a 16:9 [w]-wide bitmap, or null when that leaves nothing to draw. */
+private fun bannerBitmap(banner: Drawable, w: Int): Bitmap? {
+    val h = w * 9 / 16
+    if (w <= 0 || h <= 0) return null
+    val bw = banner.intrinsicWidth.takeIf { it > 0 } ?: w
+    val bh = banner.intrinsicHeight.takeIf { it > 0 } ?: h
+    val scale = maxOf(w.toFloat() / bw, h.toFloat() / bh)
+    val dw = (bw * scale).toInt()
+    val dh = (bh * scale).toInt()
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    (banner as? BitmapDrawable)?.isFilterBitmap = true
+    banner.setBounds((w - dw) / 2, (h - dh) / 2, (w - dw) / 2 + dw, (h - dh) / 2 + dh)
+    banner.draw(Canvas(bmp))
+    return bmp
 }
 
 /** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */
@@ -141,6 +163,46 @@ internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boole
     }
     t.contentDescription = a.label
     return t
+}
+
+/**
+ * An app as one line of an icon-size column: its square tile ([size] dp), and its name beside it when [named]. The
+ * line takes focus and lifts/rises with the theme's focus tokens; the tile brightens to the lit card/glass fill
+ * instead of drawing a plate, and with no name the tile still sits at the line's start, so icons line up with and
+ * without names. The tile is [appTile]'s, so every icon style, picture and fallback stays as the row has them.
+ */
+internal fun MainActivity.iconRow(a: App, size: Int, named: Boolean): View {
+    val tile = appTile(a, labeled = false).apply { isFocusable = false }
+    // A wordmark is cropped to fill a wide row tile; a square tile fits it whole inside its inset instead.
+    val mark = (tile as? ViewGroup)?.getChildAt(0) as? ImageView
+    mark?.takeIf { it.scaleType == ImageView.ScaleType.CENTER_CROP }?.scaleType = ImageView.ScaleType.FIT_CENTER
+    val radius = dp(look.shape.tileRadius)
+    val rest = tile.background
+    val lit = Baked(baked, cardBakeKey(look, lookRev, radius, lit = true),
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(look.cardLitTop, look.cardLitBottom)).apply {
+            setDither(true)
+            cornerRadius = radius.toFloat()
+        })
+    val name = if (named) fittingLabel(a.label, look.type.tileLabelSize.toFloat(), look).apply { gravity = Gravity.CENTER_VERTICAL } else null
+    val line = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPaddingRelative(dp(8), 0, dp(if (named) 12 else 8), 0)
+        addView(tile, LinearLayout.LayoutParams(dp(size), dp(size)))
+        name?.let { addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(16) }) }
+        tag = a.pkg
+        contentDescription = a.label
+        setOnClickListener { tile.performClick() }
+    }
+    style(line, radius, card = false, sheen = false, shadow = false) { focused ->
+        tile.background = if (focused) lit else rest
+        if (dark) mark?.animate()?.alpha(if (focused) 1f else 0.8f)?.setDuration(look.focus.duration)?.start()
+        if (glassActive()) glass.kick(260) // the line's lift moves its frosted tile
+        homeApps.paintRow(line)
+        name?.setActive(focused && !homeApps.editing) // a name too wide for its line scrolls while selected, not while moving
+    }
+    line.background = null
+    line.clipToOutline = false // no outline or clip around the line; the tile clips itself
+    return line
 }
 
 /** White card: logo on top, name underneath. With no label the mark sits alone, centred, at one size. */
@@ -300,7 +362,7 @@ internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top:
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
  * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
  */
-internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, top: Int = BLEED_TOP, sheen: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
+internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, top: Int = BLEED_TOP, sheen: Boolean = true, shadow: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
     fun gradient(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
         cornerRadius = radius.toFloat()
         setDither(true)
@@ -345,8 +407,13 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         v.animate()
             .scaleX(grow).scaleY(grow)
             .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f)
-            .translationZ(if (focused) dp(14).toFloat() else 0f)
+            .translationZ(if (focused && shadow) dp(14).toFloat() else 0f)
             .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
+    }
+    // A tile built before the box width is known is laid out once at the fallback size before the row resizes it:
+    // finish the lift against the size it finally has, not that transient one.
+    v.addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+        if (view.isFocused && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) applyFocus(true)
     }
     v.setOnFocusChangeListener { _, focused ->
         sheenLayer.alpha = if (focused) 255 else 0

@@ -97,7 +97,9 @@ class IconPacksCheck(private val runner: Instrumentation) {
             runOnMainSync {
                 val tile = row.findViewWithTag<ViewGroup>(pack)
                 check(tile != null) { "Test pack app missing from home row" }
-                check((tile.getChildAt(0) as ImageView).drawable is LayerDrawable) { "Home row did not use pack artwork" }
+                var art = tile as View?
+                while (art != null && art !is ImageView) art = (art as? ViewGroup)?.getChildAt(0)
+                check((art as? ImageView)?.drawable is LayerDrawable) { "Home row did not use pack artwork" }
             }
             // A package change during a selection must not drop the selection.
             runOnMainSync { app.refreshApps(null, true) }

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.text.TextDirectionHeuristics
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.TextView
@@ -35,7 +36,7 @@ internal fun marqueeShift(timeMs: Int, overflowPx: Float, cycle: MarqueeCycle): 
 }
 
 /**
- * An app name that stays inside its box. It is centred when it fits. When it doesn't, it is cut with "…" until its
+ * An app name that stays inside its box. When it fits it is centred, or at its start with a start [gravity]. When it doesn't, it is cut with "…" until its
  * tile is selected ([setActive]), then it scrolls slowly to its end and back, with a pause at each end.
  * The box is [box] pixels wide, centred in the view (0: the view's width without its padding).
  */
@@ -102,12 +103,15 @@ internal class FittingLabel @JvmOverloads constructor(context: Context, attrs: A
         if (visibility == View.VISIBLE) restart() else {
             animator?.cancel()
             animator = null
+            shift = 0f
+            invalidate()
         }
     }
 
     override fun onDetachedFromWindow() {
         animator?.cancel()
         animator = null
+        shift = 0f
         super.onDetachedFromWindow()
     }
 
@@ -122,7 +126,8 @@ internal class FittingLabel @JvmOverloads constructor(context: Context, attrs: A
         val shown = if (full <= avail || animator != null) text else TextUtils.ellipsize(text, p, avail, TextUtils.TruncateAt.END)
         val w = p.measureText(shown, 0, shown.length)
         val x = when {
-            full <= avail -> left + (avail - w) / 2f // fits: centred, still
+            full <= avail && gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL -> left + (avail - w) / 2f // fits: centred, still
+            full <= avail -> if (rtl) left + avail - w else left // fits, start gravity: at its start, still
             rtl -> left + avail - w + shift
             else -> left - shift
         }

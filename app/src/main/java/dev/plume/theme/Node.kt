@@ -108,6 +108,8 @@ internal data class Node(
     val items: Items? = null,
     /** Grid columns, or [AUTO_COLUMNS]: as many as fit the box at the home row's tile size. */
     val columns: Int? = null,
+    /** Column only: each app is one line, a square tile of this many dp with its name beside it. */
+    val iconSize: Int? = null,
     val rowSize: String? = null,
     val align: String? = null,
     val names: String? = null,
@@ -144,11 +146,15 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
     }
 
     fun appliesTo(node: Node?): Boolean = node != null && node.component == component && when (this) {
-        ROW_SIZE, ROW_ALIGN -> node.items == Items.ROW || node.items == null
+        ROW_SIZE -> node.items == Items.ROW || node.items == null || (node.items == Items.COLUMN && node.iconSize != null)
+        ROW_ALIGN -> node.items == Items.ROW || node.items == null
         CARDS_DROP -> node.parent == NodeType.ROW || node.parent == NodeType.COLUMN
         else -> true
     }
 }
+
+/** The square tile sizes `apps.iconSize` accepts, in dp. */
+val ICON_SIZES = 32..128
 
 /** `"columns": "auto"` in a theme file: the grid fits as many columns as its box holds. */
 const val AUTO_COLUMNS = 0

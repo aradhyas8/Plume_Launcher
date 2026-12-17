@@ -12,6 +12,8 @@ import android.view.ViewGroup
 import dev.plume.home.App
 import dev.plume.home.Cards
 import dev.plume.home.Prog
+import dev.plume.home.REF_ROW_DP
+import dev.plume.home.isBannerStyle
 import dev.plume.ui.dp
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -227,11 +229,20 @@ class CardsFitCheck(private val runner: Instrumentation) {
             val cell = (inner - gap * (across - 1)) / across
             val log = "$pack $state $name inner=$inner across=$across widths=${widths.take(across + 1)}"
             Log.i("CardsFit", log)
-            if (run.size == across && cell < (live.homeApps.maxItem().takeIf { name == "apps" && !horizontal } ?: Int.MAX_VALUE)) {
+            // An icon column fills its box: its cap is the box, not maxItem.
+            val cap = maxOf(live.homeApps.maxItem(), live.homeApps.itemWidth(0))
+            val bannerColumn = name == "apps" && !horizontal &&
+                live.homeApps.iconColumn() && isBannerStyle(live.homeApps.iconStyle())
+            if (run.size == across && cell < (cap.takeIf { name == "apps" && !horizontal } ?: Int.MAX_VALUE)) {
                 if (run.sum() + gap * (across - 1) != inner) failures += "$log: a run is ${run.sum() + gap * (across - 1)}, not the box"
             }
-            if (name == "apps" && !horizontal && cell >= live.homeApps.maxItem()) {
-                if (widths.any { it != live.homeApps.maxItem() }) failures += "$log: capped tiles are not the cap ${live.homeApps.maxItem()}"
+            if (name == "apps" && !horizontal && (bannerColumn || cell >= cap)) {
+                val selected = if (bannerColumn) {
+                    val tiles = live.homeApps.rowTiles()
+                    minOf(inner, (live.dp(REF_ROW_DP) - gap * (tiles - 1)) / tiles)
+                } else cap
+                if (widths.any { it != selected })
+                    failures += "$log: " + if (bannerColumn) "banner width is not selected size $selected" else "capped tiles are not the cap $cap"
             }
             if (widths.max() - widths.min() > 1) failures += "$log: widths differ by more than 1 px"
             if (!horizontal) return

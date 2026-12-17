@@ -1,6 +1,6 @@
 # Plume Component Catalogue
 
-Status: reflects `main` at `831a1dc5` after PRs #414–#423, 2026-12-15.
+Status: reflects `main` after the Rail Playbill PR, 2026-12-16.
 Companion documents: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) and
 [theme-format.md](theme-format.md).
 
@@ -40,7 +40,7 @@ Bundled pack reference geometry at 960×540 dp:
 | Pack | Layout | Geometry |
 |---|---|---|
 | **Classic** | Column `[27,48,32,48]`; header stack (clock + top bar, Cue); spacer; apps row; cards | 864 dp content; 8 × 94 × 76 dp tiles; 4 × 204 dp cards |
-| **Rail** | Row `[24,28,28,28]`; 300 dp left column (example width; clock + apps column); right column (top bar/Cue, spacer, cards) | Right box 604 dp; column tiles capped at 207 dp (gap 12); 3 cards ≈193 dp. Sidebar width derives from content, clearance, and available space ([DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) §9) |
+| **Rail** | Row `[28,36,28,36]`, gap 16; fixed 212 dp left column, gap 8 (clock 324 × 90 dp; apps column `iconSize: 64`, names always); right column (header row: Cue in its own weight-1 stack at top-end, then top bar; spacer; cards `rows: title`) | 960 dp: five 212 × 72 dp app lines from y 126 dp (64 dp tiles, 17 sp names); banners follow Size: Standard 94 × 53 dp, Large 130 × 73 dp, Largest 204 × 115 dp; right box 660 dp; 3 cards 210/209/209 dp (4 at 1280). Sidebar width derives from content, clearance, and available space ([DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) §9) |
 | **Wall** | Stack; full column `[24,40,24,40]` (clock + top bar, Cue, 6-col grid); cards `show:"down"` bottom overlay | 880 dp box; 6 × 135 × 76 dp tiles (gap 14); 4 cards 210/209 dp |
 
 ## 2. `clock`
@@ -57,8 +57,8 @@ Bundled pack reference geometry at 960×540 dp:
 
 | Part | Supported / preferred |
 |---|---|
-| Time | 38, 48, or 60 sp (default 48; Classic 48; Rail/Wall 38); `tnum`, no font padding |
-| Date / weather | `style.type.dateSize` / `weatherSize` default 15 sp (Rail date 13); weather 16 dp start margin, 6 dp compound gap |
+| Time | 38, 48, or 60 sp (default 48; Classic and Rail 48; Wall 38); `tnum`, no font padding. Rail gives the clock a fixed 324 × 90 dp slot that overhangs its 212 dp column |
+| Date / weather | `style.type.dateSize` / `weatherSize` default 15 sp; weather 16 dp start margin, 6 dp compound gap |
 | Featured | `style.type.featuredSize` default 15 sp; alpha 0.7; max width 560 dp |
 | Gaps / block | 2 dp time→date; 4 dp date→featured; wrap-content by default, or weighted in header row |
 
@@ -130,12 +130,30 @@ Bundled pack reference geometry at 960×540 dp:
 | `items` | Layout | Across | Height | Label modes |
 |---|---|---|---:|---|
 | `row` (default) | Horizontal `SnapScrollView` | 8 / 6 / 4 for standard / large / largest | `76 dp × rowScale`; banner 16:9 | `focus` (shared label), `always`, `never` |
-| `column` | Vertical `ScrollView` + 1-col `GridLayout` | 1 | 76 dp | Per-tile when `names != never` |
+| `column` | Vertical `ScrollView` + 1-col `GridLayout` | 1 | 76 dp; with `iconSize`, `iconSize + 8` dp per line | Per-tile when `names != never`; with `iconSize`, see below |
 | `grid` | Vertical `ScrollView` + `GridLayout` | fixed 1–8 or `"auto"` | 76 dp | Per-tile when `names != never` |
 
 Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
 (`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
 center-cropped; missing/too-small system banners fall back to the normal tile.
+
+**Icon column (`items: "column"` with `iconSize`).** Each app is one full-width
+line: an `iconSize` dp square tile, 8 dp start inset, 4 dp above and below (line
+height `iconSize + 8`), and the name 16 dp after the tile, ellipsized, marquee
+while focused, at `style.type.tileLabelSize`. `names: "always"` and `"focus"` keep
+the name beside the tile (`focus` shows only the focused line's name, space kept);
+`names: "never"` hides the name and keeps the tile at the same 8 dp start inset, so
+icons stay aligned with labelled lines. Lines (and banners) are 6 dp apart, and the
+scroller has no top/bottom focus bleed: lines start at the box's top, and the clip
+reaches only the block's own room above it.
+Focus uses the theme's lift and rise and brightens the tile to the lit card/glass
+fill (no row plate, shadow, outline or glow); the name and mono mark stay in the
+adaptive ink. In `banner` and `bannermono` styles the names are ignored and each
+line uses the existing Size setting (Standard/Large/Largest) for its 16:9 banner
+width, capped to the column, and rasterizes at that size with the usual banner
+scale (no upward rise in the icon column, so a focused banner clears the gap).
+Artwork precedence and fallbacks are unchanged, and edit, scroll and navigation are
+the existing column behaviour.
 - **Implementation and source:** `HomeBuilder.kt:268-354`,
   `home/AppRow.kt:53-595`, `home/Tiles.kt:52-359`,
   `ui/SnapScrollView.kt:20-83`.
@@ -179,7 +197,8 @@ center-cropped; missing/too-small system banners fall back to the normal tile.
 |---|---|---|---|---|
 | `apps.items` | `row`, `column`, `grid` | `row` | — | — |
 | `apps.columns` | 1–8 or `"auto"`; required with `grid`, refused otherwise | — | — | — |
-| `apps.rowSize` | `standard`, `large`, `largest`; only row | `standard` | `row_size` | Yes |
+| `apps.iconSize` | Whole number 32–128 dp; `column` only, refused otherwise | none (76 dp tiles) | — | No |
+| `apps.rowSize` | `standard`, `large`, `largest`; row or icon-size column banners | `standard` | `row_size` | Yes |
 | `apps.align` | `left`, `centre`, `right`; only row | `left` | `row_align` | Yes |
 | `apps.names` | `focus`, `always`, `never` | `focus` | `names` | Yes |
 | `style.*` for apps | `gridGap`, `tileRadius`, `tileLabelSize`, `appsTitleSize`, `focus.*` | See §1 | — | — |
@@ -217,7 +236,7 @@ first 4, then 8; more as focus reaches them.
     show fewer, larger cards.
   - Width = `shareWidth(boxWidth, across, gridGap, index)`, exact fill, ≤1 px
     spread; poster height = `baseCardWidth / 2` (2:1).
-  - Classic: 4 × 204 dp (poster 102 dp); Rail: 3 × ≈193 dp; Wall: 4 × 210/209 dp.
+  - Classic: 4 × 204 dp (poster 102 dp); Rail: 3 × 210/209/209 dp at 960 dp (4 at 1280 dp); Wall: 4 × 210/209 dp.
   - Poster→progress 8 dp; progress 3 dp high, radius 2 dp; title top padding
     6 dp; meta top padding 2 dp; source mark 12 dp + 6 dp gap.
   - Title: 14 sp medium, alpha 0.7, top margin 10 dp; title→cards visible gap =
@@ -287,7 +306,8 @@ first 4, then 8; more as focus reaches them.
 | Progress | 2 dp rest, 4 dp open, 8 dp selected |
 
 - **Placement and alignment:** parent must be a `stack`; usually top-center in
-  header stack or top-start in right column. Open width measures against clock
+  header stack, top-start in right column, or (Rail) top-end in its own stack
+  before the top bar in a header row. Open width measures against clock
   column and first top-bar icon; unusual placements can clamp or open below.
 - **Resize and overflow:** rest wraps width/height; open clamps 300–400 dp and
   wraps height; opens by hanging over rows via negative bottom margin so rows
