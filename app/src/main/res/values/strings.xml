@@ -216,6 +216,7 @@
         <item quantity="other">%d photos</item>
     </plurals>
     <string name="network_settings">Network settings</string>
+    <string name="bluetooth_settings">Bluetooth settings</string>
     <string name="all_apps">All apps</string>
     <string name="recent_apps">Recent apps</string>
     <string name="act_plume_recents">Plume recent apps</string>

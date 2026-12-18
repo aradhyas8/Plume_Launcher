@@ -39,7 +39,7 @@ import dev.plume.settings.settingsRow
 class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, internal val icons: Map<Int, ImageView>) {
     /** The bar's icons in their default order, with the key each is saved under. */
     companion object {
-        internal val TOP_KEYS = linkedMapOf(R.id.wifi to "wifi", R.id.sourcesButton to "sources", R.id.allAppsButton to "apps",
+        internal val TOP_KEYS = linkedMapOf(R.id.wifi to "wifi", R.id.bluetoothButton to "bluetooth", R.id.sourcesButton to "sources", R.id.allAppsButton to "apps",
             R.id.systemSettings to "system", R.id.launcherSettings to "plume", R.id.timerButton to "timer", R.id.powerButton to "power",
             R.id.recentsButton to "recents", R.id.screensaverButton to "screensaver")
     }
@@ -119,8 +119,8 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
     internal fun topOrder(): List<Int> {
         with(a) {
             val all = TOP_KEYS.values.toList()
-            // Power, Recent apps and Screensaver are not on the bar until someone adds them.
-            return keys(TopBar.parse(value(Prop.TOP_ORDER), all, all - setOf("power", "recents", "screensaver"), "plume"))
+            // Bluetooth, Power, Recent apps and Screensaver are not on the bar until someone adds them.
+            return keys(TopBar.parse(value(Prop.TOP_ORDER), all, all - setOf("bluetooth", "power", "recents", "screensaver"), "plume"))
         }
     }
 

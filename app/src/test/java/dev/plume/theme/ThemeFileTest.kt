@@ -650,7 +650,7 @@ class ThemeFileTest {
         // CARDS_ROWS and TopRow.TOP_KEYS (the app constants do not load on the JVM's stub android.jar;
         // T3 wires them through single-sourced). Names are the app's three app-name modes.
         val VOCAB = Vocab(
-            topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
+            topBarKeys = setOf("wifi", "bluetooth", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
             rowSizes = setOf("standard", "large", "largest"),
             rowAligns = setOf("left", "centre", "right"),
             clockSizes = setOf(38, 48, 60),

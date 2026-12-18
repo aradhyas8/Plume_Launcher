@@ -415,6 +415,7 @@ class MainActivity : Activity() {
         // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
         for ((id, action) in listOf<Pair<Int, () -> Unit>>(
             R.id.wifi to { unlock { openSettings(Settings.ACTION_WIFI_SETTINGS) } },
+            R.id.bluetoothButton to { unlock { openSettings(Settings.ACTION_BLUETOOTH_SETTINGS) } },
             R.id.sourcesButton to { layout.topIcons[R.id.sourcesButton]?.let { homeTop.showSources(it) } },
             R.id.allAppsButton to { openAllApps() },
             R.id.systemSettings to { unlock { openSettings(Settings.ACTION_SETTINGS) } },

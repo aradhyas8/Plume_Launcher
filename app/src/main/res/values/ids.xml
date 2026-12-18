@@ -8,6 +8,7 @@
     <item name="weather" type="id" />
     <item name="featured" type="id" />
     <item name="wifi" type="id" />
+    <item name="bluetoothButton" type="id" />
     <item name="sourcesButton" type="id" />
     <item name="allAppsButton" type="id" />
     <item name="systemSettings" type="id" />
