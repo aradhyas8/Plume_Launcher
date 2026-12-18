@@ -179,6 +179,8 @@ import dev.plume.settings.showPage
 import dev.plume.settings.page
 import dev.plume.home.updateIconPackSetting
 
+private val VENDOR_SETTINGS = listOf("com.android.tv.settings", "com.htc.htcsettings")
+
 class MainActivity : Activity() {
 
     internal val isl by lazy { CueView(this) }
@@ -995,10 +997,24 @@ class MainActivity : Activity() {
     }
 
     internal fun openSettings(action: String, data: Uri? = null) {
-        try {
-            startActivity(Intent(action, data))
-        } catch (e: Exception) {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
+        for (intent in listOf(Intent(action, data), Intent(Settings.ACTION_SETTINGS))) {
+            try {
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                // Try the next one.
+            }
+        }
+        // Some TV ROMs ship no standard Settings app, so no one answers the settings actions. Open the vendor's own.
+        for (pkg in VENDOR_SETTINGS) {
+            for (category in listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER)) {
+                try {
+                    startActivity(Intent(Intent.ACTION_MAIN).addCategory(category).setPackage(pkg))
+                    return
+                } catch (e: Exception) {
+                    // Not installed, or no such launcher entry.
+                }
+            }
         }
     }
 
