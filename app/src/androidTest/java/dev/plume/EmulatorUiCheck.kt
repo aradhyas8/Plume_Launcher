@@ -1414,7 +1414,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         check(mainAxis.left == cross.right) { "Main-axis gravity moved a row child: left=${mainAxis.left}" }
 
         val vocab = Vocab(
-            topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
+            topBarKeys = setOf("wifi", "bluetooth", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
             rowSizes = setOf("standard", "large", "largest"), rowAligns = setOf("left", "centre", "right"),
             clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
             cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"))
@@ -1442,7 +1442,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
      */
     private fun checkGridPacks(activity: MainActivity) = runner.runOnMainSync {
         val vocab = Vocab(
-            topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
+            topBarKeys = setOf("wifi", "bluetooth", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
             rowSizes = setOf("standard", "large", "largest"), rowAligns = setOf("left", "centre", "right"),
             clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
             cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"))

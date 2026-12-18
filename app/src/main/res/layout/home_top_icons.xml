@@ -9,6 +9,18 @@
         android:padding="8dp"
         android:src="@drawable/ic_wifi" />
 
+    <!-- Opens Bluetooth settings. Hidden until it is added from the top bar's menu. -->
+    <ImageView
+        android:id="@+id/bluetoothButton"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="8dp"
+        android:contentDescription="@string/bluetooth_settings"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_bluetooth"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/sourcesButton"
         android:layout_width="36dp"
