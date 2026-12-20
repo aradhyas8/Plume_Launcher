@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 
 /**
  * Google TV's launcher has to stay enabled (disabling it boot-loops the TV), so we take the Home key before
@@ -25,6 +26,10 @@ import android.view.accessibility.AccessibilityEvent
  */
 class HomeOverride : AccessibilityService() {
     override fun onServiceConnected() {
+        if (needsConsent(this)) { // switched on in Android's settings before Plume could ask: off again, nothing seen
+            Toast.makeText(this, R.string.a11y_open_plume, Toast.LENGTH_LONG).show()
+            return disableSelf()
+        }
         running = this
         applyKeyFilter()
         loadHomes()
@@ -57,6 +62,7 @@ class HomeOverride : AccessibilityService() {
 
     /** Turned off, from Plume's switch or Android's Accessibility settings: the app mustn't turn it back on. */
     override fun onUnbind(intent: Intent?): Boolean {
+        if (running == null) return super.onUnbind(intent) // never started, for want of consent
         running = null
         handler.removeCallbacks(jump)
         pendingHome = null
@@ -72,6 +78,7 @@ class HomeOverride : AccessibilityService() {
     }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
+        if (running == null) return false
         if (packageManager.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SUSPENDED != 0) return false
         if (CueOverlay.key(e)) return true // Up while Cue's pill shows over an app opens it
         if (e.keyCode != KeyEvent.KEYCODE_HOME) { homePress.reset(); return remap(e) }
@@ -136,6 +143,7 @@ class HomeOverride : AccessibilityService() {
     override fun startActivity(intent: Intent?) { launched(); super.startActivity(intent) }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
+        if (running == null) return
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg != lastForeground) {
@@ -245,6 +253,9 @@ class HomeOverride : AccessibilityService() {
             private set
         private const val LONG_PRESS_MS = 500L
         const val RECENT_PREVIEWS = "recent_window_previews"
+
+        /** Play build: the service does nothing until the user agrees to the disclosure (MainActivity.disclose). */
+        fun needsConsent(c: Context) = BuildConfig.PLAY && !c.getSharedPreferences("home", MODE_PRIVATE).getBoolean("a11y_agreed", false)
 
         /** Fire OS keeps Amazon's home and ignores the home role; Plume can only cover it (see [HomeWatch]). */
         fun fireTv(c: Context) = c.packageManager.hasSystemFeature("amazon.hardware.fire_tv")

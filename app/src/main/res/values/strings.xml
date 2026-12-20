@@ -262,8 +262,9 @@
     <string name="help_updates_play">The Play Store updates Plume. This shows what is new in your version.</string>
     <string name="play_updates_row">Version %1$s · from the Play Store</string>
     <string name="open_play_store">Open in Play Store</string>
-    <string name="a11y_disclosure_title">Before you turn on the Home button</string>
-    <string name="a11y_disclosure_body">Plume uses an Android accessibility service to make the Home button open Plume and to do what you set for your remote buttons. The service sees which app is open and which remote buttons you press. Plume uses this only for the Home button, your remote buttons and the Recent apps list. It does not read what is on the screen, and nothing leaves your TV.</string>
+    <string name="a11y_disclosure_title">AccessibilityService API in Plume</string>
+    <string name="a11y_disclosure_body">Plume uses Android\'s AccessibilityService API to make the Home button open Plume, run the actions you set for your remote buttons, open Cue from other apps, and list your recent apps.\n\nFor this, Plume collects which app is open and which remote buttons you press, even while you use other apps. It saves the names of the apps you open, and when, for the Recent apps list. It does not save button presses.\n\nPlume cannot read what is on the screen with this service. This data stays on your TV and is not shared with anyone.\n\nYou can say no and still use Plume, or turn it off later in Plume settings.</string>
+    <string name="a11y_open_plume">Open Plume and agree to its accessibility notice first.</string>
     <string name="a11y_agree">Agree and continue</string>
     <string name="screensaver_delay_play">Set the screensaver timeout in Android settings.</string>
     <string name="help_finish_setup">Home still opens the TV\'s own home screen. Set it to open Plume.</string>

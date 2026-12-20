@@ -98,6 +98,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.TextClock
 import android.widget.Toast
@@ -541,6 +542,12 @@ class MainActivity : Activity() {
         } else if (prefs.getBoolean("reopen_settings", false)) {
             prefs.edit().remove("reopen_settings").apply()
             ui.post { openLauncherSettings(R.string.theme) }
+        } else if (disclosureDue()) {
+            // Play build: Google Play wants this without a trip to settings, so it comes before setup, on every TV.
+            // Back answers nothing, so the next launch asks again. Not now still offers the home app role, which needs no service.
+            ui.post {
+                disclose({ if (!homeSetUp() && canAskHomeRole()) startHomeSetup() }) { if (!homeSetUp()) startHomeSetup() }
+            }
         } else if (!homeSetUp() && !prefs.getBoolean("setup_shown", false)) {
             // Fresh install: walk through making Home land on Plume, the one step that has to happen by hand.
             prefs.edit().putBoolean("setup_shown", true).apply()
@@ -565,9 +572,11 @@ class MainActivity : Activity() {
         applicationContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
         getSystemService(TvInputManager::class.java)?.registerCallback(inputCallback, ui)
 
-        if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(TV_LISTINGS), 1)
-        }
+        if (!disclosureDue()) askTvListings() // else after the answer: Android's prompt would cover the disclosure
+    }
+
+    private fun askTvListings() {
+        if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(TV_LISTINGS), 1)
     }
 
     override fun onResume() {
@@ -866,9 +875,13 @@ class MainActivity : Activity() {
         restrictedTried = false
         // Fire OS takes the role request and ignores it; Google TV grants it and still opens its own launcher.
         if (fireTv() || googleTv()) return tryHomeService()
+        if (canAskHomeRole()) rolePopup() else afterHomeRole()
+    }
+
+    private fun canAskHomeRole(): Boolean {
+        if (fireTv() || googleTv()) return false
         val roles = if (Build.VERSION.SDK_INT >= 29) getSystemService(RoleManager::class.java) else null
-        if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) rolePopup()
-        else afterHomeRole()
+        return roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)
     }
 
     private fun afterHomeRole() = if (isDefaultHome() || homeServiceOn()) testPopup(1) else tryHomeService()
@@ -946,15 +959,35 @@ class MainActivity : Activity() {
      * Play build: Google Play asks apps to say what their accessibility service does, and get a yes, before they
      * send people to switch it on. Asked again until the user agrees; the GitHub build goes straight on.
      */
-    private fun needsDisclosure() = BuildConfig.PLAY && !prefs.getBoolean("a11y_agreed", false)
+    private fun needsDisclosure() = HomeOverride.needsConsent(this)
 
-    private fun disclose(then: () -> Unit) = homePopup(0, getString(R.string.a11y_disclosure_title), getString(R.string.a11y_disclosure_body), null,
-        getString(R.string.a11y_agree) to {
-            prefs.edit().putBoolean("a11y_agreed", true).apply()
+    /** Not answered yet, so it shows by itself at launch. After a no, only turning the Home button on asks again. */
+    private fun disclosureDue() = needsDisclosure() && !prefs.getBoolean("a11y_asked", false)
+
+    private fun disclose(declined: () -> Unit = {}, agreed: () -> Unit) {
+        // Its own view, not the card's body text: that one cuts off after six lines, and all of this must show.
+        val body = label(getString(R.string.a11y_disclosure_body), 14f).apply {
+            maxLines = Int.MAX_VALUE
+            ellipsize = null
+            secondary(0.8f)
+            setLineSpacing(0f, 1.15f)
+            setPadding(0, dp(10), 0, 0)
+        }
+        // Large text or a long language: this shrinks and scrolls, so both buttons stay on the screen.
+        val scroll = ScrollView(this).apply {
+            addView(body)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f)
+        }
+        fun answer(yes: Boolean) {
+            prefs.edit().putBoolean("a11y_agreed", yes).putBoolean("a11y_asked", true).putBoolean("setup_shown", true).apply()
             setupDialog?.dismiss()
-            then()
-        },
-        getString(R.string.setup_not_now) to { setupDialog?.dismiss() })
+            if (yes) agreed() else declined()
+            askTvListings()
+        }
+        homePopup(0, getString(R.string.a11y_disclosure_title), null, scroll,
+            getString(R.string.a11y_agree) to { answer(true) },
+            getString(R.string.setup_not_now) to { answer(false) })
+    }
 
     /** The one-time grant lets Plume switch the service on itself, past the greyed-out toggle. */
     private fun adbPopup() {
@@ -1110,7 +1143,8 @@ class MainActivity : Activity() {
         if (!ready) return
         // Home pressed in Android's settings means home, not settings; the screensaver's end comes in as Home too.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && !prefs.getBoolean("return_dream", false)) prefs.edit().remove("return_settings").apply()
-        if (intent.action == UPDATE_STATUS) return installStatus(intent)
+        // Not in the Play build, which never installs updates: any app can send this, and installStatus starts the intent inside it.
+        if (!BuildConfig.PLAY && intent.action == UPDATE_STATUS) return installStatus(intent)
         if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false)) return // onResume handles new and existing activities
         if (fakeSetup(intent)) return
         if (homeTest != 0 && intent.hasCategory(Intent.CATEGORY_HOME)) { // the Home press reached us: setup works
@@ -7872,7 +7906,7 @@ class MainActivity : Activity() {
         prefs.edit().putLong("t_${p.pkg}", System.currentTimeMillis()).apply()
         val from = currentFocus?.takeIf { it.getTag(R.id.watchRow) is Prog }
         try {
-            startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
+            startApp(cardIntent(p.intent, packageManager, packageName) ?: throw SecurityException("card opens Plume itself"), from)
         } catch (e: Exception) {
             p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { startApp(it, from) }
         }

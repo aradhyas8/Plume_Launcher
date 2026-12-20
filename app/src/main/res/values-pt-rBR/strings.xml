@@ -253,6 +253,10 @@
     <string name="setup_done_body_service">O Início do controle agora abre o Plume. Segure o Início para o painel do Google TV.</string>
     <string name="setup_continue">Continuar</string>
     <string name="setup_not_now">Agora não</string>
+    <string name="a11y_disclosure_title">API AccessibilityService no Plume</string>
+    <string name="a11y_disclosure_body">O Plume usa a API AccessibilityService do Android para que o botão Início abra o Plume, executar as ações que você definir para os botões do controle, abrir o Cue em outros apps e listar seus apps recentes.\n\nPara isso, o Plume coleta qual app está aberto e quais botões do controle você pressiona, mesmo enquanto você usa outros apps. Ele salva os nomes dos apps que você abre, e quando, para a lista de apps recentes. Ele não salva os botões pressionados.\n\nO Plume não consegue ler o que está na tela com este serviço. Esses dados ficam na sua TV e não são compartilhados com ninguém.\n\nVocê pode dizer não e continuar usando o Plume, ou desativar depois nas configurações do Plume.</string>
+    <string name="a11y_agree">Concordar e continuar</string>
+    <string name="a11y_open_plume">Abra o Plume e aceite primeiro o aviso de acessibilidade.</string>
     <string name="setup_skip_check">Pular esta verificação</string>
     <string name="setup_open_accessibility">Abrir Acessibilidade</string>
     <string name="setup_restricted_title">Permitir o botão Início do Plume</string>

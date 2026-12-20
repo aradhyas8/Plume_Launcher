@@ -305,6 +305,10 @@
     <string name="setup_done_body_service">El botón Inicio de tu control remoto ahora abre Plume. Mantén pulsado Inicio para abrir el panel de Google TV.</string>
     <string name="setup_continue">Continuar</string>
     <string name="setup_not_now">Ahora no</string>
+    <string name="a11y_disclosure_title">API AccessibilityService en Plume</string>
+    <string name="a11y_disclosure_body">Plume usa la API AccessibilityService de Android para que el botón Inicio abra Plume, ejecutar las acciones que asignes a los botones del control remoto, abrir Cue desde otras apps y mostrar tus apps recientes.\n\nPara ello, Plume recopila qué app está abierta y qué botones del control remoto pulsas, incluso mientras usas otras apps. Guarda los nombres de las apps que abres, y cuándo, para la lista de apps recientes. No guarda los botones que pulsas.\n\nPlume no puede leer lo que hay en la pantalla con este servicio. Estos datos se quedan en tu TV y no se comparten con nadie.\n\nPuedes decir que no y seguir usando Plume, o desactivarlo más tarde en los ajustes de Plume.</string>
+    <string name="a11y_agree">Aceptar y continuar</string>
+    <string name="a11y_open_plume">Abre Plume y acepta primero su aviso de accesibilidad.</string>
     <string name="setup_skip_check">Omitir esta comprobación</string>
     <string name="setup_open_accessibility">Abrir Accesibilidad</string>
     <string name="setup_restricted_title">Permite el botón Inicio de Plume</string>

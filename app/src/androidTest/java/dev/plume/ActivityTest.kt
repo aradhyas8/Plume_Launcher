@@ -28,6 +28,7 @@ class ActivityTest : Instrumentation() {
     private var homeOnly = false
     private var homeSequence = 0
     private var protectedLaunchOnly = false
+    private var cardLinksOnly = false
     private var cueOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
@@ -40,6 +41,7 @@ class ActivityTest : Instrumentation() {
         picturesOnly = arguments?.getString("class") == AppPicturesCheck::class.java.name
         homeOnly = arguments?.getString("class") == "dev.plume.ActivityTest#homePopupHomeSequence"
         protectedLaunchOnly = arguments?.getString("class") == "dev.plume.ActivityTest#protectedAppLaunch"
+        cardLinksOnly = arguments?.getString("class") == "dev.plume.ActivityTest#cardLinksStayOutOfPlume"
         cueOnly = arguments?.getString("class") == CueSettingsCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
@@ -74,6 +76,11 @@ class ActivityTest : Instrumentation() {
         }
         if (muteOnly) {
             test("remoteMuteTogglesAndPreservesVolume") { MuteCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (cardLinksOnly) {
+            test("cardLinksStayOutOfPlume") { cardLinks() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -204,7 +211,18 @@ class ActivityTest : Instrumentation() {
         test("settingsTransferRoundTripAndRejectedFiles") { SettingsTransferCheck(this).run() }
         test("remoteMuteTogglesAndPreservesVolume") { MuteCheck(this).run() }
         test("appPictureUploadSizingTransparencyAndReset") { AppPicturesCheck(this).run() }
+        test("cardLinksStayOutOfPlume") { cardLinks() }
         finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+    }
+
+    /** Any app can put a card in Continue watching: its link opens other apps, never Plume's private screens or files. */
+    private fun cardLinks() {
+        fun open(link: String) = cardIntent(link, targetContext.packageManager, targetContext.packageName)
+        check(open("intent:#Intent;component=dev.plume/.InputActivity;S.input=x;end") == null) { "A card reached a private screen" }
+        check(open("intent:#Intent;component=dev.plume/.GalleryPreview;end") == null) { "A card reached a private screen" }
+        val other = checkNotNull(open("intent://x/1#Intent;scheme=show;component=com.example.tv/.Play;launchFlags=0x100000c3;end"))
+        check(other.component?.packageName == "com.example.tv" && other.dataString == "show://x/1") { "A normal card link changed: $other" }
+        check(other.flags == Intent.FLAG_ACTIVITY_NEW_TASK) { "A card kept file access flags: ${other.flags}" }
     }
 
     private fun test(name: String, action: () -> Unit) {
