@@ -41,7 +41,7 @@ internal object CueOverlay {
     private var root: LinearLayout? = null
     private var item: CueItem? = null
     private var open = false
-    private var picked = 0
+    private var picked: String? = null // the selected button, by its id; null: none, and OK only selects one
     private var home = false
     private var swallowUp = false
     private var closed: String? = null // the item just closed, so it doesn't come back while it still peeks
@@ -123,7 +123,7 @@ internal object CueOverlay {
         }
         cueShape(v, open)
         cueBind(v, it, open, ink, { t -> t.setShadowLayer(0f, 0f, 0f, 0); t.setTextColor(ink) }, it.image, null,
-            if (open) picked else -1, ink and 0xFFFFFF or 0x2E000000)
+            if (open) it.actions.indexOfFirst { b -> b.id == picked } else -1, ink)
     }
 
     private fun expand() {
@@ -132,7 +132,7 @@ internal object CueOverlay {
         val it = item ?: return
         if (open) return
         open = true
-        picked = 0
+        picked = cueFirstButton(it)
         CueAlerts.held = it.key
         main.removeCallbacks(recheck)
         draw(c)
@@ -145,16 +145,20 @@ internal object CueOverlay {
     /** The open card's keys: Left and Right pick a button, OK presses it, Back closes. */
     private fun card(code: Int, e: KeyEvent): Boolean {
         val c = ctx ?: return false
-        val actions = item?.actions ?: return false
+        val item = item ?: return false
         main.removeCallbacks(idle)
         main.postDelayed(idle, OPEN_IDLE_MS)
         if (code == KeyEvent.KEYCODE_HOME) return false.also { if (e.action == KeyEvent.ACTION_UP) close() }
         if (e.action != KeyEvent.ACTION_UP) return true
+        val at = item.actions.indexOfFirst { it.id == picked }
         when (code) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> picked = (picked - 1).coerceAtLeast(0)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> picked = (picked + 1).coerceAtMost(actions.size - 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { actions.getOrNull(picked)?.run?.invoke(); return true.also { close() } }
             KeyEvent.KEYCODE_BACK -> return true.also { close() }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> when {
+                at < 0 -> picked = cueFirstButton(item) // the selected button went away: this key only selects one
+                code == KeyEvent.KEYCODE_DPAD_LEFT -> picked = item.actions[(at - 1).coerceAtLeast(0)].id
+                code == KeyEvent.KEYCODE_DPAD_RIGHT -> picked = item.actions[(at + 1).coerceAtMost(item.actions.size - 1)].id
+                else -> { item.actions[at].run(); return true.also { close() } }
+            }
             else -> return true
         }
         draw(c)

@@ -23,6 +23,9 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 - Fixed: an icon pack you selected could be lost when an app updated at the same moment.
 - Fixed: a photo you selected as wallpaper could be missing after the TV restarted.
+- The selected button in **Cue** is now a solid shape. You can see it from the sofa.
+- Fixed: **Back** did not close **Cue** on the home screen.
+- Fixed: a new alert could replace the item you had open in **Cue**, and **OK** could press the wrong button.
 - Fixed: a show in **Continue Watching** could open in the browser. It now opens in its own app.
 
 ## 1.8

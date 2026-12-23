@@ -103,7 +103,7 @@ The round 80 dp picture is too small to see who is at the door, so the snapshot 
 | Pill app name | 13 sp | regular | ink 70 % |
 | Card title | 16 sp | medium | ink |
 | Card sub | 13 sp | regular | ink 70 % |
-| Button | 15 sp | medium | ink (focused 100 %, others 75 %) |
+| Button | 15 sp | medium | ink at 75 %; focused: a solid pill of the ink, its word or icon in white or near-black |
 | Changing numbers (timers) | same | same | `tnum` |
 
 **Icons.**
@@ -134,7 +134,8 @@ Over apps, the Glass setting does nothing (no wallpaper to put glass on). Light 
 | Calls, timer done | Stay until answered, stopped or ended. |
 | Open | Home: select Cue (Up from the rows, as now). Over apps: Up while the pill shows. |
 | Buttons | Left and Right move. OK presses. Focus starts on the first button. |
-| Back | Closes the card. The alert is gone if its time is over. |
+| Back | Closes the card. On Home, focus goes back to where it was. The alert is gone if its time is over. |
+| While open | The card stays on its item. A new alert only gets a mark on Home. If the item or the selected button goes away, no button is selected, and the next key only selects one. |
 | Dismiss | Removes the alert from Cue. It stays in the sending app. |
 | Open | Opens the sending app at that notification, then removes the alert. |
 | Idle | An open card over an app with no key for 20 s closes. |
@@ -179,7 +180,7 @@ Rule: one place builds what an alert says and does. One function draws it. Each 
 /** Sizes and padding for the open tile or the pill. [root] holds cue_body. */
 internal fun cueShape(root: ViewGroup, open: Boolean)
 
-/** Text, pictures and buttons. [picked] = selected button, -1 for none; it sits on a pill of [pickInk]. */
+/** Text, pictures and buttons. [picked] = selected button, -1 for none; it is a solid pill of [pickInk]. */
 internal fun cueBind(root: ViewGroup, item: CueItem, open: Boolean, ink: Int, inked: (TextView) -> Unit,
     picture: Bitmap?, picture2: Bitmap?, picked: Int, pickInk: Int)
 ```

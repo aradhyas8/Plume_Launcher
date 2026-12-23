@@ -238,7 +238,8 @@ class MainActivity : Activity() {
     }
     private val refreshIfDirty = Runnable { if (appsDirty && !homeApps.editing) refreshApps() } // not while a tile is being moved: onResume catches up
 
-    private val rowFocus = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+    private val rowFocus = ViewTreeObserver.OnGlobalFocusChangeListener { was, now ->
+        if (now === isl.cue) focusRef(was)?.let { isl.cueFrom = it }
         val out = ShowRows.slidesIn(homeCards.rowShow(), onCard = now?.getTag(R.id.watchRow) is Prog, onTitle = now != null && now === homeCards.title)
         if (out != homeCards.rowOut) { homeCards.rowOut = out; homeCards.placeRow(animate = true) }
     }
@@ -694,6 +695,7 @@ class MainActivity : Activity() {
             allApps.visibility == View.VISIBLE && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
                 recentWindows.leave { if (recents.isOpen) closeAllApps() }
             allApps.visibility == View.VISIBLE -> closeAllApps()
+            isl.cue.isFocused -> isl.back()
         }
     }
 

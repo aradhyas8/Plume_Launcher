@@ -105,9 +105,10 @@ internal object CueAlerts {
         val actions = (n.actions?.takeIf { full || call } ?: emptyArray())
             .filter { it.actionIntent != null && !it.title.isNullOrBlank() && (call || it.remoteInputs.isNullOrEmpty()) }
             .take(2)
-            .map { a -> CueAction(label = a.title.toString()) { send(a.actionIntent); removed(key) } } +
-            listOfNotNull(n.contentIntent?.let { pi -> CueAction(label = ctx.getString(R.string.isl_alert_open)) { send(pi); removed(key) } }) +
-            CueAction(label = ctx.getString(R.string.isl_alert_dismiss)) { removed(key) }
+            // Named apart from Plume's own two: an app can call its button Open or Dismiss, or use one name twice.
+            .mapIndexed { i, a -> CueAction(label = a.title.toString(), id = "app$i:${a.title}") { send(a.actionIntent); removed(key) } } +
+            listOfNotNull(n.contentIntent?.let { pi -> CueAction(label = ctx.getString(R.string.isl_alert_open), id = "open") { send(pi); removed(key) } }) +
+            CueAction(label = ctx.getString(R.string.isl_alert_dismiss), id = "dismiss") { removed(key) }
 
         synchronized(this) {
             // An alert takes the pill for the Alert time, then it is gone from Cue (the app still has it). A ringing
