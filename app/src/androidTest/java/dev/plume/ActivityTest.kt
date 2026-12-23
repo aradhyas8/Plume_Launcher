@@ -40,6 +40,7 @@ class ActivityTest : Instrumentation() {
     private var cueOnly = false
     private var cueFocusOnly = false
     private var inputOnly = false
+    private var backOnly = false
     private var listEndsOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
@@ -59,6 +60,7 @@ class ActivityTest : Instrumentation() {
         cueOnly = arguments?.getString("class") == CueSettingsCheck::class.java.name
         cueFocusOnly = arguments?.getString("class") == CueFocusCheck::class.java.name
         inputOnly = arguments?.getString("class") == InputFocusCheck::class.java.name
+        backOnly = arguments?.getString("class") == BackCheck::class.java.name
         listEndsOnly = arguments?.getString("class") == ListEndsCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
@@ -108,6 +110,11 @@ class ActivityTest : Instrumentation() {
         }
         if (inputOnly) {
             InputFocusCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (backOnly) {
+            BackCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
