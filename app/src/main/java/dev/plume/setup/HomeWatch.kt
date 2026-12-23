@@ -35,6 +35,9 @@ class HomeWatch(private val fire: Boolean, private val homes: () -> Map<String, 
      * [KEEP]: leave any jump still waiting. Null: drop it. Otherwise: go home after this many ms.
      */
     fun opened(pkg: String, cls: String?, now: Long): Long? {
+        // Android can report the bare frame of Amazon's home just after the home itself: the same window, not a new one.
+        if (fire && (pkg == AMAZON || pkg == OLD_AMAZON) && cls == "android.widget.FrameLayout" &&
+            now - lastJump < JUMP_GAP_MS) return KEEP
         // System UI events do not show that the user left Home; a different launcher screen does.
         if (waitingPkg != null && ((pkg == waitingPkg && isHome(pkg, cls)) ||
                 pkg == PLUME || pkg == "android" || pkg == "com.android.systemui")) return KEEP
