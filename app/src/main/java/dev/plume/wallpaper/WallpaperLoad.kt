@@ -274,15 +274,9 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
             else -> decodeWallpaper(choice, uhd)
         }
         val bmp = decodedUpload ?: decodeWallpaperBitmap(allowUhd, ::decode)
-        if (slideshow) {
-            if (bmp == null) {
-                folderPending = true
-                ui.post { scheduleFolderRetry() }
-            } else {
-                folderPending = false
-                folderRetries = 0
-                ui.post { ui.removeCallbacks(folderRetryTask) }
-            }
+        if (bmp == null && fromMediaStore(choice)) {
+            folderPending = true
+            ui.post { scheduleFolderRetry() }
         } else {
             folderPending = false
             folderRetries = 0
