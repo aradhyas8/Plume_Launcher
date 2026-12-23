@@ -34,8 +34,8 @@ run_adb() {
     fi
 }
 
-# LayoutFit disables the Play Store so its package-change broadcasts do not
-# disturb the seeded fixture. Restore only if this script disabled it.
+# The Play Store is off during the device checks so its package-change broadcasts
+# do not disturb them. Restore only if this script disabled it.
 play_store_disabled=0
 restore_play_store() {
     [ "${play_store_disabled:-0}" = 1 ] || return 0
@@ -83,6 +83,16 @@ run_check() {
     fi
 }
 
+# Off from the first check to LayoutFit: on a fresh emulator the Play Store updates itself, and each package change
+# makes Home reload its apps row while EmulatorUiCheck waits for focus on a tile.
+if [ "$(run_adb "$t_shell" "$adb" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = 1 ] &&
+    run_adb "$t_shell" "$adb" shell pm list packages --user 0 -e com.android.vending 2>/dev/null | grep -qx "package:com.android.vending"; then
+    play_store_disabled=1
+    if run_adb "$t_shell" "$adb" shell pm disable-user --user 0 com.android.vending >/dev/null 2>&1; then
+        # Let the package-change broadcast settle before the first check.
+        run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+    fi
+fi
 run_check EmulatorUiCheck dev.plume.EmulatorUiCheck "$t_instrument"
 run_check Cue dev.plume.CueSettingsCheck
 run_check IconPacks dev.plume.IconPacksCheck
@@ -94,14 +104,6 @@ run_check GalleryPreview dev.plume.GalleryPreviewTest
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
 # display itself, also on failure; the reset here covers a killed run. Runs last among device checks so
 # leaked app state or display cannot affect earlier checks.
-if [ "$(run_adb "$t_shell" "$adb" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = 1 ] &&
-    run_adb "$t_shell" "$adb" shell pm list packages --user 0 -e com.android.vending 2>/dev/null | grep -qx "package:com.android.vending"; then
-    play_store_disabled=1
-    if run_adb "$t_shell" "$adb" shell pm disable-user --user 0 com.android.vending >/dev/null 2>&1; then
-        # Let the package-change broadcast settle before fixture seeding.
-        run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
-    fi
-fi
 run_check LayoutFit dev.plume.LayoutFitCheck "$t_instrument_layout"
 run_adb "$t_shell" "$adb" shell wm size reset || true
 run_adb "$t_shell" "$adb" shell wm density reset || true
