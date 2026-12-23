@@ -161,6 +161,7 @@ import dev.plume.wallpaper.wallpaperPickerOpen
 import dev.plume.wallpaper.returnTo
 import dev.plume.wallpaper.glassSurface
 import dev.plume.wallpaper.finishPhotoPreview
+import dev.plume.wallpaper.fromMediaStore
 import dev.plume.wallpaper.PhotoPreview
 import dev.plume.wallpaper.photoEvery
 import dev.plume.wallpaper.photoAtKey
@@ -822,7 +823,7 @@ class MainActivity : Activity() {
     internal var folderRetries = 0
 
     internal val folderRetryTask = Runnable {
-        if (!isDestroyed && folderPending && currentWallpaper().startsWith("folder:")) {
+        if (!isDestroyed && folderPending && fromMediaStore(currentWallpaper())) {
             loadWallpaper()
         }
     }
@@ -830,7 +831,7 @@ class MainActivity : Activity() {
     internal val photoObserver by lazy {
         object : ContentObserver(ui) {
             override fun onChange(selfChange: Boolean) {
-                if (!isDestroyed && folderPending && currentWallpaper().startsWith("folder:")) {
+                if (!isDestroyed && folderPending && fromMediaStore(currentWallpaper())) {
                     loadWallpaper()
                 }
             }

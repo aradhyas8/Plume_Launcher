@@ -11,6 +11,9 @@ internal val PHOTOS: Uri by lazy { // lazy: unit tests load this file without An
     else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 }
 
+/** Read through MediaStore, which can still be empty when Home starts at boot: a failed load is tried again. */
+internal fun fromMediaStore(choice: String) = choice.startsWith("folder:") || choice.startsWith("photo:")
+
 /** Photo ids in a "folder:<bucket id>:<name>" choice. */
 internal fun folderPhotos(cr: ContentResolver, choice: String): List<Long> =
     cr.query(PHOTOS, arrayOf(MediaStore.Images.Media._ID), "${MediaStore.Images.Media.BUCKET_ID} = ?", arrayOf(choice.split(':')[1]), null)
