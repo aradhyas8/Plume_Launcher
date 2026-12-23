@@ -34,6 +34,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Focus now stops at the last app in the row, and at the top and bottom of a **Plume settings** page. It does not jump to the other end.
 - Fixed: on Android 16, **Back** left Plume. It now closes the menu that is open, and does nothing on the home screen.
 - Only the message card looks selected while it is open. The app behind it stays quiet.
+- An app that you move keeps its full colour and rises above the other apps.
 
 ## 1.8
 

@@ -108,7 +108,7 @@ Bundled pack reference geometry at 960×540 dp:
 - **Focus and navigation:** entry = last focused icon while attached, else Plume
   settings/plume, else first shown. Left/Right steps shown icons; at either end the
   visible Cue takes the key when it lies that way, before any box search; otherwise focus stays. Up/Down rely on
-  geometry. Hold OK edits: Left/Right moves lifted icon, OK places, Down removes
+  geometry. Hold OK edits: Left/Right moves lifted icon (6 dp up, `GRAB_RISE`, animated), OK places, Down removes
   (not Plume), tray OK adds/swaps, Back undoes/ends. Locked `order` refuses edit.
 - **Theme configuration:**
 
@@ -189,7 +189,11 @@ the existing column behaviour.
   Up/Down leave via geometry. Column: Up/Down steps, stops at ends; Left/Right
   leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
   geometry. Editing traps focus in the group, swaps grabbed tile with its
-  LayoutParams, OK places/grabs, Back ends/saves order. Focus uses theme
+  LayoutParams, OK places/grabs, Back ends/saves order. The grabbed tile stays
+  opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
+  room above it ends (a Rail banner rises about 3 dp). Its name below the row
+  hides while it moves. The hint keeps clear of the raised tile; over a row with
+  no free space above it, the hint sits at the end of the line. Focus uses theme
   `lift`/`rise`/`duration`, 14 dp translationZ; early focus lift applies after
   first layout.
 - **Theme configuration:**

@@ -276,7 +276,7 @@ internal object HomeBuilder {
             visibility = View.GONE
         }, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = ctx.dp(8) })
+        ).apply { bottomMargin = ctx.dp(BLEED_TOP) }) // the hint stays clear of a tile that rises into its room
         addView(scroller(ctx, R.id.appScroll, top = -BLEED_TOP, gone = false, gap = gap, room = room).apply {
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -308,6 +308,9 @@ internal object HomeBuilder {
         addView(text(ctx, "sans-serif-medium", 15f).apply {
             id = R.id.appsTitle
             visibility = View.GONE
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            // Below the hint, a tile has the room it rises into: a full bleed, or what an icon column needs for its lines.
+            bottomMargin = ctx.dp(if (bleed == 0) 8 else minOf(bleed, room.top))
         })
         // The same bleed as a scroller row, turned: across (the sides) outside the box, along (top and bottom) only as
         // far as there is room. Along the scroll axis the clip reaches the block's room: to the screen edge when the

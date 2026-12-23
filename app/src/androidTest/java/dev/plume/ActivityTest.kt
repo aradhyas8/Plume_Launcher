@@ -344,7 +344,7 @@ class ActivityTest : Instrumentation() {
         if (cueOnly) result.putInt("numtests", 1)
         if (cueFocusOnly) result.putInt("numtests", 9)
         if (inputOnly) result.putInt("numtests", 9)
-        if (focusStateOnly) result.putInt("numtests", 7)
+        if (focusStateOnly) result.putInt("numtests", 11)
         sendStatus(1, result)
         try {
             action()

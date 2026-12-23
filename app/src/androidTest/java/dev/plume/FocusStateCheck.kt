@@ -3,20 +3,26 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import dev.plume.cue.CueTimers
+import dev.plume.home.Cards
+import dev.plume.home.GRAB_RISE
+import dev.plume.home.Prog
 import dev.plume.home.appMenu
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.openLauncherSettings
 import dev.plume.setup.homePopup
+import dev.plume.ui.dp
 import kotlin.math.abs
 
 /**
  * What looks selected on Home. Behind a dialog nothing does, though the focus stays where it was for when the dialog
- * closes. Isolated emulator check: -e class dev.plume.FocusStateCheck.
+ * closes. An app or a top bar icon being moved rises above where the selected one is, at full strength.
+ * Isolated emulator check: -e class dev.plume.FocusStateCheck.
  */
 class FocusStateCheck(private val runner: Instrumentation) {
     private val context = runner.targetContext
@@ -40,6 +46,10 @@ class FocusStateCheck(private val runner: Instrumentation) {
                 "dialogRestsTheSettingsRow" to ::dialogOverSettings,
                 "dialogKeepsCuesCursor" to ::dialogOverCue,
                 "holdMenuKeepsItsTileLifted" to ::holdMenu,
+                "movedAppRisesAndSettles" to ::movedApp,
+                "movedAppFollowsRapidKeys" to ::rapidMoves,
+                "movingHintStaysClearAtEverySize" to ::hintRoom,
+                "movedIconRisesAndSettles" to ::movedIcon,
             )) try {
                 test(name) { body() }
             } finally {
@@ -163,13 +173,126 @@ class FocusStateCheck(private val runner: Instrumentation) {
         check(main { home.activeMenu != null && lifted(tile) }) { "The tile a hold menu opened from lost its lift" }
     }
 
+    // ---------- moving ----------
+
+    private fun movedApp() {
+        val order = prefs.getString("order", null)
+        val sort = prefs.getString("sort", null)
+        val tile = focusTile(0)
+        val selected = main { tile.translationY }
+        try {
+            main { home.homeApps.startEdit(tile, once = true) }
+            await("The app did not rise to be moved") { held(tile, selected) }
+            await("The name stayed under an app being moved") { home.layout.rowLabel!!.alpha == 0f }
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            await("The moved app did not stay up") { tileAt(1) === tile && held(tile, selected) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("The placed app is not simply selected") { !home.homeApps.editing && settled(tile, selected) && home.layout.rowLabel!!.alpha > 0.5f }
+            check(prefs.getString("order", "")!!.split(",")[1] == tile.tag) { "The new place was not saved" }
+            // Editing the whole row: OK picks up and puts down, Back ends it.
+            main { home.homeApps.startEdit(null) }
+            val first = main { tileAt(0) }
+            await("Editing starts on a selected app, not a picked-up one") { settled(first, selected) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("OK did not pick the app up") { held(first, selected) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("OK did not put the app down") { home.homeApps.editing && settled(first, selected) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back left the app up") { !home.homeApps.editing && settled(first, selected) }
+        } finally {
+            main { if (home.homeApps.editing) home.homeApps.endEdit() }
+            prefs.edit().putString("order", order).putString("sort", sort).commit()
+            main { home.homeApps.renderApps() }
+        }
+    }
+
+    private fun rapidMoves() {
+        val order = prefs.getString("order", null)
+        val sort = prefs.getString("sort", null)
+        val tile = focusTile(0)
+        val selected = main { tile.translationY }
+        try {
+            main { home.homeApps.startEdit(tile, once = true) }
+            repeat(4) { for (code in listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT)) runner.sendKeyDownUpSync(code) }
+            await("The moved app did not settle in its raised place") { tileAt(0) === tile && held(tile, selected) }
+            await("Another app kept a lift") { (1 until home.homeApps.appTileCount()).all { atRest(tileAt(it)) } }
+        } finally {
+            main { home.homeApps.endEdit() }
+            prefs.edit().putString("order", order).putString("sort", sort).commit()
+        }
+    }
+
+    /** With shows on screen, the tightest home: the hint covers nothing, and starting to move an app moves nothing else. */
+    private fun hintRoom() {
+        val size = prefs.getString("row_size", null)
+        try {
+            main { home.homeCards.showWatchNext(Cards(emptyList(), null, List(4) { Prog("Show $it", "S1", 40, null, null, null) })) }
+            for (s in listOf("standard", "large", "largest")) {
+                prefs.edit().putString("row_size", s).commit()
+                main { home.homeApps.renderApps() }
+                val tile = focusTile(1)
+                val selected = main { tile.translationY }
+                fun spots() = listOf(home.layout.clock.column!!, home.homeCards.host!!, home.homeApps.host!!).map { box(it) }
+                val before = main { spots() }
+                main { home.homeApps.startEdit(tile, once = true) }
+                await("$s: the app did not rise to be moved") { held(tile, selected) }
+                val hint = main { box(home.layout.appsTitle!!) }
+                check(main { spots() } == before) { "$s: the hint moved Home from $before to ${main { spots() }}" }
+                check(hint.bottom < main { box(tile) }.top) { "$s: the hint $hint touches the app ${main { box(tile) }}" }
+                val others = main { (home.layout.clock.inkViews + home.layout.topIcons.values).filter { it.isShown && it.width > 0 }.map { box(it) } }
+                check(others.none { Rect.intersects(it, hint) }) { "$s: the hint $hint covers the clock or the top bar: $others" }
+                key(KeyEvent.KEYCODE_BACK)
+            }
+        } finally {
+            main { if (home.homeApps.editing) home.homeApps.endEdit() }
+            prefs.edit().putString("row_size", size).commit()
+            main { home.homeCards.showWatchNext(Cards(emptyList(), null, emptyList())); home.homeApps.renderApps() }
+        }
+    }
+
+    private fun movedIcon() {
+        val icon = main { home.homeTop.first()!!.also { it.requestFocus() } }
+        val order = main { home.homeTop.topOrder() }
+        val up = -context.dp(GRAB_RISE).toFloat()
+        main { home.homeTop.startTopEdit(icon) }
+        try {
+            check(main { icon.translationY == 0f }) { "The icon rose before OK" }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("The icon did not rise to be moved") { icon.translationY == up && icon.alpha == 1f }
+            key(KeyEvent.KEYCODE_DPAD_LEFT)
+            await("The moved icon did not stay up") { icon.translationY == up && icon.scaleX > 1.1f && icon.isFocused && home.homeTop.topLive != order }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not put the icon back") { icon.translationY == 0f && icon.isFocused && home.homeTop.topLive == home.homeTop.topBefore && home.homeTop.editing }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("The icon did not rise again") { icon.translationY == up }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("The placed icon stayed up") { icon.translationY == 0f && icon.scaleX > 1.1f }
+            check(main { home.homeTop.topOrder() } == order) { "Placing an icon where it was changed the saved order" }
+        } finally {
+            main { home.homeTop.endTopEdit() }
+        }
+    }
+
     // ---------- helpers ----------
+
+    /** Up to be moved: [GRAB_RISE] above [selected], where it rests as the selected app, and never faded. */
+    private fun held(v: View, selected: Float) = v.isFocused && v.alpha == 1f && abs(v.translationY - (selected - context.dp(GRAB_RISE))) < 0.5f
+
+    private fun settled(v: View, selected: Float) = v.isFocused && v.alpha == 1f && abs(v.translationY - selected) < 0.01f
+
+    /** Where [v] is drawn, its lift included. */
+    private fun box(v: View): Rect {
+        val at = IntArray(2).also { v.getLocationInWindow(it) }
+        return Rect(at[0], at[1], at[0] + (v.width * v.scaleX).toInt(), at[1] + (v.height * v.scaleY).toInt())
+    }
 
     private fun tileAt(i: Int): View = home.homeApps.host!!.getChildAt(i)
 
     private fun focusTile(i: Int): View {
         val tile = main { tileAt(i).also { it.requestFocus() } }
         await("Tile $i did not lift") { lifted(tile) }
+        SystemClock.sleep(250) // the lift takes 160 ms: the checks compare with where it ends
         return tile
     }
 

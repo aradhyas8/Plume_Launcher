@@ -2,6 +2,7 @@ package dev.plume.home
 
 import dev.plume.theme.readPack
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,14 +35,15 @@ class FocusClearanceTest {
         val grow = focusGrow(lift, gap, w, BLEED_SIDE.toFloat())
         val side = w * (grow - 1) / 2
         val riseDp = focusRise(h, grow, CLASSIC_RISE.toFloat(), rise, BLEED_TOP.toFloat())
-        val top = h * (grow - 1) / 2 + riseDp
+        // An app being moved rises further, inside the same room.
+        val top = h * (grow - 1) / 2 + riseDp + grabRise(h, grow, riseDp, GRAB_RISE.toFloat(), BLEED_TOP.toFloat())
         assertTrue(
             "$pack $part $size: side reach %.2f dp exceeds $BLEED_SIDE dp (w=%.2f, grow=%.4f)".format(side, w, grow),
             side <= minOf(BLEED_SIDE.toFloat(), gap),
         )
         assertTrue(
             "$pack $part $size: top reach %.2f dp exceeds $BLEED_TOP dp (h=%.2f, grow=%.4f, rise=%.2f)".format(top, h, grow, riseDp),
-            top <= BLEED_TOP,
+            top <= BLEED_TOP + 0.001f,
         )
     }
 
@@ -106,6 +108,15 @@ class FocusClearanceTest {
             check("extreme", "gap 32 lift 1.25 rise 16", "${w}x$h", w, h, 1.25f, 32f, 16)
             check("extreme", "gap 0 lift 1.0 rise 0", "${w}x$h", w, h, 1f, 0f, 0)
         }
+    }
+
+    /** An app being moved stands clear of a selected one: the largest tile still has room for the whole extra rise. */
+    @Test fun aMovedAppRisesFurtherThanASelectedOne() {
+        val (w, h) = 204f to 165f
+        val grow = focusGrow(1.08f, 16f, w, BLEED_SIDE.toFloat())
+        val rise = focusRise(h, grow, CLASSIC_RISE.toFloat(), CLASSIC_RISE, BLEED_TOP.toFloat())
+        assertEquals(GRAB_RISE.toFloat(), grabRise(h, grow, rise, GRAB_RISE.toFloat(), BLEED_TOP.toFloat()), 0.001f)
+        assertEquals("no room, no rise", 0f, grabRise(h, grow, rise, GRAB_RISE.toFloat(), 0f), 0.001f)
     }
 
     /** A focused card stops below its row title, even at the smallest titleGap (8) and the largest rise. */

@@ -22,6 +22,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
@@ -543,24 +544,54 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         }
     }
 
+    /**
+     * The hint takes its place from the empty space above the row. When there is too little (Largest apps over a row of
+     * shows), it moves up and to the end, beside the clock, so that the row and the shows stay where they are.
+     */
+    private fun placeHint() {
+        val hint = a.layout.appsTitle ?: return
+        val row = host ?: return
+        if (items != Items.ROW) return
+        fun place(up: Int) {
+            hint.layoutParams = (hint.layoutParams as LinearLayout.LayoutParams).apply {
+                topMargin = -up
+                gravity = if (up > 0) Gravity.END else Gravity.START
+            }
+        }
+        place(0)
+        val at = IntArray(2)
+        row.getLocationInWindow(at)
+        val top = at[1]
+        // Before the first frame with the hint is drawn, so the push down is never seen.
+        hint.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                hint.viewTreeObserver.removeOnPreDrawListener(this)
+                row.getLocationInWindow(at)
+                val pushed = at[1] - top
+                if (!editing || pushed <= 0) return true
+                place(pushed)
+                return false
+            }
+        })
+    }
+
     internal fun startEdit(grab: View?, once: Boolean = false) {
         with(a) {
             editing = true
             moveOnce = once
             layout.appsTitle?.text = if (once) getString(R.string.moving_hint) else getString(R.string.editing_hint)
             layout.appsTitle?.visibility = View.VISIBLE
+            placeHint()
             editTopPadding()
             (grab ?: host?.getChildAt(0))?.requestFocus()
             setGrabbed(grab)
         }
     }
 
+    /** Picks [v] up (null puts it down): it stays selected and rises higher, see [grabRise] in style(). */
     internal fun setGrabbed(v: View?) {
-        with(a) {
-            grabbed?.alpha = 1f
-            grabbed = v
-            v?.alpha = 0.6f
-        }
+        grabbed = v
+        a.repaintFocus() // the tile picked up or put down is always the selected one
     }
 
     internal fun endEdit() {

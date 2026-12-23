@@ -357,6 +357,16 @@ internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top:
     return minOf(scaled, maxOf(0f, top - height * (grow - 1) / 2))
 }
 
+/** How much higher than a selected one an app or a top bar icon rises while it is being moved, in dp. */
+internal const val GRAB_RISE = 6
+
+/**
+ * The [extra] rise of a tile being moved, on top of the [risen] px it has as the selected one. Like [focusRise], it
+ * stops where the tile, [height] px grown to [grow], would leave the [top] room above it.
+ */
+internal fun grabRise(height: Float, grow: Float, risen: Float, extra: Float, top: Float) =
+    minOf(extra, maxOf(0f, top - height * (grow - 1) / 2 - risen))
+
 /**
  * Whether [v] looks selected. A dialog has its own window, so the view behind it keeps the focus, ready for when the
  * dialog closes; until then only the dialog looks selected. Hold menus are not dialogs: the tile one opened from stays lifted.
@@ -415,9 +425,13 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         }
         pendingFocus?.let { v.removeOnLayoutChangeListener(it); pendingFocus = null }
         val grow = if (focused) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
+        val h = v.height.toFloat()
+        val risen = if (focused && rise) focusRise(h, grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f
+        // A part that does not rise (an icon column's banner) has only the gap above it, and leaves 2 dp of that free.
+        val held = if (focused && v === homeApps.grabbed) grabRise(h, grow, risen, dp(GRAB_RISE).toFloat(), dp(if (rise) top else ICON_ROW_GAP - 2).toFloat()) else 0f
         v.animate()
             .scaleX(grow).scaleY(grow)
-            .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f)
+            .translationY(-risen - held)
             .translationZ(if (focused && shadow) dp(14).toFloat() else 0f)
             .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
     }
