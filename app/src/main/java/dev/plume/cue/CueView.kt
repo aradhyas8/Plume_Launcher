@@ -42,14 +42,20 @@ import dev.plume.cuePick
 import dev.plume.cuePosition
 import dev.plume.cueTime
 import dev.plume.home.BRAND_COLOURS
+import dev.plume.home.HomeRef
 import dev.plume.home.LOGOS
 import dev.plume.ui.decode
 import dev.plume.home.holdMenu
+import dev.plume.home.homeFallback
+import dev.plume.home.homeViewFor
 import dev.plume.home.ink
+import dev.plume.home.inkBehind
 import dev.plume.home.style
+import dev.plume.ui.CLEAR
 import dev.plume.ui.dp
 import dev.plume.ui.meanColour
 import dev.plume.wallpaper.glassActive
+import dev.plume.wallpaper.glassLook
 import dev.plume.settings.showPanel
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.openLauncherSettings
@@ -87,12 +93,12 @@ internal class CueView(private val a: MainActivity) {
 
     var cueOpen = false // the shape the tile has now; the wanted shape can be ahead of it while content fades
     var cueWant: Boolean? = null // the shape the running fade is heading for
-    var accent = 0 // the music art's colour (else the ink): its bars, its progress and its picked button
+    var accent = 0 // the music art's colour (else the ink): its bars and its progress
     var cueList: List<CueItem> = emptyList() // everything on Cue, in order, as last shown
     var cueItem: CueItem? = null // the one the tile shows
-    var cuePick: String? = null // the key of the thing picked with the marks, while Cue is open
-    var cueRowAt = 0 // the cursor in open Cue: which row, and which cell in it
-    var cueCol = 0
+    var cuePick: String? = null // while Cue is open, the key of the thing it stays on: only the marks change it
+    var cueAt: CueCursor? = null // the cursor in open Cue; null: just opened, showCue places it
+    var cueFrom: HomeRef? = null // where focus was before Cue, for Back
     var cueRepeat = 0 // how long the key has been held, so seeking speeds up
     var peekKey: String? = null // the item Cue opened for by itself, and the peeks already shown
     val peeksShown = HashSet<String>()
@@ -158,8 +164,8 @@ internal class CueView(private val a: MainActivity) {
             if (focused) {
                 homeTop.last = cue
                 peekKey?.let { peeksShown += it } // selected while it peeked: it has been seen
-                cuePick = null
-                cueRowAt = Int.MAX_VALUE // showCue puts the cursor on the buttons
+                cuePick = cueItem?.key // what the pill shows opens, even with something else first in the order
+                cueAt = null
             }
             showCue()
         }
@@ -257,12 +263,12 @@ internal class CueView(private val a: MainActivity) {
         // An app that names no actions gets all three; one that names them gets only what it can do.
         val prev = can == 0L || can and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L
         val next = can == 0L || can and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
-        return CueItem("media", if (playing) CueKind.MEDIA else CueKind.MEDIA_PAUSED, title, who,
+        return CueItem("media:${c.packageName}", if (playing) CueKind.MEDIA else CueKind.MEDIA_PAUSED, title, who,
             icon = R.drawable.ic_music_note, mono = art == null, image = art, since = now,
             until = if (!playing && !cue.isFocused && idle > 0L) now + (idle - (clock - pausedAt)) else Long.MAX_VALUE,
             actions = listOfNotNull(
                 CueAction(R.drawable.ic_skip_previous, description = getString(R.string.media_previous)) { t.skipToPrevious() }.takeIf { prev },
-                CueAction(if (playing) R.drawable.ic_pause else R.drawable.ic_play, description = getString(R.string.media_play_pause)) { if (mediaPlaying(media)) t.pause() else t.play() },
+                CueAction(if (playing) R.drawable.ic_pause else R.drawable.ic_play, description = getString(R.string.media_play_pause), id = "toggle") { if (mediaPlaying(media)) t.pause() else t.play() },
                 CueAction(R.drawable.ic_skip_next, description = getString(R.string.media_next)) { t.skipToNext() }.takeIf { next },
             ),
             description = listOfNotNull(title, who, app).joinToString(", "))
@@ -325,16 +331,14 @@ internal class CueView(private val a: MainActivity) {
         if (newPeek != null && newPeek != peekKey) cue.announceForAccessibility(peek.description ?: peek.title)
         peekKey = newPeek
         val focused = cue.isFocused
+        // Open, Cue stays on its item: something new only gets a mark. The first one takes over when that item is gone.
         val item = peek ?: (if (focused) cueList.firstOrNull { it.key == cuePick } else null) ?: cueList[0]
         cueItem = item
         val open = focused
-        val rows = cueRows(item)
         if (focused) {
-            if (cueRowAt >= rows.size) { // just opened: the buttons, on the middle one (Play for music)
-                cueRowAt = rows.indexOf(CueRow.ACTIONS).takeIf { it >= 0 } ?: (rows.size - 1).coerceAtLeast(0)
-                cueCol = if (rows.getOrNull(cueRowAt) == CueRow.ACTIONS) cueFirstButton(item) else 0
-            }
-            if (rows.getOrNull(cueRowAt) == CueRow.MARKS) cueCol = cueList.indexOf(item).coerceAtLeast(0)
+            cueAt = cueCursor(cueAt, item, item.key == cuePick, cueRows(item))
+            cuePick = item.key
+            CueAlerts.held = item.key // an alert reached with the marks stays too
         }
         cue.visibility = View.VISIBLE
         if (cueWant == null && open == cueOpen) bindCue(item, open) else shapeCue(open)
@@ -384,7 +388,8 @@ internal class CueView(private val a: MainActivity) {
         glass.kick(500) // the glass under it follows the new size
         cueChips.animate().alpha(1f).setStartDelay(140).setDuration(150).start()
         cueTop.animate().alpha(1f).setStartDelay(140).setDuration(150).withEndAction(null).start()
-        cueMore.animate().alpha(1f).setStartDelay(170).setDuration(150).start()
+        // At its full size now: on Clear glass the picked button's colour comes from the wallpaper under the tile.
+        cueMore.animate().alpha(1f).setStartDelay(170).setDuration(150).withEndAction { cueItem?.let { bindCue(it, cueOpen) } }.start()
     }
 
     /** The tile hangs over the screen: its extra height (and any drop below the bar) is taken back, so nothing moves. */
@@ -459,14 +464,14 @@ internal class CueView(private val a: MainActivity) {
         val glassy = glassActive()
         val ink = fg // Match the monochrome app tiles on the same themed surface.
         val music = item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED
-        val rows = cueRows(item)
-        val selRow = if (cue.isFocused) rows.getOrNull(cueRowAt) else null
+        val selRow = if (cue.isFocused) cueAt?.row else null
         // The bars move with the music, in the art's colour: pale on a light ink and deep on a dark one.
         accent = item.image?.takeIf { music }?.let { artTone(it) }?.let { cueAccent(it, Color.luminance(ink) > 0.5f) } ?: ink
         val (picture, picture2) = cuePictures(item)
         cueBind(cue, item, open, ink, { if (glassy) ink(it, ink) else { it.setShadowLayer(0f, 0f, 0f, 0); it.setTextColor(fg) } },
-            picture, picture2, if (selRow == CueRow.ACTIONS) cueCol else -1,
-            if (music) accent and 0xFFFFFF or 0x59000000 else ink and 0xFFFFFF or 0x2E000000)
+            picture, picture2, if (selRow == CueRow.ACTIONS) item.actions.indexOfFirst { it.id == cueAt?.button } else -1,
+            // Clear glass shows the wallpaper, where the theme's ink can vanish: the picked button takes the ink that stands out.
+            if (open && glassLook().active == CLEAR) inkBehind(listOf(cue)) else ink)
         // The music's mark as the Shows row shows it: a plain mark in the ink, or its brand colour with Colour on.
         val pkg = media?.packageName
         val logo = pkg?.let { LOGOS[it] }?.takeIf { !it.second }
@@ -501,7 +506,7 @@ internal class CueView(private val a: MainActivity) {
         scroll.visibility = if (open && cueList.size > 1) View.VISIBLE else View.GONE
         cueChips.removeAllViews()
         if (open && cueList.size > 1) {
-            val sel = cue.isFocused && cueRows(item).getOrNull(cueRowAt) == CueRow.MARKS
+            val sel = cue.isFocused && cueAt?.row == CueRow.MARKS
             cueList.forEachIndexed { i, o ->
                 val active = o.key == item?.key
                 val chip = LinearLayout(this).apply {
@@ -532,7 +537,7 @@ internal class CueView(private val a: MainActivity) {
                     if (active) background = GradientDrawable().apply {
                         cornerRadius = dp(15).toFloat()
                         // No ring (see PR 191): the picked mark only gets a stronger disc.
-                        setColor(ink and 0xFFFFFF or if (sel && i == cueCol) 0x40000000 else 0x22000000)
+                        setColor(ink and 0xFFFFFF or if (sel) 0x40000000 else 0x22000000)
                     }
                 }
                 cueChips.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
@@ -596,18 +601,25 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.cueKey(key: Int, below: () -> View?): View? {
         val item = cueItem ?: return null
         val rows = cueRows(item)
-        val row = rows.getOrNull(cueRowAt)
-        val size = when (row) { CueRow.MARKS -> cueList.size; CueRow.BAR -> 1; CueRow.ACTIONS -> item.actions.size; null -> 0 }
+        val row = cueAt?.row
+        val rowAt = rows.indexOf(row)
+        val (cells, at) = when (row) {
+            CueRow.MARKS -> cueList.size to cueList.indexOfFirst { it.key == item.key }
+            CueRow.ACTIONS -> item.actions.size to item.actions.indexOfFirst { it.id == cueAt?.button }
+            else -> 0 to 0
+        }
         when (key) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (cueRowAt > 0) moveCueRow(-1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (cueRowAt < rows.size - 1) moveCueRow(1) else return below() ?: cue
+            KeyEvent.KEYCODE_DPAD_UP -> if (rowAt > 0) toCueRow(rows[rowAt - 1])
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (rowAt < rows.size - 1) toCueRow(rows[rowAt + 1]) else return below() ?: cue
             KeyEvent.KEYCODE_DPAD_LEFT -> when {
                 row == CueRow.BAR -> seekBy(-1)
-                cueCol > 0 -> { cueCol--; cueMoved(row) }
+                at < 0 -> toCueRow(CueRow.ACTIONS) // no button selected: this key selects one
+                at > 0 -> toCueCell(at - 1)
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> when {
                 row == CueRow.BAR -> seekBy(1)
-                cueCol < size - 1 -> { cueCol++; cueMoved(row) }
+                at < 0 -> toCueRow(CueRow.ACTIONS)
+                at < cells - 1 -> toCueCell(at + 1)
                 else -> return findViewById<View>(homeTop.shownTop().first())
             }
             else -> return null
@@ -615,39 +627,40 @@ internal class CueView(private val a: MainActivity) {
         return cue
     }
 
-    fun MainActivity.moveCueRow(d: Int) {
+    fun MainActivity.toCueRow(row: CueRow) {
         val item = cueItem ?: return
-        cueRowAt += d
-        cueCol = when (cueRows(item).getOrNull(cueRowAt)) {
-            CueRow.MARKS -> cueList.indexOfFirst { it.key == item.key }.coerceAtLeast(0)
-            CueRow.ACTIONS -> cueFirstButton(item)
-            else -> 0
-        }
+        cueAt = CueCursor(row, if (row == CueRow.ACTIONS) cueFirstButton(item) else null)
         bindCue(item, cueOpen)
     }
 
     /** On the marks, moving shows that thing at once, the way tabs do. */
-    fun MainActivity.cueMoved(row: CueRow?) {
-        if (row == CueRow.MARKS) {
-            cuePick = cueList.getOrNull(cueCol)?.key
-            val rows = cueRows(cueList.getOrNull(cueCol))
-            cueRowAt = rows.indexOf(CueRow.MARKS).coerceAtLeast(0)
+    fun MainActivity.toCueCell(at: Int) {
+        if (cueAt?.row == CueRow.MARKS) {
+            cuePick = cueList.getOrNull(at)?.key
             showCue()
             // The new thing has its own size: let the tile follow it without the fade.
             cue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
             cueHang()
             cue.requestLayout()
             glass.kick(300)
-        } else cueItem?.let { bindCue(it, cueOpen) }
+        } else cueItem?.let {
+            cueAt = CueCursor(CueRow.ACTIONS, it.actions.getOrNull(at)?.id)
+            bindCue(it, cueOpen)
+        }
     }
 
-    /** OK: on the marks, go to that thing's buttons; on the bar, play or pause; on a button, press it. */
+    /** Back: focus goes back to where it was before Cue, or to the first thing still there, and the tile closes. */
+    fun MainActivity.cueBack() {
+        homeFallback(homeViewFor(cueFrom))?.requestFocus()
+    }
+
+    /** OK: on the marks, go to that thing's buttons; on the bar, play or pause; on a button, press it; on none, select one. */
     fun MainActivity.cueOk() {
         val item = cueItem ?: return
-        when (cueRows(item).getOrNull(cueRowAt)) {
-            CueRow.MARKS -> cueRows(item).indexOf(CueRow.ACTIONS).takeIf { it >= 0 }?.let { cueRowAt = it; cueCol = cueFirstButton(item); bindCue(item, cueOpen) }
+        when (cueAt?.row) {
+            CueRow.MARKS -> if (item.actions.isNotEmpty()) toCueRow(CueRow.ACTIONS)
             CueRow.BAR -> media?.transportControls?.let { if (mediaPlaying(media)) it.pause() else it.play() }
-            CueRow.ACTIONS -> item.actions.getOrNull(cueCol)?.run?.invoke()
+            CueRow.ACTIONS -> item.actions.firstOrNull { it.id == cueAt?.button }.let { if (it != null) it.run() else toCueRow(CueRow.ACTIONS) }
             null -> {}
         }
         ui.postDelayed({ showCue() }, 150) // the source has changed its state by now
@@ -751,7 +764,7 @@ internal class CueView(private val a: MainActivity) {
         showCue()
         cue.requestFocus()
         cuePick = key
-        cueRowAt = Int.MAX_VALUE
+        cueAt = null
         showCue()
     }
 
@@ -764,6 +777,7 @@ internal class CueView(private val a: MainActivity) {
     fun key(key: Int, below: () -> View?) = a.cueKey(key, below)
     fun menu(anchor: View) = a.timerMenu(anchor)
     fun hold() = a.cueHoldMenu()
+    fun back() = a.cueBack()
     fun started(key: String) = a.cueStarted(key)
     fun askAccess() = a.askCueAccess()
     fun customTimer(back: () -> Unit) = a.editTimer(R.string.isl_custom, back)
@@ -781,9 +795,32 @@ internal class CueView(private val a: MainActivity) {
  * The music art's colour, strong enough to read as a colour on the glass: the art's mean hue, at least half
  * saturated, bright over a dark wallpaper (light ink) and deep over a light one. A grey cover stays grey.
  */
-/** Where the cursor starts on an item's buttons: music on the middle one (Play), anything else on the first. */
+/** The button the cursor starts on, by its id: music's middle one (Play), anything else's first. */
 internal fun cueFirstButton(item: CueItem) =
-    if (item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED) item.actions.size / 2 else 0
+    item.actions.getOrNull(if (item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED) item.actions.size / 2 else 0)?.id
+
+/**
+ * The cursor in open Cue: its [row], and on the buttons the selected one's id. Never a position: items and buttons come,
+ * go and move while Cue is open, and OK must not land on whatever took the place. No [button] on the buttons row means
+ * none is selected; the next key then only selects one.
+ */
+internal data class CueCursor(val row: CueView.CueRow?, val button: String? = null)
+
+/**
+ * Where cursor [at] is now that Cue shows [item] with these [rows]. Null [at]: Cue just opened, on the button to start
+ * on. It stays where it was as long as that is still there; on another item (not the [same] one) or with its button gone
+ * it selects no button, so a key meant for the old one does nothing.
+ */
+internal fun cueCursor(at: CueCursor?, item: CueItem, same: Boolean, rows: List<CueView.CueRow>): CueCursor {
+    val main = if (CueView.CueRow.ACTIONS in rows) CueView.CueRow.ACTIONS else rows.lastOrNull()
+    return when {
+        at == null -> CueCursor(main, if (main == CueView.CueRow.ACTIONS) cueFirstButton(item) else null)
+        at.row == CueView.CueRow.MARKS && at.row in rows -> at // OK there only goes down to the buttons
+        !same || at.row !in rows -> CueCursor(main)
+        item.actions.none { it.id == at.button } -> CueCursor(at.row)
+        else -> at
+    }
+}
 
 internal fun cueAccent(mean: Int, lightInk: Boolean): Int {
     val hsv = FloatArray(3)

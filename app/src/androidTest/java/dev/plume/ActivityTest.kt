@@ -38,6 +38,7 @@ class ActivityTest : Instrumentation() {
     private var homeSequence = 0
     private var protectedLaunchOnly = false
     private var cueOnly = false
+    private var cueFocusOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
     private var uiOnly = false
@@ -53,6 +54,7 @@ class ActivityTest : Instrumentation() {
         homeOnly = arguments?.getString("class") == "dev.plume.ActivityTest#homePopupHomeSequence"
         protectedLaunchOnly = arguments?.getString("class") == "dev.plume.ActivityTest#protectedAppLaunch"
         cueOnly = arguments?.getString("class") == CueSettingsCheck::class.java.name
+        cueFocusOnly = arguments?.getString("class") == CueFocusCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
         uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
@@ -85,6 +87,11 @@ class ActivityTest : Instrumentation() {
         }
         if (iconsOnly) {
             test("sharedIconPackResourcesAndRejectedMappings") { IconPacksCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (cueFocusOnly) {
+            CueFocusCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -300,6 +307,7 @@ class ActivityTest : Instrumentation() {
             if (homeOnly) putInt("numtests", 4)
         }
         if (cueOnly) result.putInt("numtests", 1)
+        if (cueFocusOnly) result.putInt("numtests", 9)
         sendStatus(1, result)
         try {
             action()

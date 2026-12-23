@@ -195,8 +195,8 @@ internal object CueTimers {
     }
 
     private fun pauseOrResume(c: Context, running: Boolean, pause: () -> Unit, resume: () -> Unit) =
-        if (running) CueAction(R.drawable.ic_pause, description = c.getString(R.string.isl_timer_pause), run = pause)
-        else CueAction(R.drawable.ic_play, description = c.getString(R.string.isl_timer_resume), run = resume)
+        if (running) CueAction(R.drawable.ic_pause, description = c.getString(R.string.isl_timer_pause), id = "toggle", run = pause)
+        else CueAction(R.drawable.ic_play, description = c.getString(R.string.isl_timer_resume), id = "toggle", run = resume)
 
     /** "10 min", or "1:30" for a length that is not whole minutes. */
     private fun length(c: Context, total: Long) =

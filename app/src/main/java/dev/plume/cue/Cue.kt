@@ -21,8 +21,14 @@ internal enum class CueKind(val rank: Int) {
     TIMER(6), STOPWATCH(6), UPDATE(7), SPORTS(8), WEATHER(9), MEDIA_PAUSED(11),
 }
 
-/** A button in open Cue: a drawable [icon], or a short [label] when there is no fitting icon. */
-internal class CueAction(val icon: Int = 0, val label: String? = null, val description: String? = null, val run: () -> Unit)
+/**
+ * A button in open Cue: a drawable [icon], or a short [label] when there is no fitting icon. [id] names it among its
+ * item's buttons, so the cursor stays on it when others come, go or move. A button that changes its face but not its job
+ * (Pause and Play) keeps one [id].
+ */
+internal class CueAction(
+    val icon: Int = 0, val label: String? = null, val description: String? = null, val id: String = label ?: "$icon", val run: () -> Unit,
+)
 
 /**
  * One thing to show. Times are wall-clock milliseconds (System.currentTimeMillis()).

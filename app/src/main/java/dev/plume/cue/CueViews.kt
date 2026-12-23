@@ -3,6 +3,7 @@ package dev.plume.cue
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RectF
@@ -19,6 +20,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.plume.R
+import dev.plume.home.inkFor
 
 /*
  * Cue's body (res/layout/cue_body.xml) is drawn by these two functions, on Home (inside the glass @id/cue) and over
@@ -53,8 +55,8 @@ internal fun cueShape(root: ViewGroup, open: Boolean) = with(root) {
 
 /**
  * [item]'s text, pictures and buttons in [root] (cue_body), [open] or as the pill. [ink] colours everything; [inked]
- * gives a text view that ink (with a shadow on glass). [picked] is the selected button, -1 for none; it sits on a
- * soft pill of [pickInk], the others dim.
+ * gives a text view that ink (with a shadow on glass). [picked] is the selected button, -1 for none; it is a solid
+ * pill of [pickInk] with its mark cut out of it in white or near-black, the others dim.
  */
 internal fun cueBind(
     root: ViewGroup, item: CueItem, open: Boolean, ink: Int, inked: (TextView) -> Unit,
@@ -136,12 +138,13 @@ internal fun cueBind(
             })
         }
     }
+    val onPick = inkFor(listOf(floatArrayOf(Color.luminance(pickInk))))
     for (i in 0 until actions.childCount) {
         val v = actions.getChildAt(i)
         val on = i == picked
-        (v as? ImageView)?.setColorFilter(ink)
-        (v as? TextView)?.setTextColor(ink)
-        // The picked button sits on a soft disc (a pill for a word) of the ink, like a lit top bar icon: no ring, no growth.
+        (v as? ImageView)?.setColorFilter(if (on) onPick else ink)
+        (v as? TextView)?.setTextColor(if (on) onPick else ink)
+        // The picked button is a solid disc (a pill for a word), so it reads from the sofa: no ring, no growth.
         v.background = if (on) GradientDrawable().apply {
             if (v is ImageView) shape = GradientDrawable.OVAL else cornerRadius = dp(22).toFloat()
             setColor(pickInk)

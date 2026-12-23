@@ -334,7 +334,14 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   While focused, Up/Down moves rows (marks, seek bar, actions); Down from last
   row leaves to the apps/cards box under the Cue (`navFlow` rules 3–4, never
   the bar), else apps entry → cards → hidden overlay reveal; Left/Right moves
-  cells/seeks; OK activates; Back handled by Home/overlay flow. No scale.
+  cells/seeks; OK activates; Back returns focus to where it was before Cue
+  (`homeFallback` when that is gone) and closes the tile. No scale. The selected
+  button is a solid pill of the ink with a white or near-black mark; on Clear
+  glass the pill takes `inkBehind`'s colour.
+- **Stable selection:** while open, Cue keeps its item, row and button by
+  identity (`CueItem.key`, `CueAction.id`), on Home and over apps. New items only
+  get a mark. If the item or button goes away, no button is selected and the next
+  key only selects one.
   Automatic peeks are announced for accessibility.
 - **Theme configuration:** **No component properties.** Only node layout
   props/gravity/margin and global style tokens affecting card/glass surface and
