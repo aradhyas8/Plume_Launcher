@@ -179,10 +179,16 @@ internal fun MainActivity.wallpaperName(choice: String) = when {
     else -> choice.substringAfter(':').substringBeforeLast('.').let { n -> WALLPAPER_NAMES[n]?.let { getString(it) } ?: n }
 }
 
+/**
+ * TVs that capture the 4K layer correctly but show it black on the panel. Software cannot detect this, so each one is
+ * listed after a check on the TV itself; remove one when its panel shows the layer.
+ */
+internal fun showsUhdLayerBlack(manufacturer: String, device: String) =
+    manufacturer.equals("Hisense", ignoreCase = true) && device in setOf("lushan", "hengshan")
+
 @Suppress("DEPRECATION") // defaultDisplay is the fallback on Android 8 and 9.
 internal fun MainActivity.supportsUhdWallpaper(): Boolean {
-    // shortcut: Hisense lushan captures the 4K layer but displays it black; remove when panel output is verified.
-    if (Build.MANUFACTURER.equals("Hisense", ignoreCase = true) && Build.DEVICE == "lushan") return false
+    if (showsUhdLayerBlack(Build.MANUFACTURER, Build.DEVICE)) return false
     val mode = if (Build.VERSION.SDK_INT >= 30) display?.mode else windowManager.defaultDisplay.mode
     if (mode == null || mode.physicalWidth < UHD_WIDTH || mode.physicalHeight < UHD_HEIGHT) return false
     val memory = getSystemService(android.app.ActivityManager::class.java)

@@ -33,6 +33,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: the upload page on your phone did not always say why the TV refused a file.
 - Focus now stops at the last app in the row, and at the top and bottom of a **Plume settings** page. It does not jump to the other end.
 - Fixed: on Android 16, **Back** left Plume. It now closes the menu that is open, and does nothing on the home screen.
+- Fixed: 4K wallpapers were black on some Hisense TVs.
 - Only the message card looks selected while it is open. The app behind it stays quiet.
 - An app that you move keeps its full colour and rises above the other apps.
 - Fixed: the selected app covered the date when **Size** was **Largest**.
