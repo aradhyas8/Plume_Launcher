@@ -35,6 +35,7 @@ import dev.plume.MainActivity.Companion.fakeSdk
 import dev.plume.R
 import dev.plume.cue.cancelCueAdb
 import dev.plume.home.App
+import dev.plume.home.repaintFocus
 import dev.plume.home.rimCard
 import dev.plume.settings.renderSettings
 import dev.plume.settings.settingsRow
@@ -354,8 +355,10 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
         setupStep = 0
         homeTest = 0
         previewAt = -1
+        if (!isDestroyed) repaintFocus()
     }
     setupDialog = dialog
+    repaintFocus() // before the dialog shows, so the two never look selected together
     dialog.show()
     card.getChildAt(card.childCount - buttons.size).requestFocus()
 }

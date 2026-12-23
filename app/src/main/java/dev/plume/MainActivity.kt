@@ -133,6 +133,7 @@ import dev.plume.home.App
 import dev.plume.home.fitInk
 import dev.plume.home.iconShadow
 import dev.plume.home.ink
+import dev.plume.home.showsFocus
 import dev.plume.home.style
 import dev.plume.home.tile
 import dev.plume.home.Watch
@@ -371,7 +372,7 @@ class MainActivity : Activity() {
             }
             decor.viewTreeObserver.addOnDrawListener(listener)
         }
-        glass = GlassLayer(this)
+        glass = GlassLayer(this) { showsFocus(it) }
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
             { layout.wallpaper?.alpha = 0f },
@@ -431,7 +432,8 @@ class MainActivity : Activity() {
             // Lit, the icon sits on its ring, so it takes the theme colour; otherwise it's on the wallpaper (see fitInk).
             // Under the ring, the icon's shadow (see iconShadow); empty until fitInk.
             background = LayerDrawable(arrayOf(ColorDrawable(Color.TRANSPARENT), ring))
-            setOnFocusChangeListener { v, focused ->
+            setOnFocusChangeListener { v, _ ->
+                val focused = showsFocus(v)
                 if (focused) homeTop.last = v
                 (background as LayerDrawable).getDrawable(0).alpha = if (focused) 0 else 255 // on its disc it needs none
                 // With glass a lit icon sits on a glass disc: the frost, its light and the wallpaper's tint.

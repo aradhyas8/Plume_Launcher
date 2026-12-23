@@ -358,6 +358,17 @@ internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top:
 }
 
 /**
+ * Whether [v] looks selected. A dialog has its own window, so the view behind it keeps the focus, ready for when the
+ * dialog closes; until then only the dialog looks selected. Hold menus are not dialogs: the tile one opened from stays lifted.
+ */
+internal fun MainActivity.showsFocus(v: View) = v.isFocused && (setupDialog == null || v.rootView !== window.decorView)
+
+/** Draws the focused view again, selected or at rest, after a dialog opened or closed. The focus itself does not move. */
+internal fun MainActivity.repaintFocus() {
+    currentFocus?.let { it.onFocusChangeListener?.onFocusChange(it, it.isFocused) }
+}
+
+/**
  * tvOS-style focus, no outline: the focused card lifts (scale + shadow). Light mode adds a soft
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
  * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
@@ -387,11 +398,11 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
                 val onLayout = object : View.OnLayoutChangeListener {
                     override fun onLayoutChange(view: View, left: Int, top: Int, right: Int, bottom: Int,
                                                 oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
-                        if (view.isFocused && view.width > 0 && view.height > 0) {
+                        if (showsFocus(view) && view.width > 0 && view.height > 0) {
                             view.removeOnLayoutChangeListener(this)
                             pendingFocus = null
                             applyFocus(true)
-                        } else if (!view.isFocused) {
+                        } else if (!showsFocus(view)) {
                             view.removeOnLayoutChangeListener(this)
                             pendingFocus = null
                         }
@@ -413,9 +424,10 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
     // A tile built before the box width is known is laid out once at the fallback size before the row resizes it:
     // finish the lift against the size it finally has, not that transient one.
     v.addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-        if (view.isFocused && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) applyFocus(true)
+        if (showsFocus(view) && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) applyFocus(true)
     }
-    v.setOnFocusChangeListener { _, focused ->
+    v.setOnFocusChangeListener { _, _ ->
+        val focused = showsFocus(v)
         sheenLayer.alpha = if (focused) 255 else 0
         if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
         else if (card) v.background = if (focused) lit else rest

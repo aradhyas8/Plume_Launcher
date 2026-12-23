@@ -358,8 +358,9 @@ private val grainBitmap: Bitmap by lazy {
  * Sits between the wallpaper and the home screen and paints the blurred wallpaper under each glass tile, at the
  * tile's own place, so the tile's see-through colour sits over frosted glass. One shader and a few rounded
  * rectangles: no library, no live blur, nothing for the GPU to redo on each frame.
+ * A tile that is [selected] catches more light.
  */
-internal class GlassLayer(context: Context) : View(context) {
+internal class GlassLayer(context: Context, private val selected: (View) -> Boolean) : View(context) {
     private class Tile(val view: WeakReference<View>, val radius: Float, val sheen: Boolean) {
         var scroller: WeakReference<View>? = null
         var scrollerFound = false // resolved once, when the tile is attached: its row is there by then
@@ -627,7 +628,7 @@ internal class GlassLayer(context: Context) : View(context) {
             rect.set(at[0] - ox.toFloat(), at[1] - oy.toFloat(), at[0] - ox + v.width * sx, at[1] - oy + v.height * sy)
             val rx = t.radius * sx
             val ry = t.radius * sy
-            val lit = v.isFocused
+            val lit = selected(v)
             // Remove the tile's own focus transform from the cache key; its image scales with it.
             val left = rect.left - v.translationX * scale[0] + v.pivotX * (sx - scale[0])
             val top = rect.top - v.translationY * scale[1] + v.pivotY * (sy - scale[1])
