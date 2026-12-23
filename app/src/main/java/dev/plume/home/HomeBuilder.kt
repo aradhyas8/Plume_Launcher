@@ -176,7 +176,7 @@ internal object HomeBuilder {
         }
         Component.APPS -> when (node.items) {
             // AUTO_COLUMNS (0) is not a GridLayout count: AppRow.renderApps sets the real one.
-            // Icon-size columns keep the box's top; edit mode adds its own room below the hint.
+            // Icon-size columns keep the box's top.
             Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1, room,
                 bleed = if (node.iconSize != null) 0 else BLEED_TOP)
             else -> appsBlock(ctx, space.gridGap, room)
@@ -271,12 +271,6 @@ internal object HomeBuilder {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
-        addView(text(ctx, "sans-serif-medium", 15f).apply {
-            id = R.id.appsTitle
-            visibility = View.GONE
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = ctx.dp(8) })
         addView(scroller(ctx, R.id.appScroll, top = -BLEED_TOP, gone = false, gap = gap, room = room).apply {
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -305,10 +299,6 @@ internal object HomeBuilder {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
-        addView(text(ctx, "sans-serif-medium", 15f).apply {
-            id = R.id.appsTitle
-            visibility = View.GONE
-        })
         // The same bleed as a scroller row, turned: across (the sides) outside the box, along (top and bottom) only as
         // far as there is room. Along the scroll axis the clip reaches the block's room: to the screen edge when the
         // block sits at the root's padding, and never past a gap, so scrolled tiles never pass over a sibling. A
@@ -334,10 +324,7 @@ internal object HomeBuilder {
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
                     val block = view.parent as ViewGroup
-                    // The editing or moving hint above the list is a sibling too: then the clip starts below it.
-                    val title = block.getChildAt(0)
-                    val top = if (title.visibility == View.VISIBLE) title.bottom else -ctx.dp(room.top)
-                    outline.setRect(0, top - view.top, view.width, block.height - view.top + ctx.dp(room.bottom))
+                    outline.setRect(0, -ctx.dp(room.top) - view.top, view.width, block.height - view.top + ctx.dp(room.bottom))
                 }
             }
             clipToOutline = true

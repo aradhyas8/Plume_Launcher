@@ -46,15 +46,15 @@ internal fun MainActivity.fitInk() {
     val icons = topIcons()
     iconInk = inkBehind(icons)
     for (v in icons) {
-        if (!v.isFocused) v.setColorFilter(iconInk)
+        if (!showsFocus(v)) v.setColorFilter(iconInk)
         iconShadow(v)
     }
     val names = layout.nameRow?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }.orEmpty()
-    val apps = listOfNotNull(layout.appsTitle) + names
     // Measured over the whole row, so the On focus name keeps one colour as it moves from tile to tile.
-    appsInk = inkBehind(apps + listOfNotNull(layout.appScroll))
-    for (v in apps) ink(v, appsInk, fade = true)
+    appsInk = inkBehind(names + listOfNotNull(layout.appScroll))
+    for (v in names) ink(v, appsInk, fade = true)
     layout.rowLabel?.let { ink(it, appsInk, fade = true) }
+    layout.appsTitle?.let { if (it.isShown) ink(it, inkBehind(listOf(it)), fade = true) }
     // Mono tile marks with no explicit tint take the row's ink too, not the theme colour: on a clear-glass
     // tile over a dark wallpaper a light theme's near-black mark would vanish. Child 0 is the mark in every
     // tile layout; banner tiles carry no tag and keep their own picture.
@@ -99,7 +99,7 @@ internal fun MainActivity.iconShadow(v: ImageView) {
         maskFilter = BlurMaskFilter(blur.toFloat(), BlurMaskFilter.Blur.NORMAL)
     })
     shape.recycle()
-    layers.setDrawable(0, BitmapDrawable(resources, mask).apply { alpha = if (v.isFocused) 0 else 255 })
+    layers.setDrawable(0, BitmapDrawable(resources, mask).apply { alpha = if (showsFocus(v)) 0 else 255 })
     val inset = v.paddingLeft - blur
     layers.setLayerInset(0, inset, inset, inset, inset)
 }

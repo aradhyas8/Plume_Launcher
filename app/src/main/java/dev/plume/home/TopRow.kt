@@ -18,6 +18,7 @@ import dev.plume.HomeOverride
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
 import dev.plume.MainActivity
+import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.R
 import dev.plume.ui.secondary
 import dev.plume.ui.panelShadow
@@ -30,6 +31,7 @@ import dev.plume.home.popupMenu
 import dev.plume.remote.Remap
 import dev.plume.ui.dp
 import dev.plume.settings.locked
+import dev.plume.wallpaper.glassActive
 import dev.plume.settings.unlock
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.plate
@@ -304,9 +306,12 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
         }
     }
 
+    /** A picked-up icon rises as a picked-up app does. */
     internal fun lift(v: View, up: Boolean) {
         with(a) {
-            v.translationY = if (up) -dp(6).toFloat() else 0f
+            v.animate().translationY(if (up) -dp(GRAB_RISE).toFloat() else 0f)
+                .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
+            if (glassActive()) glass.kick(260) // its glass disc goes with it
         }
     }
 

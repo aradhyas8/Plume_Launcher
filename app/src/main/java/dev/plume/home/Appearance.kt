@@ -77,7 +77,7 @@ internal fun MainActivity.applyTheme() {
     applyClockFormats()
     for (v in layout.clock.inkViews + listOfNotNull(layout.appsTitle, layout.watchTitle, layout.allAppsTitle, layout.rowLabel)) v.setTextColor(fg)
     iconInk = fg
-    for (v in topIcons()) v.setColorFilter(if (v.isFocused) fg else iconInk)
+    for (v in topIcons()) v.setColorFilter(if (showsFocus(v)) fg else iconInk)
     watchInk = fg
     appsInk = fg
 }

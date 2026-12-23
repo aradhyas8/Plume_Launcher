@@ -181,6 +181,9 @@ Tile widths (`shareWidth(box, across, gridGap, index)`; heights and examples):
 | Large | 6 | ≈131 dp | `76 × width / standardWidth` | `width × 9/16` |
 | Largest | 4 | 204 dp | `76 × width / standardWidth` | `width × 9/16` |
 
+In a row, an icon card gives up height where the clock block above leaves too
+little room for its lift; see COMPONENTS.md §4.
+
 Column/grid tiles cap at Largest: `(864 − 3 × gridGap) / 4` dp (204 at gap 16,
 207 at gap 12). Grid `columns:"auto"` fits up to 8 columns at the current row
 size's tile width. Icon glyph padding: 20/16 dp × row scale, or 26 dp image

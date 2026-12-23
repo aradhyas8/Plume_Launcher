@@ -77,4 +77,13 @@ class AppStepTest {
     @Test fun aKeyThatIsNotAnArrowDoesNotMove() {
         assertEquals(-1, appStep(2, KeyEvent.KEYCODE_DPAD_CENTER, 8, Items.ROW))
     }
+
+    @Test fun theHintNamesTheKeysThatMoveAnApp() {
+        assertEquals("◀ ▶", moveArrows(8, Items.ROW, 1))
+        assertEquals("▲ ▼", moveArrows(8, Items.COLUMN, 1))
+        assertEquals("◀ ▶ ▲ ▼", moveArrows(7, Items.GRID, 6))
+        assertEquals("One line of a grid: Up and Down do nothing", "◀ ▶", moveArrows(4, Items.GRID, 6))
+        assertEquals("One across is a column", "▲ ▼", moveArrows(4, Items.GRID, 1))
+        assertEquals("One app", "▲ ▼", moveArrows(1, Items.COLUMN, 1))
+    }
 }

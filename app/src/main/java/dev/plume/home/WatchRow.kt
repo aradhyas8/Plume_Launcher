@@ -314,7 +314,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             watchTitle.isFocusable = false
             watchTitle.isSingleLine = true
             watchTitle.compoundDrawablePadding = dp(8)
-            watchTitle.setOnFocusChangeListener { _, focused ->
+            watchTitle.setOnFocusChangeListener { v, _ ->
+                val focused = showsFocus(v)
                 watchTitle.chip = focused
                 watchTitle.animate().alpha(if (focused) 1f else titleAlpha).setDuration(look.focus.duration).start()
                 showTitle()
@@ -340,7 +341,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             val arrows = if (!cycle || ids.isEmpty()) null else LayerDrawable(ids.map { getDrawable(it)!!.mutate().apply { setTint(ink) } }.toTypedArray()).apply {
                 ids.indices.forEach { setLayerSize(it, c, c); setLayerGravity(it, Gravity.LEFT or Gravity.TOP); setLayerInset(it, it * (c + dp(4)), 0, 0, 0) }
                 setBounds(0, 0, ids.size * c + (ids.size - 1) * dp(4), c)
-                alpha = if (watchTitle.isFocused) 255 else 0
+                alpha = if (showsFocus(watchTitle)) 255 else 0
             }
             watchTitle.setCompoundDrawablesRelative(null, null, arrows, null)
             val side = if (cycle) dp(12) else 0
@@ -477,7 +478,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             if (overlay) coverApps(watchScroll.visibility == View.VISIBLE)
             watchTitle.visibility = titleVisibility(watchScroll.visibility)
             val rowY = if (overlay) 0f else ShowRows.drop(show, has, rowDrops(), rowOut, dropSpan(), dp(24).toFloat())
-            watchTitle.rowSlide(rowY, if (place.hidden) 0f else if (watchTitle.isFocused) 1f else titleAlpha, animate)
+            watchTitle.rowSlide(rowY, if (place.hidden) 0f else if (a.showsFocus(watchTitle)) 1f else titleAlpha, animate)
             watchScroll.rowSlide(rowY, if (place.hidden) 0f else 1f, animate)
             carousel?.dots?.let { it.visibility = watchScroll.visibility; it.rowSlide(rowY, if (place.hidden) 0f else 1f, animate) }
             settleAppsRow(animate)

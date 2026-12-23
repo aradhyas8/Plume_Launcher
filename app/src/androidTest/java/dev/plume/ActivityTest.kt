@@ -42,6 +42,7 @@ class ActivityTest : Instrumentation() {
     private var inputOnly = false
     private var backOnly = false
     private var listEndsOnly = false
+    private var focusStateOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
     private var cardLinksOnly = false
@@ -62,6 +63,7 @@ class ActivityTest : Instrumentation() {
         inputOnly = arguments?.getString("class") == InputFocusCheck::class.java.name
         backOnly = arguments?.getString("class") == BackCheck::class.java.name
         listEndsOnly = arguments?.getString("class") == ListEndsCheck::class.java.name
+        focusStateOnly = arguments?.getString("class") == FocusStateCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
         cardLinksOnly = arguments?.getString("class") == CardLinksCheck::class.java.name
@@ -120,6 +122,11 @@ class ActivityTest : Instrumentation() {
         }
         if (listEndsOnly) {
             ListEndsCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (focusStateOnly) {
+            FocusStateCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -337,6 +344,7 @@ class ActivityTest : Instrumentation() {
         if (cueOnly) result.putInt("numtests", 1)
         if (cueFocusOnly) result.putInt("numtests", 9)
         if (inputOnly) result.putInt("numtests", 9)
+        if (focusStateOnly) result.putInt("numtests", 11)
         sendStatus(1, result)
         try {
             action()
