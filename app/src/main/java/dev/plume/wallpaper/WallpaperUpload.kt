@@ -34,6 +34,7 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
     }
     val port get() = socket.localPort
     @Volatile private var client: Socket? = null
+    private val photoLimit = if (imagesOnly) 5L * 1024 * 1024 else MAX_BYTES
 
     init {
         Thread(::serve, "wallpaper-upload").start()
@@ -73,15 +74,28 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
         }
         val method = request.substringBefore(' ')
         val path = request.substringAfter(' ').substringBefore(' ')
+        val length = headers["content-length"]?.toLongOrNull() ?: -1
+        // The phone is still sending: closing now resets the connection, and the reason is lost with it. Read on first.
+        fun refuse(status: Int, reason: String) {
+            reply(out, status, "text/plain", reason)
+            s.soTimeout = 5_000
+            val until = System.nanoTime() + REFUSED_NANOS
+            val buf = ByteArray(64 * 1024)
+            var left = length
+            while (left > 0 && System.nanoTime() < until) {
+                val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
+                if (n < 0) return
+                left -= n
+            }
+        }
         when {
-            path != "/$code" -> reply(out, 404, "text/plain", "Not found. Scan the code on the TV again.")
-            method == "GET" -> reply(out, 200, "text/html; charset=utf-8", page(imagesOnly))
+            path != "/$code" -> refuse(404, "Not found. Scan the code on the TV again.")
+            method == "GET" -> reply(out, 200, "text/html; charset=utf-8", page(imagesOnly, photoLimit))
             method == "POST" -> {
-                val length = headers["content-length"]?.toLongOrNull() ?: -1
                 val video = headers["content-type"].orEmpty().startsWith("video/") // the browser sends the file's own type
-                if (imagesOnly && video) return reply(out, 415, "text/plain", "Choose a picture, not a video.")
-                val max = if (imagesOnly) 5L * 1024 * 1024 else if (video) VIDEO_LIMIT else MAX_BYTES
-                if (length !in 1..max) return reply(out, 413, "text/plain", "That file is too big (${max / 1024 / 1024} MB at most).")
+                if (imagesOnly && video) return refuse(415, "Choose a picture, not a video.")
+                val max = if (video) VIDEO_LIMIT else photoLimit
+                if (length !in 1..max) return refuse(413, "That file is too big (${max / 1024 / 1024} MB at most).")
                 temp.outputStream().use { file ->
                     val buf = ByteArray(64 * 1024)
                     var left = length
@@ -100,7 +114,7 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
                 if (name != null) reply(out, 200, "text/plain", "Added \"$name\" to your TV.")
                 else reply(out, 415, "text/plain", if (video) "Use an H.264 or HEVC MP4 video up to 1080p." else "That doesn't look like a photo the TV can open.")
             }
-            else -> reply(out, 405, "text/plain", "Not allowed")
+            else -> refuse(405, "Not allowed")
         }
     }
 
@@ -125,8 +139,9 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
 
     private companion object {
         const val MAX_BYTES = 25L * 1024 * 1024
+        const val REFUSED_NANOS = 30_000_000_000L // the most time spent reading an upload that was refused
 
-        fun page(imagesOnly: Boolean) = """
+        fun page(imagesOnly: Boolean, photoLimit: Long) = """
             <!doctype html>
             <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>${if (imagesOnly) "Plume app picture" else "Plume wallpaper"}</title>
@@ -149,6 +164,8 @@ internal class UploadServer(private val temp: File, private val imagesOnly: Bool
               const f=document.getElementById('f'),b=document.getElementById('b'),s=document.getElementById('s'),n=document.getElementById('n');
               f.onchange=()=>{b.disabled=!f.files.length;n.textContent=f.files.length?f.files[0].name:'${if (imagesOnly) "Choose picture" else "Choose photo or video"}';s.textContent=''};
               b.onclick=async()=>{
+                const max=f.files[0].type.startsWith('video/')?$VIDEO_LIMIT:$photoLimit;
+                if(f.files[0].size>max){s.textContent='That file is too big ('+max/1048576+' MB at most).';return;}
                 b.disabled=true;s.textContent='Uploading…';
                 try{const r=await fetch(location.pathname,{method:'POST',body:f.files[0]});
                   s.textContent=(await r.text())+(r.ok?' You can send another.':'');}

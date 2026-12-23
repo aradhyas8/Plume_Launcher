@@ -30,6 +30,8 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: a new alert could replace the item you had open in **Cue**, and **OK** could press the wrong button.
 - Fixed: a show in **Continue Watching** could open in the browser. It now opens in its own app.
 - Fixed: an app that you turned off in **From apps** also lost its channels. **From apps** now changes Watch Next only. To hide a channel, select **Channels**.
+||||||| 78ad780a
+- Fixed: the upload page on your phone did not always say why the TV refused a file.
 
 ## 1.8
 
