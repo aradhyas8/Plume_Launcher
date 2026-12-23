@@ -114,8 +114,8 @@
     <string name="cant_uninstall">Impossible de désinstaller cette appli</string>
     <string name="remove_from_cw">Retirer de Reprendre la lecture</string>
     <string name="open_app">Ouvrir l\'appli</string>
-    <string name="moving_hint">Déplacement :  ◀ ▶ déplacer  ·  OK placer</string>
-    <string name="editing_hint">Modification de la ligne d\'applis :  OK prendre / déposer  ·  ◀ ▶ déplacer  ·  Retour terminer</string>
+    <string name="moving_hint">Déplacement :  %1$s déplacer  ·  OK placer</string>
+    <string name="editing_hint">Modification de la ligne d\'applis :  OK prendre / déposer  ·  %1$s déplacer  ·  Retour terminer</string>
     <string name="shown">Affiché</string>
     <string name="hidden">Masqué</string>
     <string name="off">Désactivé</string>

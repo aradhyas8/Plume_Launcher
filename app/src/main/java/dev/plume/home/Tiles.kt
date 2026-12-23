@@ -89,7 +89,10 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
         }
         col.addOnLayoutChangeListener(onLayout)
     }
-    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT), rise = !homeApps.iconColumn()) { focused ->
+    // In an icon column only the gap is above it, and 2 dp of that stay free when it is moved.
+    val column = homeApps.iconColumn()
+    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT), rise = !column,
+        top = if (column) ICON_ROW_GAP - 2 else BLEED_TOP) { focused ->
         if (!grey) dim.animate().alpha(if (focused) 0f else look.bannerDim).setDuration(look.focus.duration).start()
         if (!grey) return@style
         pic.colorFilter = if (focused) null else GREYSCALE
@@ -149,7 +152,7 @@ internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boole
         a.pkg.startsWith(HDMI) -> tile(name, a.icon, true, a.pkg,
             tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { launch(a) }
         logo != null -> tile(name.takeIf { forceName || !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
-            wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else (dp(14) * homeApps.rowScale()).toInt(),
+            wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else homeApps.wordmarkInset(),
             tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { launch(a) }
             .also { if (onColour) BRAND_COLOURS[a.pkg]?.let { c -> it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(c)) } }
         else -> cachedGlyph(a)?.let { g ->
@@ -193,7 +196,8 @@ internal fun MainActivity.iconRow(a: App, size: Int, named: Boolean): View {
         contentDescription = a.label
         setOnClickListener { tile.performClick() }
     }
-    style(line, radius, card = false, sheen = false, shadow = false) { focused ->
+    // Its icon has the gap and the line's own padding above it; 2 dp of that stay free when it is moved.
+    style(line, radius, card = false, top = ICON_ROW_GAP + ICON_ROW_PAD - 2, sheen = false, shadow = false) { focused ->
         tile.background = if (focused) lit else rest
         if (dark) mark?.animate()?.alpha(if (focused) 1f else 0.8f)?.setDuration(look.focus.duration)?.start()
         if (glassActive()) glass.kick(260) // the line's lift moves its frosted tile
@@ -242,12 +246,7 @@ internal fun MainActivity.tile(label: String?, icon: Drawable, mono: Boolean, ta
         if (wordmarkInset != null) {
             img.scaleType = ImageView.ScaleType.CENTER_CROP
             img.setPadding(wordmarkInset, 0, wordmarkInset, 0)
-        } else {
-            val s = homeApps.rowScale() // only home row tiles have no name: All apps keeps its one size
-            val v = ((if (isBannerStyle(homeApps.iconStyle())) dp(8) else dp(20)) * s).toInt() // banner rows are shorter
-            val h = (dp(16) * s).toInt()
-            img.setPadding(h, v, h, v)
-        }
+        } else homeApps.insetMark(img)
         col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     } else {
         col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, dp(26)))
@@ -357,6 +356,43 @@ internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top:
     return minOf(scaled, maxOf(0f, top - height * (grow - 1) / 2))
 }
 
+/** The room that stays free above a lifted row card, in dp. */
+internal const val LIFT_CLEAR = 8
+
+/** The room around the movement hint, in dp: with the 6 dp inside an icon's cell, the marks above it are 16 dp away. */
+internal const val HINT_GAP = 10
+
+/**
+ * The height of a row card that wants [natural] px and has [room] px for itself and its lift: the tallest one that fits
+ * with what it needs above it ([reach] of its height), and never under [least].
+ */
+internal fun fitCard(natural: Int, room: Int, least: Int, reach: (Float) -> Float): Int {
+    var h = natural
+    while (h > least && h + reach(h.toFloat()) > room) h--
+    return h
+}
+
+/** How much higher than a selected one an app or a top bar icon rises while it is being moved, in dp. */
+internal const val GRAB_RISE = 6
+
+/**
+ * The [extra] rise of a tile being moved, on top of the [risen] px it has as the selected one. Like [focusRise], it
+ * stops where the tile, [height] px grown to [grow], would leave the [top] room above it.
+ */
+internal fun grabRise(height: Float, grow: Float, risen: Float, extra: Float, top: Float) =
+    minOf(extra, maxOf(0f, top - height * (grow - 1) / 2 - risen))
+
+/**
+ * Whether [v] looks selected. A dialog has its own window, so the view behind it keeps the focus, ready for when the
+ * dialog closes; until then only the dialog looks selected. Hold menus are not dialogs: the tile one opened from stays lifted.
+ */
+internal fun MainActivity.showsFocus(v: View) = v.isFocused && (setupDialog == null || v.rootView !== window.decorView)
+
+/** Draws the focused view again, selected or at rest, after a dialog opened or closed. The focus itself does not move. */
+internal fun MainActivity.repaintFocus() {
+    currentFocus?.let { it.onFocusChangeListener?.onFocusChange(it, it.isFocused) }
+}
+
 /**
  * tvOS-style focus, no outline: the focused card lifts (scale + shadow). Light mode adds a soft
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
@@ -387,11 +423,11 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
                 val onLayout = object : View.OnLayoutChangeListener {
                     override fun onLayoutChange(view: View, left: Int, top: Int, right: Int, bottom: Int,
                                                 oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int) {
-                        if (view.isFocused && view.width > 0 && view.height > 0) {
+                        if (showsFocus(view) && view.width > 0 && view.height > 0) {
                             view.removeOnLayoutChangeListener(this)
                             pendingFocus = null
                             applyFocus(true)
-                        } else if (!view.isFocused) {
+                        } else if (!showsFocus(view)) {
                             view.removeOnLayoutChangeListener(this)
                             pendingFocus = null
                         }
@@ -404,18 +440,22 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         }
         pendingFocus?.let { v.removeOnLayoutChangeListener(it); pendingFocus = null }
         val grow = if (focused) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
+        val h = v.height.toFloat()
+        val risen = if (focused && rise) focusRise(h, grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f
+        val held = if (focused && v === homeApps.grabbed) grabRise(h, grow, risen, dp(GRAB_RISE).toFloat(), dp(top).toFloat()) else 0f
         v.animate()
             .scaleX(grow).scaleY(grow)
-            .translationY(if (focused && rise) -focusRise(v.height.toFloat(), grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f)
+            .translationY(-risen - held)
             .translationZ(if (focused && shadow) dp(14).toFloat() else 0f)
             .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
     }
     // A tile built before the box width is known is laid out once at the fallback size before the row resizes it:
     // finish the lift against the size it finally has, not that transient one.
     v.addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-        if (view.isFocused && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) applyFocus(true)
+        if (showsFocus(view) && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) applyFocus(true)
     }
-    v.setOnFocusChangeListener { _, focused ->
+    v.setOnFocusChangeListener { _, _ ->
+        val focused = showsFocus(v)
         sheenLayer.alpha = if (focused) 255 else 0
         if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
         else if (card) v.background = if (focused) lit else rest

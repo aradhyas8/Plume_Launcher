@@ -108,7 +108,7 @@ Bundled pack reference geometry at 960×540 dp:
 - **Focus and navigation:** entry = last focused icon while attached, else Plume
   settings/plume, else first shown. Left/Right steps shown icons; at either end the
   visible Cue takes the key when it lies that way, before any box search; otherwise focus stays. Up/Down rely on
-  geometry. Hold OK edits: Left/Right moves lifted icon, OK places, Down removes
+  geometry. Hold OK edits: Left/Right moves lifted icon (6 dp up, `GRAB_RISE`, animated), OK places, Down removes
   (not Plume), tray OK adds/swaps, Back undoes/ends. Locked `order` refuses edit.
 - **Theme configuration:**
 
@@ -163,6 +163,11 @@ the existing column behaviour.
     a run fills the box exactly and widths differ by ≤1 px.
   - Classic 864 dp / gap 16: Standard 8 × 94 × 76 dp; Large 6 × ≈131 dp; Largest
     4 × 204 dp. Large/Largest height scales from Standard width.
+    Icon cards give up height, never width, where the clock block above leaves
+    too little room for the card, its lift while moved and 8 dp
+    (`AppRow.fitCards`, at least 76 dp). The mark scales with the card. With
+    Continue Watching below, a Largest card is 141 dp high instead of 164 dp
+    (128 dp with the Large clock). Banners keep 16:9 and are not fitted.
   - Column/grid tile cap: `(864 − 3 × gridGap) / 4` dp (204 dp at gap 16, 207 dp
     at gap 12); capped tiles start at box start and leave spare width after.
   - `columns:"auto"`: `fitAcross(box, refTile(currentRowSize), gridGap, 8)`.
@@ -181,7 +186,7 @@ the existing column behaviour.
   changes (row scale baked), else resizes in place; auto grid rebuilds only if
   column count changes; fixed column/grid resizes in place. Horizontal rows
   snap-scroll by whole items. Vertical lists scroll and clip to block room:
-  reaches screen edge at root padding, stops at gaps or visible edit hint. Labels
+  reaches screen edge at root padding, stops at gaps. Labels
   ellipsize; focused long labels marquee/fit. Fixed columns can shrink to 1 px
   when the box is too narrow.
 - **Focus and navigation:** entry = last focused tile while attached, else
@@ -189,7 +194,14 @@ the existing column behaviour.
   Up/Down leave via geometry. Column: Up/Down steps, stops at ends; Left/Right
   leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
   geometry. Editing traps focus in the group, swaps grabbed tile with its
-  LayoutParams, OK places/grabs, Back ends/saves order. Focus uses theme
+  LayoutParams, OK places/grabs, Back ends/saves order. The grabbed tile stays
+  opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
+  room above it ends (a Rail banner rises about 3 dp). Its name below the row
+  hides while it moves. The hint lies over Home, outside the theme tree, so no
+  part of Home moves for it. It sits above the apps where it fits, else under the
+  top bar at the bar's end, 10 dp (`HINT_GAP`) from everything, with or without
+  Cue. Its arrows are the keys that move an app in this layout (`moveArrows`):
+  ◀ ▶ in a row, ▲ ▼ in a column, both in a grid of more than one line. Focus uses theme
   `lift`/`rise`/`duration`, 14 dp translationZ; early focus lift applies after
   first layout.
 - **Theme configuration:**
@@ -404,6 +416,7 @@ These reuse the look/glass system but are not placed or sized by the theme.
 | **Recent Apps** | `allapps/RecentApps.kt`, `RecentWindows.kt` | Window width `min(45% container, 80% height)`; height 44 dp bar + `(width−16) × 9/16` + inset; side scale 0.78; gap `gridGap`; 300 ms glide; Clear all pill | Fixed formulas/scale; bare-wallpaper title; no theme keys |
 | **Launcher Settings** | `activity_main.xml:100-167`, `settings/` | Fixed 440 dp panel over `#99000000` scrim; padding 28/40/40/16; 24 sp title; rows 56/68 dp min, title 16 sp, value 15 sp, icon 24 dp; help max 3 lines; focus plate fade 140 ms | Fixed width/type/padding/focus; not theme-configurable |
 | **Menus / popup / hold** | `home/HoldMenus.kt:190-225`, `settings/Rows.kt` | Glass radius 14 dp or solid radius 12 dp; padding 6 dp; row min height 40 dp; width `[anchor, max(anchor,360)]`; first row focused; anchored 8 dp above/below; Back/outside dismisses | 40 dp rows below 48 dp target; top-bar edit tray separate (min 360 dp); not layout nodes |
+| **Dialogs** | `homePopup()` in `setup/HomeSetupFlow.kt` | Setup, Cue access, What's new, Recent previews; solid radius 16 dp or glass radius 20 dp over a dimmed Home; 480/600 dp wide | While one is open the focused view behind it is drawn at rest (`showsFocus()`), keeps the real focus, and lifts again when the dialog closes. Hold menus keep their tile lifted |
 | **Cue overlay** | `cue/CueOverlay.kt` | Solid-tint alert card over apps; opened with Up while visible; idle/Back closes; not focusable at rest | Separate styling from Home Cue; not theme-layout controlled |
 | **Text fields and PIN boxes** | `settings/Rows.kt` (`textField`, `inputFill`, `inputInk`), `settings/LockPages.kt` | Text field 44 dp high, PIN box 48 × 56 dp, 8 dp corners. In use: solid white (dark mode) or black (light mode) with contrasting text. At rest: a veil of the ink, 12 % for a field; for a PIN box as strong as 3:1 against the panel needs, with a black or white dot, whichever reads better. No rim, and no size change | Not themable; the settings panel only. On glass over a very bright (dark mode) or black (light mode) wallpaper an empty PIN box gets about 2.4–2.8:1 |
 | **Shared primitives** | `style()`, `tile()`, `appTile()`, `SnapScrollView`, `FittingLabel`, `GlassLayer`, `pill()` | Focus lift/rise, translationZ 14 dp; scroll glide 150 ms; marquee 28 dp/s with 1000 ms pauses, min 900 ms; glass frost 320×180 / clear 960×540; pill padding 18/8 or 14/6 | Fixed internals; new cache-affecting tokens must enter cache keys |

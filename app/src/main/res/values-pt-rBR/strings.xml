@@ -137,8 +137,8 @@
     <string name="cant_uninstall">Não é possível desinstalar este app</string>
     <string name="remove_from_cw">Remover de Continuar assistindo</string>
     <string name="open_app">Abrir app</string>
-    <string name="moving_hint">Movendo:  ◀ ▶ mover  ·  OK posicionar</string>
-    <string name="editing_hint">Editando a fileira de apps:  OK pegar/soltar  ·  ◀ ▶ mover  ·  Voltar concluir</string>
+    <string name="moving_hint">Movendo:  %1$s mover  ·  OK posicionar</string>
+    <string name="editing_hint">Editando a fileira de apps:  OK pegar/soltar  ·  %1$s mover  ·  Voltar concluir</string>
     <string name="shown">Visível</string>
     <string name="hidden">Oculto</string>
     <string name="off">Desligado</string>

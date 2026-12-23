@@ -14,6 +14,7 @@ import dev.plume.MainActivity.Companion.INK_MARK
 import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.provider.Settings
@@ -85,6 +86,13 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
         }
         else -> -1
     }
+}
+
+/** The arrows of the keys that move an app among [count] laid out as [items], for the hint: what [appStep] lets them do. */
+internal fun moveArrows(count: Int, items: Items, perRow: Int): String {
+    val n = count.coerceAtLeast(2) // one app alone still names the way its row or column runs
+    return listOf(KeyEvent.KEYCODE_DPAD_LEFT to "◀", KeyEvent.KEYCODE_DPAD_RIGHT to "▶", KeyEvent.KEYCODE_DPAD_UP to "▲", KeyEvent.KEYCODE_DPAD_DOWN to "▼")
+        .filter { (key, _) -> (0 until n).any { appStep(it, key, n, items, perRow) >= 0 } }.joinToString(" ") { it.second }
 }
 
 /** An app line's room above and below its tile, in dp. */
@@ -165,8 +173,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         private set
     internal var moveOnce = false // moving one app from the hold menu: OK places it and editing ends
     private var rowBase = -1 // the base tile width the row was built at
+    private var cardHeight = 0 // a row card's height from its width alone, before [fitCards]; 0: nothing to fit
 
     init {
+        if (items == Items.ROW) a.layout.content?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitCards() }
         if (host != null) scroll?.addOnLayoutChangeListener { view, left, _, right, _, oldLeft, _, oldRight, _ ->
             // Not mid-move: a rebuild would drop the grabbed tile.
             if (!editing && right - left != oldRight - oldLeft && view.width > view.paddingLeft + view.paddingRight) {
@@ -203,6 +213,44 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 }
             }
         }
+    }
+
+    /**
+     * Keeps the row's cards clear of the clock block, also while one is lifted or moved: at Largest size, with shows
+     * below, there is less room than the height their width asks for. Only the height gives way, see [fitCard].
+     */
+    private fun fitCards() {
+        val content = a.layout.content ?: return
+        val tile = first()?.takeIf { cardHeight > 0 && it.height > 0 } ?: return
+        fun box(v: View) = Rect(0, 0, v.width, v.height).also { content.offsetDescendantRectToMyCoords(v, it) }
+        // What does not fit on the screen pushes the row down: it counts as room the row does not have.
+        val column = (scroll?.parent as? View)?.parent as? LinearLayout
+        val last = column?.takeIf { it.orientation == LinearLayout.VERTICAL }
+            ?.let { c -> (0 until c.childCount).map(c::getChildAt).lastOrNull { it.visibility != View.GONE } }
+        val over = if (last == null) 0 else
+            maxOf(0, last.bottom + (last.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin - (column.height - column.paddingBottom))
+        val bottom = box(tile).bottom - over
+        val above = a.layout.clock.inkViews.filter { it.visibility == View.VISIBLE && it.width > 0 }
+            .map { box(it).bottom }.filter { it < bottom }.maxOrNull() ?: return
+        val height = fitCard(cardHeight, bottom - above - a.dp(LIFT_CLEAR), a.dp(76)) { reach(tile.width, it) }
+        for (i in 0 until appTileCount()) host!!.getChildAt(i).let { t ->
+            if (t.layoutParams.height == height) return@let
+            t.layoutParams = t.layoutParams.apply { this.height = height }
+            val fit = height.toFloat() / cardHeight // the mark keeps its share of the card
+            val mark = (t as? ViewGroup)?.getChildAt(0) as? ImageView ?: return@let
+            if (mark.scaleType == ImageView.ScaleType.CENTER_CROP) wordmarkInset(t.layoutParams.width, fit).let { mark.setPadding(it, 0, it, 0) }
+            else insetMark(mark, fit)
+        }
+    }
+
+    /** How far a tile of [width] x [height] px comes out above its place while it is moved, as [style] lifts it. */
+    private fun reach(width: Int, height: Float): Float {
+        val look = a.look
+        val lift = if (isBannerStyle(iconStyle())) partLift(look.focus.lift, BANNER_LIFT) else look.focus.lift
+        val grow = focusGrow(lift, a.dp(look.space.gridGap).toFloat(), width.toFloat(), a.dp(BLEED_SIDE).toFloat())
+        val top = a.dp(BLEED_TOP).toFloat()
+        val risen = focusRise(height, grow, a.dp(CLASSIC_RISE).toFloat(), look.focus.rise, top)
+        return height * (grow - 1) / 2 + risen + grabRise(height, grow, risen, a.dp(GRAB_RISE).toFloat(), top)
     }
 
     /** The app tile whose tag is [key], or null. */
@@ -303,6 +351,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 lines -> dp(iconSize!! + 2 * ICON_ROW_PAD)
                 else -> (dp(76) * rowScale()).toInt()
             }
+            cardHeight = if (items == Items.ROW && !isBannerStyle(iconStyle())) tileH else 0
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
             // centre stays where the card row's is, between the clock and Continue Watching. A taller row (Large,
             // Largest) grows upward only, or it would cover Continue Watching's title.
@@ -337,7 +386,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 val focusName = if (items != Items.ROW && nameMode == "focus") (t as? LinearLayout)?.getChildAt(1) else null
                 focusName?.visibility = View.INVISIBLE
                 val own = t.onFocusChangeListener
-                t.setOnFocusChangeListener { v, focused ->
+                t.setOnFocusChangeListener { v, _ ->
+                    val focused = showsFocus(v)
                     own.onFocusChange(v, focused)
                     focusName?.visibility = if (focused) View.VISIBLE else View.INVISIBLE
                     if (focused) lastApp = v
@@ -448,6 +498,20 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         else -> 1f
     }
 
+    /** The room around a row tile's mark; [fit] is how much of its full height the card has, see [fitCards]. */
+    internal fun insetMark(mark: ImageView, fit: Float = 1f) {
+        val s = rowScale() * fit // only home row tiles have no name: All apps keeps its one size
+        val v = ((if (isBannerStyle(iconStyle())) a.dp(8) else a.dp(20)) * s).toInt() // banner rows are shorter
+        val h = (a.dp(16) * s).toInt()
+        mark.setPadding(h, v, h, v)
+    }
+
+    /** A wordmark is sized by its width: the room at its sides on a card of [width], [fit] of its full height. */
+    internal fun wordmarkInset(width: Int = 0, fit: Float = 1f): Int {
+        val inset = a.dp(14) * rowScale()
+        return (inset * fit + width * (1 - fit) / 2).toInt()
+    }
+
     /**
      * Apple TV style: the app's own banner fills the tile, rounded. Only when the banner is at least as wide as a
      * Standard-size tile, or it would be upscaled and soft (4K); null then, and the tile shows the app's mark as usual.
@@ -508,11 +572,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     label.setActive(true)
                     ink(label, appsInk) // the row's colour (see fitInk): one colour, not a new one under each tile
                 }
-                if (v.width > 0 && label.width > 0) place() else v.post { if (v.isFocused) place() }
+                if (v.width > 0 && label.width > 0) place() else v.post { if (showsFocus(v)) place() }
                 label.animate().alpha(if (dark) 0.85f else 1f).setDuration(look.focus.duration).start()
             } else {
                 ui.post {
-                    if (currentFocus?.parent !== host || editing) {
+                    if (currentFocus?.parent !== host || editing || setupDialog != null) {
                         label.animate().alpha(0f).setDuration(120).start()
                         label.setActive(false)
                     }
@@ -533,33 +597,50 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
 
     internal fun appTileCount() = with(a) { host?.childCount ?: 0 }
 
-    /** Leave room under the edit hint for the first icon-column line's focus lift. */
-    private fun editTopPadding() {
-        with(a) {
-            if (!iconColumn()) return
-            val s = layout.appScroll ?: return
-            s.setPadding(s.paddingLeft, dp(if (editing) ICON_ROW_GAP else 0), s.paddingRight, s.paddingBottom)
-        }
+    /**
+     * Shows [text] over Home, so that nothing moves for it: above the apps where it fits there, else under the top bar,
+     * at the bar's end. It keeps [HINT_GAP] from everything, and Cue coming or going never takes its place.
+     */
+    private fun showHint(text: String) {
+        val hint = a.layout.appsTitle ?: return
+        val root = a.layout.root ?: return
+        val scroll = a.layout.appScroll ?: return
+        hint.text = text
+        hint.visibility = View.VISIBLE
+        hint.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val (w, h) = hint.measuredWidth to hint.measuredHeight
+        val gap = a.dp(HINT_GAP)
+        val at = IntArray(2)
+        fun box(v: View): Rect { v.getLocationInWindow(at); return Rect(at[0], at[1], at[0] + v.width, at[1] + v.height) }
+        val apps = box(scroll)
+        val left = apps.left + scroll.paddingLeft
+        val lift = first()?.let { reach(it.width, it.height.toFloat()) } ?: 0f
+        val above = Point(left, apps.top + scroll.paddingTop - lift.toInt() - gap - h)
+        val bar = a.layout.topBar?.takeIf { it.isShown && it.width > 0 }?.let(::box)
+        val free = above.y >= 0 && (a.layout.clock.inkViews + a.layout.topIcons.values +
+            listOfNotNull(a.findViewById(R.id.cue), a.layout.watchTitle, a.homeCards.host))
+            .filter { it.isShown && it.width > 0 }.map(::box)
+            .none { it.intersects(above.x - gap, above.y - gap, above.x + w + gap, above.y + h + gap) }
+        val spot = if (free) above else Point((bar?.right ?: (root.width - left)) - w, (bar?.bottom ?: 0) + gap)
+        hint.layoutParams = (hint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = spot.x; topMargin = spot.y }
+        hint.layout(spot.x, spot.y, spot.x + w, spot.y + h) // now, for the colour the wallpaper asks for there
+        a.ink(hint, a.inkBehind(listOf(hint)))
     }
 
     internal fun startEdit(grab: View?, once: Boolean = false) {
         with(a) {
             editing = true
             moveOnce = once
-            layout.appsTitle?.text = if (once) getString(R.string.moving_hint) else getString(R.string.editing_hint)
-            layout.appsTitle?.visibility = View.VISIBLE
-            editTopPadding()
+            showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint, moveArrows(appTileCount(), items, columns)))
             (grab ?: host?.getChildAt(0))?.requestFocus()
             setGrabbed(grab)
         }
     }
 
+    /** Picks [v] up (null puts it down): it stays selected and rises higher, see [grabRise] in style(). */
     internal fun setGrabbed(v: View?) {
-        with(a) {
-            grabbed?.alpha = 1f
-            grabbed = v
-            v?.alpha = 0.6f
-        }
+        grabbed = v
+        a.repaintFocus() // the tile picked up or put down is always the selected one
     }
 
     internal fun endEdit() {
@@ -568,7 +649,6 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             editing = false
             moveOnce = false
             layout.appsTitle?.visibility = View.GONE
-            editTopPadding()
             val row = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it).tag as String } } ?: emptyList()
             saveOrder(row + sortedApps().map { it.pkg }.filter { it !in row })
             currentFocus?.takeIf { it.parent === host }?.let { showRowLabel(it, true) } // the name was hidden while editing
@@ -593,11 +673,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             }
             if (e.action != KeyEvent.ACTION_DOWN) return e.keyCode in EDIT_KEYS
             if (e.keyCode in EDIT_KEYS) {
-                val j = if (items == Items.ROW) when (e.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> i - 1
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> i + 1
-                    else -> return true
-                } else appStep(i, e.keyCode, appTileCount(), items, columns)
+                val j = appStep(i, e.keyCode, appTileCount(), items, columns)
                 if (j !in 0 until appTileCount()) return true
                 if (grabbed === v) {
                     swapChildren(row, i, j)

@@ -166,8 +166,8 @@
     <string name="cant_open_app">This TV does not allow Plume to open this app.</string>
     <string name="remove_from_cw">Remove from Continue Watching</string>
     <string name="open_app">Open app</string>
-    <string name="moving_hint">Moving:  ◀ ▶ move  ·  OK place</string>
-    <string name="editing_hint">Editing apps row:  OK pick up / drop  ·  ◀ ▶ move  ·  Back done</string>
+    <string name="moving_hint">Moving:  %1$s move  ·  OK place</string>
+    <string name="editing_hint">Editing apps row:  OK pick up / drop  ·  %1$s move  ·  Back done</string>
     <string name="shown">Shown</string>
     <string name="hidden">Hidden</string>
     <string name="off">Off</string>

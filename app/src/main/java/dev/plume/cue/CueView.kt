@@ -52,6 +52,7 @@ import dev.plume.home.homeFallback
 import dev.plume.home.homeViewFor
 import dev.plume.home.ink
 import dev.plume.home.inkBehind
+import dev.plume.home.showsFocus
 import dev.plume.home.style
 import dev.plume.ui.CLEAR
 import dev.plume.ui.dp
@@ -101,6 +102,7 @@ internal class CueView(private val a: MainActivity) {
     var cueList: List<CueItem> = emptyList() // everything on Cue, in order, as last shown
     var cueItem: CueItem? = null // the one the tile shows
     var cuePick: String? = null // while Cue is open, the key of the thing it stays on: only the marks change it
+    private var cueFocused = false // Cue had the focus at the last focus change
     var cueAt: CueCursor? = null // the cursor in open Cue; null: just opened, showCue places it
     var cueFrom: HomeRef? = null // where focus was before Cue, for Back
     var cueRepeat = 0 // how long the key has been held, so seeking speeds up
@@ -162,7 +164,11 @@ internal class CueView(private val a: MainActivity) {
 
     /** A glass tile like the app row's, open or not: the same Glass style, theme, tint and focus light. */
     fun MainActivity.styleCue() {
-        style(cue, dp(CUE_ROUND), card = true, lift = 1f, rise = false, sheen = false) { focused ->
+        style(cue, dp(CUE_ROUND), card = true, lift = 1f, rise = false, sheen = false) { _ ->
+            // A dialog over Home changes only the look (see showsFocus): the item, the button and a held alert stay as they are.
+            val focused = cue.isFocused
+            if (focused == cueFocused) return@style showCue()
+            cueFocused = focused
             // An alert selected stays while Cue is selected, then goes if its time is over.
             CueAlerts.held = if (focused) cueItem?.key else null
             if (focused) {
@@ -468,7 +474,7 @@ internal class CueView(private val a: MainActivity) {
         val glassy = glassActive()
         val ink = fg // Match the monochrome app tiles on the same themed surface.
         val music = item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED
-        val selRow = if (cue.isFocused) cueAt?.row else null
+        val selRow = if (showsFocus(cue)) cueAt?.row else null
         // The bars move with the music, in the art's colour: pale on a light ink and deep on a dark one.
         accent = item.image?.takeIf { music }?.let { artTone(it) }?.let { cueAccent(it, Color.luminance(ink) > 0.5f) } ?: ink
         val (picture, picture2) = cuePictures(item)
@@ -510,7 +516,7 @@ internal class CueView(private val a: MainActivity) {
         scroll.visibility = if (open && cueList.size > 1) View.VISIBLE else View.GONE
         cueChips.removeAllViews()
         if (open && cueList.size > 1) {
-            val sel = cue.isFocused && cueAt?.row == CueRow.MARKS
+            val sel = showsFocus(cue) && cueAt?.row == CueRow.MARKS
             cueList.forEachIndexed { i, o ->
                 val active = o.key == item?.key
                 val chip = LinearLayout(this).apply {

@@ -164,8 +164,8 @@
     <string name="cant_uninstall">No se puede desinstalar esta app</string>
     <string name="remove_from_cw">Quitar de Seguir viendo</string>
     <string name="open_app">Abrir app</string>
-    <string name="moving_hint">Moviendo:  ◀ ▶ mover  ·  OK colocar</string>
-    <string name="editing_hint">Editando fila de apps:  OK tomar / soltar  ·  ◀ ▶ mover  ·  Atrás listo</string>
+    <string name="moving_hint">Moviendo:  %1$s mover  ·  OK colocar</string>
+    <string name="editing_hint">Editando fila de apps:  OK tomar / soltar  ·  %1$s mover  ·  Atrás listo</string>
     <string name="shown">Mostrado</string>
     <string name="hidden">Oculto</string>
     <string name="off">Desactivado</string>

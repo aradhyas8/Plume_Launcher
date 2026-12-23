@@ -104,8 +104,8 @@
     <string name="app_info">Uygulama bilgisi</string>
     <string name="remove_from_cw">İzlemeye Devam Et\'ten kaldır</string>
     <string name="open_app">Uygulamayı aç</string>
-    <string name="moving_hint">Taşıma:  ◀ ▶ hareket  ·  OK yerleştir</string>
-    <string name="editing_hint">Uygulama satırı düzenleme:  OK seç / bırak  ·  ◀ ▶ hareket  ·  Geri bitti</string>
+    <string name="moving_hint">Taşıma:  %1$s hareket  ·  OK yerleştir</string>
+    <string name="editing_hint">Uygulama satırı düzenleme:  OK seç / bırak  ·  %1$s hareket  ·  Geri bitti</string>
     <string name="shown">Gösteriliyor</string>
     <string name="hidden">Gizli</string>
     <string name="off">Kapalı</string>

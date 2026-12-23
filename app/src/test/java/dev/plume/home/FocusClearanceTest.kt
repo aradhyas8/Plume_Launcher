@@ -2,6 +2,7 @@ package dev.plume.home
 
 import dev.plume.theme.readPack
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,14 +35,15 @@ class FocusClearanceTest {
         val grow = focusGrow(lift, gap, w, BLEED_SIDE.toFloat())
         val side = w * (grow - 1) / 2
         val riseDp = focusRise(h, grow, CLASSIC_RISE.toFloat(), rise, BLEED_TOP.toFloat())
-        val top = h * (grow - 1) / 2 + riseDp
+        // An app being moved rises further, inside the same room.
+        val top = h * (grow - 1) / 2 + riseDp + grabRise(h, grow, riseDp, GRAB_RISE.toFloat(), BLEED_TOP.toFloat())
         assertTrue(
             "$pack $part $size: side reach %.2f dp exceeds $BLEED_SIDE dp (w=%.2f, grow=%.4f)".format(side, w, grow),
             side <= minOf(BLEED_SIDE.toFloat(), gap),
         )
         assertTrue(
             "$pack $part $size: top reach %.2f dp exceeds $BLEED_TOP dp (h=%.2f, grow=%.4f, rise=%.2f)".format(top, h, grow, riseDp),
-            top <= BLEED_TOP,
+            top <= BLEED_TOP + 0.001f,
         )
     }
 
@@ -108,11 +110,29 @@ class FocusClearanceTest {
         }
     }
 
+    /** An app being moved stands clear of a selected one: the largest tile still has room for the whole extra rise. */
+    @Test fun aMovedAppRisesFurtherThanASelectedOne() {
+        val (w, h) = 204f to 165f
+        val grow = focusGrow(1.08f, 16f, w, BLEED_SIDE.toFloat())
+        val rise = focusRise(h, grow, CLASSIC_RISE.toFloat(), CLASSIC_RISE, BLEED_TOP.toFloat())
+        assertEquals(GRAB_RISE.toFloat(), grabRise(h, grow, rise, GRAB_RISE.toFloat(), BLEED_TOP.toFloat()), 0.001f)
+        assertEquals("no room, no rise", 0f, grabRise(h, grow, rise, GRAB_RISE.toFloat(), 0f), 0.001f)
+    }
+
     /** A focused card stops below its row title, even at the smallest titleGap (8) and the largest rise. */
     @Test fun cardsStayBelowTheTitleGap() {
         val (w, h) = 204f to 102f
         val grow = focusGrow(partLift(1.25f, CARD_LIFT), 32f, w, BLEED_SIDE.toFloat())
         val top = h * (grow - 1) / 2 + focusRise(h, grow, CLASSIC_RISE.toFloat(), 16, 8f)
         assertTrue("card top reach %.2f dp exceeds the 8 dp title gap".format(top), top <= 8f)
+    }
+
+    @Test fun aRowCardGivesUpHeightOnlyForTheRoomItsLiftNeeds() {
+        val reach = { h: Float -> h * 0.1f + 6 }
+        assertEquals("Enough room", 164, fitCard(164, 200, 76, reach))
+        val h = fitCard(164, 160, 76, reach)
+        assertTrue("$h and its lift do not fit", h + reach(h.toFloat()) <= 160)
+        assertTrue("$h is shorter than it has to be", h + 1 + reach(h + 1f) > 160)
+        assertEquals("Never under the least", 76, fitCard(164, 40, 76, reach))
     }
 }

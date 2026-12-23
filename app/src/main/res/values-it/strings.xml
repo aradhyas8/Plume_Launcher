@@ -123,8 +123,8 @@
     <string name="cant_uninstall">Questa app non si può disinstallare</string>
     <string name="remove_from_cw">Rimuovi da Continua a guardare</string>
     <string name="open_app">Apri app</string>
-    <string name="moving_hint">Spostamento:  ◀ ▶ sposta  ·  OK posiziona</string>
-    <string name="editing_hint">Modifica riga app:  OK prendi / lascia  ·  ◀ ▶ sposta  ·  Indietro fatto</string>
+    <string name="moving_hint">Spostamento:  %1$s sposta  ·  OK posiziona</string>
+    <string name="editing_hint">Modifica riga app:  OK prendi / lascia  ·  %1$s sposta  ·  Indietro fatto</string>
     <string name="shown">Visibile</string>
     <string name="hidden">Nascosto</string>
     <string name="off">Spento</string>
