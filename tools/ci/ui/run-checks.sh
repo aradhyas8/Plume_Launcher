@@ -88,6 +88,7 @@ run_check Cue dev.plume.CueSettingsCheck
 run_check IconPacks dev.plume.IconPacksCheck
 run_check SettingsTransfer dev.plume.SettingsTransferCheck
 run_check WallpaperUploads dev.plume.WallpaperUploadsCheck
+run_check CardLinks dev.plume.CardLinksCheck
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
@@ -130,4 +131,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads AppPictures GalleryPreview LayoutFit Upgrade"
+echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads CardLinks AppPictures GalleryPreview LayoutFit Upgrade"
