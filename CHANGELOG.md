@@ -29,6 +29,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: **Back** did not close **Cue** on the home screen.
 - Fixed: a new alert could replace the item you had open in **Cue**, and **OK** could press the wrong button.
 - Fixed: a show in **Continue Watching** could open in the browser. It now opens in its own app.
+- Fixed: an app that you turned off in **From apps** also lost its channels. **From apps** now changes Watch Next only. To hide a channel, select **Channels**.
 - Fixed: the upload page on your phone did not always say why the TV refused a file.
 - Focus now stops at the last app in the row, and at the top and bottom of a **Plume settings** page. It does not jump to the other end.
 
