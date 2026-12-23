@@ -126,4 +126,13 @@ class FocusClearanceTest {
         val top = h * (grow - 1) / 2 + focusRise(h, grow, CLASSIC_RISE.toFloat(), 16, 8f)
         assertTrue("card top reach %.2f dp exceeds the 8 dp title gap".format(top), top <= 8f)
     }
+
+    @Test fun aRowCardGivesUpHeightOnlyForTheRoomItsLiftNeeds() {
+        val reach = { h: Float -> h * 0.1f + 6 }
+        assertEquals("Enough room", 164, fitCard(164, 200, 76, reach))
+        val h = fitCard(164, 160, 76, reach)
+        assertTrue("$h and its lift do not fit", h + reach(h.toFloat()) <= 160)
+        assertTrue("$h is shorter than it has to be", h + 1 + reach(h + 1f) > 160)
+        assertEquals("Never under the least", 76, fitCard(164, 40, 76, reach))
+    }
 }

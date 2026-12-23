@@ -152,7 +152,7 @@ internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boole
         a.pkg.startsWith(HDMI) -> tile(name, a.icon, true, a.pkg,
             tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { launch(a) }
         logo != null -> tile(name.takeIf { forceName || !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
-            wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else (dp(14) * homeApps.rowScale()).toInt(),
+            wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else homeApps.wordmarkInset(),
             tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { launch(a) }
             .also { if (onColour) BRAND_COLOURS[a.pkg]?.let { c -> it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(c)) } }
         else -> cachedGlyph(a)?.let { g ->
@@ -246,12 +246,7 @@ internal fun MainActivity.tile(label: String?, icon: Drawable, mono: Boolean, ta
         if (wordmarkInset != null) {
             img.scaleType = ImageView.ScaleType.CENTER_CROP
             img.setPadding(wordmarkInset, 0, wordmarkInset, 0)
-        } else {
-            val s = homeApps.rowScale() // only home row tiles have no name: All apps keeps its one size
-            val v = ((if (isBannerStyle(homeApps.iconStyle())) dp(8) else dp(20)) * s).toInt() // banner rows are shorter
-            val h = (dp(16) * s).toInt()
-            img.setPadding(h, v, h, v)
-        }
+        } else homeApps.insetMark(img)
         col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     } else {
         col.addView(img, LinearLayout.LayoutParams(MATCH_PARENT, dp(26)))
@@ -359,6 +354,22 @@ internal fun focusRise(height: Float, grow: Float, floor: Float, rise: Int, top:
     val classic = maxOf(height * 0.06f, floor)
     val scaled = classic * rise / CLASSIC_RISE
     return minOf(scaled, maxOf(0f, top - height * (grow - 1) / 2))
+}
+
+/** The room that stays free above a lifted row card, in dp. */
+internal const val LIFT_CLEAR = 8
+
+/** The room around the movement hint, in dp: with the 6 dp inside an icon's cell, the marks above it are 16 dp away. */
+internal const val HINT_GAP = 10
+
+/**
+ * The height of a row card that wants [natural] px and has [room] px for itself and its lift: the tallest one that fits
+ * with what it needs above it ([reach] of its height), and never under [least].
+ */
+internal fun fitCard(natural: Int, room: Int, least: Int, reach: (Float) -> Float): Int {
+    var h = natural
+    while (h > least && h + reach(h.toFloat()) > room) h--
+    return h
 }
 
 /** How much higher than a selected one an app or a top bar icon rises while it is being moved, in dp. */

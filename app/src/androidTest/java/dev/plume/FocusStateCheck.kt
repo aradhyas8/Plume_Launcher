@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import dev.plume.cue.CueTimers
 import dev.plume.home.Cards
 import dev.plume.home.GRAB_RISE
+import dev.plume.home.HINT_GAP
 import dev.plume.home.Prog
 import dev.plume.home.appMenu
 import dev.plume.settings.closeLauncherSettings
@@ -225,17 +226,25 @@ class FocusStateCheck(private val runner: Instrumentation) {
 
     /** With shows on screen, in every theme: starting to move apps moves nothing else on Home, and the hint covers nothing. */
     private fun hintRoom() {
-        for ((pack, size) in listOf("classic" to "standard", "classic" to "large", "classic" to "largest",
-            "rail" to "standard", "wall" to "standard", "reel" to "standard")) {
+        val layouts = listOf(Triple("classic", "standard", true), Triple("classic", "large", true), Triple("classic", "largest", true),
+            Triple("classic", "largest", false), Triple("rail", "standard", true), Triple("wall", "standard", true), Triple("reel", "standard", true))
+        for ((pack, size, shows) in layouts) {
             prefs.edit().putString("row_size", size).commit()
             main { home.finish() }
             await("The old Home stayed") { home.isDestroyed } // else the next start can reach it, and waits forever
             start(pack)
-            main { home.homeCards.showWatchNext(Cards(emptyList(), null, List(4) { Prog("Show $it", "S1", 40, null, null, null) })) }
-            val tile = main { tileAt(1).also { it.requestFocus() } }
+            if (shows) main { home.homeCards.showWatchNext(Cards(emptyList(), null, List(4) { Prog("Show $it", "S1", 40, null, null, null) })) }
+            val tile = main { tileAt(0).also { it.requestFocus() } } // the one under the date
             SystemClock.sleep(500) // the shows' and the lift's motion
+            fun clearOfClock(at: String) = main {
+                val top = drawn(tile).top
+                home.layout.clock.inkViews.filter { it.isShown && it.width > 0 }.forEach {
+                    check(box(it).bottom <= top) { "$at: the app at $top covers the clock block, which ends at ${box(it).bottom}" }
+                }
+            }
+            clearOfClock("$pack $size selected")
             for ((once, timer) in listOf(true to false, false to false, true to true, false to true)) try {
-                val at = "$pack $size ${if (once) "move" else "edit"}${if (timer) " with Cue" else ""}"
+                val at = "$pack $size${if (shows) "" else " no shows"} ${if (once) "move" else "edit"}${if (timer) " with Cue" else ""}"
                 val cue = main { home.findViewById<View>(R.id.cue) }
                 if (timer) {
                     main { CueTimers.startTimer(context, 600_000L); home.isl.show() }
@@ -249,11 +258,16 @@ class FocusStateCheck(private val runner: Instrumentation) {
                 val moved = main { places() }.filter { (v, place) -> before[v] != place }
                 check(moved.isEmpty()) { "$at: ${moved.size} parts of Home moved, first ${moved.entries.first().let { (v, to) -> "$v from ${before[v]} to $to" }}" }
                 check(hint.left >= 0 && hint.top >= 0 && hint.right <= home.window.decorView.width) { "$at: the hint $hint is not on the screen" }
+                val arrows = when (pack) { "rail", "reel" -> "▲ ▼"; else -> "◀ ▶" } // Wall's few apps here fill one line
+                main { home.layout.appsTitle!!.text }.let { check(arrows in it && it.count { c -> c in "◀▶▲▼" } == 2) { "$at: the hint says $it, not $arrows" } }
+                clearOfClock(at)
+                val gap = context.dp(HINT_GAP) - 1 // a pixel for rounding
+                val room = Rect(hint).apply { inset(-gap, -gap) }
                 val others = main {
-                    (home.layout.clock.inkViews + home.layout.topIcons.values + home.homeCards.host!! + cue +
-                        (0 until home.homeApps.appTileCount()).map(::tileAt)).filter { it.isShown && it.width > 0 }.associateWith { box(it) }
+                    (home.layout.clock.inkViews + home.layout.topIcons.values + home.homeCards.host!! + cue).filter { it.isShown && it.width > 0 }.associateWith { box(it) } +
+                        (0 until home.homeApps.appTileCount()).map(::tileAt).associateWith { drawn(it) }
                 }
-                others.forEach { (v, r) -> check(!Rect.intersects(r, hint)) { "$at: the hint $hint covers $v at $r" } }
+                others.forEach { (v, r) -> check(!Rect.intersects(r, room)) { "$at: the hint $hint is too close to $v at $r" } }
                 android.util.Log.i("FocusStateCheck", "$at hint=$hint")
                 key(KeyEvent.KEYCODE_BACK)
                 await("$at: Back did not end it") { !home.homeApps.editing && !home.layout.appsTitle!!.isShown }
@@ -261,6 +275,13 @@ class FocusStateCheck(private val runner: Instrumentation) {
                 if (timer) main { CueTimers.cancelTimer(context) }
             }
         }
+    }
+
+    /** Where [v] is drawn, with its lift and growth. */
+    private fun drawn(v: View) = Rect().also { r ->
+        val at = IntArray(2)
+        v.getLocationInWindow(at)
+        r.set(at[0], at[1], at[0] + (v.width * v.scaleX).toInt(), at[1] + (v.height * v.scaleY).toInt())
     }
 
     /** Where every part of Home is laid out, lifts and slides left out. */

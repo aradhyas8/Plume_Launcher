@@ -163,6 +163,11 @@ the existing column behaviour.
     a run fills the box exactly and widths differ by ≤1 px.
   - Classic 864 dp / gap 16: Standard 8 × 94 × 76 dp; Large 6 × ≈131 dp; Largest
     4 × 204 dp. Large/Largest height scales from Standard width.
+    Icon cards give up height, never width, where the clock block above leaves
+    too little room for the card, its lift while moved and 8 dp
+    (`AppRow.fitCards`, at least 76 dp). The mark scales with the card. With
+    Continue Watching below, a Largest card is 141 dp high instead of 164 dp
+    (128 dp with the Large clock). Banners keep 16:9 and are not fitted.
   - Column/grid tile cap: `(864 − 3 × gridGap) / 4` dp (204 dp at gap 16, 207 dp
     at gap 12); capped tiles start at box start and leave spare width after.
   - `columns:"auto"`: `fitAcross(box, refTile(currentRowSize), gridGap, 8)`.
@@ -193,8 +198,10 @@ the existing column behaviour.
   opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
   room above it ends (a Rail banner rises about 3 dp). Its name below the row
   hides while it moves. The hint lies over Home, outside the theme tree, so no
-  part of Home moves for it: above the apps, else beside the top bar, else (Cue is
-  there) under it. Focus uses theme
+  part of Home moves for it. It sits above the apps where it fits, else under the
+  top bar at the bar's end, 10 dp (`HINT_GAP`) from everything, with or without
+  Cue. Its arrows are the keys that move an app in this layout (`moveArrows`):
+  ◀ ▶ in a row, ▲ ▼ in a column, both in a grid of more than one line. Focus uses theme
   `lift`/`rise`/`duration`, 14 dp translationZ; early focus lift applies after
   first layout.
 - **Theme configuration:**

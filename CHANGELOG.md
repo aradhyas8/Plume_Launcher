@@ -35,6 +35,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: on Android 16, **Back** left Plume. It now closes the menu that is open, and does nothing on the home screen.
 - Only the message card looks selected while it is open. The app behind it stays quiet.
 - An app that you move keeps its full colour and rises above the other apps.
+- Fixed: the selected app covered the date when **Size** was **Largest**.
 
 ## 1.8
 
