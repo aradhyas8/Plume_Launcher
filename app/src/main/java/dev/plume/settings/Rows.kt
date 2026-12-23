@@ -428,17 +428,20 @@ internal fun MainActivity.switch(on: Boolean): Pair<View, (Boolean) -> Unit> {
 }
 
 /**
- * The ground of what you type in, a text field or a PIN digit: the solid ink while it is [active], so it stands out on
- * any panel without a rim, and a veil of the ink at [rest]. Its text is [inputInk].
+ * The ground of what you type in, a text field or a PIN digit: solid [inputSolid] while it is [active], so it stands out
+ * on any panel without a rim, and a veil of the ink at [rest]. Its text is [inputInk].
  */
 internal fun MainActivity.inputFill(active: Boolean, rest: Float) = GradientDrawable().apply {
     cornerRadius = dp(8).toFloat()
-    setColor(if (active) look.focusInk() else look.ink(rest))
+    setColor(if (active) inputSolid() else look.ink(rest))
 }
+
+/** Pure black in light mode, not the softer ink: on light glass an empty PIN box needs all the room between it and the panel. */
+internal fun MainActivity.inputSolid() = if (dark) Color.WHITE else Color.BLACK
 
 /** What reads on [inputFill]. */
 internal fun MainActivity.inputInk(active: Boolean) =
-    if (active) inkFor(listOf(floatArrayOf(Color.luminance(look.focusInk())))) else look.focusInk()
+    if (active) inkFor(listOf(floatArrayOf(Color.luminance(inputSolid())))) else look.focusInk()
 
 /** A one-line text box for the top of a settings page, inside its own holder; [done] gets the trimmed text. */
 internal fun MainActivity.textField(text: String, hint: String, flags: Int, ime: Int, done: (String) -> Unit): EditText {

@@ -1,6 +1,7 @@
 package dev.plume.settings
 
 import android.animation.ObjectAnimator
+import android.graphics.Color
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -11,9 +12,15 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.settings.hashPin
 import dev.plume.settings.pinMatches
+import dev.plume.ui.DARK_BG
+import dev.plume.ui.GLASS_H
+import dev.plume.ui.GLASS_W
 import dev.plume.ui.label
 import dev.plume.ui.dp
+import dev.plume.ui.meanColour
 import dev.plume.ui.panelShadow
+import dev.plume.wallpaper.glassActive
+import dev.plume.wallpaper.glassLook
 import dev.plume.MainActivity.Companion.PIN_TRIES
 import dev.plume.MainActivity.Companion.UNLOCKED_MS
 import dev.plume.MainActivity.Companion.PIN_KEYS
@@ -66,6 +73,28 @@ internal fun MainActivity.setLock(): Unit = pinPage(getString(R.string.choose_pi
     null
 }
 
+/** The settings panel's colour behind the PIN boxes, as [showPanelGlass] paints it. */
+private fun MainActivity.pinGround(): Int {
+    if (!glassActive()) return if (dark) DARK_BG else 0xFFF7F8FA.toInt()
+    val wash = glassLook().wash()
+    val blur = surfaceBlur ?: return wash or (0xFF shl 24)
+    // The boxes: a quarter of the screen wide, right of its middle, a third of the way down.
+    val (w, h) = GLASS_W / 4 to GLASS_H / 9
+    return mix(wash, Color.alpha(wash) / 255f, meanColour(IntArray(w * h).also { blur.getPixels(it, 0, w, w * 5 / 2, h * 5 / 2, w, h) }))
+}
+
+/** [top] at [alpha] over the opaque [under]. */
+private fun mix(top: Int, alpha: Float, under: Int): Int {
+    fun part(shift: Int) = ((top shr shift and 0xFF) * alpha + (under shr shift and 0xFF) * (1 - alpha)).toInt() shl shift
+    return (0xFF shl 24) or part(16) or part(8) or part(0)
+}
+
+/** WCAG contrast of two opaque colours. */
+private fun contrast(a: Int, b: Int): Float {
+    val (x, y) = Color.luminance(a) to Color.luminance(b)
+    return (maxOf(x, y) + 0.05f) / (minOf(x, y) + 0.05f)
+}
+
 /**
  * Four digit boxes: ▲ ▼ change a digit, ◀ ▶ move between boxes, number keys type, OK enters.
  * [done] gets the PIN and returns null when it's accepted, or a message to show before trying again.
@@ -81,11 +110,19 @@ internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (Str
         isFocusable = true
         boxes.forEach { addView(it, LinearLayout.LayoutParams(dp(48), dp(56)).apply { marginStart = dp(6); marginEnd = dp(6) }) }
     }
+    // A resting box is the faintest veil that still stands out 3:1 from the panel (3.3 leaves room for the frost's own
+    // light and shade), but never nearer to the box in use than to the panel.
+    val ground = pinGround()
+    val ink = look.focusInk()
+    val clear = minOf(3.3f, kotlin.math.sqrt(contrast(inputSolid(), ground)))
+    val rest = (20..70).first { it == 70 || contrast(mix(ink, it / 100f, ground), ground) >= clear } / 100f
+    // Black or white, whichever reads better on that veil: one of them always reaches 4.5:1.
+    val dot = mix(ink, rest, ground).let { if (contrast(Color.WHITE, it) >= contrast(Color.BLACK, it)) Color.WHITE else Color.BLACK }
     fun draw() = boxes.forEachIndexed { i, b ->
         // Only the box being changed shows its digit.
         b.text = if (digits[i] == null) "" else if (i == at) digits[i].toString() else "●"
-        b.background = inputFill(i == at, rest = 0.3f) // an empty box has nothing else to show it
-        b.setTextColor(inputInk(i == at))
+        b.background = inputFill(i == at, rest)
+        b.setTextColor(if (i == at) inputInk(true) else dot)
     }
     fun submit() {
         val error = done(digits.joinToString("")) ?: return

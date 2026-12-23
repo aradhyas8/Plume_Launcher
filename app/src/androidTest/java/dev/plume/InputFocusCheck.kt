@@ -55,6 +55,7 @@ class InputFocusCheck(private val runner: Instrumentation) {
                 "inputPinKeysMoveAndMask" to ::pinKeys,
                 "inputPinSetup" to ::pinSetup,
                 "inputWrongPin" to ::wrongPin,
+                "inputLockout" to ::lockout,
                 "inputEveryFieldShowsFocus" to ::everyField,
                 "inputTimerSaysWhatIsWrong" to ::timerInput,
                 "inputKeyboardLeavesTheFieldLit" to ::keyboard,
@@ -111,7 +112,7 @@ class InputFocusCheck(private val runner: Instrumentation) {
             "hint on the panel" to (contrast(over(ink, ground), ground) to 4.5f),
             "active box on the panel" to (contrast(fill(1), panel) to 3f),
             "active box and an empty one" to (contrast(fill(1), fill(2)) to 3f),
-            "empty box on the panel" to (contrast(fill(3), panel) to REST),
+            "empty box on the panel" to (contrast(fill(3), panel) to 3f),
             "digit in the active box" to (contrast(over(inks[1], fill(1)), fill(1)) to 4.5f),
             "dot in a filled box" to (contrast(over(inks[0], fill(0)), fill(0)) to 4.5f),
         )
@@ -192,6 +193,38 @@ class InputFocusCheck(private val runner: Instrumentation) {
         check(!in_) { "A wrong PIN unlocked" }
         type("1234")
         await("The right PIN did not unlock") { in_ }
+    }
+
+    /** Five wrong PINs refuse even the right one for 30 seconds, also on a page opened anew. */
+    private fun lockout() {
+        prefs.edit().putString("lock_pin", hashPin("1234")).commit()
+        open()
+        var in_ = false
+        val ask = { home.unlockedUntil = 0; home.unlock { in_ = true } }
+        page(ask)
+        repeat(4) {
+            type("9999")
+            await("Nothing says PIN ${it + 1} is wrong") { shows(context.getString(R.string.wrong_pin)) }
+        }
+        type("9999")
+        val since = SystemClock.elapsedRealtime()
+        await("The fifth wrong PIN does not lock") { shows(context.getString(R.string.too_many_tries, 30)) }
+        val message = main { labels().first { it.text.toString() == context.getString(R.string.too_many_tries, 30) } }
+        check(main { message.layout.getEllipsisCount(message.lineCount - 1) } == 0) { "The message is cut off" }
+        fun refused(where: String) {
+            type("1234")
+            await("No countdown $where") { (1..30).any { shows(context.getString(R.string.too_many_tries, it)) } }
+            check(!in_) { "The right PIN unlocked $where, ${SystemClock.elapsedRealtime() - since} ms into the wait" }
+        }
+        refused("on the same page")
+        main { home.closeLauncherSettings() }
+        page(ask)
+        refused("on a new page")
+        SystemClock.sleep(maxOf(0, since + 28_000 - SystemClock.elapsedRealtime()))
+        refused("just before the end")
+        SystemClock.sleep(maxOf(0, since + 30_500 - SystemClock.elapsedRealtime()))
+        type("1234")
+        await("The right PIN did not unlock after the wait") { in_ }
     }
 
     private fun expect(active: Int, vararg texts: String) {
@@ -346,7 +379,6 @@ class InputFocusCheck(private val runner: Instrumentation) {
 
     private companion object {
         const val SETTLE = 700L
-        const val REST = 1.5f // an empty PIN box: seen, but quiet next to the one in use
         const val DOT = "●"
     }
 }
