@@ -30,6 +30,15 @@ class HomeWatchTest {
         assertEquals(0L, w.opened(amazon, amazonHome, 2_000))
     }
 
+    // #299: after a wake, Android can report the launcher's bare frame just after its home screen (seen in a log).
+    @Test fun amazonFrameAfterItsHomeKeepsTheJump() {
+        val w = watch()
+        assertEquals(0L, w.opened(amazon, amazonHome, 1_000))
+        assertEquals(HomeWatch.KEEP, w.opened(amazon, "android.widget.FrameLayout", 1_001))
+        assertEquals(HomeWatch.KEEP, w.opened(amazon, amazonHome, 1_101))
+        assertNull(w.opened("com.netflix.ninja", "android.widget.FrameLayout", 1_200)) // an app that opens still drops it
+    }
+
     // Another window of the same press must not drop the jump that waits for Settings to go away.
     @Test fun aSecondHomeWindowOfThePressKeepsTheWaitingJump() {
         val w = watch()
