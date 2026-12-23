@@ -35,9 +35,8 @@ class FocusStateCheck(private val runner: Instrumentation) {
         try {
             val notes = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             prefs.edit().putBoolean("setup_shown", true).putString("seen_notes", notes).putBoolean("isl_access_asked", true).putBoolean("isl_tip", true)
-                .putBoolean("isl_on", true).putString("theme_pack", "classic").putString("names", "focus").remove("row_hidden").commit()
-            home = runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
-            await("Home has no focus on a tile") { home.hasWindowFocus() && home.homeApps.appTileCount() > 2 && tileAt(0).isFocused }
+                .putBoolean("isl_on", true).putString("names", "focus").remove("row_hidden").commit()
+            start("classic")
             for ((name, body) in listOf(
                 "dialogRestsTheTileAndGivesItBack" to ::dialogOverTile,
                 "dialogAfterDialogShowsNoTileBetween" to ::dialogAfterDialog,
@@ -48,8 +47,8 @@ class FocusStateCheck(private val runner: Instrumentation) {
                 "holdMenuKeepsItsTileLifted" to ::holdMenu,
                 "movedAppRisesAndSettles" to ::movedApp,
                 "movedAppFollowsRapidKeys" to ::rapidMoves,
-                "movingHintStaysClearAtEverySize" to ::hintRoom,
                 "movedIconRisesAndSettles" to ::movedIcon,
+                "movingAppsMovesNothingElse" to ::hintRoom, // last: it leaves another theme on screen
             )) try {
                 test(name) { body() }
             } finally {
@@ -88,6 +87,7 @@ class FocusStateCheck(private val runner: Instrumentation) {
         await("The tile still looks selected behind the second dialog") { atRest(tile) }
         key(KeyEvent.KEYCODE_DPAD_CENTER) // the button closes it
         await("The tile did not come back after the button") { home.setupDialog == null && lifted(tile) }
+        await("Home did not get the keys back") { home.hasWindowFocus() } // until then a key goes nowhere
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         await("Right did not go on from the same tile") { lifted(tileAt(2)) && atRest(tile) }
     }
@@ -223,32 +223,57 @@ class FocusStateCheck(private val runner: Instrumentation) {
         }
     }
 
-    /** With shows on screen, the tightest home: the hint covers nothing, and starting to move an app moves nothing else. */
+    /** With shows on screen, in every theme: starting to move apps moves nothing else on Home, and the hint covers nothing. */
     private fun hintRoom() {
-        val size = prefs.getString("row_size", null)
-        try {
-            main { home.homeCards.showWatchNext(Cards(emptyList(), null, List(4) { Prog("Show $it", "S1", 40, null, null, null) })) }
-            for (s in listOf("standard", "large", "largest")) {
-                prefs.edit().putString("row_size", s).commit()
-                main { home.homeApps.renderApps() }
-                val tile = focusTile(1)
-                val selected = main { tile.translationY }
-                fun spots() = listOf(home.layout.clock.column!!, home.homeCards.host!!, home.homeApps.host!!).map { box(it) }
-                val before = main { spots() }
-                main { home.homeApps.startEdit(tile, once = true) }
-                await("$s: the app did not rise to be moved") { held(tile, selected) }
-                val hint = main { box(home.layout.appsTitle!!) }
-                check(main { spots() } == before) { "$s: the hint moved Home from $before to ${main { spots() }}" }
-                check(hint.bottom < main { box(tile) }.top) { "$s: the hint $hint touches the app ${main { box(tile) }}" }
-                val others = main { (home.layout.clock.inkViews + home.layout.topIcons.values).filter { it.isShown && it.width > 0 }.map { box(it) } }
-                check(others.none { Rect.intersects(it, hint) }) { "$s: the hint $hint covers the clock or the top bar: $others" }
-                key(KeyEvent.KEYCODE_BACK)
-            }
-        } finally {
-            main { if (home.homeApps.editing) home.homeApps.endEdit() }
+        for ((pack, size) in listOf("classic" to "standard", "classic" to "large", "classic" to "largest",
+            "rail" to "standard", "wall" to "standard", "reel" to "standard")) {
             prefs.edit().putString("row_size", size).commit()
-            main { home.homeCards.showWatchNext(Cards(emptyList(), null, emptyList())); home.homeApps.renderApps() }
+            main { home.finish() }
+            await("The old Home stayed") { home.isDestroyed } // else the next start can reach it, and waits forever
+            start(pack)
+            main { home.homeCards.showWatchNext(Cards(emptyList(), null, List(4) { Prog("Show $it", "S1", 40, null, null, null) })) }
+            val tile = main { tileAt(1).also { it.requestFocus() } }
+            SystemClock.sleep(500) // the shows' and the lift's motion
+            for ((once, timer) in listOf(true to false, false to false, true to true, false to true)) try {
+                val at = "$pack $size ${if (once) "move" else "edit"}${if (timer) " with Cue" else ""}"
+                val cue = main { home.findViewById<View>(R.id.cue) }
+                if (timer) {
+                    main { CueTimers.startTimer(context, 600_000L); home.isl.show() }
+                    await("$at: Cue is not on the screen") { cue.isShown && cue.width > 0 }
+                    SystemClock.sleep(400) // it grows in
+                }
+                val before = main { places() }
+                main { home.homeApps.startEdit(if (once) tile else null, once) }
+                SystemClock.sleep(300)
+                val hint = main { check(home.layout.appsTitle!!.isShown) { "$at: no hint" }; box(home.layout.appsTitle!!) }
+                val moved = main { places() }.filter { (v, place) -> before[v] != place }
+                check(moved.isEmpty()) { "$at: ${moved.size} parts of Home moved, first ${moved.entries.first().let { (v, to) -> "$v from ${before[v]} to $to" }}" }
+                check(hint.left >= 0 && hint.top >= 0 && hint.right <= home.window.decorView.width) { "$at: the hint $hint is not on the screen" }
+                val others = main {
+                    (home.layout.clock.inkViews + home.layout.topIcons.values + home.homeCards.host!! + cue +
+                        (0 until home.homeApps.appTileCount()).map(::tileAt)).filter { it.isShown && it.width > 0 }.associateWith { box(it) }
+                }
+                others.forEach { (v, r) -> check(!Rect.intersects(r, hint)) { "$at: the hint $hint covers $v at $r" } }
+                android.util.Log.i("FocusStateCheck", "$at hint=$hint")
+                key(KeyEvent.KEYCODE_BACK)
+                await("$at: Back did not end it") { !home.homeApps.editing && !home.layout.appsTitle!!.isShown }
+            } finally {
+                if (timer) main { CueTimers.cancelTimer(context) }
+            }
         }
+    }
+
+    /** Where every part of Home is laid out, lifts and slides left out. */
+    private fun places(): Map<View, Rect> {
+        val content = home.layout.content!!
+        val out = LinkedHashMap<View, Rect>()
+        fun add(v: View) {
+            if (v !is ViewGroup || v.id == R.id.cue) return // a clock's or a timer's own width changes with its text
+            out[v] = Rect(0, 0, v.width, v.height).also { content.offsetDescendantRectToMyCoords(v, it) }
+            for (i in 0 until v.childCount) add(v.getChildAt(i))
+        }
+        add(content)
+        return out
     }
 
     private fun movedIcon() {
@@ -285,6 +310,12 @@ class FocusStateCheck(private val runner: Instrumentation) {
     private fun box(v: View): Rect {
         val at = IntArray(2).also { v.getLocationInWindow(it) }
         return Rect(at[0], at[1], at[0] + (v.width * v.scaleX).toInt(), at[1] + (v.height * v.scaleY).toInt())
+    }
+
+    private fun start(pack: String) {
+        prefs.edit().putString("theme_pack", pack).commit()
+        home = runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        await("Home has no focus on a tile") { home.hasWindowFocus() && home.homeApps.appTileCount() > 2 && tileAt(0).isFocused }
     }
 
     private fun tileAt(i: Int): View = home.homeApps.host!!.getChildAt(i)

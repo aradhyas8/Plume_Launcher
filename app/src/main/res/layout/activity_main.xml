@@ -27,6 +27,15 @@
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
 
+    <!-- What the keys do while apps are moved. It is over Home (built in under it), not in it: nothing moves for it. -->
+    <TextView
+        android:id="@+id/appsTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:textSize="15sp"
+        android:visibility="gone" />
 
     <!-- All apps: hidden until the Apps tile is pressed; Back closes it. -->
     <ScrollView

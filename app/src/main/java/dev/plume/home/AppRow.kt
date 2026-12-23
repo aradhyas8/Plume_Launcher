@@ -14,6 +14,7 @@ import dev.plume.MainActivity.Companion.INK_MARK
 import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.provider.Settings
@@ -22,7 +23,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
@@ -535,54 +535,45 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
 
     internal fun appTileCount() = with(a) { host?.childCount ?: 0 }
 
-    /** Leave room under the edit hint for the first icon-column line's focus lift. */
-    private fun editTopPadding() {
-        with(a) {
-            if (!iconColumn()) return
-            val s = layout.appScroll ?: return
-            s.setPadding(s.paddingLeft, dp(if (editing) ICON_ROW_GAP else 0), s.paddingRight, s.paddingBottom)
-        }
-    }
-
     /**
-     * The hint takes its place from the empty space above the row. When there is too little (Largest apps over a row of
-     * shows), it moves up and to the end, beside the clock, so that the row and the shows stay where they are.
+     * Shows [text] in free space, so that nothing on Home moves for it: above the apps, else beside the top bar, else
+     * (Cue is there) under it. It keeps 8 dp from everything where it can.
      */
-    private fun placeHint() {
+    private fun showHint(text: String) {
         val hint = a.layout.appsTitle ?: return
-        val row = host ?: return
-        if (items != Items.ROW) return
-        fun place(up: Int) {
-            hint.layoutParams = (hint.layoutParams as LinearLayout.LayoutParams).apply {
-                topMargin = -up
-                gravity = if (up > 0) Gravity.END else Gravity.START
-            }
-        }
-        place(0)
+        val root = a.layout.root ?: return
+        val scroll = a.layout.appScroll ?: return
+        hint.text = text
+        hint.visibility = View.VISIBLE
+        hint.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val (w, h) = hint.measuredWidth to hint.measuredHeight
         val at = IntArray(2)
-        row.getLocationInWindow(at)
-        val top = at[1]
-        // Before the first frame with the hint is drawn, so the push down is never seen.
-        hint.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                hint.viewTreeObserver.removeOnPreDrawListener(this)
-                row.getLocationInWindow(at)
-                val pushed = at[1] - top
-                if (!editing || pushed <= 0) return true
-                place(pushed)
-                return false
-            }
-        })
+        fun box(v: View): Rect { v.getLocationInWindow(at); return Rect(at[0], at[1], at[0] + v.width, at[1] + v.height) }
+        val apps = box(scroll)
+        val left = apps.left + scroll.paddingLeft
+        val above = apps.top + scroll.paddingTop - a.dp(BLEED_TOP) - h // clear of a tile that rises
+        val bar = a.layout.topBar?.takeIf { it.isShown && it.width > 0 }?.let(::box)
+        val spots = listOfNotNull(
+            Point(left, above),
+            bar?.let { Point(it.left - a.dp(16) - w, it.centerY() - h / 2) },
+            Point((bar?.right ?: (root.width - left)) - w, above),
+        )
+        val taken = (a.layout.clock.inkViews + a.layout.topIcons.values +
+            listOfNotNull(a.findViewById(R.id.cue), a.layout.watchTitle, a.homeCards.host))
+            .filter { it.isShown && it.width > 0 }.map(::box)
+        fun free(p: Point, gap: Int) = p.x >= 0 && p.y >= 0 &&
+            taken.none { it.intersects(p.x - gap, p.y - gap, p.x + w + gap, p.y + h + gap) }
+        val spot = spots.firstOrNull { free(it, a.dp(8)) } ?: spots.firstOrNull { free(it, 0) } ?: spots[0]
+        hint.layoutParams = (hint.layoutParams as FrameLayout.LayoutParams).apply { leftMargin = spot.x; topMargin = spot.y }
+        hint.layout(spot.x, spot.y, spot.x + w, spot.y + h) // now, for the colour the wallpaper asks for there
+        a.ink(hint, a.inkBehind(listOf(hint)))
     }
 
     internal fun startEdit(grab: View?, once: Boolean = false) {
         with(a) {
             editing = true
             moveOnce = once
-            layout.appsTitle?.text = if (once) getString(R.string.moving_hint) else getString(R.string.editing_hint)
-            layout.appsTitle?.visibility = View.VISIBLE
-            placeHint()
-            editTopPadding()
+            showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint))
             (grab ?: host?.getChildAt(0))?.requestFocus()
             setGrabbed(grab)
         }
@@ -600,7 +591,6 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             editing = false
             moveOnce = false
             layout.appsTitle?.visibility = View.GONE
-            editTopPadding()
             val row = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it).tag as String } } ?: emptyList()
             saveOrder(row + sortedApps().map { it.pkg }.filter { it !in row })
             currentFocus?.takeIf { it.parent === host }?.let { showRowLabel(it, true) } // the name was hidden while editing

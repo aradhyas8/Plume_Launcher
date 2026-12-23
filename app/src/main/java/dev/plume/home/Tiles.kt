@@ -89,7 +89,10 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
         }
         col.addOnLayoutChangeListener(onLayout)
     }
-    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT), rise = !homeApps.iconColumn()) { focused ->
+    // In an icon column only the gap is above it, and 2 dp of that stay free when it is moved.
+    val column = homeApps.iconColumn()
+    style(col, dp(look.shape.tileRadius), card = false, lift = partLift(look.focus.lift, BANNER_LIFT), rise = !column,
+        top = if (column) ICON_ROW_GAP - 2 else BLEED_TOP) { focused ->
         if (!grey) dim.animate().alpha(if (focused) 0f else look.bannerDim).setDuration(look.focus.duration).start()
         if (!grey) return@style
         pic.colorFilter = if (focused) null else GREYSCALE
@@ -193,7 +196,8 @@ internal fun MainActivity.iconRow(a: App, size: Int, named: Boolean): View {
         contentDescription = a.label
         setOnClickListener { tile.performClick() }
     }
-    style(line, radius, card = false, sheen = false, shadow = false) { focused ->
+    // Its icon has the gap and the line's own padding above it; 2 dp of that stay free when it is moved.
+    style(line, radius, card = false, top = ICON_ROW_GAP + ICON_ROW_PAD - 2, sheen = false, shadow = false) { focused ->
         tile.background = if (focused) lit else rest
         if (dark) mark?.animate()?.alpha(if (focused) 1f else 0.8f)?.setDuration(look.focus.duration)?.start()
         if (glassActive()) glass.kick(260) // the line's lift moves its frosted tile
@@ -427,8 +431,7 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         val grow = if (focused) focusGrow(lift, dp(look.space.gridGap).toFloat(), v.width.toFloat(), dp(BLEED_SIDE).toFloat()) else 1f
         val h = v.height.toFloat()
         val risen = if (focused && rise) focusRise(h, grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f
-        // A part that does not rise (an icon column's banner) has only the gap above it, and leaves 2 dp of that free.
-        val held = if (focused && v === homeApps.grabbed) grabRise(h, grow, risen, dp(GRAB_RISE).toFloat(), dp(if (rise) top else ICON_ROW_GAP - 2).toFloat()) else 0f
+        val held = if (focused && v === homeApps.grabbed) grabRise(h, grow, risen, dp(GRAB_RISE).toFloat(), dp(top).toFloat()) else 0f
         v.animate()
             .scaleX(grow).scaleY(grow)
             .translationY(-risen - held)

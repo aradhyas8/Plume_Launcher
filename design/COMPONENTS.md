@@ -181,7 +181,7 @@ the existing column behaviour.
   changes (row scale baked), else resizes in place; auto grid rebuilds only if
   column count changes; fixed column/grid resizes in place. Horizontal rows
   snap-scroll by whole items. Vertical lists scroll and clip to block room:
-  reaches screen edge at root padding, stops at gaps or visible edit hint. Labels
+  reaches screen edge at root padding, stops at gaps. Labels
   ellipsize; focused long labels marquee/fit. Fixed columns can shrink to 1 px
   when the box is too narrow.
 - **Focus and navigation:** entry = last focused tile while attached, else
@@ -192,8 +192,9 @@ the existing column behaviour.
   LayoutParams, OK places/grabs, Back ends/saves order. The grabbed tile stays
   opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
   room above it ends (a Rail banner rises about 3 dp). Its name below the row
-  hides while it moves. The hint keeps clear of the raised tile; over a row with
-  no free space above it, the hint sits at the end of the line. Focus uses theme
+  hides while it moves. The hint lies over Home, outside the theme tree, so no
+  part of Home moves for it: above the apps, else beside the top bar, else (Cue is
+  there) under it. Focus uses theme
   `lift`/`rise`/`duration`, 14 dp translationZ; early focus lift applies after
   first layout.
 - **Theme configuration:**
