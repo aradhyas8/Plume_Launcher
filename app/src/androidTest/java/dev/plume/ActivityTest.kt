@@ -40,6 +40,7 @@ class ActivityTest : Instrumentation() {
     private var cueOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
+    private var cardLinksOnly = false
     private var uiOnly = false
     private var cardsFitOnly = false
     private var layoutFitOnly = false
@@ -55,6 +56,7 @@ class ActivityTest : Instrumentation() {
         cueOnly = arguments?.getString("class") == CueSettingsCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
+        cardLinksOnly = arguments?.getString("class") == CardLinksCheck::class.java.name
         uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
         cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
@@ -80,6 +82,11 @@ class ActivityTest : Instrumentation() {
         }
         if (uploadsOnly) {
             test("uploadedWallpaperValidationAndFade") { WallpaperUploadsCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (cardLinksOnly) {
+            test("cardLinksOpenInTheAppThatPublishedThem") { CardLinksCheck(this).run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }

@@ -7,5 +7,20 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- CardLinksCheck: the app that published a card, with one link it opens and one it keeps to itself. -->
+        <activity android:name="dev.plume.CardLinkFixtureActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" android:host="publisher.example" />
+            </intent-filter>
+        </activity>
+        <activity android:name="dev.plume.CardPrivateFixtureActivity" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" android:host="private.example" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

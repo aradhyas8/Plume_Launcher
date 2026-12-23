@@ -723,7 +723,8 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             prefs.edit().putLong("t_${p.pkg}", System.currentTimeMillis()).apply()
             val from = currentFocus?.takeIf { it.getTag(R.id.watchRow) is Prog }
             try {
-                startApp(Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), from)
+                val link = Intent.parseUri(p.intent, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startApp(link.inPublisher(p.pkg, packageManager), from)
             } catch (e: Exception) {
                 p.pkg?.let { packageManager.getLeanbackLaunchIntentForPackage(it) }?.let { startApp(it, from) }
             }

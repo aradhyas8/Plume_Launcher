@@ -183,6 +183,17 @@ internal fun appName(pm: PackageManager, label: Map<String, String>, p: String):
 } catch (e: PackageManager.NameNotFoundException) { null }
 
 /**
+ * A card's link, opened by the app that published the card ([pkg]) when that app takes it: Android gives a web link
+ * that names no app to the browser. Unchanged when the link names its app, or the publisher has no screen for it.
+ */
+internal fun Intent.inPublisher(pkg: String?, pm: PackageManager): Intent {
+    if (pkg == null || component != null || `package` != null || selector != null) return this
+    val screen = pm.queryIntentActivities(Intent(this).setPackage(pkg), PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
+        .firstOrNull { it.exported && it.permission == null } ?: return this
+    return Intent(this).setClassName(pkg, screen.name)
+}
+
+/**
  * Starts an app. With [from] and the animations on, the app opens out of that tile and the row settles
  * on return ([openedFrom] and [returnKey], both the activity's).
  */

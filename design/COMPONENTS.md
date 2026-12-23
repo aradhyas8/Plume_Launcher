@@ -217,6 +217,8 @@ the existing column behaviour.
 
 - **Purpose:** Continue Watching / Watch Next cards row with posters, progress,
   titles, metadata, and source switching.
+- **Opening a card:** the link opens in the app that published the card when that app takes it. Any other link goes to
+  the app Android picks. If nothing starts, the publisher's own home screen opens.
 - **Supported presentations (existing):**
 
 | Property | Values | Behaviour |
