@@ -66,7 +66,10 @@
         <provider android:authorities="android.media.tv" />
     </queries>
 
+    <!-- Back: Plume closes its menus on the Back key and in onBackPressed. Without enableOnBackInvokedCallback="false",
+         Android 16 sends an app that targets it neither, and Back leaves Home instead. -->
     <application
+        android:enableOnBackInvokedCallback="false"
         android:label="Plume"
         android:banner="@drawable/banner"
         android:icon="@drawable/ic_launcher"

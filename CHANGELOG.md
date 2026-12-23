@@ -32,6 +32,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: an app that you turned off in **From apps** also lost its channels. **From apps** now changes Watch Next only. To hide a channel, select **Channels**.
 - Fixed: the upload page on your phone did not always say why the TV refused a file.
 - Focus now stops at the last app in the row, and at the top and bottom of a **Plume settings** page. It does not jump to the other end.
+- Fixed: on Android 16, **Back** left Plume. It now closes the menu that is open, and does nothing on the home screen.
 
 ## 1.8
 
