@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -24,6 +25,7 @@ import dev.plume.cue.CueView
 import dev.plume.home.editable
 import dev.plume.theme.Prop
 import dev.plume.home.ink
+import dev.plume.home.inkFor
 import dev.plume.home.style
 import dev.plume.ui.panelShadow
 import dev.plume.ui.label
@@ -425,6 +427,22 @@ internal fun MainActivity.switch(on: Boolean): Pair<View, (Boolean) -> Unit> {
     return track to paint
 }
 
+/**
+ * The ground of what you type in, a text field or a PIN digit: solid [inputSolid] while it is [active], so it stands out
+ * on any panel without a rim, and a veil of the ink at [rest]. Its text is [inputInk].
+ */
+internal fun MainActivity.inputFill(active: Boolean, rest: Float) = GradientDrawable().apply {
+    cornerRadius = dp(8).toFloat()
+    setColor(if (active) inputSolid() else look.ink(rest))
+}
+
+/** Pure black in light mode, not the softer ink: on light glass an empty PIN box needs all the room between it and the panel. */
+internal fun MainActivity.inputSolid() = if (dark) Color.WHITE else Color.BLACK
+
+/** What reads on [inputFill]. */
+internal fun MainActivity.inputInk(active: Boolean) =
+    if (active) inkFor(listOf(floatArrayOf(Color.luminance(inputSolid())))) else look.focusInk()
+
 /** A one-line text box for the top of a settings page, inside its own holder; [done] gets the trimmed text. */
 internal fun MainActivity.textField(text: String, hint: String, flags: Int, ime: Int, done: (String) -> Unit): EditText {
     val field = EditText(this).apply {
@@ -433,16 +451,20 @@ internal fun MainActivity.textField(text: String, hint: String, flags: Int, ime:
         setSelection(text.length)
         this.hint = hint
         textSize = 14f
-        setTextColor(fg)
-        setHintTextColor(Color.argb(120, Color.red(fg), Color.green(fg), Color.blue(fg)))
         isSingleLine = true
         inputType = if (flags and InputType.TYPE_MASK_CLASS == 0) InputType.TYPE_CLASS_TEXT or flags else flags
         imeOptions = ime
         setPadding(dp(14), 0, dp(14), 0)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setStroke(dp(1), Color.argb(80, Color.red(fg), Color.green(fg), Color.blue(fg)))
+        val restyle = { on: Boolean ->
+            val ink = inputInk(on)
+            background = inputFill(on, rest = 0.12f)
+            setTextColor(ink)
+            setHintTextColor(ink and 0xFFFFFF or 0xBF000000.toInt()) // 75%: quieter than what you type, and still 4.5:1
+            // The system's cursor is pale teal, lost on white. Before Android 10 it stays; the fill shows the focus.
+            if (Build.VERSION.SDK_INT >= 29) textCursorDrawable = GradientDrawable().apply { setSize(dp(2), 0); setColor(ink) }
         }
+        restyle(false)
+        setOnFocusChangeListener { _, focused -> restyle(focused) }
         setOnEditorActionListener { v, _, _ -> done(v.text.toString().trim()); true }
     }
     LinearLayout(this).apply {
