@@ -168,7 +168,7 @@ Authors do not write focus rules. On each D-pad key:
 3. Otherwise the nearest component in that direction gets focus. Android's own `FocusFinder` rules pick
    it, measured on the components' on-screen boxes.
 4. Down with a hidden `show: "down"` component reveals it.
-5. Otherwise the component's own edge rule applies (apps row Right wraps; top bar Left reaches the Cue
+5. Otherwise the component's own edge rule applies (top bar Left reaches the Cue
    pill) or focus stays.
 
 Hidden, empty and `show: "never"` components are skipped. The Cue pill is not a target of rule 3.

@@ -674,14 +674,14 @@ internal fun MainActivity.showPage(title: String, rows: List<Triple<String, Stri
         settingsList.addView(settingsRow(name, value, steps.getOrNull(i), style, action),
             LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (style?.header != true) topMargin = dp(4) })
     }
-    // Focus wraps: Up from the first row goes to the last, Down from the last to the first. Group titles are skipped.
     (settingsList.parent as View).scrollTo(0, 0)
     if (rows.isEmpty()) return // a page that's all [top], like the PIN boxes, focuses itself
     val added = (first until settingsList.childCount).map { settingsList.getChildAt(it) }
     val focusables = added.filter { it.isFocusable }
     if (focusables.isEmpty()) return
-    focusables.first().nextFocusUpId = focusables.last().id
-    focusables.last().nextFocusDownId = focusables.first().id
+    // Focus stops at both ends. A page with a field above its rows points the first one's Up at it.
+    focusables.first().let { it.nextFocusUpId = it.id }
+    focusables.last().let { it.nextFocusDownId = it.id }
     val target = added.drop(focus.coerceIn(0, rows.size - 1)).firstOrNull { it.isFocusable } ?: focusables.first()
     pendingSettingsFocus = target
     target.requestFocus()

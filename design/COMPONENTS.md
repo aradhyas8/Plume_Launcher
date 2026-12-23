@@ -185,7 +185,7 @@ the existing column behaviour.
   ellipsize; focused long labels marquee/fit. Fixed columns can shrink to 1 px
   when the box is too narrow.
 - **Focus and navigation:** entry = last focused tile while attached, else
-  first. Row: Left/Right steps; last Right wraps to first; first Left stays;
+  first. Row: Left/Right steps, stops at both ends;
   Up/Down leave via geometry. Column: Up/Down steps, stops at ends; Left/Right
   leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
   geometry. Editing traps focus in the group, swaps grabbed tile with its
