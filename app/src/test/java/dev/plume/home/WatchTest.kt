@@ -48,10 +48,30 @@ class WatchTest {
         assertEquals(listOf("n1", "n2", "n3", "d1", "n4"), cards.list.take(5).map { it.title })
     }
 
-    @Test fun aSourceWhoseAppsAreAllOffIsLeftOut() {
+    @Test fun watchNextIsLeftOutWhenAllItsAppsAreOff() {
         val cards = splitCards(listOf(source("watchnext", ShowRows.Kind.WATCH_NEXT) to rows(prog("w1", "netflix")),
-            source("plex") to rows(prog("p1", "plex"))), setOf("plex"), null)
-        assertEquals(listOf("watchnext"), cards.sources.map { it.key })
+            source("plex") to rows(prog("p1", "plex"))), setOf("netflix"), null)
+        assertEquals(listOf("plex"), cards.sources.map { it.key })
+    }
+
+    @Test fun anAppTurnedOffForWatchNextKeepsItsChannelsInSplitRows() {
+        // #326: From apps is about Watch Next; a channel has its own switch.
+        val sources = listOf(source("watchnext", ShowRows.Kind.WATCH_NEXT) to rows(prog("w1", "netflix"), prog("w2", "plex")),
+            source("stremio", ShowRows.Kind.CONTINUE) to rows(prog("s1", "stremio")),
+            source("plex") to rows(prog("p1", "plex"), prog("p2", "plex")))
+        val off = setOf("plex", "stremio")
+        assertEquals(listOf("watchnext", "stremio", "plex"), splitCards(sources, off, null).sources.map { it.key })
+        assertEquals(listOf("w1"), splitCards(sources, off, null).list.map { it.title })
+        assertEquals(listOf("s1"), splitCards(sources, off, "stremio").list.map { it.title })
+        assertEquals(listOf("p1", "p2"), splitCards(sources, off, "plex").list.map { it.title })
+    }
+
+    @Test fun anAppTurnedOffForWatchNextKeepsItsChannelsInTheMixedRow() {
+        val watchNext = rows(prog("w1", "netflix"), prog("same", "plex"), prog("w2", "plex"))
+        val channel = listOf(50L to prog("same", "plex"), 40L to prog("p1", "plex"))
+        assertEquals(listOf("w1", "same", "w2", "p1"), mixedCards(watchNext, channel, emptySet()).map { it.title })
+        // The show that is also in Watch Next stays: the channel lists it too.
+        assertEquals(listOf("w1", "same", "p1"), mixedCards(watchNext, channel, setOf("plex")).map { it.title })
     }
 
     @Test fun theFirstFourPostersOfTheOtherSourcesLoadAheadUpToEight() {

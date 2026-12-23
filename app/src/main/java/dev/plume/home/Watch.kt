@@ -73,14 +73,22 @@ internal fun channelOn(name: String, key: String, flipped: Set<String>) =
     name.equals("Continue Watching", ignoreCase = true) != (key in flipped)
 
 /**
+ * Mixed: Watch Next and the channels that are on in one list, newest first, no repeats, at most [ROW_CARDS].
+ * [off] (From apps) is about Watch Next only: a channel has its own switch, see [channelOn].
+ */
+internal fun mixedCards(watchNext: List<Pair<Long, Prog>>, channels: List<Pair<Long, Prog>>, off: Set<String>): List<Prog> =
+    newestPerApp((watchNext.filter { it.second.pkg !in off } + channels).distinctBy { it.second.intent ?: it.second.title }, PER_APP) { it.group }
+        .take(ROW_CARDS)
+
+/**
  * By title and Per channel: a list of cards for Watch Next and one for each channel that is on, each in its own order
- * (the same rules as the mixed row: hidden shows and turned-off apps left out, no repeats, at most [ROW_CARDS]).
+ * (the same rules as the mixed row: hidden shows left out, apps in [off] left out of Watch Next, no repeats, at most [ROW_CARDS]).
  * A source with nothing in it is left out. [ShowRows.ordered] puts Watch Next first, then the Continue Watching channels.
  * [sources]: Watch Next, then each channel, with their rows; [picked]: the source last on show.
  */
 internal fun splitCards(sources: List<Pair<ShowRows.Source, List<Pair<Long, Prog>>>>, off: Set<String>, picked: String?): Cards {
     val found = sources.mapNotNull { (source, items) ->
-        sourceCards(items, PER_APP, ROW_CARDS, { it.group }, { it.pkg in off }) { it.intent ?: it.title }.takeIf { it.isNotEmpty() }?.let { source to it }
+        sourceCards(items, PER_APP, ROW_CARDS, { it.group }, { source.kind == ShowRows.Kind.WATCH_NEXT && it.pkg in off }) { it.intent ?: it.title }.takeIf { it.isNotEmpty() }?.let { source to it }
     }
     val rows = ShowRows.ordered(found.map { it.first }).map { s -> found.first { it.first === s } }
     val at = ShowRows.current(rows.map { it.first.key }, picked)
@@ -121,8 +129,7 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
         val all = watchNext + channels
         android.util.Log.i("Plume", "continue watching: ${watchNext.size} from Watch Next, ${channels.size} from ${on.size} channels")
         publishingPkgs = all.mapNotNull { it.second.pkg }.toSet()
-        return Cards(emptyList(), null, newestPerApp(all.filter { it.second.pkg !in off }.distinctBy { it.second.intent ?: it.second.title }, PER_APP) { it.group }
-            .take(ROW_CARDS))
+        return Cards(emptyList(), null, mixedCards(watchNext, channels, off))
     }
 
     private fun split(apps: List<App>, watchNext: List<Pair<Long, Prog>>, on: List<Triple<Long, String, String>>, hidden: Set<String>, off: Set<String>): Cards {
