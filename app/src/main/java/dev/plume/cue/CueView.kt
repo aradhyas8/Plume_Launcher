@@ -15,11 +15,13 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
 import android.text.InputFilter
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -53,7 +55,9 @@ import dev.plume.home.inkBehind
 import dev.plume.home.style
 import dev.plume.ui.CLEAR
 import dev.plume.ui.dp
+import dev.plume.ui.label
 import dev.plume.ui.meanColour
+import dev.plume.ui.panelShadow
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassLook
 import dev.plume.settings.showPanel
@@ -724,8 +728,15 @@ internal class CueView(private val a: MainActivity) {
 
     /** A timer of any length: minutes typed with the remote's number keys. */
     fun MainActivity.editTimer(title: Int, back: () -> Unit) {
+        // Always there, so the page does not move when it speaks.
+        val status = label("", 13f, look).apply {
+            setPadding(dp(14), dp(8), dp(14), 0)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            panelShadow(look)
+        }
         fun start(value: String, field: EditText) {
-            val m = value.trim().toIntOrNull()?.takeIf { it in 1..999 } ?: return
+            val m = value.trim().toIntOrNull()?.takeIf { it in 1..999 }
+                ?: return status.setText(R.string.isl_custom_range)
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
             closeLauncherSettings()
             startTimer(m)
@@ -733,8 +744,13 @@ internal class CueView(private val a: MainActivity) {
         lateinit var field: EditText
         field = textField("", getString(R.string.isl_custom_hint), InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_DONE) { start(it, field) }
         field.filters = arrayOf(InputFilter.LengthFilter(3))
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { status.text = "" }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         showPage(getString(title), listOf(page(getString(R.string.isl_start)) { start(field.text.toString(), field) }),
-            top = field.parent as LinearLayout, crumb = getString(R.string.isl_timers), back = back)
+            top = (field.parent as LinearLayout).apply { addView(status) }, crumb = getString(R.string.isl_timers), back = back)
         val go = settingsList.getChildAt(1)
         go.nextFocusUpId = field.id
         field.nextFocusDownId = go.id
