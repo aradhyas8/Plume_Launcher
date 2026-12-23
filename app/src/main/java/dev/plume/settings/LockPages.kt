@@ -1,8 +1,6 @@
 package dev.plume.settings
 
 import android.animation.ObjectAnimator
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
@@ -11,11 +9,11 @@ import android.view.View
 import android.widget.LinearLayout
 import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.home.rimCard
 import dev.plume.settings.hashPin
 import dev.plume.settings.pinMatches
 import dev.plume.ui.label
 import dev.plume.ui.dp
+import dev.plume.ui.panelShadow
 import dev.plume.MainActivity.Companion.PIN_TRIES
 import dev.plume.MainActivity.Companion.UNLOCKED_MS
 import dev.plume.MainActivity.Companion.PIN_KEYS
@@ -76,7 +74,7 @@ internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (Str
     val digits = arrayOfNulls<Int>(4)
     var at = 0
     val boxes = List(4) { label("", 24f, look).apply { gravity = Gravity.CENTER } }
-    val status = label("", 13f, look).apply { gravity = Gravity.CENTER; alpha = 0.6f }
+    val status = label("", 13f, look).apply { gravity = Gravity.CENTER; panelShadow(look) }
     val row = LinearLayout(this).apply {
         id = View.generateViewId()
         gravity = Gravity.CENTER
@@ -85,13 +83,9 @@ internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (Str
     }
     fun draw() = boxes.forEachIndexed { i, b ->
         // Only the box being changed shows its digit.
-        b.text = if (digits[i] == null) "" else if (i == at) digits[i].toString() else "•"
-        b.background = GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setColor(Color.WHITE)
-            if (i == at) setStroke(dp(2), fg)
-        }
-        if (dark) b.background = rimCard(dp(8), i == at)
+        b.text = if (digits[i] == null) "" else if (i == at) digits[i].toString() else "●"
+        b.background = inputFill(i == at, rest = 0.3f) // an empty box has nothing else to show it
+        b.setTextColor(inputInk(i == at))
     }
     fun submit() {
         val error = done(digits.joinToString("")) ?: return
@@ -135,12 +129,12 @@ internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (Str
         addView(label(getString(R.string.pin_hint), 12f, look).apply {
             maxLines = 2
             gravity = Gravity.CENTER
-            alpha = 0.6f
+            alpha = 0.8f
             setPadding(0, dp(8), 0, 0)
         })
         if (lockOn()) addView(label(getString(R.string.pin_forgot), 12f, look).apply {
             gravity = Gravity.CENTER
-            alpha = 0.6f
+            alpha = 0.8f
             maxLines = 3
             setPadding(0, dp(24), 0, 0)
         })
