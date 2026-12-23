@@ -65,4 +65,34 @@ class UploadServerTest {
             temp.delete()
         }
     }
+
+    /** A refused upload is still on its way when the server answers: the phone must get the reason, not a lost connection. */
+    @Test fun refusedUploadStillGetsItsAnswer() {
+        val temp = File.createTempFile("upload-test-", ".tmp")
+        val server = UploadServer(temp, imagesOnly = true) { _, _ -> error("A refused upload was used") }
+        fun upload(code: String, type: String): Pair<Int, String> {
+            val connection = URL("http://127.0.0.1:${server.port}/$code").openConnection() as HttpURLConnection
+            return try {
+                connection.connectTimeout = 5_000
+                connection.readTimeout = 5_000
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", type)
+                val data = ByteArray(6 * 1024 * 1024) // over the 5 MB limit, and far more than the socket buffers hold
+                connection.setFixedLengthStreamingMode(data.size)
+                connection.outputStream.use { it.write(data) }
+                connection.responseCode to connection.errorStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        try {
+            assertEquals(413 to "That file is too big (5 MB at most).", upload(server.code, "image/png"))
+            assertEquals(415 to "Choose a picture, not a video.", upload(server.code, "video/mp4"))
+            assertEquals(404 to "Not found. Scan the code on the TV again.", upload("wrong", "image/png"))
+        } finally {
+            server.stop()
+            temp.delete()
+        }
+    }
 }
