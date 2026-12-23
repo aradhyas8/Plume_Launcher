@@ -204,7 +204,7 @@
     <string name="help_apps_when_hidden">Quando la riga contenuti si nasconde, le app restano al loro posto o scendono.</string>
     <string name="help_show_icons">La piccola icona dell\'app su ogni scheda. Colore la mostra nel colore dell\'app.</string>
     <string name="help_row_name">Il nome sopra la riga. Automatico usa il nome dato dalle app.</string>
-    <string name="help_from_apps">Scegli le app che possono aggiungere contenuti a questa riga.</string>
+    <string name="help_from_apps">Scegli le app che possono aggiungere contenuti da Watch Next.</string>
     <string name="help_channels">Attiva o disattiva i canali aggiunti dalle app, come Consigliati.</string>
     <string name="help_hidden_shows">Contenuti che hai nascosto dalla riga. Premi OK per mostrarli di nuovo tutti.</string>
     <string name="help_home_button">Home apre Plume. Tieni premuto Home per la dashboard della TV.</string>
