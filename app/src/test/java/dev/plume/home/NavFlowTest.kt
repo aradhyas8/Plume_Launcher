@@ -142,15 +142,15 @@ class NavFlowTest {
     }
 
     @Test fun ruleFiveTheComponentsOwnEdgeMovesFocus() {
-        val apps = stop("apps", box = appsBox, edge = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "apps.first" else null })
-        // Nothing lies right of the last tile, so the row's own edge rule takes the key and wraps.
+        val apps = stop("apps", box = appsBox, edge = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "apps.edge" else null })
+        // Nothing lies right of the last tile, so the component's own edge rule takes the key.
         val nav = navFlow(listOf(apps, stop("cards"), topBar), "apps.8", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = onLastTile)
         assertTrue(nav is Nav.Focus<*>)
-        assertEquals("apps.first", nav.view)
+        assertEquals("apps.edge", nav.view)
     }
 
-    @Test fun ruleThreeBeatsTheAppsRowsRightEdgeWrap() {
-        // A panel to the right of the row gets Right before the row's own wrap (plan §4.5, Edges).
+    @Test fun ruleThreeBeatsTheComponentsOwnEdge() {
+        // A panel to the right of the row gets Right before the component's own edge rule (plan §4.5, Edges).
         val side = stop("side", box = Box(1900, 397, 2100, 549), entry = { _, _ -> "side.1" })
         val nav = navFlow(listOf(apps, stop("cards"), topBar, side), "apps.8", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = onLastTile)
         assertTrue(nav is Nav.Focus<*>)

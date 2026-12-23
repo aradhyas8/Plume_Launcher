@@ -339,7 +339,7 @@ formula and table give the width for each theme.
 Existing `HomeNav.kt:63-93` rules: 1) focused component moves inside itself;
 2) Up from a revealed stack overlay returns to origin and hides it; 3) nearest
 component box in the pressed direction gets focus; 4) Down with a hidden stack
-overlay reveals it; 5) component edge rule (apps row Right wraps; top-bar Left
+overlay reveals it; 5) component edge rule (top-bar Left
 reaches Cue) or focus stays. Themes cannot write focus rules; placement, order,
 and visibility change the geometry. Remote, focus, Back, and accessibility
 requirements are in §14.
@@ -354,7 +354,7 @@ Components size from their parent box; full contracts are in
 
 | Component | Width source | Height / count | Overflow |
 |---|---|---|---|
-| `apps` row | Box / 8, 6, or 4 across | 76 dp × row scale; banner 16:9 | Snap-scroll; Right wraps at last tile; labels ellipsize/marquee |
+| `apps` row | Box / 8, 6, or 4 across | 76 dp × row scale; banner 16:9 | Snap-scroll; focus stops at both ends; labels ellipsize/marquee |
 | `apps` column | Box, capped at Largest tile | 76 dp; labels reserve height | Vertical scroll; clip reaches block room/screen edge, stops at gaps/hints |
 | `apps` grid | Box / columns (1–8 or auto), capped | 76 dp rows + gap | Vertical scroll; spare space after capped run |
 | `cards` | Box / `fitAcross(box,180,gap,4)` | Poster 2:1 + progress + text | Snap-scroll; fewer when narrow; empty held or GONE |

@@ -6,9 +6,9 @@ import org.junit.Test
 
 /** The pure half of the apps' axis: the flat index a D-pad key moves to, and where it stops. */
 class AppStepTest {
-    @Test fun aRowStepsOneAndWrapsFromTheLastTileToTheFirst() {
+    @Test fun aRowStepsOneAndStopsAtBothEnds() {
         assertEquals(3, appStep(2, KeyEvent.KEYCODE_DPAD_RIGHT, 8, Items.ROW))
-        assertEquals(0, appStep(7, KeyEvent.KEYCODE_DPAD_RIGHT, 8, Items.ROW))
+        assertEquals(-1, appStep(7, KeyEvent.KEYCODE_DPAD_RIGHT, 8, Items.ROW))
         assertEquals(4, appStep(5, KeyEvent.KEYCODE_DPAD_LEFT, 8, Items.ROW))
         assertEquals(-1, appStep(0, KeyEvent.KEYCODE_DPAD_LEFT, 8, Items.ROW))
     }
@@ -18,9 +18,9 @@ class AppStepTest {
         assertEquals(-1, appStep(3, KeyEvent.KEYCODE_DPAD_DOWN, 8, Items.ROW))
     }
 
-    @Test fun aRowWrapsWhateverThePerRow() {
-        assertEquals(0, appStep(3, KeyEvent.KEYCODE_DPAD_RIGHT, 4, Items.ROW, perRow = 8))
-        assertEquals(0, appStep(7, KeyEvent.KEYCODE_DPAD_RIGHT, 8, Items.ROW, perRow = 4))
+    @Test fun aRowStopsAtItsLastTileWhateverThePerRow() {
+        assertEquals(-1, appStep(3, KeyEvent.KEYCODE_DPAD_RIGHT, 4, Items.ROW, perRow = 8))
+        assertEquals(-1, appStep(7, KeyEvent.KEYCODE_DPAD_RIGHT, 8, Items.ROW, perRow = 4))
     }
 
     @Test fun aColumnStepsUpAndDownAndStopsAtBothEnds() {

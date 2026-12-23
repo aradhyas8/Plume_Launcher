@@ -55,8 +55,8 @@ import dev.plume.settings.renderSettings
 
 /**
  * Where a key moves the tile at [at] in [count] tiles laid out as [items], with [perRow] across, or -1 when the key
- * does not move inside the apps (an edge, or an axis this layout does not use). A row wraps on Right and stays on
- * Left; a column steps Up/Down and stops at both ends; a grid steps one cell sideways, keeps its column vertically,
+ * does not move inside the apps (an edge, or an axis this layout does not use). A row steps Left/Right and a column
+ * Up/Down, and both stop at their ends; a grid steps one cell sideways, keeps its column vertically,
  * and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
  */
 internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1): Int {
@@ -69,7 +69,7 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
             else -> -1
         }
         KeyEvent.KEYCODE_DPAD_RIGHT -> when {
-            items == Items.ROW -> if (at == count - 1) 0 else at + 1
+            items == Items.ROW -> if (at == count - 1) -1 else at + 1
             items == Items.GRID && at % n < n - 1 && at < count - 1 -> at + 1
             else -> -1
         }
@@ -217,14 +217,14 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal fun entry(): View? =
         lastApp?.takeIf { it.isAttachedToWindow && it.parent === host } ?: first()
 
-    /** Rule 1 inside the row: Left and Right step it; the row's first tile stays, its last wraps to the first. */
+    /** Rule 1 inside the row: Left and Right step it, and focus stays on the row's first and last tile. */
     internal fun step(v: View, key: Int): View? {
         val appRow = host ?: return null
         val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, items, columns)
-        // Right on the last tile wraps here, as Classic has it. Left to the row's edge instead, a box would claim the
+        // Right on the last tile stays, and that is settled here. Left to the row's edge instead, a box would claim the
         // key first: the geometry leaves this row out of its candidates, so from a last tile that lies under the top
-        // bar's right end the bar wins a Right the wrap owns.
-        if (items == Items.ROW && key == KeyEvent.KEYCODE_DPAD_RIGHT && at == 0) return first()
+        // bar's right end focus would jump up to the bar.
+        if (items == Items.ROW && key == KeyEvent.KEYCODE_DPAD_RIGHT && at < 0) return v
         return if (at < 0) null else appRow.getChildAt(at)
     }
 
@@ -237,7 +237,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         step = { v, key -> step(v, key) },
         edge = { v, key -> when (key) {
             KeyEvent.KEYCODE_DPAD_LEFT -> v // the first tile: focus stays
-            // No RIGHT arm: Right on the last tile wraps in [step], so rule 1 takes it before any box can.
+            // No RIGHT arm: Right on the last tile stays in [step], so rule 1 takes it before any box can.
             KeyEvent.KEYCODE_DPAD_DOWN -> v // no row below the apps (no cards): focus stays
             else -> null
         } },

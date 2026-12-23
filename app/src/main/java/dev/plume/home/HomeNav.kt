@@ -90,7 +90,7 @@ internal fun <T> navFlow(
     }
     // 4. Down, with a show:"down" component hidden, reveals it and focus goes to its entry.
     if (key == KeyEvent.KEYCODE_DPAD_DOWN && hidden != null) return Nav.Reveal(hidden, hidden.entry(from, key))
-    // 5. The component's own edge: a row wraps on Right, otherwise focus stays.
+    // 5. The component's own edge rule: focus stays, or the key is passed on.
     if (inStop != null) inStop.first.edge(inStop.second, key)?.let { return Nav.Focus(it) }
     return Nav.None
 }
