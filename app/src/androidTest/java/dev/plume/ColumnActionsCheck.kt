@@ -14,6 +14,7 @@ import dev.plume.home.App
 import dev.plume.home.Cards
 import dev.plume.home.Prog
 import dev.plume.home.appMenu
+import dev.plume.settings.hashPin
 
 /** Holding OK on an app in Rail and Reel: its column becomes its actions. -e class dev.plume.ColumnActionsCheck. */
 class ColumnActionsCheck(private val runner: Instrumentation) {
@@ -31,6 +32,7 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
                 home = runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
                 await("Home has no focus") { home.hasWindowFocus() && home.homeApps.first()?.isLaidOut == true }
                 test("${pack}ColumnActions") { column() }
+                test("${pack}LockedColumnActions") { locked() }
                 main { home.activeMenu?.dismiss(); home.finish() }
                 await("Home did not close") { home.isDestroyed }
             }
@@ -92,6 +94,54 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
         key(KeyEvent.KEYCODE_BACK)
         await("Back did not end the move") { !home.homeApps.editing }
     }
+
+    /** With the layout locked: open, unlock or settings, and the focus is back on the app after each way out. */
+    private fun locked() {
+        prefs.edit().putString("lock_pin", hashPin("1234")).commit()
+        main { home.unlockedUntil = 0L }
+        var opened = false
+        val app = open(7)
+        main { app.setOnClickListener { opened = true } }
+        check(rows().size == 3) { "Locked: ${rows().size} actions" }
+        expect(rows().first(), "The locked actions open")
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+        expect(rows().last(), "Down past the last locked action")
+        key(KeyEvent.KEYCODE_BACK)
+        back(app, "Back")
+
+        open(7)
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("Open did not open the app") { opened }
+        back(app, "Open")
+
+        fun askPin() {
+            open(7)
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("Unlock to edit does not ask for the PIN") { home.pinBox?.hasFocus() == true }
+        }
+        askPin()
+        key(KeyEvent.KEYCODE_BACK)
+        back(app, "Back from the PIN")
+        askPin()
+        type("9999")
+        SystemClock.sleep(400)
+        check(main { home.activeMenu == null && home.pinBox?.hasFocus() == true }) { "A wrong PIN left the PIN page" }
+        type("1234")
+        await("The right PIN did not bring the actions back") { home.activeMenu?.contentView?.hasWindowFocus() == true && app.alpha == 0f }
+        check(rows().size == 5) { "Unlocked: ${rows().size} actions" }
+        expect(rows().first(), "The unlocked actions open")
+        key(KeyEvent.KEYCODE_BACK)
+        back(app, "Back after unlocking")
+        prefs.edit().remove("lock_pin").commit()
+    }
+
+    private fun back(app: View, what: String) = await("$what: the focus is not back on the app") {
+        home.activeMenu == null && home.hasWindowFocus() && app.isFocused && app.alpha == 1f && host().alpha == 1f
+    }
+
+    /** The last digit sends the PIN. */
+    private fun type(pin: String) = pin.forEach { key(KeyEvent.KEYCODE_0 + (it - '0')) }
 
     private fun open(i: Int): View {
         val app = main { host().getChildAt(i).also { it.requestFocus() } }

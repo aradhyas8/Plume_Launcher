@@ -111,11 +111,11 @@ internal fun MainActivity.pinPage(title: String, back: (() -> Unit)?, done: (Str
         isFocusable = true
         boxes.forEach { addView(it, LinearLayout.LayoutParams(dp(48), dp(56)).apply { marginStart = dp(6); marginEnd = dp(6) }) }
     }
-    // A resting box is the faintest veil that still stands out 3:1 from the panel (3.3 leaves room for the frost's own
-    // light and shade), but never nearer to the box in use than to the panel.
+    // A resting box is the faintest veil that still stands out 3:1 from the panel (3.4 leaves room for the frost's own
+    // light and shade), and about as far from the box in use as from the panel (3% more, as the panel is lit at the top).
     val ground = pinGround()
     val ink = look.focusInk()
-    val clear = minOf(3.3f, kotlin.math.sqrt(contrast(inputSolid(), ground)))
+    val clear = minOf(3.4f, 1.03f * kotlin.math.sqrt(contrast(inputSolid(), ground)))
     val rest = (20..70).first { it == 70 || contrast(mix(ink, it / 100f, ground), ground) >= clear } / 100f
     // Black or white, whichever reads better on that veil: one of them always reaches 4.5:1.
     val dot = mix(ink, rest, ground).let { if (contrast(Color.WHITE, it) >= contrast(Color.BLACK, it)) Color.WHITE else Color.BLACK }
