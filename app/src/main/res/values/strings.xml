@@ -273,7 +273,7 @@
     <string name="help_cards_each">One row for each source, shown one at a time. Press Down on a card for the next source, Up for the one before. The dots after the title show which source is on screen.</string>
     <string name="cards_rows_note">A source is Watch Next, or a channel that an app adds. By title and Per channel need two or more sources with shows.</string>
     <string name="cards_rows_one">Now only one source has shows, so the row looks the same.</string>
-    <string name="help_from_apps">Choose the apps that can add shows from Watch Next.</string>
+    <string name="help_from_apps">Choose the apps that can add shows from Watch Next. To turn on app channels like Recommended, select Channels.</string>
     <string name="help_channels">Turn on or off the channels that apps add, like Recommended.</string>
     <string name="help_hidden_shows">Shows you hid from the row. Press OK to show all of them again.</string>
     <string name="help_screensaver_delay">Choose how long the TV waits before it starts the screensaver. This also changes the TV inactivity timeout.</string>

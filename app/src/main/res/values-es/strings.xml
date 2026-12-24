@@ -260,7 +260,7 @@
     <string name="help_apps_when_hidden">Cuando la fila de contenidos se oculta, las apps se quedan en su sitio o bajan.</string>
     <string name="help_show_icons">El icono pequeño de la app en cada tarjeta. Color lo muestra con el color propio de la app.</string>
     <string name="help_row_name">El nombre encima de la fila. Automático usa el nombre que le dan tus apps.</string>
-    <string name="help_from_apps">Elige las apps que pueden añadir contenidos desde Seguir viendo.</string>
+    <string name="help_from_apps">Elige las apps que pueden añadir contenidos desde Seguir viendo. Para activar los canales de las apps, como Recomendados, elige Canales.</string>
     <string name="help_channels">Activa o desactiva los canales que añaden las apps, como Recomendados.</string>
     <string name="help_hidden_shows">Contenidos que ocultaste de la fila. Pulsa OK para volver a mostrarlos todos.</string>
     <string name="help_screensaver_delay">Elige cuánto espera la TV antes de iniciar el salvapantallas. También cambia el tiempo de inactividad de la TV.</string>
