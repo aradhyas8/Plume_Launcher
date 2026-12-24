@@ -82,6 +82,23 @@ internal fun isAudioDevice(name: String) = name.lowercase().let { n -> AUDIO_WOR
  */
 internal fun inRow(pkg: String, hidden: Set<String>, extra: Boolean = false) = (pkg in hidden) == extra
 
+/** Whether new installs join the home row; on by default. */
+internal fun autoAddApps(prefs: SharedPreferences) = prefs.getBoolean("auto_add_apps", true)
+
+/**
+ * The row_hidden value after a refresh: when [autoAdd] is off, non-extra packages that were not in [known] are
+ * hidden so a new install stays in All apps only. Known apps keep their state; with no baseline ([known] null)
+ * nothing is hidden.
+ */
+internal fun hideNewApps(hidden: Set<String>, known: Set<String>?, apps: List<Pair<String, Boolean>>, autoAdd: Boolean): Set<String> {
+    if (known == null || autoAdd) return hidden
+    return hidden + apps.filter { (pkg, extra) -> !extra && pkg !in known }.map { it.first }
+}
+
+/** Packages seen so far; a temporary launcher-entry removal must not make an existing app look new later. */
+internal fun addKnownApps(known: Set<String>?, current: Set<String>): Set<String> =
+    if (known == null) current else known + current
+
 /** A phone app the TV maker put on (no TV entry): All apps shows it only after Show mobile apps, the home row only when added. A preinstalled browser is still a TV app. */
 internal fun isExtraApp(tvEntry: Boolean, systemApp: Boolean, browser: Boolean = false) = !tvEntry && systemApp && !browser
 

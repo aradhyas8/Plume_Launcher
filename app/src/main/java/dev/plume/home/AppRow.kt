@@ -687,7 +687,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         }
     }
 
-    /** Apps left out of the home row; they stay in All apps. New installs show until hidden. */
+    /** Apps left out of the home row; they stay in All apps. New installs join unless Add new apps to Home is off. */
     internal fun rowHiddenSet() = with(a) { prefs.getStringSet("row_hidden", emptySet())!! }
 
     internal fun putInRow(pkg: String, show: Boolean) {

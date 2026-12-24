@@ -1,7 +1,9 @@
 package dev.plume.settings
 
 import android.content.SharedPreferences
+import dev.plume.FakePrefs
 import dev.plume.home.ICON_STYLE_KEYS
+import dev.plume.home.autoAddApps
 import dev.plume.home.inRow
 import java.lang.reflect.Proxy
 import org.junit.Assert.*
@@ -47,6 +49,16 @@ class SettingsTransferTest {
     @Test fun acceptsAllPublishedDisplayChoices() {
         for (style in ICON_STYLE_KEYS) assertEquals(style, SettingsTransfer.validate(mapOf("icon_style" to style))["icon_style"])
         for (align in listOf("left", "centre", "right")) assertEquals(align, SettingsTransfer.validate(mapOf("row_align" to align))["row_align"])
+    }
+
+    @Test fun transfersAutoAddAppsSwitchAndDefaultsOnWhenMissing() {
+        assertEquals(mapOf("auto_add_apps" to false), SettingsTransfer.portable(mapOf("auto_add_apps" to false)))
+        assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(mapOf("auto_add_apps" to "off")) }
+        val restored = restoreRow(mapOf("auto_add_apps" to false), emptySet())
+        assertEquals(false, restored["auto_add_apps"])
+        val oldBackup = restoreRow(mapOf<String, Any>(), emptySet())
+        assertFalse(oldBackup.containsKey("auto_add_apps"))
+        assertTrue(autoAddApps(FakePrefs()))
     }
 
     @Test fun failedCommitRestoresDestinationSettings() {
