@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.UserManager
 import android.view.Display
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -34,6 +35,24 @@ import dev.plume.setup.stockHomes
 class HomeOverride : AccessibilityService() {
     override fun onServiceConnected() {
         running = this
+        if (isUnlocked()) onUnlocked()
+        else {
+            setKeyFilter(false)
+            if (!unlockListening) {
+                unlockListening = true
+                registerReceiver(unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED))
+            }
+        }
+    }
+
+    /** The shortcut prefs and the stock home list live in credential storage, so wait until Android unlocks the user. */
+    private fun onUnlocked() {
+        if (unlocked) return
+        unlocked = true
+        if (unlockListening) {
+            unlockListening = false
+            unregisterReceiver(unlockReceiver)
+        }
         applyKeyFilter()
         loadHomes()
         if (!listening) {
@@ -48,6 +67,13 @@ class HomeOverride : AccessibilityService() {
         HomeAlarm.engage(this)
     }
 
+    private fun isUnlocked() = getSystemService(UserManager::class.java)?.isUserUnlocked == true
+
+    private fun setKeyFilter(filter: Boolean) {
+        val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        serviceInfo = serviceInfo.apply { flags = if (filter) flags or flag else flags and flag.inv() }
+    }
+
     /**
      * Seeing keys costs volume its hold on TVs: Android acts on Volume before any service sees it and the key never
      * repeats. Smooth volume turns key filtering off unless window previews or remote keys need it.
@@ -56,30 +82,37 @@ class HomeOverride : AccessibilityService() {
      * filtering is on, so Up can open it.
      */
     fun applyKeyFilter() {
-        val filter = !fireTv(this) && (!getSharedPreferences("home", MODE_PRIVATE).getBoolean("smooth_volume", false) ||
+        val filter = unlocked && !fireTv(this) && (!getSharedPreferences("home", MODE_PRIVATE).getBoolean("smooth_volume", false) ||
             (Build.VERSION.SDK_INT >= 30 && previewsEnabled()) || Remap.all(this).isNotEmpty() || Remap.learn != null ||
             CueOverlay.peeking)
-        val flag = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
-        serviceInfo = serviceInfo.apply { flags = if (filter) flags or flag else flags and flag.inv() }
+        setKeyFilter(filter)
     }
 
     /** Turned off, from Plume's switch or Android's Accessibility settings: the app mustn't turn it back on. */
     override fun onUnbind(intent: Intent?): Boolean {
         running = null
+        unlocked = false
         handler.removeCallbacks(jump)
         pendingHome = null
         handler.removeCallbacks(finishCapture)
         RecentPreviews.trim() // the saved pictures stay for the next time the service runs
-        HomeAlarm.release(this)
+        if (unlockListening) {
+            unlockListening = false
+            unregisterReceiver(unlockReceiver)
+        }
         if (listening) {
             listening = false
             unregisterReceiver(packageReceiver)
         }
-        getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("home_off", true).apply()
+        if (isUnlocked()) {
+            HomeAlarm.release(this)
+            getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("home_off", true).apply()
+        }
         return super.onUnbind(intent)
     }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
+        if (!unlocked) return false
         if (packageManager.getApplicationInfo(packageName, 0).flags and ApplicationInfo.FLAG_SUSPENDED != 0) return false
         if (CueOverlay.key(e)) return true // Up while Cue's pill shows over an app opens it
         if (e.keyCode != KeyEvent.KEYCODE_HOME) { homePress.reset(); return remap(e) }
@@ -133,6 +166,11 @@ class HomeOverride : AccessibilityService() {
     private val watch by lazy { HomeWatch(fireTv(this)) { homes } }
     private var homes = emptyMap<String, Set<String>>()
     private var listening = false
+    private var unlocked = false
+    private var unlockListening = false
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = onUnlocked()
+    }
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = loadHomes()
     }
@@ -144,7 +182,7 @@ class HomeOverride : AccessibilityService() {
     override fun startActivity(intent: Intent?) { launched(); super.startActivity(intent) }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (!unlocked || e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg != lastForeground) {
             lastForeground = pkg
