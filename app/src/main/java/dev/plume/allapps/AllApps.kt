@@ -17,6 +17,7 @@ import dev.plume.home.appTile
 import dev.plume.home.fitAcross
 import dev.plume.home.homeFocusable
 import dev.plume.home.shareWidth
+import dev.plume.home.sortAllApps
 import dev.plume.theme.ThemeFile
 import dev.plume.ui.pill
 import dev.plume.ui.dp
@@ -68,7 +69,7 @@ internal class AllApps(private val a: MainActivity) {
 
     /** The grid of apps. Recent apps must be hidden first (see MainActivity.openAllApps). */
     fun open() {
-        val list = a.homeApps.sortedApps().let { all -> if (showMobileApps()) all else all.filter { !it.extra } }
+        val list = sortAllApps(a.homeApps.sortedApps()) { it.label }.let { all -> if (showMobileApps()) all else all.filter { !it.extra } }
         frame(recent = false, empty = list.isEmpty())
         val gap = a.dp(a.look.space.gridGap)
         val allApps = a.allApps
