@@ -109,6 +109,9 @@ run_check GalleryPreview dev.plume.GalleryPreviewTest
 run_check LayoutFit dev.plume.LayoutFitCheck "$t_instrument_layout"
 run_adb "$t_shell" "$adb" shell wm size reset || true
 run_adb "$t_shell" "$adb" shell wm density reset || true
+# The What's new card needs an updated app, not a fresh install. Last, so that no other check gets the card.
+run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || true
+run_check WhatsNew dev.plume.WhatsNewCheck
 restore_play_store
 
 echo "=== Upgrade (v1.8 -> current) ==="
@@ -135,4 +138,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back AppPictures GalleryPreview LayoutFit Upgrade"
+echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"

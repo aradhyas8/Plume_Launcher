@@ -35,11 +35,10 @@ import java.net.URL
 /**
  * Once after an update: the first six CHANGELOG.md entries of this version, so put the best ones first.
  * The card shows each entry's bold headline and the sentence after it; See all changes shows the rest.
- * Closing it counts as reading the notes, which clears the dot on the Plume settings icon.
+ * Closing it counts as reading the notes, which clears the dot on the Plume settings icon. Opening it does not: a second
+ * Home screen can cover this one just after an update, and it must show the card too.
  */
 internal fun MainActivity.whatsNewCard() {
-    prefs.edit().putString("seen_notes", myVersion()).apply()
-    updateBadge()
     val notes = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         getString(R.string.whats_new).split('\n').filter { !it.startsWith("#") }.take(6).forEach {
@@ -59,7 +58,12 @@ internal fun MainActivity.whatsNewCard() {
         getString(R.string.see_all_changes) to {
             setupDialog?.dismiss()
             unlock { openLauncherSettings(R.string.updates); showUpdates() }
-        }, frosted = true)
+        }, frosted = true, onClose = {
+            notesCard = null
+            prefs.edit().putString("seen_notes", myVersion()).apply()
+            updateBadge()
+        })
+    notesCard = setupDialog
 }
 
 internal fun MainActivity.myVersion() = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
