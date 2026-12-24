@@ -1,10 +1,18 @@
 package dev.plume.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TopBarTest {
     private val known = listOf("wifi", "sources", "apps", "system", "plume")
+
+    @Test fun vpnIndicatorShowsOnlyWhenActiveAndBesideTheNetworkIcon() {
+        assertTrue(TopBar.showVpn(active = true, wifiShown = true))
+        assertFalse(TopBar.showVpn(active = true, wifiShown = false))
+        assertFalse(TopBar.showVpn(active = false, wifiShown = true))
+    }
 
     @Test fun nothingSavedShowsTheDefault() {
         assertEquals(known, TopBar.parse(null, known, known, "plume"))

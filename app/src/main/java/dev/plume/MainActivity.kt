@@ -451,6 +451,10 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
             setOnLongClickListener { if (!holdFired) fireHold(this); true } // hold OK: edit the bar
         }
+        layout.vpnIndicator?.apply {
+            background = LayerDrawable(arrayOf(ColorDrawable(Color.TRANSPARENT)))
+            setColorFilter(fg)
+        }
         isl.setUp()
         if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false) || fakeSetup(intent)) {
             // An explicit drawer request takes priority over setup and update cards.
@@ -1002,6 +1006,7 @@ class MainActivity : Activity() {
         iconShadow(wifi) // the shadow takes the new picture's shape
         // Dim only the icon: the focus ring is the background and should stay full strength.
         wifi.imageAlpha = if (caps == null) 90 else 255
+        homeTop.showVpn(caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)
     }
 
     internal fun openSettings(action: String, data: Uri? = null) {
