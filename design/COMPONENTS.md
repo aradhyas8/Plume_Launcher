@@ -88,14 +88,21 @@ Bundled pack reference geometry at 960×540 dp:
   (apps uses 9 dp), 8 dp gaps, first shown icon margin 0; hold OK enters
   in-place edit mode with a tray panel; icons have localized
   `contentDescription`.
+- **VPN status (existing):** a small non-focusable `ic_vpn` indicator
+  (`vpnIndicator`, 16×36 dp view, 12 dp glyph, 2 dp side padding) sits
+  immediately after the Wi-Fi/Ethernet icon when the default network reports
+  `TRANSPORT_VPN`; it is `GONE` otherwise and when the network icon is not on
+  the bar. It follows the bar's adaptive ink and wallpaper shadow, is not a
+  top-bar key, and is not focusable or editable.
 - **Implementation and source:** `HomeBuilder.kt:170-176`,
-  `home/TopRow.kt:39-523`, `home/TopBar.kt:7-41`,
-  `res/layout/home_top_icons.xml`.
+  `home/TopRow.kt:39-561`, `home/TopBar.kt:7-44`,
+  `res/layout/home_top_icons.xml`, `res/drawable/ic_vpn.xml`.
 - **Preferred/supported dimensions:**
 
 | Part | Value |
 |---|---|
 | Icon cell | 36 × 36 dp; ≈20 dp glyph; 8 dp gap |
+| VPN indicator | 16 × 36 dp beside the network icon; 12 dp glyph; shown only with active VPN |
 | Shown count | Max 5; first five kept; `plume` forced into last slot if displaced |
 | Focus | Hardcoded 1.15×, 160 ms decelerate |
 | Edit tray | Min width 360 dp; padding 20/14 dp; 40 × 40 dp tray icons with 8 dp gaps; top at icon bottom + 8 dp, end-aligned |

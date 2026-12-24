@@ -62,6 +62,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
     internal var topBefore: List<Int> = emptyList() // the order when the icon was lifted, for Back
     internal var swapIn: Int? = null // a full bar: the icon being added
     internal var swapOut: Int? = null // and the one it takes the place of
+    private var vpnOn = false // the network callback's latest VPN state
 
     internal val editing get() = topTray != null
 
@@ -132,15 +133,26 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
     internal fun shownTop(order: List<Int> = topOrder()) = with(a) {
         keys(TopBar.cap(keyList(order.filter { it != R.id.sourcesButton || hasSources() }), "plume")) }
 
+    /** Shows or hides the VPN status icon beside the network icon. */
+    internal fun showVpn(active: Boolean) {
+        vpnOn = active
+        with(a) {
+            val vpn = layout.vpnIndicator ?: return
+            vpn.visibility = if (TopBar.showVpn(active, R.id.wifi in shownTop())) View.VISIBLE else View.GONE
+        }
+    }
+
     /** Puts the icons in [order], hides the others, and gives the first one on screen no left margin. */
     internal fun applyTopBar(order: List<Int> = topOrder()) {
         with(a) {
             val bar = this@TopRow.bar ?: return
             // Resolved once, in HomeLayout: findViewById cannot see a view that has been removed.
             val views = icons
+            val vpn = layout.vpnIndicator
             val start = views.values.minOfOrNull { bar.indexOfChild(it) } ?: return
             val focused = currentFocus?.takeIf { it.parent === bar }
             views.values.forEach { bar.removeView(it) }
+            vpn?.let { bar.removeView(it) }
             val shown = shownTop(order)
             (order + (views.keys - order.toSet())).forEachIndexed { i, id ->
                 val v = views[id] ?: return@forEachIndexed
@@ -148,6 +160,12 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
                 lp.marginStart = if (id == shown.firstOrNull()) 0 else dp(8)
                 v.visibility = if (id in shown) View.VISIBLE else View.GONE
                 bar.addView(v, start + i, lp)
+            }
+            if (vpn != null) {
+                // The status icon is not a bar key: keep it immediately after the network icon, out of edit order.
+                val at = views[R.id.wifi]?.let(bar::indexOfChild)?.takeIf { it >= 0 }?.plus(1) ?: start
+                vpn.visibility = if (TopBar.showVpn(vpnOn, R.id.wifi in shown)) View.VISIBLE else View.GONE
+                bar.addView(vpn, at, vpn.layoutParams)
             }
             // Taking the focused icon out passed focus on, down to the empty app row's scroller on a cold start, and
             // then the first fill of the row did not take it. Give it back to the bar.

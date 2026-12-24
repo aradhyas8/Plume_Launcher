@@ -8,6 +8,9 @@ internal object TopBar {
     /** The most icons the bar shows: more crowd the clock and Cue. */
     const val MAX = 5
 
+    /** The VPN status icon sits beside the network icon, only while active and that icon is on the bar. */
+    fun showVpn(active: Boolean, wifiShown: Boolean) = active && wifiShown
+
     /** The first [MAX] of the icons on screen. [required] stays on even when it is further along: it takes the last place. */
     fun cap(shown: List<String>, required: String): List<String> {
         if (shown.size <= MAX) return shown

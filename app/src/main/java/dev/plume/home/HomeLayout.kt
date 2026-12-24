@@ -24,6 +24,7 @@ internal class HomeLayout(a: MainActivity) {
     val topBar: LinearLayout? = a.findViewById<View>(R.id.wifi)?.parent as? LinearLayout
     /** The bar's icons by id; an id that is not in the tree is left out. */
     val topIcons: Map<Int, ImageView> = TopRow.TOP_KEYS.keys.mapNotNull { id -> a.findViewById<ImageView>(id)?.let { id to it } }.toMap()
+    val vpnIndicator: ImageView? = a.findViewById(R.id.vpnIndicator)
     val clock: Clock = Clock(a.findViewById<View>(R.id.clock)?.parent as? ViewGroup,
         a.findViewById(R.id.clock), a.findViewById(R.id.date), a.findViewById(R.id.weather), a.findViewById(R.id.featured))
     val appsTitle: TextView? = a.findViewById(R.id.appsTitle)
