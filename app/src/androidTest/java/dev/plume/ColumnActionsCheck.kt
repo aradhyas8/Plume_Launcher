@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import dev.plume.home.App
 import dev.plume.home.Cards
 import dev.plume.home.Prog
@@ -28,7 +29,8 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
             val notes = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             for (pack in listOf("rail", "reel")) {
                 prefs.edit().putBoolean("setup_shown", true).putString("seen_notes", notes).putBoolean("isl_access_asked", true).putBoolean("isl_tip", true)
-                    .remove("lock_pin").putString("theme_pack", pack).commit()
+                    .remove("lock_pin").putString("theme_pack", pack).putString("sort", "manual")
+                    .putString("order", (List(9) { "dev.plume.test.col$it" } + (MainActivity.HDMI + "test")).joinToString(",")).commit()
                 home = runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
                 await("Home has no focus") { home.hasWindowFocus() && home.homeApps.first()?.isLaidOut == true }
                 test("${pack}ColumnActions") { column() }
@@ -88,6 +90,15 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
         }
         check(tops.distinct().size == 1) { "The actions open at different heights: $tops" }
 
+        // An app that installs meanwhile draws the column anew.
+        val before = open(7)
+        main { home.homeApps.renderApps() }
+        SystemClock.sleep(300)
+        key(KeyEvent.KEYCODE_BACK)
+        await("After a new drawing the focus is not on the same app") {
+            home.activeMenu == null && host().alpha == 1f && host().getChildAt(7).let { it.isFocused && it.alpha == 1f && it.tag == before.tag }
+        }
+
         val app = open(7)
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         await("Move did not pick the app up") { home.activeMenu == null && home.homeApps.grabbed === app && host().alpha == 1f && app.alpha == 1f }
@@ -113,6 +124,17 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         await("Open did not open the app") { opened }
         back(app, "Open")
+
+        open(7)
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("Plume settings does not ask for the PIN") { home.pinBox?.hasFocus() == true }
+        type("1234")
+        val title = context.getString(R.string.plume_settings)
+        await("The right PIN did not open Plume settings") { home.settingsScrim.isShown && home.findViewById<TextView>(R.id.settingsTitle).text.toString() == title }
+        key(KeyEvent.KEYCODE_BACK)
+        back(app, "Back from Plume settings")
+        main { home.unlockedUntil = 0L }
 
         fun askPin() {
             open(7)
