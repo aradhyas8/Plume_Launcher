@@ -306,7 +306,7 @@ internal fun MainActivity.donePopup(): Unit {
  * A card in the middle of the screen over the dimmed home screen, in the hold menus' colours.
  * [frosted] makes it Frosted glass whatever the Glass setting is, when there is a picture to blur.
  */
-internal fun MainActivity.homePopup(step: Int, title: String, body: String?, extra: View?, vararg buttons: Pair<String, () -> Unit>, frosted: Boolean = false) {
+internal fun MainActivity.homePopup(step: Int, title: String, body: String?, extra: View?, vararg buttons: Pair<String, () -> Unit>, frosted: Boolean = false, onClose: () -> Unit = {}) {
     setupDialog?.let { setupDialog = null; it.dismiss() } // replaced, not closed: the dismiss listener leaves the flow alone
     val frost = frosted && Backdrop.of(currentWallpaper()) != Backdrop.PLAIN
     val card: LinearLayout = if (frost || glassActive()) glassSurface(dp(20).toFloat()).also { box ->
@@ -355,6 +355,7 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
         setupStep = 0
         homeTest = 0
         previewAt = -1
+        onClose()
         if (!isDestroyed) repaintFocus()
     }
     setupDialog = dialog

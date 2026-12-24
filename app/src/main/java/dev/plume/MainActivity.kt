@@ -491,6 +491,7 @@ class MainActivity : Activity() {
             return
         }
         resumed = true
+        notesCard?.let { if (!notesUnseen()) it.dismiss() } // closed on another Home screen (see whatsNewCard)
         isl.start()
         CueOverlay.home(true)
         // Back from the TV's overlay screen without allowing it: the switch goes off, and says why. Some TVs (Hisense,
@@ -647,6 +648,7 @@ class MainActivity : Activity() {
     // doesn't sends us to the background.
 
     internal var setupDialog: Dialog? = null
+    internal var notesCard: Dialog? = null
     internal var setupStep = 0 // 1 role dialog open, 2 Accessibility settings open, 3 App info open
     internal var homeTest = 0 // the way being checked (1 role, 2 service) while waiting for a Home press
     internal var leftDuringTest = false

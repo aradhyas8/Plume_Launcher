@@ -162,6 +162,9 @@ assert_prefs "$tmp/after.xml" "after upgrading $base_tag -> current"
 echo "Upgrade check: seeded prefs preserved across force-stop and install -r"
 
 # --- Launch and assert one MainActivity -------------------------------------
+# Let Plume's own update receiver finish first: when it runs just after this launch, Android 12 opens a second Home
+# screen. WhatsNewCheck covers that case.
+run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
 start_out=$(run_adb "$t_shell" "$adb" shell am start -n "$pkg/.MainActivity" 2>&1) \
     || fail "launching upgraded MainActivity failed: $start_out"
 case "$start_out" in
