@@ -46,6 +46,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - The selected row in **Plume settings** is easier to see. Rows fade out at the edge of the list.
 - Fixed: **Clear all** in **Recent apps** now clears every app in the history, including apps past the 12 windows on screen.
 - An app that you remove from **Recent apps** starts a fresh task the next time Plume opens it, where Android allows.
+- Fixed: on Fire TV, **All apps** and **Recent apps** no longer show Home or Quick Parameters. **All apps** now shows Amazon Silk.
 
 ## 1.8
 

@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.media.tv.TvContract
 import android.media.tv.TvInputInfo
 import android.media.tv.TvInputManager
+import android.net.Uri
 import android.view.View
 import android.widget.Toast
 import dev.plume.R
@@ -21,7 +22,19 @@ import dev.plume.home.focusKey
 import dev.plume.remote.Remap
 import java.lang.ref.WeakReference
 
-private const val TV_SETTINGS = "com.android.tv.settings"
+private val TV_SETTINGS = setOf("com.android.settings", "com.android.tv.settings")
+private val TV_SETTINGS_PREFIXES = listOf("com.amazon.android.settings", "com.amazon.tv.settings", "com.amazon.tv.quicksettings")
+private val STOCK_HOME = setOf(
+    "com.amazon.tv.launcher",
+    "com.amazon.firehomestarter",
+    "com.amazon.firelauncher",
+    "com.google.android.tvlauncher",
+    "com.google.android.apps.tv.launcherx",
+)
+
+/** The TV's own home, settings and quick-settings screens are not apps to launch from Plume. */
+internal fun isTvShell(pkg: String, systemApp: Boolean, homeApp: Boolean) =
+    pkg in TV_SETTINGS || pkg in STOCK_HOME || TV_SETTINGS_PREFIXES.any { pkg == it || pkg.startsWith("$it.") } || (systemApp && homeApp)
 
 /** HDMI tile icons by hdmiIcon key: brand marks (Simple Icons, CC0), the rest from Material Symbols (Apache 2.0). */
 private val HDMI_ICONS = mapOf(
@@ -69,8 +82,8 @@ internal fun isAudioDevice(name: String) = name.lowercase().let { n -> AUDIO_WOR
  */
 internal fun inRow(pkg: String, hidden: Set<String>, extra: Boolean = false) = (pkg in hidden) == extra
 
-/** A phone app the TV maker put on (no TV entry): All apps shows it only after Show mobile apps, the home row only when added. */
-internal fun isExtraApp(tvEntry: Boolean, systemApp: Boolean) = !tvEntry && systemApp
+/** A phone app the TV maker put on (no TV entry): All apps shows it only after Show mobile apps, the home row only when added. A preinstalled browser is still a TV app. */
+internal fun isExtraApp(tvEntry: Boolean, systemApp: Boolean, browser: Boolean = false) = !tvEntry && systemApp && !browser
 
 /**
  * Before the Sources list, an input with a signal or a CEC name was in the row without a pin. Once, on the update,
@@ -136,9 +149,17 @@ internal fun hasLauncherEntry(pm: PackageManager, pkg: String) =
 internal fun loadApps(pm: PackageManager, self: String): List<App> {
     fun query(category: String) = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
         .map { it.activityInfo to category }
+    val home = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+        .map { it.activityInfo.packageName }.toSet()
+    val browsers = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), 0)
+        .map { it.activityInfo.packageName }.toSet()
     return preferTvApps(query(Intent.CATEGORY_LEANBACK_LAUNCHER), query(Intent.CATEGORY_LAUNCHER)) { it.first.packageName }
-        .filter { (a, _) -> a.packageName != self && a.packageName != TV_SETTINGS }
+        .filter { (a, _) ->
+            val system = a.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
+            a.packageName != self && !isTvShell(a.packageName, system, a.packageName in home)
+        }
         .map { (a, category) ->
+            val system = a.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
             App(
                 a.packageName,
                 a.loadLabel(pm).toString(),
@@ -146,7 +167,7 @@ internal fun loadApps(pm: PackageManager, self: String): List<App> {
                     .setComponent(ComponentName(a.packageName, a.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 a.loadIcon(pm),
                 load = { a.loadIcon(pm) },
-                extra = isExtraApp(category == Intent.CATEGORY_LEANBACK_LAUNCHER, a.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0),
+                extra = isExtraApp(category == Intent.CATEGORY_LEANBACK_LAUNCHER, system, a.packageName in browsers),
             )
         }
 }
