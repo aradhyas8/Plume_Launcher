@@ -1,11 +1,13 @@
 package dev.plume
 
+import android.animation.ValueAnimator
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -35,6 +37,7 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
                 await("Home has no focus") { home.hasWindowFocus() && home.homeApps.first()?.isLaidOut == true }
                 test("${pack}ColumnActions") { column() }
                 test("${pack}LockedColumnActions") { locked() }
+                test("${pack}ColumnWithoutAnimations") { still() }
                 main { home.activeMenu?.dismiss(); home.finish() }
                 await("Home did not close") { home.isDestroyed }
             }
@@ -128,7 +131,7 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
         open(7)
         repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
         key(KeyEvent.KEYCODE_DPAD_CENTER)
-        await("Plume settings does not ask for the PIN") { home.pinBox?.hasFocus() == true }
+        await("Plume settings does not ask for the PIN") { home.hasWindowFocus() && home.pinBox?.hasFocus() == true }
         type("1234")
         val title = context.getString(R.string.plume_settings)
         await("The right PIN did not open Plume settings") { home.settingsScrim.isShown && home.findViewById<TextView>(R.id.settingsTitle).text.toString() == title }
@@ -140,7 +143,7 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
             open(7)
             key(KeyEvent.KEYCODE_DPAD_DOWN)
             key(KeyEvent.KEYCODE_DPAD_CENTER)
-            await("Unlock to edit does not ask for the PIN") { home.pinBox?.hasFocus() == true }
+            await("Unlock to edit does not ask for the PIN") { home.hasWindowFocus() && home.pinBox?.hasFocus() == true }
         }
         askPin()
         key(KeyEvent.KEYCODE_BACK)
@@ -156,6 +159,35 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
         key(KeyEvent.KEYCODE_BACK)
         back(app, "Back after unlocking")
         prefs.edit().remove("lock_pin").commit()
+    }
+
+    /** Nothing moves or fades with Plume's animations off (Open from tile), nor with the system's. */
+    private fun still() {
+        fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString().trim() }
+        fun atOnce(app: View): Boolean {
+            val open = main {
+                home.appMenu(app)
+                val (pane, held) = (home.activeMenu!!.contentView as ViewGroup).let { it.getChildAt(0) as ViewGroup to it.getChildAt(1) }
+                pane.alpha == 1f && pane.getChildAt(0).alpha == 1f && held.translationY == 0f && held.scaleX == 1f
+            }
+            await("The column stayed behind the actions") { app.alpha == 0f && host().alpha == 0f }
+            return main { home.activeMenu!!.dismiss(); app.alpha == 1f && host().alpha == 1f } && open
+        }
+        fun app() = main { host().getChildAt(7).also { it.requestFocus() } }.also { SystemClock.sleep(300) }
+        check(!atOnce(app())) { "Nothing moves with animations on" }
+        prefs.edit().putBoolean("app_anim", false).commit()
+        check(atOnce(app())) { "The column moves with Plume's animations off" }
+        prefs.edit().remove("app_anim").commit()
+        val scale = shell("settings get global animator_duration_scale")
+        try {
+            shell("settings put global animator_duration_scale 0")
+            await("The system's animations are still on") { !ValueAnimator.areAnimatorsEnabled() }
+            check(atOnce(app())) { "The column moves with the system's animations off" }
+        } finally {
+            shell("settings put global animator_duration_scale ${if (scale == "null") "1" else scale}")
+            if (scale != "0") await("The system's animations did not come back") { ValueAnimator.areAnimatorsEnabled() }
+            if (scale == "null") shell("settings delete global animator_duration_scale")
+        }
     }
 
     private fun back(app: View, what: String) = await("$what: the focus is not back on the app") {

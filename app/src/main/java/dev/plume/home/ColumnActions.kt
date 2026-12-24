@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Outline
@@ -43,11 +44,14 @@ private const val ROOM = 16 // around the pane in its window, for its shadow and
  * Holding OK on an app in an icon-size column: the column becomes the app's [actions]. The app goes to the top of the
  * column, the others make way, and the actions take their place, so nothing beside the column is covered.
  * Up and Down choose, OK does it, and Back, Left or Right brings the column back with the focus on the app.
+ * With Plume's or the system's animations off everything is in its place at once.
  */
 internal fun MainActivity.columnActions(app: View, actions: List<AppAction>) {
     val host = homeApps.host ?: return
     val scroll = layout.appScroll ?: return
     val root = window.decorView
+    val moves = homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()
+    fun ms(time: Long) = if (moves) time else 0L // at 0 an animation is at its end as it starts
     val line = homeApps.iconRows()
     val tile = if (line) (app as ViewGroup).getChildAt(0) else app
     // A picture of the tile, as the menu is a window of its own over Home. One that can't be drawn gets the plain menu.
@@ -100,11 +104,11 @@ internal fun MainActivity.columnActions(app: View, actions: List<AppAction>) {
     }
 
     menu = PopupWindow(content, box.width(), box.height(), true).apply {
-        exitTransition = Fade().setDuration(120)
+        if (moves) exitTransition = Fade().setDuration(120)
         setOnDismissListener {
             if (activeMenu === this) activeMenu = null
             app.alpha = 1f
-            host.animate().alpha(1f).setDuration(100).start()
+            host.animate().alpha(1f).setDuration(ms(100)).start()
             glass.kick(260) // the tiles' frost comes back with them
         }
     }
@@ -113,22 +117,24 @@ internal fun MainActivity.columnActions(app: View, actions: List<AppAction>) {
     rows.first().requestFocus()
 
     pane.alpha = 0f
-    pane.animate().alpha(1f).setDuration(120).start()
-    rows.forEach { it.alpha = 0f; it.animate().alpha(1f).setStartDelay(80).setDuration(120).start() }
+    pane.animate().alpha(1f).setDuration(ms(120)).start()
+    rows.forEach { it.alpha = 0f; it.animate().alpha(1f).setStartDelay(ms(80)).setDuration(ms(120)).start() }
     held.apply {
         translationZ = pane.elevation + 1 // a solid pane has a shadow, and would lie over the app
         translationY = from + app.translationY
         scaleX = app.scaleX
         scaleY = app.scaleY
-        animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(DECELERATE).start()
+        animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(ms(160)).setInterpolator(DECELERATE).start()
     }
-    host.animate().alpha(0f).setDuration(100).start()
     glass.kick(260)
-    // The app itself goes once its picture is on screen, so it never blinks.
+    // The column goes once the app's picture is on screen, so the app never blinks.
     content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
         override fun onPreDraw(): Boolean {
             content.viewTreeObserver.removeOnPreDrawListener(this)
-            if (activeMenu === menu) app.alpha = 0f
+            if (activeMenu === menu) {
+                app.alpha = 0f
+                host.animate().alpha(0f).setDuration(ms(100)).start()
+            }
             return true
         }
     })
