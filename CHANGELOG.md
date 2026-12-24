@@ -17,6 +17,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 ## Unreleased
 
 - A small VPN icon shows beside the network icon while a VPN is active.
+- Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.
 - **Theme packs.** Give your home screen a new layout. Select **Style → Theme pack**, then select **Rail** or **Wall**.
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.

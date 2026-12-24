@@ -24,9 +24,10 @@ import dev.plume.ui.dp
 import dev.plume.wallpaper.glassActive
 
 /**
- * All apps: the frame both overlay screens share (title, empty text, the header row), the grid of apps and the
- * Show mobile apps / Hide mobile apps switch. Recent apps (see [RecentApps]) shows its windows in the same frame.
- * Views are looked up on first use, so creating this before the Direct Boot check touches nothing.
+ * All apps: the frame both overlay screens share (title, empty text, the header row), the grid of apps, the
+ * Recent apps shortcut and the Show mobile apps / Hide mobile apps switch. Recent apps (see [RecentApps]) shows
+ * its windows in the same frame. Views are looked up on first use, so creating this before the Direct Boot check
+ * touches nothing.
  */
 internal class AllApps(private val a: MainActivity) {
     private val grid by lazy { a.findViewById<GridLayout>(R.id.allAppsGrid) }
@@ -52,23 +53,40 @@ internal class AllApps(private val a: MainActivity) {
     /** All apps: TV apps and apps the user installed, or the TV maker's mobile apps (extras) too. */
     private fun showMobileApps() = a.prefs.getBoolean("all_apps_mobile", false)
 
-    /** All apps' Show mobile apps / Hide mobile apps switch, at the end of the title's line where Recent apps has Clear all. */
+    /** The recent apps shortcut and the mobile apps switch, at the end of the title's line. */
+    private val headerActions: LinearLayout by lazy {
+        LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }.also { row ->
+            header.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END or Gravity.CENTER_VERTICAL)) // All apps' own padding sets it in from the edge
+        }
+    }
+
+    /** Opens Recent apps from All apps, so Back returns here with this shortcut focused. */
+    internal val recentAppsButton: LinearLayout by lazy {
+        a.pill(a.getString(R.string.recent_apps), small = true) {
+            a.openAllApps(recent = true, fromAllApps = true)
+        }.also { button ->
+            headerActions.addView(button, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    /** All apps' Show mobile apps / Hide mobile apps switch, after the Recent apps shortcut. */
     private val mobileAppsButton: LinearLayout by lazy {
         a.pill("", small = true) {
             a.prefs.edit().putBoolean("all_apps_mobile", !showMobileApps()).apply()
             open()
             mobileAppsButton.requestFocus()
         }.also { button ->
-            header.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.END or Gravity.CENTER_VERTICAL)) // All apps' own padding sets it in from the edge
-            button.nextFocusLeftId = button.id
-            button.nextFocusRightId = button.id
-            button.nextFocusUpId = button.id
+            headerActions.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { marginStart = a.dp(8) })
         }
     }
 
     /** The grid of apps. Recent apps must be hidden first (see MainActivity.openAllApps). */
-    fun open() {
+    fun open(restoreShortcut: Boolean = false) {
         val list = sortAllApps(a.homeApps.sortedApps()) { it.label }.let { all -> if (showMobileApps()) all else all.filter { !it.extra } }
         frame(recent = false, empty = list.isEmpty())
         val gap = a.dp(a.look.space.gridGap)
@@ -92,7 +110,8 @@ internal class AllApps(private val a: MainActivity) {
             })
         }
         reveal(recent = false)
-        (grid.getChildAt(0) ?: info).requestFocus()
+        val first = if (restoreShortcut) recentAppsButton else grid.getChildAt(0) ?: info
+        first.requestFocus()
     }
 
     /** Focus the grid's tile for [tag], if it is there. */
@@ -131,9 +150,22 @@ internal class AllApps(private val a: MainActivity) {
             (layoutParams as ViewGroup.MarginLayoutParams).topMargin = if (recent) containerHeight / 4 else a.dp(26)
         }
         val extras = a.apps.count { it.extra }
+        headerActions.visibility = if (recent) View.GONE else View.VISIBLE
+        recentAppsButton.visibility = if (recent) View.GONE else View.VISIBLE
         mobileAppsButton.visibility = if (!recent && extras > 0) View.VISIBLE else View.GONE
         if (extras > 0) (mobileAppsButton.getChildAt(0) as TextView).text =
             if (showMobileApps()) a.getString(R.string.hide_mobile_apps) else a.getString(R.string.show_mobile_apps, extras)
+        val other = if (mobileAppsButton.visibility == View.VISIBLE) mobileAppsButton else null
+        recentAppsButton.apply {
+            nextFocusLeftId = id
+            nextFocusRightId = other?.id ?: id
+            nextFocusUpId = id
+        }
+        mobileAppsButton.apply {
+            nextFocusLeftId = recentAppsButton.id
+            nextFocusRightId = id
+            nextFocusUpId = id
+        }
     }
 
     /** Show the frame over the home screen. */
