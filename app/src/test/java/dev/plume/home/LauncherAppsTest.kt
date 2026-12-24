@@ -16,6 +16,19 @@ class LauncherAppsTest {
         assertFalse(isExtraApp(tvEntry = true, systemApp = true)) // Netflix, YouTube shipped with the TV
         assertFalse(isExtraApp(tvEntry = false, systemApp = false)) // a phone app the user installed
         assertTrue(isExtraApp(tvEntry = false, systemApp = true))
+        assertFalse(isExtraApp(tvEntry = false, systemApp = true, browser = true)) // Silk is a TV browser
+    }
+
+    @Test fun tvShellScreensAreNotApps() {
+        assertTrue(isTvShell("com.android.tv.settings", systemApp = true, homeApp = false))
+        assertTrue(isTvShell("com.amazon.tv.settings.v2", systemApp = true, homeApp = true))
+        assertTrue(isTvShell("com.amazon.tv.quicksettings", systemApp = true, homeApp = false))
+        assertTrue(isTvShell("com.amazon.tv.quicksettings.ui", systemApp = true, homeApp = false))
+        assertTrue(isTvShell("com.amazon.tv.launcher", systemApp = true, homeApp = true))
+        assertTrue(isTvShell("com.example.other.home", systemApp = true, homeApp = true))
+        assertFalse(isTvShell("com.amazon.cloud9", systemApp = true, homeApp = false))
+        assertFalse(isTvShell("com.netflix.ninja", systemApp = true, homeApp = false))
+        assertFalse(isTvShell("com.example.user.launcher", systemApp = false, homeApp = true))
     }
 
     @Test fun extraAppsStartOutOfTheRow() {
