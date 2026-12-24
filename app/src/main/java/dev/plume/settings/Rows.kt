@@ -97,6 +97,12 @@ internal fun MainActivity.areaBounds(area: Int?): RectF? {
     }.reduce { a, b -> a.apply { union(b) } }.apply { inset(-dp(14).toFloat(), -dp(10).toFloat()) }
 }
 
+/** The plate under a focused settings row: brighter than a menu's [plate], as the panel is bigger and seen from the sofa. */
+internal fun MainActivity.panelPlate(radius: Int) = GradientDrawable().apply {
+    cornerRadius = dp(radius).toFloat()
+    setColor(if (dark) (if (glassActive()) 0x47FFFFFF else 0x5CFFFFFF) else if (glassActive()) 0xEBFFFFFF.toInt() else Color.WHITE)
+}
+
 /** The plate under the focused row: a white veil in dark, a white card in light (its shadow is the view's elevation). */
 internal fun MainActivity.plate(radius: Int) = GradientDrawable().apply {
     cornerRadius = dp(radius).toFloat()
@@ -124,7 +130,8 @@ internal fun MainActivity.groupTitle(text: String) = label(text, 13f, look).appl
 
 /** Focus fades the plate in and lights the row; the row's own parts restyle themselves in [onFocus]. */
 internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: Int?, onFocus: (Boolean) -> Unit) {
-    val lit = plate(radius)
+    // Known once the row is in its window: the settings panel's, or a menu's or a dialog's own.
+    val lit by lazy { if (v.rootView === window.decorView) panelPlate(radius) else plate(radius) }
     v.isFocusable = true
     v.isClickable = true
     v.setOnFocusChangeListener { _, _ ->
@@ -245,10 +252,12 @@ internal fun MainActivity.heroRow(title: String, name: String, style: RowStyle, 
         id = View.generateViewId()
         orientation = LinearLayout.VERTICAL
         setPadding(dp(8), dp(8), dp(8), dp(10))
-        addView(wallpaperThumb(choice, forDark, big = true), LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
+        addView(wallpaperThumb(choice, forDark, big = true).apply {
+            (background as GradientDrawable).cornerRadius = dp(10).toFloat() // follows the plate's corner, 8 dp inside it
+        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(10), dp(4), 0)
+            setPadding(dp(8), dp(10), dp(8), 0) // its arrow under the other rows' arrows
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(t)

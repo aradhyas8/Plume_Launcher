@@ -50,7 +50,7 @@
     <string name="every_30">Cada 30 min</string>
     <string name="every_60">Cada hora</string>
     <string name="every_1440">Cada día</string>
-    <string name="unlock_to_edit">Desbloquear para editar…</string>
+    <string name="unlock_to_edit">Desbloquear para editar</string>
     <string name="add_from_phone">Añadir desde el teléfono…</string>
     <string name="choose_from_tv">Elegir una carpeta en esta TV…</string>
     <string name="remove_photo_row">Quitar una foto…</string>

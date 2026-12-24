@@ -31,7 +31,7 @@
     <string name="every_30">Her 30 dakikada bir</string>
     <string name="every_60">Her saat</string>
     <string name="every_1440">Her gün</string>
-    <string name="unlock_to_edit">Düzenlemek için kilidi açın…</string>
+    <string name="unlock_to_edit">Düzenlemek için kilidi açın</string>
     <string name="add_from_phone">Telefondan ekle…</string>
     <string name="choose_from_tv">Bu TV\'den bir klasör seçin…</string>
     <string name="remove_photo_row">Fotoğraf kaldır…</string>

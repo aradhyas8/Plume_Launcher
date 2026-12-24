@@ -221,10 +221,24 @@ internal data class GlassLook(val style: GlassSpec?, val dark: Boolean, val back
     /** The panel's and menus' tint: as strong in both styles, as they carry text. */
     fun wash(): Int = tint(if (dark) 0x99 else 0x8C)
 
+    /**
+     * The settings panel's tint: in dark a little deeper than [wash], so white text still reads on the focused row's
+     * plate. Light stays as it is: any darker and an empty PIN box no longer stands out 3:1.
+     */
+    fun panelWash(): Int = if (dark) deeper(wash(), 0.14f) else wash()
+
     /** The colour of picked choices and switches: the wallpaper's, bright on dark and deep on light; null for the plain ink. */
     fun accent(): Int? = if (coloured) vivid(hue, !dark) else null
 
     private fun tint(alpha: Int) = if (coloured) vivid(hue, dark) and 0xFFFFFF or (alpha shl 24) else glassHue(hue, dark, alpha)
+}
+
+/** The see-through [tint] with black at [black] over it, as one colour. */
+internal fun deeper(tint: Int, black: Float): Int {
+    val a = (tint ushr 24) / 255f
+    val all = 1 - (1 - a) * (1 - black)
+    fun part(shift: Int) = ((tint shr shift and 0xFF) * a * (1 - black) / all).toInt() shl shift
+    return ((all * 255).toInt() shl 24) or part(16) or part(8) or part(0)
 }
 
 /**

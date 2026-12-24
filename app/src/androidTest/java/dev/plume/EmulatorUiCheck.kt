@@ -1082,8 +1082,9 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         runner.runOnMainSync {
             val menu = checkNotNull(live.activeMenu) { "PackNav $pack: hold menu missing" }
             val list = checkNotNull(menu.contentView as? ViewGroup) { "PackNav $pack: hold menu content is not a list" }
-            check(list.childCount > 0) { "PackNav $pack: hold menu is empty" }
-            val last = list.getChildAt(list.childCount - 1)
+            var row: View? = null // the last thing in the menu that takes focus, in the plain menu and in the column
+            walk(list) { v -> if (v.isFocusable) row = v }
+            val last = checkNotNull(row) { "PackNav $pack: hold menu is empty" }
             lastItemRef.set(last)
             val texts = ArrayList<String>()
             walk(last) { v -> (v as? TextView)?.let { texts += it.text.toString() } }
