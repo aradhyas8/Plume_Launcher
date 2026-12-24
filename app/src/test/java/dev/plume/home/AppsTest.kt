@@ -37,6 +37,22 @@ class AppsTest {
         }
         assertEquals(listOf("b.app", "a.app", "com.netflix.ninja", "com.google.android.youtube.tv"), sort(apps, prefs))
     }
+
+    @Test fun allAppsSortAlphabeticallyIgnoringCase() {
+        val list = listOf("z.app" to "zeta", "b.app" to "Beta", "m.app" to "MAC", "a.app" to "alpha")
+        assertEquals(listOf("a.app", "b.app", "m.app", "z.app"), sortAllApps(list) { it.second }.map { it.first })
+    }
+
+    @Test fun allAppsSortingLeavesHomeManualAndUsageOrdersAlone() {
+        val manual = FakePrefs().apply { values["order"] = "b.app,a.app"; values["sort"] = "manual" }
+        val usage = FakePrefs().apply { values["sort"] = "usage"; values["n_b.app"] = 5; values["n_a.app"] = 2 }
+        sortAllApps(apps) { it.second }
+        assertEquals(listOf("b.app", "a.app", "com.netflix.ninja", "com.google.android.youtube.tv"), sort(apps, manual))
+        assertEquals(listOf("b.app", "a.app", "com.netflix.ninja", "com.google.android.youtube.tv"), sort(apps, usage))
+        assertEquals("b.app,a.app", manual.getString("order", null))
+        assertEquals("manual", manual.getString("sort", null))
+        assertEquals("usage", usage.getString("sort", null))
+    }
 }
 
 /** Which package broadcasts rebuild the app list: a component toggle in an unlisted, unlaunchable package does not. */

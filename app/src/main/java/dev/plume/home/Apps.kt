@@ -118,6 +118,10 @@ internal fun <T> sortApps(listed: List<T>, prefs: SharedPreferences, pkg: (T) ->
     }.then(byDefault))
 }
 
+/** All apps' order: alphabetical by label, ignoring case. */
+internal fun <T> sortAllApps(listed: List<T>, label: (T) -> String): List<T> =
+    listed.sortedWith(compareBy<T> { label(it).lowercase() })
+
 /**
  * An app's icon is loaded once, but not held: the mono mark and the accent colour are made from it and kept, and a
  * tile that shows the icon holds its own copy, so ~20 launcher icons (up to a megabyte each) need not stay in memory.
