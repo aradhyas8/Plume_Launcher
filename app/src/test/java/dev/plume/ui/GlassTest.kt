@@ -66,6 +66,7 @@ class GlassTest {
         assertEquals("dark tiles are a little stronger", glassHue(hue, true, FROSTED.tintRest * 9 / 8), look.tile(lit = false))
         assertEquals(glassHue(hue, false, FROSTED.tintLit), look.copy(dark = false).tile(lit = true))
         assertEquals("panels are as strong in both styles", look.wash(), look.copy(style = CLEAR).wash())
+        assertEquals("the settings panel: black over the tint, as one colour", 0xBF212121.toInt(), deeper(0x80646464.toInt(), 0.5f))
         assertEquals("off: no tint", 0, look.copy(style = null).tile(lit = true))
     }
 

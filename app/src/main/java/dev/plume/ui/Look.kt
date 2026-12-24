@@ -3,6 +3,7 @@ package dev.plume.ui
 internal const val DARK_TEXT = 0xFFF5F5F5.toInt()
 internal const val DARK_TEXT_2 = 0xFF7A7A7A.toInt() // values, unfocused rows, supporting text
 internal const val DARK_BG = 0xFF000000.toInt() // home ground, settings panel, inset boxes
+internal const val LIGHT_PANEL = 0xFFDCDFE4.toInt() // the settings panel in light mode with glass off: grey, so the white focused row shows
 
 /** Type sizes in sp: the lines under the clock, and the row titles. The clock's own size and face stay with its prefs. */
 internal data class Face(

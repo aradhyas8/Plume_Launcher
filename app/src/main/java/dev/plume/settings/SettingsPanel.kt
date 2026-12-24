@@ -83,6 +83,7 @@ import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.currentWallpaper
 import dev.plume.wallpaper.finishPhotoPreview
 import dev.plume.wallpaper.glassActive
+import dev.plume.wallpaper.glassLook
 import dev.plume.wallpaper.glassName
 import dev.plume.wallpaper.glassSpec
 import dev.plume.wallpaper.loadWallpaper
@@ -98,6 +99,7 @@ import dev.plume.wallpaper.wpSourceOn
 import java.util.Calendar
 import java.util.Date
 import dev.plume.ui.DARK_BG
+import dev.plume.ui.LIGHT_PANEL
 import dev.plume.MainActivity.Companion.PANEL_EDGE
 import dev.plume.MainActivity.Companion.WATCH_NEXT
 import dev.plume.MainActivity.Companion.CLOCK_SIZES
@@ -172,9 +174,10 @@ internal fun MainActivity.showPanelGlass() {
         panel.background = null
         panel.setWillNotDraw(false)
         styleGlass(panel.glass, dp(22).toFloat(), flatRight = true)
+        panel.glass.wash = glassLook().panelWash()
     } else {
         panel.setWillNotDraw(true)
-        panel.background = if (!dark) ColorDrawable(0xFFF7F8FA.toInt())
+        panel.background = if (!dark) ColorDrawable(LIGHT_PANEL)
             else LayerDrawable(arrayOf(ColorDrawable(DARK_BG), ColorDrawable(PANEL_EDGE))).apply {
                 setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
                 setLayerWidth(1, 1)

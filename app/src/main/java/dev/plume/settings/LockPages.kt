@@ -15,6 +15,7 @@ import dev.plume.settings.pinMatches
 import dev.plume.ui.DARK_BG
 import dev.plume.ui.GLASS_H
 import dev.plume.ui.GLASS_W
+import dev.plume.ui.LIGHT_PANEL
 import dev.plume.ui.label
 import dev.plume.ui.dp
 import dev.plume.ui.meanColour
@@ -75,8 +76,8 @@ internal fun MainActivity.setLock(): Unit = pinPage(getString(R.string.choose_pi
 
 /** The settings panel's colour behind the PIN boxes, as [showPanelGlass] paints it. */
 private fun MainActivity.pinGround(): Int {
-    if (!glassActive()) return if (dark) DARK_BG else 0xFFF7F8FA.toInt()
-    val wash = glassLook().wash()
+    if (!glassActive()) return if (dark) DARK_BG else LIGHT_PANEL
+    val wash = glassLook().panelWash()
     val blur = surfaceBlur ?: return wash or (0xFF shl 24)
     // The boxes: a quarter of the screen wide, right of its middle, a third of the way down.
     val (w, h) = GLASS_W / 4 to GLASS_H / 9

@@ -122,16 +122,16 @@
             android:layout_gravity="end"
             android:orientation="vertical"
             android:paddingStart="28dp"
-            android:paddingTop="40dp"
+            android:paddingTop="32dp"
             android:paddingEnd="40dp"
-            android:paddingBottom="16dp">
+            android:paddingBottom="24dp">
 
             <!-- "Plume settings ›" above a section's title, so you know where Back goes. -->
             <TextView
                 android:id="@+id/settingsCrumb"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="14dp"
+                android:paddingStart="16dp"
                 android:textSize="14sp"
                 android:visibility="gone" />
 
@@ -140,12 +140,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
-                android:paddingStart="14dp"
+                android:paddingStart="16dp"
                 android:text="@string/plume_settings"
                 android:textSize="24sp" />
 
             <!-- Scrolls once the rows outgrow the screen; focus moving down scrolls it along. -->
-            <ScrollView
+            <dev.plume.ui.PanelScrollView
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_marginTop="16dp"
@@ -157,7 +157,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
-            </ScrollView>
+            </dev.plume.ui.PanelScrollView>
 
             <!-- Keep space for help so the list stays in place as focus moves. -->
             <TextView
@@ -169,7 +169,7 @@
                 android:ellipsize="end"
                 android:maxLines="3"
                 android:minLines="3"
-                android:paddingStart="14dp"
+                android:paddingStart="16dp"
                 android:paddingEnd="14dp"
                 android:textSize="14sp" />
         </dev.plume.ui.GlassBox>
