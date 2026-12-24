@@ -63,6 +63,10 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     var isOpen = false
         private set
 
+    /** Opened from the All apps shortcut: Back returns to All apps with that shortcut focused. */
+    internal var openedFromAllApps = false
+        private set
+
     /** Home pressed twice (Plume as the home app, without the Home service). */
     val homePress = HomePress()
 
@@ -81,12 +85,15 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     }
 
     /** Open, or rebuild while open; [at] selects that window (after a Remove), else the one selected stays. */
-    fun open(at: Int = -1) {
+    fun open(at: Int = -1, fromAllApps: Boolean = false) {
         val selected = if (isOpen) a.currentFocus?.tag else null
         a.activeMenu?.dismiss()
         a.setupDialog?.dismiss()
         // Back from Recent apps returns focus to where it was (a menu is its own window: then its icon).
-        if (!isOpen) back = a.currentFocus?.let { WeakReference(it) to (it.tag as? String) }
+        if (!isOpen) {
+            back = a.currentFocus?.let { WeakReference(it) to (it.tag as? String) }
+            openedFromAllApps = fromAllApps
+        }
         val opening = !isOpen
         isOpen = true
         val list = recentApps(a.homeApps.sortedApps().filter { !it.pkg.startsWith(HDMI) },
@@ -115,6 +122,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     /** Off screen for All apps: no windows, no Clear all. */
     fun hide() {
         isOpen = false
+        openedFromAllApps = false
         windows.hide()
         clear.visibility = View.GONE
     }
@@ -124,6 +132,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         val to = back.takeIf { isOpen }
         back = null
         isOpen = false
+        openedFromAllApps = false
         windows.clear()
         return to
     }

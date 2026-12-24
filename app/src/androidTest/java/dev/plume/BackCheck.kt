@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import dev.plume.home.holdMenu
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.renderSettings
@@ -36,6 +37,7 @@ class BackCheck(private val runner: Instrumentation) {
                 "backInSettings" to ::settings,
                 "backInAllApps" to { overlay("All apps", { home.openAllApps() }) { home.allApps.isShown } },
                 "backInRecentApps" to { overlay("Recent apps", { home.openAllApps(recent = true) }) { home.allApps.isShown } },
+                "backInRecentAppsFromAllApps" to ::recentAppsFromAllApps,
                 "backWhileRearrangingApps" to { overlay("Rearranging apps", { home.homeApps.startEdit(null) }) { home.homeApps.editing } },
                 "backWhileEditingTheTopBar" to {
                     overlay("Editing the top bar", { home.homeTop.startTopEdit(home.homeTop.first()!!) }) { home.homeTop.editing }
@@ -105,6 +107,38 @@ class BackCheck(private val runner: Instrumentation) {
         stays(what)
     }
 
+    /** The Recent apps shortcut in All apps opens Recent apps; Back returns to All apps with the shortcut focused. */
+    private fun recentAppsFromAllApps() {
+        key(KeyEvent.KEYCODE_DPAD_UP) // leave touch mode so All apps can give its grid focus
+        main { home.openAllApps() }
+        await("All apps did not open") { home.allApps.isShown }
+        SystemClock.sleep(SETTLE)
+        val shortcut = home.allAppsScreen.recentAppsButton
+        val grid = home.findViewById<View>(R.id.allAppsGrid)
+        val actions = shortcut.parent as View
+        await("All apps did not focus its grid") { home.currentFocus?.isDescendantOf(grid) == true }
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        await("Up from the grid did not reach the All apps header") { home.currentFocus?.parent === actions }
+        if (main { home.currentFocus !== shortcut }) key(KeyEvent.KEYCODE_DPAD_LEFT)
+        await("Left in the header did not reach the Recent apps shortcut") { home.currentFocus === shortcut }
+        main { check(shortcut.isShown) { "Recent apps shortcut is not shown in All apps" } }
+        key(KeyEvent.KEYCODE_DPAD_DOWN)
+        await("Down from the Recent apps shortcut did not reach the grid") {
+            home.currentFocus?.let { it !== shortcut && it.isDescendantOf(grid) } == true
+        }
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        await("Up from the grid did not return to the All apps header") { home.currentFocus?.parent === actions }
+        if (main { home.currentFocus !== shortcut }) key(KeyEvent.KEYCODE_DPAD_LEFT)
+        await("Recent apps shortcut did not take focus") { home.currentFocus === shortcut }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("Recent apps did not open from its shortcut") { home.recents.isOpen && !shortcut.isShown }
+        back()
+        await("Back did not return to All apps") { home.allApps.isShown && !home.recents.isOpen }
+        await("Back did not restore focus to the Recent apps shortcut") { home.currentFocus === shortcut }
+        back()
+        await("Back did not close All apps") { !home.allApps.isShown }
+    }
+
     /** Any button ends it, Back too, and the settings behind it come back. */
     private fun wallpaperPreview() {
         var ended = false
@@ -145,9 +179,16 @@ class BackCheck(private val runner: Instrumentation) {
     }
 
     private fun back() {
-        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        key(KeyEvent.KEYCODE_BACK)
+    }
+
+    private fun key(code: Int) {
+        runner.sendKeyDownUpSync(code)
         runner.waitForIdleSync()
     }
+
+    private fun View.isDescendantOf(parent: View): Boolean =
+        this === parent || (this.parent as? View)?.isDescendantOf(parent) == true
 
     private fun <T> main(body: () -> T): T {
         var out: Result<T>? = null

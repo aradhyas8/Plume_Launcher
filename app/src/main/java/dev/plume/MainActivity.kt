@@ -704,8 +704,8 @@ class MainActivity : Activity() {
             photoPreview != null -> finishPhotoPreview(false)
             settingsScrim.visibility == View.VISIBLE -> pageBack?.invoke() ?: closeLauncherSettings()
             allApps.visibility == View.VISIBLE && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
-                recentWindows.leave { if (recents.isOpen) closeAllApps() }
-            allApps.visibility == View.VISIBLE -> closeAllApps()
+                recentWindows.leave { if (recents.isOpen) leaveRecentApps() }
+            allApps.visibility == View.VISIBLE -> if (recents.isOpen) leaveRecentApps() else closeAllApps()
             isl.cue.isFocused -> isl.back()
         }
     }
@@ -1299,9 +1299,12 @@ class MainActivity : Activity() {
     internal val recentWindows: RecentWindows by lazy { RecentWindows(this) { recents.isOpen } }
     internal val recents: RecentApps by lazy { RecentApps(this, allAppsScreen, recentWindows) }
 
-    /** All apps, or Recent apps ([recent]) with window [at] selected; both share one frame, so one hides the other. */
-    internal fun openAllApps(recent: Boolean = false, at: Int = -1) {
-        if (recent) return recents.open(at)
+    /**
+     * All apps, or Recent apps ([recent]) with window [at] selected; both share one frame, so one hides the other.
+     * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
+     */
+    internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false) {
+        if (recent) return recents.open(at, fromAllApps)
         recents.hide()
         allAppsScreen.open()
     }
@@ -1325,6 +1328,14 @@ class MainActivity : Activity() {
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow }
         homeFallback(again ?: layout.topIcons[R.id.allAppsButton], homeApps, homeCards, homeTop)?.requestFocus() // back where it was opened from
+    }
+
+    /** Back closes Recent apps alone, or returns to All apps when its shortcut opened it. */
+    private fun leaveRecentApps() {
+        if (recents.openedFromAllApps) {
+            recents.hide()
+            allAppsScreen.open(restoreShortcut = true)
+        } else closeAllApps()
     }
 
     @Volatile internal var aerialDownload: String? = null // the scene file being fetched, one at a time
