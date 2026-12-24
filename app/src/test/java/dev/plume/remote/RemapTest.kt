@@ -23,6 +23,21 @@ class RemapTest {
 
     @Before fun fresh() = Remap.reset() // Remap keeps its keys in memory between calls
 
+    @Test fun `an Apps button nobody changed opens Plume's All apps`() {
+        for (scan in listOf(580, 0)) { // #443
+            val m = Remap.lookup(emptyMap(), KeyEvent.KEYCODE_ALL_APPS, scan)!!
+            assertEquals("open:allapps", m.short)
+            assertEquals("", m.long) // so a hold does the same
+        }
+        for (key in listOf(KeyEvent.KEYCODE_APP_SWITCH, KeyEvent.KEYCODE_TV_INPUT, KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_UNKNOWN))
+            assertEquals(null, Remap.lookup(emptyMap(), key, 580))
+    }
+
+    @Test fun `what the user picked for the Apps button wins`() {
+        for (id in listOf("k284s580", "k284")) for (action in listOf("none", "app:com.example"))
+            assertEquals(action, Remap.lookup(mapOf(id to Remap.Entry(action, "")), KeyEvent.KEYCODE_ALL_APPS, 580)!!.short)
+    }
+
     @Test fun allAppsActionSurvivesSavingAndReloading() {
         val p = FakePrefs()
         assertFalse(Remap.kept(KeyEvent.KEYCODE_ALL_APPS, 580))

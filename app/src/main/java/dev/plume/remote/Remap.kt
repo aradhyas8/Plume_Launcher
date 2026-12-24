@@ -89,8 +89,15 @@ object Remap {
         else -> "k$keyCode"
     }
 
+    /** #443: Android sends an Apps button to the stock launcher only, so Plume opens its own All apps for it. */
+    private val APPS_BUTTON = Entry("open:allapps", "")
+
     internal fun lookup(map: Map<String, Entry>, keyCode: Int, scanCode: Int) =
-        map[id(keyCode, scanCode)] ?: if (keyCode != KeyEvent.KEYCODE_UNKNOWN) map["k$keyCode"] else null
+        map[id(keyCode, scanCode)] ?: when (keyCode) {
+            KeyEvent.KEYCODE_UNKNOWN -> null
+            KeyEvent.KEYCODE_ALL_APPS -> map["k$keyCode"] ?: APPS_BUTTON
+            else -> map["k$keyCode"]
+        }
 
     internal fun cvteSourceKey(keyCode: Int, scanCode: Int, map: Map<String, Entry>) =
         keyCode == KeyEvent.KEYCODE_TV_INPUT && lookup(map, keyCode, scanCode) == null

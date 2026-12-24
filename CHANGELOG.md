@@ -36,6 +36,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: 4K wallpapers were black on some Hisense TVs.
 - Fixed: the **New in Plume** card could disappear just after an update. It now stays until you close it.
 - Fixed: on Fire TV, the Amazon home screen sometimes stayed open after the TV woke up.
+- Fixed: the **Apps** button on the remote did nothing on some TVs. It now opens **All apps** in Plume. To change it, select **Remote keys**.
 - Only the message card looks selected while it is open. The app behind it stays quiet.
 - An app that you move keeps its full colour and rises above the other apps.
 - Fixed: the selected app covered the date when **Size** was **Largest**.
