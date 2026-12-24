@@ -30,6 +30,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: a new alert could replace the item you had open in **Cue**, and **OK** could press the wrong button.
 - Fixed: a show in **Continue Watching** could open in the browser. It now opens in its own app.
 - Fixed: an app that you turned off in **From apps** also lost its channels. **From apps** now changes Watch Next only. To hide a channel, select **Channels**.
+- **From apps** now tells you to select **Channels** to turn on app channels like Recommended.
 - Fixed: the upload page on your phone did not always say why the TV refused a file.
 - Focus now stops at the last app in the row, and at the top and bottom of a **Plume settings** page. It does not jump to the other end.
 - Fixed: on Android 16, **Back** left Plume. It now closes the menu that is open, and does nothing on the home screen.

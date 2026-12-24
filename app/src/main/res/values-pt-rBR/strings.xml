@@ -217,7 +217,7 @@
     <string name="help_apps_when_hidden">Quando a fileira de programas se oculta, os apps ficam no lugar ou descem.</string>
     <string name="help_show_icons">O pequeno ícone do app em cada cartão. Colorido o mostra na cor do próprio app.</string>
     <string name="help_row_name">O nome acima da fileira. Automático usa o nome que seus apps dão.</string>
-    <string name="help_from_apps">Escolha os apps que podem adicionar programas pelo Watch Next.</string>
+    <string name="help_from_apps">Escolha os apps que podem adicionar programas pelo Watch Next. Para ativar os canais dos apps, como Recomendados, escolha Canais.</string>
     <string name="help_channels">Ative ou desative os canais que os apps adicionam, como Recomendados.</string>
     <string name="help_hidden_shows">Programas que você ocultou da fileira. Pressione OK para mostrar todos de novo.</string>
     <string name="help_home_button">O Início abre o Plume. Segure o Início para abrir o painel da própria TV.</string>
