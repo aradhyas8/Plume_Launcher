@@ -1339,10 +1339,20 @@ class MainActivity : Activity() {
     internal fun refreshWeather() {
         if (prefs.getString("weather", "off") == "off") return
         if (System.currentTimeMillis() - prefs.getLong("wx_time", 0) < 25 * 60_000L) return
+        val appContext = applicationContext
+        val homePrefs = prefs
+        val handler = ui
+        val activityRef = WeakReference(this)
         io.execute {
             try {
-                if (!fetchWeather(prefs, ::getJson)) return@execute
-                ui.post { if (!isDestroyed) showWeather() }
+                val fetch: (String) -> JSONObject = { url ->
+                    JSONObject(appContext.openStream(url).use { it.readBytes().decodeToString() })
+                }
+                if (!fetchWeather(homePrefs, fetch)) return@execute
+                handler.post {
+                    val activity = activityRef.get() ?: return@post
+                    if (!activity.isDestroyed) activity.showWeather()
+                }
             } catch (e: Exception) {
                 android.util.Log.w("TvHome", "weather failed ($e)") // keep the last reading; next tick retries
             }

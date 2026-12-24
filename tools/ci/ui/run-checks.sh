@@ -94,6 +94,7 @@ if [ "$(run_adb "$t_shell" "$adb" shell getprop ro.kernel.qemu 2>/dev/null | tr 
     fi
 fi
 run_check EmulatorUiCheck dev.plume.EmulatorUiCheck "$t_instrument"
+run_check BackgroundTaskRetention dev.plume.BackgroundTaskRetentionCheck
 run_check Cue dev.plume.CueSettingsCheck
 run_check IconPacks dev.plume.IconPacksCheck
 run_check SettingsTransfer dev.plume.SettingsTransferCheck
@@ -138,4 +139,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"
+echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"

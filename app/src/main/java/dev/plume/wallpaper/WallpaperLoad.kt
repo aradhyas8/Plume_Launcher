@@ -1,12 +1,16 @@
 package dev.plume.wallpaper
 
 import android.content.ContentUris
+import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.TransitionDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.ImageView
@@ -272,25 +276,34 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
             return
         }
     }
+    val appContext = applicationContext
+    val dir = wallpaperDir()
+    val pack = packDir()
+    val homePrefs = prefs
+    val deckRef = deck
+    val groundColor = ground
+    val clearGlass = glassSpec() == CLEAR
+    val handler = ui
+    val activityRef = WeakReference(this)
+    val allowedUpload = decodedUpload
     io.execute {
-        val photo = if (slideshow) runCatching { folderPhoto(choice) }.getOrNull() else null
-        fun decode(uhd: Boolean) = when {
-            video -> videoPoster(File(wallpaperDir(), choice.removePrefix("video:")))
-            slideshow -> photo?.let { decodeMediaPhoto(it, uhd) }
-            else -> decodeWallpaper(choice, uhd)
-        }
-        val bmp = decodedUpload ?: decodeWallpaperBitmap(allowUhd, ::decode)
-        if (bmp == null && fromMediaStore(choice)) {
-            folderPending = true
-            ui.post { scheduleFolderRetry() }
-        } else {
-            folderPending = false
-            folderRetries = 0
-            ui.post { ui.removeCallbacks(folderRetryTask) }
+        val photo = if (slideshow) try { folderPhotoFor(appContext, choice, homePrefs, deckRef) } catch (_: Exception) { null } else null
+        val bmp = allowedUpload ?: try {
+            decodeWallpaperChoice(appContext, choice, allowUhd, video, slideshow, photo, pack, dir)
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            if (allowUhd) try {
+                decodeWallpaperChoice(appContext, choice, false, video, slideshow, photo, pack, dir)
+            } catch (_: Exception) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            } else null
         }
         // Kept even with glass off, so turning it on needs no second decode.
-        val screen = bmp?.let { glassScreen(it, ground) }
-        val sharp = if (bmp != null && !video && glassSpec() == CLEAR) glassSharp(bmp, ground) else null
+        val screen = bmp?.let { glassScreen(it, groundColor) }
+        val sharp = if (bmp != null && !video && clearGlass) glassSharp(bmp, groundColor) else null
         val thumb = bmp?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
         // Nothing reads the pixels from here on: keep the picture in graphics memory only, not once more in the process.
         val shown = bmp?.let { b ->
@@ -302,73 +315,116 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
                 b
             }
         }
-        ui.post {
-            if (isDestroyed || load != wallpaperLoad) return@post
-            if (photo != null && bmp != null && photo != prefs.getLong(photoKey(), -1)) {
-                prefs.edit().putLong(photoKey(), photo).apply()
+        val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, shown, bmp == null && fromMediaStore(choice))
+        handler.post {
+            val activity = activityRef.get() ?: return@post
+            if (activity.isDestroyed || load != activity.wallpaperLoad) return@post
+            if (loaded.folderPending) {
+                activity.folderPending = true
+                activity.scheduleFolderRetry()
+            } else {
+                activity.folderPending = false
+                activity.folderRetries = 0
+                activity.ui.removeCallbacks(activity.folderRetryTask)
             }
-            wpThumb = thumb
-            wpFrames = listOfNotNull(thumb)
-            // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
-            thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
-            if (wantDark() != dark && !wallpaperPickerOpen()) return@post recreate()
-            fitInk()
-            val uhd = shown?.takeIf { allowUhd && it.width == UHD_WIDTH && it.height == UHD_HEIGHT }
-            val oldSurfacePhoto = photoWallpaper.photo
-            val old = view.drawable ?: oldSurfacePhoto?.let { BitmapDrawable(resources, it) }
-                ?: ColorDrawable(ground).takeIf { choice.startsWith("file:") && wallpaperPickerOpen() }
-            fun showWallpaper() {
-                glassPixels = screen
-                sharpPixels = sharp
-                applyGlass()
-                view.setImageBitmap(shown)
-                if (shown != null && !video && !slideshow)
-                    retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb,
-                        glassShown?.first?.glass, glass.blur, surfaceBlur)
-                if (uhd != null) {
-                    val fallback = view.drawable
-                    photoWallpaper.show(uhd) { drewUhd ->
-                        if (!isDestroyed && (view.drawable === fallback || (view.drawable == null && load == wallpaperLoad))) {
-                            view.setImageDrawable(if (drewUhd) null else fallback)
-                        }
-                    }
-                } else {
-                    photoWallpaper.clear()
-                }
-            }
-            if (video && thumb != null) io.execute {
-                val frames = videoFrames(File(wallpaperDir(), choice.removePrefix("video:")), thumb.width, thumb.height)
-                if (frames.isNotEmpty()) ui.post { if (load == wallpaperLoad) { wpFrames = frames; fitInk() } }
-            }
-            val duration = (800 * Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)).toInt()
-            if (old == null || shown == null || duration <= 0) {
-                showWallpaper()
-                if (video) videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
-                return@post
-            }
-            // Soft change from one photo to the next; then drop the old one so only one stays in memory.
-            val fade = TransitionDrawable(arrayOf(old, BitmapDrawable(resources, shown))).apply { isCrossFadeEnabled = true }
-            view.setImageDrawable(fade)
-            if (oldSurfacePhoto != null) photoWallpaper.clear()
-            wallpaperFadeRunning = true
-            fade.startTransition(duration)
-            ui.postDelayed({
-                wallpaperFadeRunning = false
-                if (isDestroyed) return@postDelayed
-                showWallpaper()
-                pendingWallpaperLoad?.let { (pendingChoice, decoded) ->
-                    pendingWallpaperLoad = null
-                    if (pendingChoice == currentWallpaper()) {
-                        loadWallpaper(decoded)
-                    } else {
-                        decoded?.recycle()
-                        loadWallpaper()
-                    }
-                }
-            }, duration.toLong())
-            if (video) videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
+            activity.applyLoadedWallpaper(load, choice, video, slideshow, allowUhd, loaded)
         }
     }
+}
+
+private fun decodeWallpaperChoice(context: Context, choice: String, allowUhd: Boolean, video: Boolean, slideshow: Boolean,
+    photo: Long?, pack: File, dir: File?): Bitmap? = when {
+    video -> context.videoPoster(File(dir, choice.removePrefix("video:")))
+    slideshow -> photo?.let { decodeMediaPhotoFor(context, it, allowUhd) }
+    else -> decodeWallpaperFor(context, choice, allowUhd, pack, dir)
+}
+
+private class LoadedWallpaper(
+    val photo: Long?, val bmp: Bitmap?, val screen: IntArray?, val sharp: Bitmap?, val thumb: Bitmap?, val shown: Bitmap?,
+    val folderPending: Boolean,
+)
+
+/** The decoded picture comes back on the UI thread: apply it only to the screen that asked for this load. */
+private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: Boolean, slideshow: Boolean, allowUhd: Boolean, loaded: LoadedWallpaper) {
+    val photo = loaded.photo
+    val bmp = loaded.bmp
+    val screen = loaded.screen
+    val sharp = loaded.sharp
+    val thumb = loaded.thumb
+    val shown = loaded.shown
+    val view = findViewById<ImageView>(R.id.wallpaper)
+    if (photo != null && bmp != null && photo != prefs.getLong(photoKey(), -1)) {
+        prefs.edit().putLong(photoKey(), photo).apply()
+    }
+    wpThumb = thumb
+    wpFrames = listOfNotNull(thumb)
+    // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
+    thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
+    if (wantDark() != dark && !wallpaperPickerOpen()) return recreate()
+    fitInk()
+    val uhd = shown?.takeIf { allowUhd && it.width == UHD_WIDTH && it.height == UHD_HEIGHT }
+    val oldSurfacePhoto = photoWallpaper.photo
+    val old = view.drawable ?: oldSurfacePhoto?.let { BitmapDrawable(resources, it) }
+        ?: ColorDrawable(ground).takeIf { choice.startsWith("file:") && wallpaperPickerOpen() }
+    fun showWallpaper() {
+        glassPixels = screen
+        sharpPixels = sharp
+        applyGlass()
+        view.setImageBitmap(shown)
+        if (shown != null && !video && !slideshow)
+            retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb,
+                glassShown?.first?.glass, glass.blur, surfaceBlur)
+        if (uhd != null) {
+            val fallback = view.drawable
+            photoWallpaper.show(uhd) { drewUhd ->
+                if (!isDestroyed && (view.drawable === fallback || (view.drawable == null && load == wallpaperLoad))) {
+                    view.setImageDrawable(if (drewUhd) null else fallback)
+                }
+            }
+        } else {
+            photoWallpaper.clear()
+        }
+    }
+    if (video && thumb != null) {
+        val ctx = applicationContext
+        val dir = wallpaperDir()
+        val handler = ui
+        val activityRef = WeakReference(this)
+        io.execute {
+            val frames = videoFrames(File(dir, choice.removePrefix("video:")), thumb.width, thumb.height)
+            if (frames.isNotEmpty()) handler.post {
+                val activity = activityRef.get() ?: return@post
+                if (!activity.isDestroyed && load == activity.wallpaperLoad) { activity.wpFrames = frames; activity.fitInk() }
+            }
+        }
+    }
+    val duration = (800 * Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)).toInt()
+    if (old == null || shown == null || duration <= 0) {
+        showWallpaper()
+        if (video) videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
+        return
+    }
+    // Soft change from one photo to the next; then drop the old one so only one stays in memory.
+    val fade = TransitionDrawable(arrayOf(old, BitmapDrawable(resources, shown))).apply { isCrossFadeEnabled = true }
+    view.setImageDrawable(fade)
+    if (oldSurfacePhoto != null) photoWallpaper.clear()
+    wallpaperFadeRunning = true
+    fade.startTransition(duration)
+    ui.postDelayed({
+        wallpaperFadeRunning = false
+        if (isDestroyed) return@postDelayed
+        showWallpaper()
+        pendingWallpaperLoad?.let { (pendingChoice, decoded) ->
+            pendingWallpaperLoad = null
+            if (pendingChoice == currentWallpaper()) {
+                loadWallpaper(decoded)
+            } else {
+                decoded?.recycle()
+                loadWallpaper()
+            }
+        }
+    }, duration.toLong())
+    if (video) videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
 }
 
 internal fun MainActivity.scheduleFolderRetry() {
@@ -388,7 +444,7 @@ internal fun MainActivity.scheduleFolderRetry() {
  * after a theme change recreates the screen), and the default picture in that second looked like a wrong
  * wallpaper. The video starts at this same frame, so the switch does not show. Read once, then kept as a JPEG.
  */
-internal fun MainActivity.videoPoster(video: File): Bitmap? {
+internal fun Context.videoPoster(video: File): Bitmap? {
     val cache = File(cacheDir, "poster-${video.name}-${video.length()}-${video.lastModified()}.jpg")
     if (cache.isFile) BitmapFactory.decodeFile(cache.path)?.let { return it }
     val r = android.media.MediaMetadataRetriever()
@@ -416,7 +472,7 @@ internal fun MainActivity.videoPoster(video: File): Bitmap? {
  * on all of them: the screen cannot be read on TVs that play video on an overlay, and a colour that changed with
  * the picture would flicker. ponytail: read again on every load (a few seconds, off the UI thread); cache if it shows.
  */
-internal fun MainActivity.videoFrames(video: File, w: Int, h: Int): List<Bitmap> {
+internal fun videoFrames(video: File, w: Int, h: Int): List<Bitmap> {
     val r = android.media.MediaMetadataRetriever()
     return try {
         r.setDataSource(video.path)
@@ -441,18 +497,21 @@ internal inline fun MainActivity.decodeWallpaperBitmap(allowUhd: Boolean, decode
     if (allowUhd) runCatching { decode(false) }.getOrNull() else null
 }
 
-internal fun MainActivity.decodeWallpaper(choice: String, allowUhd: Boolean = false): Bitmap? {
+internal fun MainActivity.decodeWallpaper(choice: String, allowUhd: Boolean = false): Bitmap? =
+    decodeWallpaperFor(this, choice, allowUhd, packDir(), wallpaperDir())
+
+private fun decodeWallpaperFor(context: Context, choice: String, allowUhd: Boolean = false, pack: File, dir: File?): Bitmap? {
     if (choice.startsWith("plain:")) return null
     return when {
-        choice == Bing.CHOICE -> fitWallpaper(allowUhd) { Bing.file(this).inputStream() }
+        choice == Bing.CHOICE -> fitWallpaper(allowUhd) { Bing.file(context).inputStream() }
         choice == ShowsWall.CHOICE -> {
-            ShowsWall.migrate(this)
-            fitWallpaper(allowUhd) { ShowsWall.file(this).inputStream() }
+            ShowsWall.migrate(context)
+            fitWallpaper(allowUhd) { ShowsWall.file(context).inputStream() }
         }
-        choice.startsWith("pack:") -> fitWallpaper(allowUhd) { File(packDir(), choice.removePrefix("pack:")).inputStream() }
-        choice.startsWith("photo:") -> decodeMediaPhoto(choice.substringAfter(':').toLongOrNull() ?: return null, allowUhd)
+        choice.startsWith("pack:") -> fitWallpaper(allowUhd) { File(pack, choice.removePrefix("pack:")).inputStream() }
+        choice.startsWith("photo:") -> decodeMediaPhotoFor(context, choice.substringAfter(':').toLongOrNull() ?: return null, allowUhd)
         else -> {
-            val file = File(wallpaperDir(), choice.removePrefix("file:"))
+            val file = File(dir, choice.removePrefix("file:"))
             fitWallpaper(allowUhd) { file.inputStream() }
         }
     }
@@ -476,11 +535,13 @@ internal fun MainActivity.nextPhoto() {
 }
 
 /** The folder's photo on show now, or the next one in this round's shuffle. Runs on the io thread. */
-internal fun MainActivity.folderPhoto(choice: String): Long? {
-    val ids = folderPhotos(contentResolver, choice)
-    val selected = savedPhotoSelection()
+internal fun MainActivity.folderPhoto(choice: String): Long? = folderPhotoFor(this, choice, prefs, deck)
+
+private fun folderPhotoFor(context: Context, choice: String, prefs: SharedPreferences, deck: ArrayDeque<Long>): Long? {
+    val ids = folderPhotos(context.contentResolver, choice)
+    val selected = selectedPhotos(prefs)
     val eligible = if (selected.isEmpty()) ids else ids.filter { it in selected }
-    val saved = prefs.getLong(photoKey(), -1).takeIf { it >= 0 }
+    val saved = prefs.getLong("wp_photo_light", -1).takeIf { it >= 0 }
     val previous = prefs.getLong("wp_previous_photo", -1)
     val picked = pickFolderPhoto(eligible, saved, deck, previous)
     if (picked != null) deck.remove(picked)
@@ -500,12 +561,16 @@ internal fun MainActivity.photoFolders(): List<Triple<String, String, Int>> {
     return found.map { (id, v) -> Triple(id, v.first, v.second) }
 }
 
-internal fun MainActivity.savedPhotoSelection(): Set<Long> =
+internal fun MainActivity.savedPhotoSelection(): Set<Long> = selectedPhotos(prefs)
+
+private fun selectedPhotos(prefs: SharedPreferences): Set<Long> =
     prefs.getStringSet("wp_selected_photos", emptySet()).orEmpty().mapNotNullTo(mutableSetOf()) { it.toLongOrNull() }
 
-internal fun MainActivity.decodeMediaPhoto(id: Long, allowUhd: Boolean = false): Bitmap? {
+internal fun MainActivity.decodeMediaPhoto(id: Long, allowUhd: Boolean = false): Bitmap? = decodeMediaPhotoFor(this, id, allowUhd)
+
+private fun decodeMediaPhotoFor(context: Context, id: Long, allowUhd: Boolean = false): Bitmap? {
     val uri = ContentUris.withAppendedId(PHOTOS, id)
-    return fitWallpaper(allowUhd) { contentResolver.openInputStream(uri) ?: throw IOException("gone: $uri") }
+    return fitWallpaper(allowUhd) { context.contentResolver.openInputStream(uri) ?: throw IOException("gone: $uri") }
 }
 
 internal fun MainActivity.mediaPhotoThumb(id: Long, big: Boolean): Bitmap? {

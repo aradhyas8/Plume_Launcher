@@ -48,6 +48,7 @@ class ActivityTest : Instrumentation() {
     private var uploadsOnly = false
     private var cardLinksOnly = false
     private var uiOnly = false
+    private var taskRetentionOnly = false
     private var cardsFitOnly = false
     private var layoutFitOnly = false
 
@@ -70,6 +71,7 @@ class ActivityTest : Instrumentation() {
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
         cardLinksOnly = arguments?.getString("class") == CardLinksCheck::class.java.name
         uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
+        taskRetentionOnly = arguments?.getString("class") == BackgroundTaskRetentionCheck::class.java.name
         cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         start()
@@ -80,6 +82,11 @@ class ActivityTest : Instrumentation() {
             val uiCheck = EmulatorUiCheck(this)
             test("emulatorUiDpadThemeLayoutAndRestore") { uiCheck.run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n${uiCheck.timings}\n") })
+            return
+        }
+        if (taskRetentionOnly) {
+            test("backgroundFetchDoesNotRetainRecreatedActivity") { BackgroundTaskRetentionCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
         if (cardsFitOnly) {
