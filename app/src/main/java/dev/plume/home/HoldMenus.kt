@@ -69,17 +69,17 @@ internal fun MainActivity.onHold(v: View) {
 /** Hold OK on a row app: Move (OK places it), Remove from row (stays in All apps), App info. Locked: Open only. */
 internal fun MainActivity.appMenu(v: View) {
     val pkg = v.tag as String
-    if (locked()) return holdMenu(v, listOf(
-        getString(R.string.open) to { v.performClick(); Unit },
-        getString(R.string.unlock_to_edit) to { unlock { v.requestFocus(); appMenu(v) } },
-        getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }, // §4.7: settings from any tile
-    ))
-    holdMenu(v, listOfNotNull(
-        getString(R.string.move) to { homeApps.startEdit(grab = v, once = true) },
-        if (pkg.startsWith(HDMI)) null else getString(R.string.change_app_picture) to {
+    val settings = AppAction(R.drawable.ic_tune, getString(R.string.plume_settings)) { unlock { openLauncherSettings() } } // §4.7: settings from any tile
+    val actions = if (locked()) listOf(
+        AppAction(R.drawable.ms_open_in_new, getString(R.string.open)) { v.performClick() },
+        AppAction(R.drawable.ms_lock, getString(R.string.unlock_to_edit)) { unlock { v.requestFocus(); appMenu(v) } },
+        settings,
+    ) else listOfNotNull(
+        AppAction(R.drawable.ms_swap_horiz, getString(R.string.move)) { homeApps.startEdit(grab = v, once = true) },
+        if (pkg.startsWith(HDMI)) null else AppAction(R.drawable.ms_add_photo_alternate, getString(R.string.change_app_picture)) {
             appPictures(pkg, v.contentDescription.toString())
         },
-        getString(R.string.remove_from_row) to {
+        AppAction(R.drawable.ms_visibility_off, getString(R.string.remove_from_row)) {
             val i = homeApps.host?.indexOfChild(v) ?: -1
             // An input just unpins: it is in the Sources list anyway, so there is nothing to hide.
             if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", pinnedInputs() - pkg).apply()
@@ -88,12 +88,13 @@ internal fun MainActivity.appMenu(v: View) {
             homeApps.host?.let { row -> row.getChildAt(minOf(i, row.childCount - 1))?.requestFocus() }
             toast(getString(R.string.removed_from_row))
         },
-        if (pkg.startsWith(HDMI)) null else getString(R.string.app_info) to {
+        if (pkg.startsWith(HDMI)) null else AppAction(R.drawable.ms_label, getString(R.string.app_info)) {
             openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
         },
-        if (canUninstall(pkg)) getString(R.string.uninstall) to { uninstall(pkg) } else null,
-        getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }, // §4.7: settings from any tile
-    ))
+        if (canUninstall(pkg)) AppAction(R.drawable.ms_delete, getString(R.string.uninstall)) { uninstall(pkg) } else null,
+        settings,
+    )
+    if (homeApps.iconColumn()) columnActions(v, actions) else holdMenu(v, actions.map { it.name to it.run })
 }
 
 /** Apps the user installed, and system apps that have an update on top. Never Plume or an HDMI tile. */
@@ -189,9 +190,9 @@ internal fun MainActivity.watchMenu(v: View, p: Prog) {
 
 /** A small Plume-styled menu just above [anchor] (under it when [below]); Back closes it. [rows] builds its rows. */
 /** The card under a menu or the top bar's edit panel: glass, or the theme's solid card. */
-internal fun MainActivity.menuSurface(): LinearLayout = if (glassActive()) glassSurface(dp(14).toFloat()) else LinearLayout(this).apply {
-    background = if (dark) rimCard(dp(12), false, solid = true) else GradientDrawable().apply {
-        cornerRadius = dp(12).toFloat()
+internal fun MainActivity.menuSurface(glassRound: Int = 14, solidRound: Int = 12): LinearLayout = if (glassActive()) glassSurface(dp(glassRound).toFloat()) else LinearLayout(this).apply {
+    background = if (dark) rimCard(dp(solidRound), false, solid = true) else GradientDrawable().apply {
+        cornerRadius = dp(solidRound).toFloat()
         setColor(0xFFF7F8FA.toInt())
     }
     elevation = if (dark) 0f else dp(8).toFloat()

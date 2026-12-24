@@ -39,6 +39,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Only the message card looks selected while it is open. The app behind it stays quiet.
 - An app that you move keeps its full colour and rises above the other apps.
 - Fixed: the selected app covered the date when **Size** was **Largest**.
+- Hold **OK** on an app in **Rail** or **Reel**: its actions take the place of the app column, and your shows stay in view.
 - The selected row in **Plume settings** is easier to see. Rows fade out at the edge of the list.
 
 ## 1.8
