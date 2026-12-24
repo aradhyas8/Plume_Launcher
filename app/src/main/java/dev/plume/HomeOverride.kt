@@ -99,7 +99,7 @@ class HomeOverride : AccessibilityService() {
         return true
     }
 
-    /** Keys the user changed in Plume settings (see [Remap]); any other key goes on to the system untouched. */
+    /** Keys the user changed in Plume settings, and the Apps button (see [Remap]); any other key goes on to the system untouched. */
     private fun remap(e: KeyEvent): Boolean {
         if (Remap.kept(e)) return false
         val id = Remap.id(e)
