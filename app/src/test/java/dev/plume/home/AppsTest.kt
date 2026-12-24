@@ -37,6 +37,40 @@ class AppsTest {
         }
         assertEquals(listOf("b.app", "a.app", "com.netflix.ninja", "com.google.android.youtube.tv"), sort(apps, prefs))
     }
+
+    @Test fun autoAddAppsDefaultsOnAndStoresOff() {
+        val prefs = FakePrefs()
+        assertTrue(autoAddApps(prefs))
+        prefs.edit().putBoolean("auto_add_apps", false).apply()
+        assertFalse(autoAddApps(prefs))
+    }
+
+    @Test fun newInstallsJoinHomeWhenAutoAddIsOn() {
+        val known = setOf("com.old")
+        val hidden = emptySet<String>()
+        val list = listOf("com.old" to false, "com.new" to false)
+        assertEquals(hidden, hideNewApps(hidden, known, list, autoAdd = true))
+    }
+
+    @Test fun newInstallsStayInAllAppsWhenAutoAddIsOff() {
+        val known = setOf("com.old")
+        val hidden = setOf("com.manual")
+        val list = listOf("com.old" to false, "com.manual" to false, "com.new" to false)
+        val next = hideNewApps(hidden, known, list, autoAdd = false)
+        assertEquals(setOf("com.manual", "com.new"), next)
+        assertTrue(inRow("com.old", next))
+        assertFalse(inRow("com.manual", next))
+        assertFalse(inRow("com.new", next))
+    }
+
+    @Test fun autoAddOffLeavesExtraAppsOutOfTheRowAndKeepsNoBaselinePristine() {
+        val known = setOf("com.old")
+        val list = listOf("com.old" to false, "com.phone" to true)
+        assertEquals(emptySet<String>(), hideNewApps(emptySet(), known, list, autoAdd = false))
+        assertEquals(emptySet<String>(), hideNewApps(emptySet(), null, listOf("com.old" to false, "com.new" to false), autoAdd = false))
+        val next = hideNewApps(emptySet(), setOf("com.old", "com.phone"), list, autoAdd = false)
+        assertEquals(emptySet<String>(), next)
+    }
 }
 
 /** Which package broadcasts rebuild the app list: a component toggle in an unlisted, unlaunchable package does not. */

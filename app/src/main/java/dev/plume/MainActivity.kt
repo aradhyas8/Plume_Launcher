@@ -140,6 +140,8 @@ import dev.plume.home.Watch
 import dev.plume.home.fetchWeather
 import dev.plume.home.hdmiInputs
 import dev.plume.home.changesAppList
+import dev.plume.home.autoAddApps
+import dev.plume.home.hideNewApps
 import dev.plume.home.hasLauncherEntry
 import dev.plume.home.loadApps
 import dev.plume.home.CardSource
@@ -1085,6 +1087,17 @@ class MainActivity : Activity() {
                 // Once: extra apps leave the home row. row_hidden lists the extras put back in from now on.
                 if (!activity.prefs.getBoolean("extras_moved", false)) activity.prefs.edit().putBoolean("extras_moved", true)
                     .putStringSet("row_hidden", activity.homeApps.rowHiddenSet() - list.filter { it.extra }.map { it.pkg }.toSet()).apply()
+                // New installs stay out of the row while Add new apps to Home is off, but known apps keep their state.
+                val known = activity.prefs.getStringSet("apps_known", null)
+                val current = list.map { it.pkg }.toSet()
+                val hidden = activity.homeApps.rowHiddenSet()
+                val nextHidden = hideNewApps(hidden, known, list.map { it.pkg to it.extra }, autoAddApps(activity.prefs))
+                if (known == null || known != current || nextHidden != hidden) {
+                    val edit = activity.prefs.edit()
+                    if (known == null || known != current) edit.putStringSet("apps_known", current)
+                    if (nextHidden != hidden) edit.putStringSet("row_hidden", nextHidden)
+                    edit.apply()
+                }
                 activity.apps = list
                 MainActivity.APPS = list
                 activity.sources = inputs
@@ -1434,6 +1447,7 @@ class MainActivity : Activity() {
         val ROW_ICONS = mapOf(
             R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
             R.string.edit_apps_row to R.drawable.ms_swap_horiz, R.string.apps_in_row to R.drawable.ms_checklist, R.string.sort_apps to R.drawable.ms_sort,
+            R.string.auto_add_apps to R.drawable.ms_apps,
             R.string.icon_style to R.drawable.ms_apps, R.string.icon_pack to R.drawable.ms_apps, R.string.row_size to R.drawable.ms_format_size, R.string.app_names to R.drawable.ms_label,
             R.string.row_position to R.drawable.ms_format_align_left,
             R.string.show_row to R.drawable.ms_visibility, R.string.apps_when_hidden to R.drawable.ms_vertical_align_bottom, R.string.row_name to R.drawable.ms_edit,
@@ -1470,7 +1484,7 @@ class MainActivity : Activity() {
             R.string.section_lock to R.string.help_lock,
             R.string.weather_location to R.string.help_location,
             R.string.edit_apps_row to R.string.help_rearrange, R.string.apps_in_row to R.string.help_choose_apps,
-            R.string.sort_apps to R.string.help_order, R.string.icon_style to R.string.help_icon_style, R.string.icon_pack to R.string.help_icon_pack, R.string.row_size to R.string.help_row_size,
+            R.string.sort_apps to R.string.help_order, R.string.auto_add_apps to R.string.help_auto_add_apps, R.string.icon_style to R.string.help_icon_style, R.string.icon_pack to R.string.help_icon_pack, R.string.row_size to R.string.help_row_size,
             R.string.apps_when_hidden to R.string.help_apps_when_hidden, R.string.row_name to R.string.help_row_name,
             R.string.show_icons to R.string.help_show_icons,
             R.string.cw_apps to R.string.help_from_apps, R.string.cw_channels to R.string.help_channels, R.string.cards_rows to R.string.help_cards_rows,

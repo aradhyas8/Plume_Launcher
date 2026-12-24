@@ -78,6 +78,7 @@
     <string name="manual">Manual</string>
     <string name="most_used">Most used</string>
     <string name="apps_in_row">Choose apps</string>
+    <string name="auto_add_apps">Add new apps to Home</string>
     <string name="all">All</string>
     <string name="app_names">App names</string>
     <string name="on_focus">On focus</string>
@@ -258,6 +259,7 @@
     <string name="help_location">For the weather, and for sunrise and sunset in Auto. Automatic finds it from your internet address.</string>
     <string name="help_rearrange">Move the apps in the row. You can also hold OK on an app.</string>
     <string name="help_choose_apps">Choose the apps in the row. The others stay in All apps.</string>
+    <string name="help_auto_add_apps">New apps join Home. Turn off to find them in All apps.</string>
     <string name="help_order">Manual keeps your order. Most used puts the apps you open most at the start.</string>
     <string name="help_icon_style">Press Left or Right to try each style. The row changes while you press.</string>
     <string name="help_apps_when_hidden">When the shows row hides, the apps stay in place or move down.</string>

@@ -66,6 +66,7 @@ import dev.plume.home.clockSize
 import dev.plume.home.fitInk
 import dev.plume.home.homeFocusable
 import dev.plume.home.inRow
+import dev.plume.home.autoAddApps
 import dev.plume.home.manualCity
 import dev.plume.home.style
 import dev.plume.home.sunPlace
@@ -343,6 +344,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.sort_apps)
         },
         R.string.apps_in_row to Triple(getString(R.string.apps_in_row), if (rowHidden == 0) getString(R.string.all) else getString(R.string.n_of_m, apps.size - rowHidden, apps.size)) { homeApps.pickRowApps() },
+        R.string.auto_add_apps to Triple(getString(R.string.auto_add_apps), toggle(autoAddApps(prefs))) {
+            prefs.edit().putBoolean("auto_add_apps", !autoAddApps(prefs)).apply()
+            renderSettings(R.string.auto_add_apps)
+        },
         R.string.row_position to Triple(getString(R.string.row_position), getString(ROW_ALIGN[homeApps.rowAlign()]!!.first)) {
             steps[R.string.row_position]!!(1)
         },
@@ -513,7 +518,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
             listOf(R.string.theme, R.string.theme_pack, R.string.glass, R.string.app_animations)),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
-            listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
+            listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { homeCards.rowShow() != "always" },
             R.string.row_name, R.string.show_icons, R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)),
