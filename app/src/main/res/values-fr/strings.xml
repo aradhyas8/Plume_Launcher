@@ -31,7 +31,7 @@
     <string name="every_30">Toutes les 30 min</string>
     <string name="every_60">Toutes les heures</string>
     <string name="every_1440">Tous les jours</string>
-    <string name="unlock_to_edit">Déverrouiller pour modifier…</string>
+    <string name="unlock_to_edit">Déverrouiller pour modifier</string>
     <string name="add_from_phone">Ajouter depuis le téléphone…</string>
     <string name="choose_from_tv">Choisir un dossier sur cette TV…</string>
     <string name="remove_photo_row">Retirer une photo…</string>
