@@ -138,6 +138,13 @@ Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
 (`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
 center-cropped; missing/too-small system banners fall back to the normal tile.
 
+**Home membership.** An app is on Home unless it was removed with **Choose apps**
+(`row_hidden`); extra apps start out of the row. **Add new apps to Home**
+(`auto_add_apps`, default on) applies only to newly discovered packages: when
+off, newly installed non-extra apps are added to `row_hidden` and appear only in
+All apps. Existing apps keep their shown/hidden state, including apps that are
+temporarily missing from the launcher list.
+
 **Icon column (`items: "column"` with `iconSize`).** Each app is one full-width
 line: an `iconSize` dp square tile, 8 dp start inset, 4 dp above and below (line
 height `iconSize + 8`), and the name 16 dp after the tile, ellipsized, marquee

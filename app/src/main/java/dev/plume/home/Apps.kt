@@ -95,6 +95,10 @@ internal fun hideNewApps(hidden: Set<String>, known: Set<String>?, apps: List<Pa
     return hidden + apps.filter { (pkg, extra) -> !extra && pkg !in known }.map { it.first }
 }
 
+/** Packages seen so far; a temporary launcher-entry removal must not make an existing app look new later. */
+internal fun addKnownApps(known: Set<String>?, current: Set<String>): Set<String> =
+    if (known == null) current else known + current
+
 /** A phone app the TV maker put on (no TV entry): All apps shows it only after Show mobile apps, the home row only when added. A preinstalled browser is still a TV app. */
 internal fun isExtraApp(tvEntry: Boolean, systemApp: Boolean, browser: Boolean = false) = !tvEntry && systemApp && !browser
 

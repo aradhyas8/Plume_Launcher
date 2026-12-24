@@ -140,6 +140,7 @@ import dev.plume.home.Watch
 import dev.plume.home.fetchWeather
 import dev.plume.home.hdmiInputs
 import dev.plume.home.changesAppList
+import dev.plume.home.addKnownApps
 import dev.plume.home.autoAddApps
 import dev.plume.home.hideNewApps
 import dev.plume.home.hasLauncherEntry
@@ -1090,11 +1091,12 @@ class MainActivity : Activity() {
                 // New installs stay out of the row while Add new apps to Home is off, but known apps keep their state.
                 val known = activity.prefs.getStringSet("apps_known", null)
                 val current = list.map { it.pkg }.toSet()
+                val nextKnown = addKnownApps(known, current)
                 val hidden = activity.homeApps.rowHiddenSet()
                 val nextHidden = hideNewApps(hidden, known, list.map { it.pkg to it.extra }, autoAddApps(activity.prefs))
-                if (known == null || known != current || nextHidden != hidden) {
+                if (known != nextKnown || nextHidden != hidden) {
                     val edit = activity.prefs.edit()
-                    if (known == null || known != current) edit.putStringSet("apps_known", current)
+                    if (known != nextKnown) edit.putStringSet("apps_known", nextKnown)
                     if (nextHidden != hidden) edit.putStringSet("row_hidden", nextHidden)
                     edit.apply()
                 }

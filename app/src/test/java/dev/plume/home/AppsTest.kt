@@ -71,6 +71,16 @@ class AppsTest {
         val next = hideNewApps(emptySet(), setOf("com.old", "com.phone"), list, autoAdd = false)
         assertEquals(emptySet<String>(), next)
     }
+
+    @Test fun knownAppsSurviveTemporaryLauncherEntryRemoval() {
+        val known = addKnownApps(setOf("com.old"), setOf("com.old", "com.new"))
+        assertEquals(setOf("com.old", "com.new"), known)
+        val afterDisabled = addKnownApps(known, setOf("com.new"))
+        assertEquals(setOf("com.old", "com.new"), afterDisabled)
+        val next = hideNewApps(emptySet(), afterDisabled, listOf("com.new" to false, "com.old" to false), autoAdd = false)
+        assertEquals(emptySet<String>(), next)
+        assertTrue(inRow("com.old", next))
+    }
 }
 
 /** Which package broadcasts rebuild the app list: a component toggle in an unlisted, unlaunchable package does not. */
