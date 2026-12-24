@@ -58,6 +58,8 @@ import dev.plume.ui.CLEAR
 import dev.plume.ui.dp
 import dev.plume.ui.label
 import dev.plume.ui.meanColour
+import android.os.Handler
+import android.os.Looper
 import dev.plume.ui.panelShadow
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassLook
@@ -114,6 +116,7 @@ internal class CueView(private val a: MainActivity) {
     val cueHidden = HashSet<String>() // items hidden with Hold OK › Hide, until Plume restarts
     private val loading = HashSet<String>() // pictures on their way, and addresses with none (ESPN has no logo for many teams)
     private val failed = HashSet<String>()
+    private val pendingPictures = HashMap<String, (Bitmap) -> Unit>()
 
     // Music: the session Cue follows.
     var pausedAt = 0L // when the shown track paused (elapsedRealtime), 0 while it plays
@@ -198,6 +201,7 @@ internal class CueView(private val a: MainActivity) {
 
     fun MainActivity.cueStop() {
         Cue.listener = null
+        pendingPictures.clear()
         CueWeather.stop()
         CueSports.stop()
         mediaSessions.removeOnActiveSessionsChangedListener(sessionsChanged)
@@ -458,11 +462,26 @@ internal class CueView(private val a: MainActivity) {
         val key = "$uri@$px"
         posters.get(key)?.let { return it }
         if (key in failed || !loading.add(key)) return null
+        pendingPictures[key] = done
+        val ctx = applicationContext
+        val load = loading
+        val fail = failed
+        val handler = Handler(Looper.getMainLooper())
+        val viewRef = WeakReference(this@CueView)
         posterIo.execute {
-            val b = try { decode(uri, px, Bitmap.Config.ARGB_8888) } catch (e: Exception) { null }
-            ui.post {
-                loading.remove(key)
-                if (b == null) failed += key else if (!isDestroyed) { posters.put(key, b); done(b) }
+            val b = try { ctx.decode(uri, px, Bitmap.Config.ARGB_8888) } catch (e: Exception) { null }
+            handler.post {
+                val view = viewRef.get()
+                if (view == null) { load.remove(key); return@post }
+                load.remove(key)
+                if (b == null) {
+                    fail += key
+                } else if (!view.a.isDestroyed) {
+                    view.a.posters.put(key, b)
+                    view.pendingPictures.remove(key)?.invoke(b)
+                } else {
+                    view.pendingPictures.clear()
+                }
             }
         }
         return null

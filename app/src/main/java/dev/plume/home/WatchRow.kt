@@ -411,9 +411,7 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             watchList = list
             cardSources = cards.sources
             cardCurrent = cards.current
-            for (uri in cards.ahead) if (posters.get(uri) == null && loading.add(uri)) posterIo.execute {
-                try { decodePoster(uri)?.let { posters.put(uri, it) } } catch (e: Exception) { android.util.Log.w("TvHome", "poster failed: $uri ($e)") } finally { loading.remove(uri) }
-            }
+            for (uri in cards.ahead) prefetchPoster(uri)
             if (cardsPage) pickCardsRows((settingsList.indexOfChild(currentFocus) - 1).coerceIn(0, CARDS_ROWS.size - 1)) // child 0 is the note
             if (inPlace) { // no wait for posters: each one fades in on its card when it is there
                 showTitle(fade = true)
@@ -742,23 +740,35 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
             }
             if (v.getTag(R.id.poster_loaded) == uri) return
             posters.get(uri)?.let { showPoster(v, uri, it); return }
-            if (!loading.add(uri)) return // already on its way: posterArrived fills this card when it lands
-            posterIo.execute {
-                val bmp = try {
-                    decodePoster(uri)
-                } catch (e: Exception) {
-                    android.util.Log.w("TvHome", "poster failed: $uri ($e)") // retried by retryPosters()
-                    null
-                } finally {
-                    loading.remove(uri)
-                } ?: return@execute
-                posters.put(uri, bmp)
-                ui.post { posterArrived(uri) }
-            }
+            prefetchPoster(uri, notify = true)
         }
     }
 
-    private fun decodePoster(uri: String) = if (posterWide > 0) a.decode(uri, posterWide, exact = true) else a.decode(uri)
+    /** Loads [uri] on a poster thread without holding the row or its screen; the main-thread result is picked up weakly. */
+    private fun prefetchPoster(uri: String, notify: Boolean = false) {
+        if (a.posters.get(uri) != null || !loading.add(uri)) return
+        val ctx = a.applicationContext
+        val wide = posterWide
+        val cache = a.posters
+        val load = loading
+        val handler = Handler(Looper.getMainLooper())
+        val rowRef = WeakReference(this)
+        a.posterIo.execute {
+            val bmp = try {
+                if (wide > 0) ctx.decode(uri, wide, exact = true) else ctx.decode(uri)
+            } catch (e: Exception) {
+                android.util.Log.w("TvHome", "poster failed: $uri ($e)") // retried by retryPosters()
+                null
+            } finally {
+                load.remove(uri)
+            } ?: return@execute
+            cache.put(uri, bmp)
+            if (notify) handler.post {
+                val row = rowRef.get() ?: return@post
+                if (!row.a.isDestroyed) row.posterArrived(uri)
+            }
+        }
+    }
 
     /** A poster is in the cache: each card that wants it shows it, whichever load fetched it. */
     internal fun posterArrived(uri: String) {
