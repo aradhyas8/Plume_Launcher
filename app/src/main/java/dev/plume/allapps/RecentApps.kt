@@ -1,6 +1,7 @@
 package dev.plume.allapps
 
 import android.animation.ValueAnimator
+import android.content.SharedPreferences
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -20,11 +21,22 @@ import java.lang.ref.WeakReference
 
 /**
  * Recent launches, not running tasks. The installed app list removes entries for apps that are gone. An app
- * removed from the list (see [removed]) comes back only when it is opened again after that.
+ * removed from the list (see [removed]) comes back only when it is opened again after that. Its next launch from
+ * Plume asks Android to clear its task, since one app cannot finish another app's task directly.
  */
 internal fun <T> recentApps(items: List<T>, removed: (T) -> Long = { 0L }, opened: (T) -> Long): List<T> =
     items.map { it to opened(it) }.filter { it.second > 0 && it.second > removed(it.first) }
         .sortedByDescending { it.second }.take(12).map { it.first }
+
+/** An app taken off Recent apps and not opened since launches from Plume with a fresh task. */
+internal fun clearTaskOnLaunch(removed: Long, opened: Long) = removed > opened
+
+/** Marks every app in the recent history removed, including entries past the 12-window limit. */
+internal fun clearRecentHistory(prefs: SharedPreferences, now: Long) {
+    val edit = prefs.edit()
+    for (key in prefs.all.keys) if (key.startsWith("t_")) edit.putLong("r_" + key.removePrefix("t_"), now)
+    edit.apply()
+}
 
 /** A second short release within the Home press interval opens the switcher. */
 internal class HomePress {
@@ -138,14 +150,14 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         ))
     }
 
-    /** Off the list, with its saved picture, until it is opened again (see recentApps). */
+    /** Off the list, with its saved picture, until it is opened again; that launch clears the task (see [clearTaskOnLaunch]). */
     private fun forget(pkg: String) {
         a.prefs.edit().putLong("r_$pkg", System.currentTimeMillis()).apply()
         RecentPreviews.remove(a, pkg)
     }
 
     private fun clearAll() {
-        for (pkg in windows.packages()) forget(pkg)
+        clearRecentHistory(a.prefs, System.currentTimeMillis())
         RecentPreviews.clear(a)
         open()
     }

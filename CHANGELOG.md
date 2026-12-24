@@ -44,6 +44,8 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: the selected app covered the date when **Size** was **Largest**.
 - Hold **OK** on an app in **Rail** or **Reel**: its actions take the place of the app column, and your shows stay in view.
 - The selected row in **Plume settings** is easier to see. Rows fade out at the edge of the list.
+- Fixed: **Clear all** in **Recent apps** now clears every app in the history, including apps past the 12 windows on screen.
+- An app that you remove from **Recent apps** starts a fresh task the next time Plume opens it, where Android allows.
 
 ## 1.8
 

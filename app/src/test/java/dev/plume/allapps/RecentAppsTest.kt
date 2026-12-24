@@ -1,6 +1,7 @@
 package dev.plume.allapps
 
 import android.view.KeyEvent
+import dev.plume.FakePrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,5 +83,22 @@ class RecentAppsTest {
         val home = HomePress()
         home.released(1_000)
         assertFalse(home.released(900))
+    }
+
+    @Test fun onlyAnAppTakenOffRecentAppsClearsItsTaskOnNextLaunch() {
+        assertFalse(clearTaskOnLaunch(0L, 0L))
+        assertFalse(clearTaskOnLaunch(0L, 10L))
+        assertTrue(clearTaskOnLaunch(20L, 10L))
+        assertFalse(clearTaskOnLaunch(20L, 30L))
+    }
+
+    @Test fun clearAllForgetsEveryAppInHistoryNotJustTheVisibleTwelve() {
+        val prefs = FakePrefs()
+        for (i in 1..14) prefs.values["t_app$i"] = i.toLong()
+        prefs.values["r_app1"] = 100L
+        prefs.values["n_app1"] = 5
+        clearRecentHistory(prefs, 1_000L)
+        for (i in 1..14) assertEquals(1_000L, prefs.getLong("r_app$i", 0L))
+        assertEquals(5, prefs.getInt("n_app1", 0))
     }
 }

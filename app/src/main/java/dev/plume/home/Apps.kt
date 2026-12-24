@@ -16,6 +16,7 @@ import android.widget.Toast
 import dev.plume.R
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.HDMI
+import dev.plume.allapps.clearTaskOnLaunch
 import dev.plume.home.focusKey
 import dev.plume.remote.Remap
 import java.lang.ref.WeakReference
@@ -215,16 +216,18 @@ internal fun MainActivity.startApp(intent: Intent, from: View?) {
  * anything else starts as [startApp] does.
  */
 internal fun MainActivity.launch(app: App) {
+    val clear = clearTaskOnLaunch(prefs.getLong("r_${app.pkg}", 0), prefs.getLong("t_${app.pkg}", 0))
     prefs.edit().putInt("n_" + app.pkg, prefs.getInt("n_" + app.pkg, 0) + 1).putLong("t_" + app.pkg, System.currentTimeMillis()).apply()
     if (prefs.getString("sort", "manual") == "usage") appsDirty = true
     val from = currentFocus?.takeIf { it.tag == app.pkg } // the tile that was pressed, not one a remote key opened it from
+    fun Intent.fresh() = if (clear) Intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) else this
     try {
         if (app.pkg.startsWith(HDMI)) {
             Remap.openInput(this, app.pkg.removePrefix(HDMI))
             returnKey = focusKey(from)
-        } else startApp(app.launch, from)
+        } else startApp(app.launch.fresh(), from)
     } catch (e: Exception) {
-        (packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: packageManager.getLaunchIntentForPackage(app.pkg))?.let { startApp(it, from) }
+        (packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: packageManager.getLaunchIntentForPackage(app.pkg))?.let { startApp(it.fresh(), from) }
     }
 }
 

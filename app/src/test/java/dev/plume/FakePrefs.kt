@@ -14,15 +14,15 @@ internal class FakePrefs : SharedPreferences {
         override fun apply() {}
         override fun commit() = true
         override fun putStringSet(key: String?, values: MutableSet<String>?) = throw UnsupportedOperationException()
-        override fun putLong(key: String?, value: Long) = throw UnsupportedOperationException()
+        override fun putLong(key: String?, value: Long) = also { values[key!!] = value }
         override fun putFloat(key: String?, value: Float) = throw UnsupportedOperationException()
         override fun putBoolean(key: String?, value: Boolean) = throw UnsupportedOperationException()
         override fun remove(key: String?) = throw UnsupportedOperationException()
         override fun clear() = throw UnsupportedOperationException()
     }
-    override fun getAll() = throw UnsupportedOperationException()
+    override fun getAll() = HashMap(values)
     override fun getStringSet(key: String?, defValues: MutableSet<String>?) = throw UnsupportedOperationException()
-    override fun getLong(key: String?, defValue: Long) = throw UnsupportedOperationException()
+    override fun getLong(key: String?, defValue: Long) = values[key] as Long? ?: defValue
     override fun getBoolean(key: String?, defValue: Boolean) = throw UnsupportedOperationException()
     override fun contains(key: String?) = key in values
     override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) {}
