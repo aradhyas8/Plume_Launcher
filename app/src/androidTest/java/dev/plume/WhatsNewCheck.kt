@@ -1,6 +1,7 @@
 package dev.plume
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.Application
 import android.app.Instrumentation
 import android.content.Context
@@ -80,10 +81,12 @@ class WhatsNewCheck(private val runner: Instrumentation) {
         runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         await("Back did not close the card") { front?.hasWindowFocus() == true && !card() }
         // A Home screen that stayed behind must not bring the card back.
-        while (main { screens.size } > 1) {
-            val top = main { front }!!
-            main { top.finish() }
-            await("The Home screen behind did not come back") { front != null && front !== top }
+        for (behind in main { screens.filter { it !== front } }) {
+            main {
+                context.getSystemService(ActivityManager::class.java).appTasks
+                    .first { it.taskInfo.id == behind.taskId }.moveToFront()
+            }
+            await("The Home screen behind did not come back") { front === behind }
             SystemClock.sleep(SETTLE)
             check(!main { card() }) { "The Home screen behind still shows the closed card" }
         }
