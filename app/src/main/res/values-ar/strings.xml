@@ -84,6 +84,12 @@
     <string name="default_launcher">المشغّل الافتراضي</string>
     <string name="press_to_set">اضغط للتعيين</string>
     <string name="updates">التحديثات</string>
+    <string name="licences">التراخيص</string>
+    <string name="help_licences">اقرأ تراخيص Plume والأجزاء التي يحتويها، واعثر على الشيفرة المصدرية.</string>
+    <string name="licences_note">Plume برنامج حر بموجب رخصة GNU GPL 3.0. لا يأتي مع أي ضمان. الشيفرة المصدرية على %1$s.</string>
+    <string name="licence_gpl">Plume وقائمة مشاهد Apple من Aerial Views</string>
+    <string name="licence_apache">أيقونات Material وبحث التركيز في Android وKotlin</string>
+    <string name="licence_ofl">Fraunces، خط الساعة المذيّل</string>
     <string name="updating">جارٍ التحديث…</string>
     <string name="checking">جارٍ التحقق…</string>
     <string name="lock_layout">قفل التخطيط</string>

@@ -129,18 +129,21 @@ internal fun MainActivity.showUpdates() {
             })
             return@forEach
         }
-        settingsList.addView(label("", 13f, look).apply {
-            text = noteText(it)
-            maxLines = Int.MAX_VALUE
-            ellipsize = null
-            alpha = 0.7f
-            isFocusable = true
-            setOnFocusChangeListener { v, focused -> v.alpha = if (focused) 1f else 0.7f }
-            setPadding(dp(14), dp(10), dp(14), dp(2))
-        })
+        settingsList.addView(readingRow(noteText(it)))
     }
     settingsList.getChildAt(0).nextFocusDownId = View.NO_ID // showPage stops Down at its last row
     settingsList.getChildAt(settingsList.childCount - 1).let { it.id = View.generateViewId(); it.nextFocusDownId = it.id }
+}
+
+/** One paragraph of a text to read: lit while focused, so the remote walks through a text longer than the panel. */
+internal fun MainActivity.readingRow(entry: CharSequence) = label("", 13f, look).apply {
+    text = entry
+    maxLines = Int.MAX_VALUE
+    ellipsize = null
+    alpha = 0.7f
+    isFocusable = true
+    setOnFocusChangeListener { v, focused -> v.alpha = if (focused) 1f else 0.7f }
+    setPadding(dp(14), dp(10), dp(14), dp(2))
 }
 
 /** A What's new entry with a bullet, its **marked** words bold and the marks removed. */

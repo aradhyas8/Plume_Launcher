@@ -126,6 +126,12 @@
     <string name="default_launcher">Home app</string>
     <string name="press_to_set">Press to set</string>
     <string name="updates">Updates</string>
+    <string name="licences">Licences</string>
+    <string name="help_licences">Read the licences of Plume and the parts in it, and find the source code.</string>
+    <string name="licences_note">Plume is free software under the GNU GPL 3.0. It comes with no warranty. You can get the source code at %1$s.</string>
+    <string name="licence_gpl">Plume, and the Apple scene list from Aerial Views</string>
+    <string name="licence_apache">Material icons, Android focus search, and Kotlin</string>
+    <string name="licence_ofl">Fraunces, the serif clock font</string>
     <string name="updating">Updating…</string>
     <string name="checking">Checking…</string>
     <string name="lock_layout">PIN lock</string>

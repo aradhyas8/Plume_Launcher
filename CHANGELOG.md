@@ -51,6 +51,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - An app that you remove from **Recent apps** starts a fresh task the next time Plume opens it, where Android allows.
 - Fixed: on Fire TV, **All apps** and **Recent apps** no longer show Home or Quick Parameters. **All apps** now shows Amazon Silk.
 - **Add new apps to Home** is on by default. Turn it off to show new apps only in **All apps**.
+- Select **Licences** in **Plume settings** to read the licences and find the source code.
 
 ## 1.8
 
