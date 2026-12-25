@@ -739,7 +739,6 @@ internal fun MainActivity.previewVideo(forDark: Boolean, file: File, back: () ->
             }
         }
         clipToOutline = true
-        setVideoPath(file.path)
         setOnPreparedListener { player -> player.isLooping = true; player.setVolume(0f, 0f); start() }
         setOnErrorListener { _, _, _ -> toast(getString(R.string.video_cannot_play), long = true); true }
     }
@@ -751,20 +750,28 @@ internal fun MainActivity.previewVideo(forDark: Boolean, file: File, back: () ->
         },
         page(getString(R.string.cancel), action = back),
     ), top = preview, back = back)
+    val owner = Any()
     videoPreview = preview
     videoPreviewFile = file
+    videoPreviewOwner = owner
     pageExit = {
         preview.stopPlayback()
+        releaseVideoDecoder(owner)
         if (videoPreview === preview) {
             videoPreview = null
             videoPreviewFile = null
+            videoPreviewOwner = null
         }
         if (resumed && currentWallpaper() == VIDEO_SHUFFLE) {
             val files = wallpaperDir()?.let { shuffleCatalogFiles(videoScenes(this@previewVideo), it) }.orEmpty()
             if (videoWallpaper.updateShuffle(files)) videoWallpaper.resume() else loadWallpaper()
         } else if (resumed && currentWallpaper().startsWith("video:")) videoWallpaper.resume()
     }
-    preview.start()
+    useVideoDecoder(owner) {
+        if (!resumed || videoPreview !== preview) { releaseVideoDecoder(owner); return@useVideoDecoder }
+        preview.setVideoPath(file.path)
+        preview.start()
+    }
 }
 
 internal fun MainActivity.removeVideo(forDark: Boolean, files: List<File>, focus: Int = 0, back: () -> Unit) {

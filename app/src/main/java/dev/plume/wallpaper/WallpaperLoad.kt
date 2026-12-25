@@ -594,29 +594,40 @@ internal fun MainActivity.prepareVideoScene(file: File, done: (Boolean) -> Unit)
     val appContext = applicationContext
     val handler = ui
     val activityRef = WeakReference(this)
-    io.execute {
-        val assets = try { appContext.videoAssets(file) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
-        val poster = assets?.poster
-        val meta = assets?.meta
-        val thumb = poster?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
-        val shown = poster?.let { b ->
-            try {
-                b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
-            } catch (_: Exception) {
-                b
-            } catch (_: OutOfMemoryError) {
-                b
-            }
+    val owner = Any()
+    useVideoDecoder(owner) {
+        if (request != videoSceneLoad) {
+            releaseVideoDecoder(owner)
+            return@useVideoDecoder
         }
-        handler.post {
-            val activity = activityRef.get() ?: return@post
-            if (activity.isDestroyed || request != activity.videoSceneLoad) return@post
-            if (shown != null) activity.findViewById<ImageView>(R.id.wallpaper)?.setImageBitmap(shown)
-            activity.wpThumb = thumb
-            activity.wpMeta = meta
-            activity.wpFrames = if (meta != null) emptyList() else listOfNotNull(thumb)
-            activity.fitInk(fade = false)
-            done(true)
+        io.execute {
+            val assets = try { appContext.videoAssets(file) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
+            val poster = assets?.poster
+            val meta = assets?.meta
+            val thumb = poster?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
+            val shown = poster?.let { b ->
+                try {
+                    b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
+                } catch (_: Exception) {
+                    b
+                } catch (_: OutOfMemoryError) {
+                    b
+                }
+            }
+            handler.post {
+                val activity = activityRef.get()
+                if (activity == null || activity.isDestroyed || request != activity.videoSceneLoad) {
+                    activity?.releaseVideoDecoder(owner)
+                    return@post
+                }
+                if (shown != null) activity.findViewById<ImageView>(R.id.wallpaper)?.setImageBitmap(shown)
+                activity.wpThumb = thumb
+                activity.wpMeta = meta
+                activity.wpFrames = if (meta != null) emptyList() else listOfNotNull(thumb)
+                activity.fitInk(fade = false)
+                done(true)
+                activity.releaseVideoDecoder(owner)
+            }
         }
     }
 }

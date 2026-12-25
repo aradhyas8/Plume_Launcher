@@ -529,7 +529,9 @@ class MainActivity : Activity() {
         if (videoPreview != null) {
             val preview = videoPreview
             val file = videoPreviewFile
-            if (preview != null && file != null) {
+            val owner = videoPreviewOwner
+            if (preview != null && file != null && owner != null) useVideoDecoder(owner) {
+                if (!resumed || videoPreview !== preview) { releaseVideoDecoder(owner); return@useVideoDecoder }
                 preview.setVideoPath(file.path)
                 preview.start()
             }
@@ -617,6 +619,7 @@ class MainActivity : Activity() {
             videoSceneLoad++
             videoWallpaper.pause()
             videoPreview?.stopPlayback()
+            videoPreviewOwner?.let { releaseVideoDecoder(it) }
             layout.wallpaper?.alpha = 1f
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
@@ -652,8 +655,10 @@ class MainActivity : Activity() {
             videoSceneLoad++
             videoWallpaper.clear()
             videoPreview?.stopPlayback()
+            videoPreviewOwner?.let { releaseVideoDecoder(it) }
             videoPreview = null
             videoPreviewFile = null
+            videoPreviewOwner = null
             if (Bing.onChanged === bingChanged) Bing.onChanged = null
             // recreate() can keep the window, so a listener left on its observer holds this screen.
             window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(rowFocus)
@@ -950,6 +955,34 @@ class MainActivity : Activity() {
     internal var pageExit: (() -> Unit)? = null // cleanup when the page goes away (stops the upload server)
     internal var videoPreview: android.widget.VideoView? = null // picker preview, stops with Home
     internal var videoPreviewFile: File? = null
+    internal var videoPreviewOwner: Any? = null
+
+    // Main-thread queue: preview playback and scene extraction never own a decoder at the same time.
+    private var videoDecoderOwner: Any? = null
+    private val videoDecoderQueue = ArrayDeque<Pair<Any, () -> Unit>>()
+
+    internal fun useVideoDecoder(owner: Any, task: () -> Unit) {
+        if (videoDecoderOwner == null) {
+            videoDecoderOwner = owner
+            task()
+        } else {
+            videoDecoderQueue.addLast(owner to task)
+        }
+    }
+
+    internal fun releaseVideoDecoder(owner: Any) {
+        if (videoDecoderOwner !== owner) {
+            videoDecoderQueue.removeAll { it.first === owner }
+            return
+        }
+        if (videoDecoderQueue.isEmpty()) {
+            videoDecoderOwner = null
+        } else {
+            val (nextOwner, task) = videoDecoderQueue.removeFirst()
+            videoDecoderOwner = nextOwner
+            task()
+        }
+    }
 
     internal var unlockedUntil = 0L // one PIN covers a few minutes of changes, until the home screen is left
     internal var pinFails = 0
