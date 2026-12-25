@@ -15,20 +15,66 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
 
 /** Videos stay in Plume's wallpaper folder; no player runs after the home screen stops. */
-internal class VideoWallpaper(private val surface: SurfaceView, private val onFrame: () -> Unit, private val onError: () -> Unit) : SurfaceHolder.Callback {
+internal class VideoWallpaper(
+    private val surface: SurfaceView,
+    private val onFrame: () -> Unit,
+    private val onError: () -> Unit,
+    private val onScene: (File, (Boolean) -> Unit) -> Unit = { _, done -> done(true) },
+) : SurfaceHolder.Callback {
     private var player: MediaPlayer? = null
     private var file: File? = null
     private var active = false
     private var ready = false
     private var rendered = false // the player has shown a frame of the current file
+    private var shuffle = false
+    private var shuffleFiles: List<File> = emptyList()
+    private val deck = ShuffleDeck<File>()
+    private var current: File? = null
+    private var lastPlayed: File? = null
+    private val failed = mutableSetOf<File>()
+    private var failures = 0
+    private var preparing = false
+    private var generation = 0
 
     init { surface.holder.addCallback(this) }
 
     fun show(file: File, play: Boolean) {
-        if (this.file != file) { release(); this.file = file }
-        else if (play && rendered) onFrame() // same video, already on screen: the caller covered it with the picture again
+        if (shuffle || this.file != file) {
+            release()
+            shuffle = false
+            shuffleFiles = emptyList()
+            current = null
+            lastPlayed = null
+            failed.clear()
+            failures = 0
+            deck.reset(emptyList(), previous = null)
+            this.file = file
+        } else if (play && rendered) onFrame() // same video, already on screen: the caller covered it with the picture again
         active = play
         surface.visibility = android.view.View.VISIBLE
+        if (ready && active) start()
+    }
+
+    fun showShuffle(files: List<File>, play: Boolean, initial: File? = null) {
+        if (!shuffle) {
+            release()
+            shuffle = true
+            file = null
+            current = null
+            lastPlayed = null
+            failed.clear()
+            failures = 0
+            deck.reset(files.filter { it.isFile }, previous = null)
+        }
+        shuffleFiles = files
+        failed.retainAll(files.toSet())
+        if (initial != null && initial.isFile && initial in files && (current == null || current !in files)) {
+            current = initial
+            lastPlayed = initial
+            deck.remove(initial)
+        }
+        active = play
+        surface.visibility = if (files.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
         if (ready && active) start()
     }
 
@@ -44,7 +90,14 @@ internal class VideoWallpaper(private val surface: SurfaceView, private val onFr
 
     fun clear() {
         pause()
+        shuffle = false
         file = null
+        shuffleFiles = emptyList()
+        current = null
+        lastPlayed = null
+        failed.clear()
+        failures = 0
+        deck.reset(emptyList(), previous = null)
         surface.visibility = android.view.View.GONE
     }
 
@@ -53,27 +106,98 @@ internal class VideoWallpaper(private val surface: SurfaceView, private val onFr
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
     private fun start() {
-        val target = file?.takeIf { it.isFile } ?: return onError()
-        if (player != null) return
-        try {
-            player = MediaPlayer().also { p ->
-                p.setOnPreparedListener { it.isLooping = true; it.setVolume(0f, 0f); it.start() }
-                p.setOnInfoListener { _, what, _ ->
-                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) { rendered = true; onFrame() }
-                    false
-                }
-                p.setOnErrorListener { _, _, _ -> release(); onError(); true }
-                p.setDataSource(target.path)
-                p.setDisplay(surface.holder)
-                p.prepareAsync()
+        if (player != null || preparing) return
+        if (shuffle) {
+            val target = current?.takeIf { it.isFile && it in shuffleFiles } ?: nextScene()
+            if (target == null) { surface.visibility = android.view.View.GONE; onError(); return }
+            preparing = true
+            val token = generation
+            onScene(target) { ok ->
+                preparing = false
+                if (token != generation || !active || !ready) return@onScene
+                if (ok) startPlayer(target) else failScene()
             }
+            return
+        }
+        val target = file?.takeIf { it.isFile } ?: return onError()
+        startPlayer(target)
+    }
+
+    private fun nextScene(): File? {
+        val valid = shuffleFiles.filter { it.isFile && it !in failed }.toSet()
+        if (valid.isEmpty()) return null
+        repeat(shuffleFiles.size + 1) {
+            val candidate = deck.next() ?: run {
+                deck.reset(valid.toList(), previous = lastPlayed)
+                deck.next()
+            } ?: return null
+            if (candidate in valid) {
+                current = candidate
+                lastPlayed = candidate
+                return candidate
+            }
+        }
+        return null
+    }
+
+    private fun startPlayer(target: File) {
+        if (player != null) return
+        val gen = ++generation
+        try {
+            val p = MediaPlayer()
+            player = p
+            p.setOnPreparedListener { mp ->
+                if (gen != generation || player !== mp) return@setOnPreparedListener
+                mp.isLooping = !shuffle
+                mp.setVolume(0f, 0f)
+                mp.start()
+            }
+            p.setOnInfoListener { mp, what, _ ->
+                if (gen == generation && player === mp && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                    rendered = true
+                    failures = 0
+                    onFrame()
+                }
+                false
+            }
+            p.setOnCompletionListener { mp ->
+                if (gen != generation || player !== mp || !shuffle) return@setOnCompletionListener
+                release()
+                current = null
+                start()
+            }
+            p.setOnErrorListener { mp, _, _ ->
+                if (gen == generation && player === mp) failScene()
+                true
+            }
+            p.setDataSource(target.path)
+            p.setDisplay(surface.holder)
+            p.prepareAsync()
         } catch (_: Exception) {
-            release()
+            failScene()
+        }
+    }
+
+    private fun failScene() {
+        val bad = current ?: file
+        release()
+        if (!shuffle) { onError(); return }
+        if (bad != null) failed += bad
+        current = null
+        failures++
+        if (failures < shuffleFiles.size) start() else {
+            surface.visibility = android.view.View.GONE
             onError()
         }
     }
 
-    private fun release() { player?.release(); player = null; rendered = false }
+    private fun release() {
+        generation++
+        preparing = false
+        player?.release()
+        player = null
+        rendered = false
+    }
 }
 
 /** Reject mislabeled files and videos outside the TV wallpaper size limit. */

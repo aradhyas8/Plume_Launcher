@@ -15,8 +15,12 @@
     <string name="use_video">Use this video</string>
     <string name="remove_video">Remove a video…</string>
     <string name="video_sources_credit">Choose a moving scene for your home screen. Downloads start on selection.</string>
+    <string name="video_shuffle">Shuffle downloaded scenes</string>
+    <string name="video_shuffle_desc">Plays your downloaded catalog scenes in random order</string>
+    <string name="video_shuffle_empty">Download at least one scene first</string>
     <string name="video_keep_one">Delete unused scenes</string>
     <string name="video_keep_one_desc">Your own videos and screensaver scenes stay</string>
+    <string name="video_keep_one_shuffle">Turn off shuffle to delete unused scenes</string>
     <string name="video_downloading">Downloading video: %1$d%%</string>
     <string name="video_download_failed">Could not download or play this video. Check the network and storage.</string>
     <string name="video_cannot_play">This TV cannot play this video. Choose another wallpaper.</string>

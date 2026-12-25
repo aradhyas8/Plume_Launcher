@@ -586,6 +586,8 @@ internal fun MainActivity.finishPhotoPreview(apply: Boolean, returnToPicker: Boo
 internal fun MainActivity.cleanUnusedVideoWallpapers(dir: File) {
     val light = prefs.getString("wp_light", null)
     val dark = prefs.getString("wp_dark", null)
+    // Every downloaded catalog scene is part of the active shuffle playlist.
+    if (light == VIDEO_SHUFFLE || dark == VIDEO_SHUFFLE) return
     // Scenes the Aerial Views screensaver plays share this folder: keep them while it's on.
     val screensaver = if (aerialScreensaverOn()) aerialScenes(this).map { it.file }.toSet() else emptySet()
     val catalogFiles = videoScenes(this).map { it.file }.toSet() - screensaver
@@ -605,10 +607,15 @@ internal fun MainActivity.pickVideoWallpaper(forDark: Boolean, focusOn: String? 
     val currentScene = allScenes.firstOrNull { "video:${it.file}" == current }
     val files = dir.listFiles { f -> f.extension.equals("mp4", true) }?.sortedBy { it.name } ?: emptyList()
     val own = files.filterNot { file -> allScenes.any { it.file == file.name } }
+    val shuffleFiles = shuffleCatalogFiles(allScenes, dir)
+    val shuffle = current == VIDEO_SHUFFLE
     val keepOne = prefs.getBoolean("video_keep_one", false)
 
     val rows = listOf(
         page(getString(R.string.surprise_me)) { surpriseVideo(forDark) { returnToControl(R.string.surprise_me) } },
+        page(getString(R.string.video_shuffle), if (shuffle) CHOSEN else if (shuffleFiles.isEmpty()) "" else resources.getQuantityString(R.plurals.n_scenes, shuffleFiles.size, shuffleFiles.size)) {
+            if (shuffleFiles.isNotEmpty()) setWallpaper(forDark, VIDEO_SHUFFLE)
+        },
     ) + allScenes.groupBy { it.category }.entries.sortedByDescending { it.value.size }.map { (kind, list) ->
         page(kind, if (currentScene?.category == kind) CHOSEN else resources.getQuantityString(R.plurals.n_scenes, list.size, list.size)) {
             pickVideoScenesList(forDark, kind, list.sortedBy { it.name }) { pickVideoWallpaper(forDark, kind) }
@@ -620,25 +627,34 @@ internal fun MainActivity.pickVideoWallpaper(forDark: Boolean, focusOn: String? 
             previewVideo(forDark, file) { pickVideoWallpaper(forDark, file.nameWithoutExtension) }
         }
     } + listOf(
-        page(getString(R.string.video_keep_one), toggle(keepOne)) {
-            val next = !keepOne
-            prefs.edit().putBoolean("video_keep_one", next).apply()
-            if (next) cleanUnusedVideoWallpapers(dir)
-            returnToControl(R.string.video_keep_one)
+        page(getString(R.string.video_keep_one), if (shuffle) "" else toggle(keepOne)) {
+            if (!shuffle) {
+                val next = !keepOne
+                prefs.edit().putBoolean("video_keep_one", next).apply()
+                if (next) cleanUnusedVideoWallpapers(dir)
+                returnToControl(R.string.video_keep_one)
+            }
         }
     ) + if (files.isEmpty()) emptyList() else listOf(page(getString(R.string.remove_video)) {
         removeVideo(forDark, files) { returnToControl(R.string.remove_video) }
     })
 
     val styles = rows.map { r ->
-        if (r.first == getString(R.string.video_keep_one)) RowStyle(sub = getString(R.string.video_keep_one_desc))
-        else null
+        when (r.first) {
+            getString(R.string.video_keep_one) -> RowStyle(
+                sub = getString(if (shuffle) R.string.video_keep_one_shuffle else R.string.video_keep_one_desc),
+                enabled = !shuffle,
+            )
+            getString(R.string.video_shuffle) -> RowStyle(
+                sub = getString(if (shuffleFiles.isEmpty()) R.string.video_shuffle_empty else R.string.video_shuffle_desc),
+                enabled = shuffleFiles.isNotEmpty(),
+            )
+            else -> null
+        }
     }
 
     val initialIndex = when {
-        currentScene?.source == "NASA Earth" -> 1
-        currentScene?.source == "Apple Aerial" -> 2
-        currentScene?.source == "Amazon Fire TV" -> 3
+        currentScene != null -> rows.indexOfFirst { it.first == currentScene.category }.coerceAtLeast(0)
         current.startsWith("video:") -> rows.indexOfFirst { it.first == wallpaperName(current) }.coerceAtLeast(0)
         else -> 0
     }
@@ -734,8 +750,14 @@ internal fun MainActivity.previewVideo(forDark: Boolean, file: File, back: () ->
         },
         page(getString(R.string.cancel), action = back),
     ), top = preview, back = back)
+    videoPreview = preview
+    videoPreviewFile = file
     pageExit = {
         preview.stopPlayback()
+        if (videoPreview === preview) {
+            videoPreview = null
+            videoPreviewFile = null
+        }
         if (resumed && currentWallpaper().startsWith("video:")) videoWallpaper.resume()
     }
     preview.start()

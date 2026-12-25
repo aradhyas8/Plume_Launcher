@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.TransitionDrawable
+import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -175,6 +177,7 @@ internal fun MainActivity.applyGlass() {
 internal fun MainActivity.wallpaperName(choice: String) = when {
     choice == Bing.CHOICE -> getString(R.string.bing_daily)
     choice == ShowsWall.CHOICE -> getString(R.string.shows_wallpaper)
+    choice == VIDEO_SHUFFLE -> getString(R.string.video_shuffle)
     choice.startsWith("video:") -> videoScenes(this).firstOrNull { "video:${it.file}" == choice }?.name
         ?: choice.removePrefix("video:").substringBeforeLast('.')
     choice.startsWith("folder:") -> getString(R.string.folder_name, choice.substringAfter(':').substringAfter(':'))
@@ -232,8 +235,10 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
     val view = findViewById<ImageView>(R.id.wallpaper)
     if (resumed && choice == Bing.CHOICE) Bing.refresh(applicationContext, prefs)
     val video = choice.startsWith("video:")
+    val videoShuffle = choice == VIDEO_SHUFFLE
     val slideshow = choice.startsWith("folder:")
     val load = ++wallpaperLoad
+    videoSceneLoad++
     view.alpha = 1f
     if (!video) videoWallpaper.clear()
     if (choice.startsWith("plain:")) { // the root's ground colour shows through
@@ -243,6 +248,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         glassPixels = null
         applyGlass() // open menus and the panel lose their frost too
         wpThumb = null
+        wpMeta = null
         wpFrames = emptyList()
         fitInk()
         return
@@ -256,6 +262,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         if (retained != null && retained.choice == choice &&
             retained.glassSpec == glassSpec() && retained.allowUhd == allowUhd) {
             wpThumb = retained.thumb
+            wpMeta = null
             wpFrames = listOfNotNull(retained.thumb)
             glassPixels = retained.screen
             sharpPixels = retained.sharp
@@ -286,15 +293,26 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
     val handler = ui
     val activityRef = WeakReference(this)
     val allowedUpload = decodedUpload
+    val shuffleFiles = if (videoShuffle) dir?.let { shuffleCatalogFiles(videoScenes(appContext), it) }.orEmpty() else null
+    val firstScene = shuffleFiles?.firstOrNull()
+    val videoFile = when {
+        videoShuffle -> firstScene
+        video -> dir?.let { File(it, choice.removePrefix("video:")) }
+        else -> null
+    }
     io.execute {
         val photo = if (slideshow) try { folderPhotoFor(appContext, choice, homePrefs, deckRef) } catch (_: Exception) { null } else null
+        val videoAssets = if (videoShuffle) try { videoFile?.let { appContext.videoAssets(it) } } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } else null
         val bmp = allowedUpload ?: try {
-            decodeWallpaperChoice(appContext, choice, allowUhd, video, slideshow, photo, pack, dir)
+            if (video) {
+                if (videoShuffle) videoAssets?.poster
+                else videoFile?.let { appContext.videoPoster(it) }
+            } else decodeWallpaperChoice(appContext, choice, allowUhd, slideshow, photo, pack, dir)
         } catch (_: Exception) {
             null
         } catch (_: OutOfMemoryError) {
             if (allowUhd) try {
-                decodeWallpaperChoice(appContext, choice, false, video, slideshow, photo, pack, dir)
+                decodeWallpaperChoice(appContext, choice, false, slideshow, photo, pack, dir)
             } catch (_: Exception) {
                 null
             } catch (_: OutOfMemoryError) {
@@ -315,7 +333,8 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
                 b
             }
         }
-        val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, shown, bmp == null && fromMediaStore(choice))
+        val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, shown, bmp == null && fromMediaStore(choice),
+            if (videoShuffle) videoAssets?.meta else null, shuffleFiles, firstScene)
         handler.post {
             val activity = activityRef.get() ?: return@post
             if (activity.isDestroyed || load != activity.wallpaperLoad) return@post
@@ -332,16 +351,15 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
     }
 }
 
-private fun decodeWallpaperChoice(context: Context, choice: String, allowUhd: Boolean, video: Boolean, slideshow: Boolean,
+private fun decodeWallpaperChoice(context: Context, choice: String, allowUhd: Boolean, slideshow: Boolean,
     photo: Long?, pack: File, dir: File?): Bitmap? = when {
-    video -> context.videoPoster(File(dir, choice.removePrefix("video:")))
     slideshow -> photo?.let { decodeMediaPhotoFor(context, it, allowUhd) }
     else -> decodeWallpaperFor(context, choice, allowUhd, pack, dir)
 }
 
 private class LoadedWallpaper(
     val photo: Long?, val bmp: Bitmap?, val screen: IntArray?, val sharp: Bitmap?, val thumb: Bitmap?, val shown: Bitmap?,
-    val folderPending: Boolean,
+    val folderPending: Boolean, val videoMeta: VideoColorMeta?, val shuffleFiles: List<File>?, val firstScene: File?,
 )
 
 /** The decoded picture comes back on the UI thread: apply it only to the screen that asked for this load. */
@@ -352,15 +370,19 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
     val sharp = loaded.sharp
     val thumb = loaded.thumb
     val shown = loaded.shown
+    val shuffle = choice == VIDEO_SHUFFLE
     val view = findViewById<ImageView>(R.id.wallpaper)
     if (photo != null && bmp != null && photo != prefs.getLong(photoKey(), -1)) {
         prefs.edit().putLong(photoKey(), photo).apply()
     }
     wpThumb = thumb
-    wpFrames = listOfNotNull(thumb)
-    // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
-    thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
-    if (wantDark() != dark && !wallpaperPickerOpen()) return recreate()
+    wpMeta = if (shuffle) loaded.videoMeta else null
+    wpFrames = if (shuffle && wpMeta != null) emptyList() else listOfNotNull(thumb)
+    if (!shuffle) {
+        // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
+        thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
+        if (wantDark() != dark && !wallpaperPickerOpen()) return recreate()
+    }
     fitInk()
     val uhd = shown?.takeIf { allowUhd && it.width == UHD_WIDTH && it.height == UHD_HEIGHT }
     val oldSurfacePhoto = photoWallpaper.photo
@@ -385,7 +407,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
             photoWallpaper.clear()
         }
     }
-    if (video && thumb != null) {
+    if (video && !shuffle && thumb != null) {
         val ctx = applicationContext
         val dir = wallpaperDir()
         val handler = ui
@@ -398,10 +420,15 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
             }
         }
     }
+    fun showVideo() {
+        if (!video) return
+        if (shuffle) videoWallpaper.showShuffle(loaded.shuffleFiles.orEmpty(), resumed, loaded.firstScene)
+        else videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
+    }
     val duration = (800 * Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)).toInt()
     if (old == null || shown == null || duration <= 0) {
         showWallpaper()
-        if (video) videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
+        showVideo()
         return
     }
     // Soft change from one photo to the next; then drop the old one so only one stays in memory.
@@ -424,7 +451,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
             }
         }
     }, duration.toLong())
-    if (video) videoWallpaper.show(File(wallpaperDir(), choice.removePrefix("video:")), resumed)
+    showVideo()
 }
 
 internal fun MainActivity.scheduleFolderRetry() {
@@ -439,31 +466,156 @@ internal fun MainActivity.scheduleFolderRetry() {
     ui.postDelayed(folderRetryTask, delay)
 }
 
-/**
- * The first frame of a video wallpaper, shown until the video plays: the player takes a second to start (longer
- * after a theme change recreates the screen), and the default picture in that second looked like a wrong
- * wallpaper. The video starts at this same frame, so the switch does not show. Read once, then kept as a JPEG.
- */
+private const val VIDEO_META_WIDTH = 32
+private const val VIDEO_META_FRAMES = 8
+private const val POSTER_CACHE_LIMIT = 64
+private const val META_CACHE_LIMIT = 128
+
+internal class VideoAssets(val poster: Bitmap?, val meta: VideoColorMeta?)
+
+private fun Context.videoPosterCache(video: File) = File(cacheDir, "poster-${video.name}-${video.length()}-${video.lastModified()}.jpg")
+private fun Context.videoMetaCache(video: File) = File(cacheDir, "meta-${video.name}-${video.length()}-${video.lastModified()}.bin")
+
+private fun readMeta(file: File): VideoColorMeta? = if (!file.isFile) null else try {
+    file.inputStream().use { VideoColorMeta.readFrom(it) }
+} catch (_: Exception) {
+    null
+}
+
+internal fun Context.videoAssets(video: File): VideoAssets {
+    if (!video.isFile || video.length() <= 0) return VideoAssets(null, null)
+    val posterFile = videoPosterCache(video)
+    val metaFile = videoMetaCache(video)
+    val cachedPoster = if (posterFile.isFile) BitmapFactory.decodeFile(posterFile.path) else null
+    val meta = readMeta(metaFile)
+    if (cachedPoster != null && meta != null) return VideoAssets(cachedPoster, meta)
+    if (posterFile.isFile && cachedPoster == null) posterFile.delete()
+    if (metaFile.isFile && meta == null) metaFile.delete()
+    return extractVideoAssets(video, posterFile, metaFile, needMeta = true, cachedPoster = cachedPoster)
+}
+
 internal fun Context.videoPoster(video: File): Bitmap? {
-    val cache = File(cacheDir, "poster-${video.name}-${video.length()}-${video.lastModified()}.jpg")
-    if (cache.isFile) BitmapFactory.decodeFile(cache.path)?.let { return it }
-    val r = android.media.MediaMetadataRetriever()
+    if (!video.isFile || video.length() <= 0) return null
+    val posterFile = videoPosterCache(video)
+    if (posterFile.isFile) BitmapFactory.decodeFile(posterFile.path)?.let { return it }
+    if (posterFile.isFile) posterFile.delete()
+    return extractVideoAssets(video, posterFile, videoMetaCache(video), needMeta = false, cachedPoster = null).poster
+}
+
+/**
+ * The poster is the first frame, shown until the video plays. Shuffle also reads the bounded colour samples
+ * in the same pass, so it never extracts a video's frames again just to choose text ink.
+ */
+private fun Context.extractVideoAssets(video: File, posterFile: File, metaFile: File, needMeta: Boolean, cachedPoster: Bitmap?): VideoAssets {
+    val r = MediaMetadataRetriever()
+    var poster = cachedPoster
+    var meta: VideoColorMeta? = null
     return try {
         r.setDataSource(video.path)
-        val at = android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
-        val frame = if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(0, at, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+        val at = MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        val dw = maxOf(1, resources.displayMetrics.widthPixels)
+        val dh = maxOf(1, resources.displayMetrics.heightPixels)
+        if (poster == null) {
+            poster = if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(0, at, dw, dh)
             else r.getFrameAtTime(0, at)?.let { f -> // Android 8.0 has no scaled read: a 4K frame is 33 MB, shrink it
-                val w = resources.displayMetrics.widthPixels
-                if (f.width <= w) f else Bitmap.createScaledBitmap(f, w, maxOf(1, f.height * w / f.width), true).also { f.recycle() }
+                if (f.width <= dw) f else Bitmap.createScaledBitmap(f, dw, maxOf(1, f.height * dw / f.width), true).also { f.recycle() }
             }
-        frame?.also { f ->
-            cacheDir.listFiles { f2 -> f2.name.startsWith("poster-") }?.forEach { it.delete() } // only the shown video's
-            cache.outputStream().use { f.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         }
-    } catch (e: Exception) {
-        null
+        if (needMeta) {
+            val vw = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?.coerceAtLeast(1) ?: dw
+            val vh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?.coerceAtLeast(1) ?: dh
+            val mw = VIDEO_META_WIDTH.coerceAtMost(vw)
+            val mh = maxOf(1, mw * vh / vw)
+            val duration = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val count = if (duration <= 0L) 1 else VIDEO_META_FRAMES
+            val span = (duration - 1L).coerceAtLeast(0L)
+            val frames = ArrayList<ByteArray>(count)
+            for (i in 0 until count) {
+                val t = if (count == 1) 0L else span * i / (count - 1)
+                val f = if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(t * 1000, at, mw, mh)
+                else r.getFrameAtTime(t * 1000, at)?.let { b -> Bitmap.createScaledBitmap(b, mw, mh, true).also { s -> if (s !== b) b.recycle() } }
+                if (f != null) {
+                    val px = IntArray(mw * mh)
+                    f.getPixels(px, 0, mw, 0, 0, mw, mh)
+                    f.recycle()
+                    frames += ByteArray(mw * mh) { j -> (Color.luminance(px[j]).coerceIn(0f, 1f) * 255f).toInt().toByte() }
+                }
+            }
+            if (frames.isNotEmpty()) {
+                meta = VideoColorMeta(mw, mh, frames)
+                meta?.let { m -> writeCache(metaFile) { out -> m.writeTo(out) } }
+                trimVideoCache(metaFile, META_CACHE_LIMIT, "meta-")
+            }
+        }
+        poster?.let { b ->
+            writeCache(posterFile) { out -> b.compress(Bitmap.CompressFormat.JPEG, 90, out) }
+            trimVideoCache(posterFile, POSTER_CACHE_LIMIT, "poster-")
+        }
+        VideoAssets(poster, meta)
+    } catch (_: Exception) {
+        VideoAssets(poster, meta)
     } finally {
         r.release()
+    }
+}
+
+private fun writeCache(target: File, write: (java.io.OutputStream) -> Unit) {
+    val tmp = File(target.parentFile, target.name + ".tmp")
+    try {
+        tmp.outputStream().use { write(it) }
+        if (target.exists()) target.delete()
+        if (!tmp.renameTo(target)) {
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+    } finally {
+        if (tmp.exists()) tmp.delete()
+    }
+}
+
+private fun trimVideoCache(current: File, max: Int, prefix: String) {
+    val files = current.parentFile?.listFiles { f -> f.isFile && f.name.startsWith(prefix) } ?: return
+    if (files.size <= max) return
+    files.sortedBy { it.lastModified() }.take(files.size - max).forEach { if (it != current) it.delete() }
+}
+
+internal fun Context.videoColorMeta(video: File): VideoColorMeta? = videoAssets(video).meta
+
+/** Loads the next shuffle scene's poster and colour samples while the player slot is empty. */
+internal fun MainActivity.prepareVideoScene(file: File, done: (Boolean) -> Unit) {
+    val request = ++videoSceneLoad
+    layout.wallpaper?.alpha = 1f
+    if (!file.isFile) {
+        done(false)
+        return
+    }
+    val appContext = applicationContext
+    val handler = ui
+    val activityRef = WeakReference(this)
+    io.execute {
+        val assets = try { appContext.videoAssets(file) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
+        val poster = assets?.poster
+        val meta = assets?.meta
+        val thumb = poster?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
+        val shown = poster?.let { b ->
+            try {
+                b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
+            } catch (_: Exception) {
+                b
+            } catch (_: OutOfMemoryError) {
+                b
+            }
+        }
+        handler.post {
+            val activity = activityRef.get() ?: return@post
+            if (activity.isDestroyed || request != activity.videoSceneLoad) return@post
+            if (shown != null) activity.findViewById<ImageView>(R.id.wallpaper)?.setImageBitmap(shown)
+            activity.wpThumb = thumb
+            activity.wpMeta = meta
+            activity.wpFrames = if (meta != null) emptyList() else listOfNotNull(thumb)
+            activity.fitInk(fade = false)
+            done(true)
+        }
     }
 }
 
