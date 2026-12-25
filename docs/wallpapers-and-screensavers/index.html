@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wallpapers and screensavers | Plume</title>
 <meta name="description" content="Set up Plume live wallpapers, your own photos or videos, show artwork, Aerial Views, and the Gallery screensaver.">
-<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edeef1" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://plumelauncher.xyz/wallpapers-and-screensavers/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plume Launcher">
@@ -32,7 +32,7 @@
       "description": "Set up Plume live wallpapers, your own photos or videos, show artwork, Aerial Views, and the Gallery screensaver.",
       "image": "https://plumelauncher.xyz/home-light.webp",
       "datePublished": "2026-12-16",
-      "dateModified": "2026-12-16",
+      "dateModified": "2026-12-24",
       "author": {
         "@type": "Organization",
         "name": "Plume Launcher",
@@ -70,8 +70,7 @@
 <body>
 <a class="guide-skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="mark frost" href="../"><span class="logo" aria-hidden="true"></span>Plume</a>
-  <a class="pill frost" href="../#get">Get Plume</a>
+  <a class="mark" href="../" aria-label="Plume home"><span class="logo" aria-hidden="true"></span></a>
 </header>
 <main id="main" tabindex="-1">
   <article>
@@ -84,7 +83,7 @@
       </div>
     </header>
     <div class="wrap doc guide-copy">
-      <p class="date">Updated <time datetime="2026-12-16">16 December 2026</time> · Plume 1.8</p>
+      <p class="date">Updated <time datetime="2026-12-24">24 December 2026</time> for Plume 1.8</p>
 
       <section id="style-and-glass" aria-labelledby="style-and-glass-title">
         <h2 id="style-and-glass-title">Theme and glass</h2>
@@ -105,7 +104,7 @@
 
       <section id="your-photos" aria-labelledby="your-photos-title">
         <h2 id="your-photos-title">Your photos</h2>
-        <p>Open <strong>Plume settings → Style → Wallpaper → Add from phone…</strong> to show a QR code. Scan it on the same Wi-Fi and upload. Or pick <strong>Choose a folder on this TV…</strong> for a folder or USB drive that rotates on a timer.</p>
+        <p>Open <strong>Plume settings → Style → Wallpaper → Add from phone…</strong> to show a QR code. Scan it on the same Wi-Fi and upload. Or pick <strong>Choose a folder on this TV…</strong> for a folder or USB drive that rotates on a timer. Folders and USB drives work in the <a href="../setup/#versions">GitHub version</a> only.</p>
         <p>You can also copy files over adb:</p>
 <pre><code>adb push my-wallpaper.jpg /sdcard/Android/data/dev.plume/files/wallpapers/</code></pre>
         <p>Photos and videos go straight from your phone to the TV and nowhere else.</p>
@@ -127,17 +126,18 @@
         <p>The Gallery screensaver shows public-domain landscape paintings (4.7 MB). The paintings download only while you use it. Credit for the artworks is in the <a href="https://github.com/aradhyas8/Plume_Launcher#credits">project credits</a>.</p>
 
         <details class="more">
-          <summary><b>The screensaver option says it needs an adb permission</b></summary>
+          <summary>The screensaver option says it needs an adb permission</summary>
           <div class="more-body">
-            <p>Google TV hides third-party screensavers from its own settings, so Plume needs the one-time <code>WRITE_SECURE_SETTINGS</code> grant shown in the <a href="../setup/#android-13">setup guide</a> to switch it for you.</p>
+            <p>Google TV hides third-party screensavers from its own settings, so Plume needs the one-time <code>WRITE_SECURE_SETTINGS</code> grant shown in the <a href="../setup/#android-13">setup guide</a> to switch it for you. The Google Play version cannot use this grant. It opens the TV's screensaver settings, where you can choose Plume if your TV lists it.</p>
           </div>
         </details>
       </section>
 
       <section class="card guide-install" aria-labelledby="get-title">
         <h2 id="get-title">Get Plume</h2>
-        <p>Free and open source for Google TV and Android TV 8.0 or newer. On your TV, use Downloader code <code>2125356</code>.</p>
-        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a></div>
+        <p>Free and open source for Google TV and Android TV 8.0 or newer.</p>
+        <div class="cta"><a class="btn get" data-placement="install" href="https://play.google.com/store/apps/details?id=dev.plume"><img src="../google-play.svg" alt="" width="20" height="22">Get it on Google Play</a></div>
+        <p>Fire TV, or no Google Play? Enter <code class="dl">2125356</code> in the Downloader app, or <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">download the APK</a>.</p>
       </section>
 
       <section aria-labelledby="related-title">
@@ -155,8 +155,8 @@
   </article>
 </main>
 <footer><div class="wrap">
-  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher · GPL-3.0</span>
-  <span class="foot-links"><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
+  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher</span>
+  <span class="foot-links"><a href="../#guides">Guides</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
 </div></footer>
 </body>
 </html>

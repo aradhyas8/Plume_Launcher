@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Back up and restore settings | Plume</title>
 <meta name="description" content="Move Plume settings to another TV with a settings backup, including the file path, adb commands, supported fields, and JSON format.">
-<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edeef1" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://plumelauncher.xyz/backup-and-restore/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plume Launcher">
@@ -32,7 +32,7 @@
       "description": "Move Plume settings to another TV with a settings backup, including the file path, adb commands, supported fields, and JSON format.",
       "image": "https://plumelauncher.xyz/home-dark.webp",
       "datePublished": "2026-12-16",
-      "dateModified": "2026-12-16",
+      "dateModified": "2026-12-24",
       "author": {
         "@type": "Organization",
         "name": "Plume Launcher",
@@ -70,8 +70,7 @@
 <body>
 <a class="guide-skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="mark frost" href="../"><span class="logo" aria-hidden="true"></span>Plume</a>
-  <a class="pill frost" href="../#get">Get Plume</a>
+  <a class="mark" href="../" aria-label="Plume home"><span class="logo" aria-hidden="true"></span></a>
 </header>
 <main id="main" tabindex="-1">
   <article>
@@ -84,7 +83,7 @@
       </div>
     </header>
     <div class="wrap doc guide-copy">
-      <p class="date">Updated <time datetime="2026-12-16">16 December 2026</time> · Plume 1.8</p>
+      <p class="date">Updated <time datetime="2026-12-24">24 December 2026</time> for Plume 1.8</p>
 
       <section id="save" aria-labelledby="save-title">
         <h2 id="save-title">Save a backup</h2>
@@ -115,8 +114,9 @@ adb push plume-settings.json /sdcard/Android/media/dev.plume/backup/plume-settin
 
       <section class="card guide-install" aria-labelledby="get-title">
         <h2 id="get-title">Get Plume</h2>
-        <p>Free and open source for Google TV and Android TV 8.0 or newer. On your TV, use Downloader code <code>2125356</code>.</p>
-        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a></div>
+        <p>Free and open source for Google TV and Android TV 8.0 or newer.</p>
+        <div class="cta"><a class="btn get" data-placement="install" href="https://play.google.com/store/apps/details?id=dev.plume"><img src="../google-play.svg" alt="" width="20" height="22">Get it on Google Play</a></div>
+        <p>Fire TV, or no Google Play? Enter <code class="dl">2125356</code> in the Downloader app, or <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">download the APK</a>.</p>
       </section>
 
       <section aria-labelledby="related-title">
@@ -134,8 +134,8 @@ adb push plume-settings.json /sdcard/Android/media/dev.plume/backup/plume-settin
   </article>
 </main>
 <footer><div class="wrap">
-  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher · GPL-3.0</span>
-  <span class="foot-links"><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
+  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher</span>
+  <span class="foot-links"><a href="../#guides">Guides</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
 </div></footer>
 </body>
 </html>

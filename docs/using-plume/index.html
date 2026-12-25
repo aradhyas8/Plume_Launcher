@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Using Plume: apps, Continue Watching, remote keys and Recent apps | Plume</title>
 <meta name="description" content="Arrange Plume's apps row, choose how Continue Watching is shown, remap remote keys, and switch between recent apps.">
-<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edeef1" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://plumelauncher.xyz/using-plume/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Plume Launcher">
@@ -32,7 +32,7 @@
       "description": "Arrange Plume's apps row, choose how Continue Watching is shown, remap remote keys, and switch between recent apps.",
       "image": "https://plumelauncher.xyz/home-dark.webp",
       "datePublished": "2026-12-16",
-      "dateModified": "2026-12-16",
+      "dateModified": "2026-12-24",
       "author": {
         "@type": "Organization",
         "name": "Plume Launcher",
@@ -70,8 +70,7 @@
 <body>
 <a class="guide-skip" href="#main">Skip to content</a>
 <header class="top">
-  <a class="mark frost" href="../"><span class="logo" aria-hidden="true"></span>Plume</a>
-  <a class="pill frost" href="../#get">Get Plume</a>
+  <a class="mark" href="../" aria-label="Plume home"><span class="logo" aria-hidden="true"></span></a>
 </header>
 <main id="main" tabindex="-1">
   <article>
@@ -84,7 +83,7 @@
       </div>
     </header>
     <div class="wrap doc guide-copy">
-      <p class="date">Updated <time datetime="2026-12-16">16 December 2026</time> · Plume 1.8</p>
+      <p class="date">Updated <time datetime="2026-12-24">24 December 2026</time> for Plume 1.8</p>
 
       <section id="apps-row" aria-labelledby="apps-row-title">
         <h2 id="apps-row-title">Apps row</h2>
@@ -119,7 +118,7 @@
               <tr><th scope="row">Change the clock</th><td>Open <strong>Plume settings → Clock &amp; weather → Clock style</strong> or <strong>Clock size</strong>.</td></tr>
               <tr><th scope="row">Move, hide, or add a top-bar icon</th><td>Hold <strong>OK</strong> on the icon, then <strong>Move</strong>, <strong>Hide</strong>, or <strong>Add icon</strong>.</td></tr>
               <tr><th scope="row">Switch HDMI inputs</th><td>Select <strong>Sources</strong> in the top bar. Hold <strong>OK</strong> on an input to pin it to the row.</td></tr>
-              <tr><th scope="row">Update Plume</th><td>Open <strong>Plume settings → Updates</strong>.</td></tr>
+              <tr><th scope="row">Update Plume</th><td>Open <strong>Plume settings → Updates</strong> in the <a href="../setup/#versions">GitHub version</a>. Google Play updates the Google Play version.</td></tr>
               <tr><th scope="row">Open the Google TV dashboard</th><td>Hold <strong>Home</strong>.</td></tr>
             </tbody>
           </table>
@@ -146,7 +145,7 @@
         <p>Sources are Android TV's Watch Next and every channel enabled in <strong>Plume settings → Shows row → Channels</strong>. In <strong>By title</strong> and <strong>Per channel</strong>, Watch Next comes first, then channels named "Continue Watching", then the others. Empty sources are left out. Cards stay put when the source changes — only poster, title and progress change — and content slides in the direction you press. Plume preloads the first posters of other sources; a poster that has not arrived fades in. With only one source, <strong>By title</strong> and <strong>Per channel</strong> look like <strong>Mixed</strong>, and the Rows page says so.</p>
 
         <details class="more">
-          <summary><b>Continue Watching is empty</b></summary>
+          <summary>Continue Watching is empty</summary>
           <div class="more-body">
             <p>Make sure the TV listings permission is allowed (<strong>Settings → Apps → Plume → Permissions</strong>), and that the app you watch publishes to Android TV's Watch Next list. Check <strong>Plume settings → Shows row → From apps</strong> too.</p>
           </div>
@@ -162,20 +161,21 @@
         <h3>Volume and the accessibility warning</h3>
         <ul>
           <li><strong>Holding Volume moves one step?</strong> Many TVs act on the volume keys before an accessibility service sees them. Turn on <strong>Plume settings → Home &amp; remote → Smooth volume</strong>. In exchange, Home shows Google TV for about a second first. Smooth volume stays off while any Remote keys are set.</li>
-          <li>Plume's Home accessibility service listens for Home, your Remote keys and app window changes. Enable <strong>App window previews</strong> to allow screen capture on Home and Recent apps actions. See the <a href="../privacy.html">privacy policy</a> for what the service can access.</li>
+          <li>Plume's Home accessibility service listens for Home, your Remote keys and app window changes. In the GitHub version, enable <strong>App window previews</strong> to allow screen capture on Home and Recent apps actions. See the <a href="../privacy.html">privacy policy</a> for what the service can access.</li>
         </ul>
       </section>
 
       <section id="recent-apps" aria-labelledby="recent-apps-title">
         <h2 id="recent-apps-title">Recent apps</h2>
         <p><strong>Recent apps</strong> shows up to 12 recently opened apps in a horizontal row. Hold <strong>OK</strong> on the <strong>All apps</strong> icon and select <strong>Recent apps</strong>, or press Home twice when the Home button service receives Home presses. Press <strong>Left</strong> or <strong>Right</strong> to center an app window, <strong>OK</strong> to open it, and <strong>Back</strong> to close the list and stay in Plume. Removing an app clears its card and saved preview, and its next launch from Plume clears its old task when Android allows; apps with a separate launcher trampoline task may keep their state. This list switches apps; it does not show running tasks or clear app data. It includes apps opened from Plume and apps observed while the Home button service runs.</p>
-        <p>On Android 11 or later, enable <strong>App window previews</strong> under <strong>Home &amp; remote</strong> to capture the current screen when you press Home from an app. Windows use app banners or icons when a capture is unavailable. If previews are on, Plume gives capture up to 220 ms before opening Home. A single Home press opens Home. Fire TV does not send Home presses to the service, and Smooth volume can also turn Home key filtering off.</p>
+        <p>App window previews are in the GitHub version only. On Android 11 or later, enable <strong>App window previews</strong> under <strong>Home &amp; remote</strong> to capture the current screen when you press Home from an app. Windows use app banners or icons when a capture is unavailable. If previews are on, Plume gives capture up to 220 ms before opening Home. A single Home press opens Home. Fire TV does not send Home presses to the service, and Smooth volume can also turn Home key filtering off.</p>
       </section>
 
       <section class="card guide-install" aria-labelledby="get-title">
         <h2 id="get-title">Get Plume</h2>
-        <p>Free and open source for Google TV and Android TV 8.0 or newer. On your TV, use Downloader code <code>2125356</code>.</p>
-        <div class="cta"><a class="btn" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download Plume APK</a></div>
+        <p>Free and open source for Google TV and Android TV 8.0 or newer.</p>
+        <div class="cta"><a class="btn get" data-placement="install" href="https://play.google.com/store/apps/details?id=dev.plume"><img src="../google-play.svg" alt="" width="20" height="22">Get it on Google Play</a></div>
+        <p>Fire TV, or no Google Play? Enter <code class="dl">2125356</code> in the Downloader app, or <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">download the APK</a>.</p>
       </section>
 
       <section aria-labelledby="related-title">
@@ -193,8 +193,8 @@
   </article>
 </main>
 <footer><div class="wrap">
-  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher · GPL-3.0</span>
-  <span class="foot-links"><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
+  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher</span>
+  <span class="foot-links"><a href="../#guides">Guides</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
 </div></footer>
 </body>
 </html>

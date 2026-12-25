@@ -29,6 +29,12 @@
   document.addEventListener("DOMContentLoaded", () => {
     send("pageview");
     const apk = "https://github.com/aradhyas8/Plume_Launcher/releases/";
+    document.querySelectorAll('a[href="https://play.google.com/store/apps/details?id=dev.plume"]').forEach((link) => {
+      link.addEventListener("click", () => send("google_play_click", link.dataset.placement || "content"));
+      link.addEventListener("auxclick", (event) => {
+        if (event.button === 1) send("google_play_click", link.dataset.placement || "content");
+      });
+    });
     document.querySelectorAll('a[href^="' + apk + '"]').forEach((link) => {
       if (!link.href.endsWith("/Plume.apk") && !/\/Plume-[^/]+\.apk$/.test(link.href)) return;
       link.addEventListener("click", () => send("official_apk_click", link.dataset.placement || "content"));
