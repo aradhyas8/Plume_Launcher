@@ -3,6 +3,8 @@ package dev.plume
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
+import dev.plume.cue.CueAlerts
+import dev.plume.cue.CueOverlay
 
 /**
  * Android only lets an app read other apps' media sessions (what Cue shows) while the user has given it

@@ -73,6 +73,7 @@
     <string name="help_isl_update">How far an update of Plume is.</string>
     <string name="isl_custom">Other length…</string>
     <string name="isl_custom_hint">Minutes</string>
+    <string name="isl_custom_range">Enter a number from 1 to 999.</string>
     <string name="isl_start">Start</string>
     <string name="isl_games_now">Live now</string>
     <string name="isl_tip">To add Timers, hold OK on a top-bar icon, then select Timers from the icons below.</string>

@@ -2,6 +2,7 @@ package dev.plume
 
 import android.app.Instrumentation
 import android.content.Context
+import dev.plume.settings.SettingsTransfer
 import java.io.File
 
 /** Framework JSON, storage, and preference checks. Uses separate test preferences and a separate file. */

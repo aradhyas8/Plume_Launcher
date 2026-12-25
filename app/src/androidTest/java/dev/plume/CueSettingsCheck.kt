@@ -1,16 +1,32 @@
 package dev.plume
 
+import dev.plume.cue.CueTimers
+import dev.plume.cue.cueGrantHere
+import dev.plume.cue.pickCueTimer
+import dev.plume.cue.pickLeagueGames
+import dev.plume.cue.pickTeams
+import dev.plume.setup.homePopup
+import dev.plume.settings.closeLauncherSettings
+import dev.plume.cue.pickGames
+import dev.plume.cue.sportsDays
 import android.app.Dialog
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
+import dev.plume.cue.CueSports
+import dev.plume.cue.SPORTS_PIN
+import dev.plume.cue.SPORTS_TEAM
+import dev.plume.cue.SportsGame
+import dev.plume.cue.SportsSide
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -64,6 +80,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
             home = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             val activity = home
             await { activity.hasWindowFocus() }
+            checkEmptyCueResets(activity, prefs)
             runOnMainSync { activity.findViewById<View>(R.id.launcherSettings).performClick() }
             checkTimerPage(activity)
             checkLetterJumps(activity)
@@ -87,15 +104,12 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         }
     }
 
-    private fun field(name: String) = MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
     private fun sportsField(name: String) = CueSports::class.java.getDeclaredField(name).apply { isAccessible = true }
-    private fun call(activity: MainActivity, name: String) =
-        MainActivity::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(activity)
 
     private fun checkTimerPage(activity: MainActivity) = runner.runOnMainSync {
         val rows = activity.findViewById<ViewGroup>(R.id.settingsList)
         val title = activity.findViewById<TextView>(R.id.settingsTitle)
-        call(activity, "pickCueTimer")
+        activity.pickCueTimer()
         check(hasText(rows.getChildAt(0), activity.getString(R.string.isl_timer)))
         check(hasText(rows.getChildAt(1), activity.getString(R.string.isl_stopwatch)))
         check(rows.getChildAt(0).performClick())
@@ -111,9 +125,12 @@ class CueSettingsCheck(private val runner: Instrumentation) {
     }
 
     private fun pick(activity: MainActivity, method: String, list: List<CueSports.Team>? = null, focus: Int = 0) {
-        MainActivity::class.java.getDeclaredMethod(method, CueSports.League::class.java, Int::class.javaPrimitiveType,
-            List::class.java, Function0::class.java).apply { isAccessible = true }
-            .invoke(activity, CueSports.LEAGUES.first(), focus, list, { activity.pickGames() })
+        val league = CueSports.LEAGUES.first()
+        when (method) {
+            "pickTeams" -> activity.pickTeams(league, focus, list) { activity.pickGames() }
+            "pickLeagueGames" -> activity.pickLeagueGames(league, focus, null) { activity.pickGames() }
+            else -> error("unknown page $method")
+        }
     }
 
     private fun checkLetterJumps(activity: MainActivity) = runner.runOnMainSync {
@@ -149,7 +166,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         val savedShown = shown.get(CueSports)
         val savedApp = app.get(CueSports)
         val now = System.currentTimeMillis()
-        val constructor = Class.forName("dev.plume.CueSports\$Shown").declaredConstructors.single().apply { isAccessible = true }
+        val constructor = Class.forName("dev.plume.cue.CueSports\$Shown").declaredConstructors.single().apply { isAccessible = true }
         fun game(id: String, state: String) = SportsGame(id, "football/nfl", now, state, state == "post", "", "",
             SportsSide("a", "A", "Alpha", "1", null), SportsSide("b", "B", "Beta", "0", null))
         try {
@@ -177,7 +194,8 @@ class CueSettingsCheck(private val runner: Instrumentation) {
             for (leave in 0..2) {
                 for ((method, body) in listOf("pickTeams" to teams, "pickTeams" to null, "pickLeagueGames" to games, "pickLeagueGames" to null)) {
                     val response = Response(body)
-                    repeat(if (method == "pickLeagueGames" && body != null) 2 else 1) { responses.add(response) }
+                    // fetch() asks one scoreboard per sportsDays day (1 most of the day, 2 around ESPN midnight); a null body fails on the first, so counts as 1.
+                    repeat(if (method == "pickLeagueGames" && body != null) sportsDays(System.currentTimeMillis()).size else 1) { responses.add(response) }
                     runner.runOnMainSync { pick(activity, method) }
                     check(response.started.await(3, TimeUnit.SECONDS)) { "Sports request did not start" }
                     runner.runOnMainSync {
@@ -225,6 +243,49 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         }
     }
 
+    /** Cue opened, then emptied while open, must come back as a pill: no stale open width or margins. */
+    private fun checkEmptyCueResets(activity: MainActivity, prefs: SharedPreferences) {
+        val cue = activity.findViewById<View>(R.id.cue)
+        val timerMs = 10 * 60_000L
+        try {
+            // A running timer is the only item: Cue has nothing else on, so emptying it is one cancel.
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", true).commit()
+                CueTimers.startTimer(activity.applicationContext, timerMs)
+            }
+            await { cue.visibility == View.VISIBLE }
+            lateinit var rest: IntArray
+            runner.runOnMainSync {
+                val lp = cue.layoutParams as FrameLayout.LayoutParams
+                rest = intArrayOf(lp.width, lp.topMargin, lp.bottomMargin)
+            }
+            runner.runOnMainSync { cue.requestFocus() }
+            await { activity.isl.cueOpen }
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", false).commit()
+                CueTimers.cancelTimer(activity.applicationContext)
+            }
+            await { cue.visibility == View.GONE }
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", true).commit()
+                CueTimers.startTimer(activity.applicationContext, timerMs)
+            }
+            await { cue.visibility == View.VISIBLE }
+            runner.runOnMainSync {
+                val lp = cue.layoutParams as FrameLayout.LayoutParams
+                check(!activity.isl.cueOpen) { "Cue came back open" }
+                check(lp.width == rest[0] && lp.topMargin == rest[1] && lp.bottomMargin == rest[2]) {
+                    "Cue came back with width/top/bottom ${lp.width}/${lp.topMargin}/${lp.bottomMargin}, rest was ${rest.toList()}"
+                }
+            }
+        } finally {
+            runner.runOnMainSync {
+                prefs.edit().putBoolean("isl_on", false).commit()
+                CueTimers.cancelTimer(activity.applicationContext)
+            }
+        }
+    }
+
     private fun hasText(view: View, text: String): Boolean = when (view) {
         is TextView -> view.text.toString() == text
         is ViewGroup -> (0 until view.childCount).any { hasText(view.getChildAt(it), text) }
@@ -235,21 +296,21 @@ class CueSettingsCheck(private val runner: Instrumentation) {
         // The emulator uses its own transport; this peer never contacts the host or the user's TV.
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 3_000
-            val endpoint = field("cueAdbEndpoint")
-            val saved = endpoint.get(activity)
+            val endpoint = activity::cueAdbEndpoint
+            val saved = endpoint.get()
             try {
                 runner.runOnMainSync {
                     check(saved == InetSocketAddress("127.0.0.1", 5555))
-                    endpoint.set(activity, server.localSocketAddress)
+                    endpoint.set(server.localSocketAddress as InetSocketAddress)
                 }
                 for (mode in 0..3) {
-                    runner.runOnMainSync { call(activity, "cueGrantHere") }
+                    runner.runOnMainSync { activity.cueGrantHere() }
                     server.accept().use { peer ->
                         peer.soTimeout = 3_000
                         lateinit var socket: Socket
                         lateinit var dialog: Dialog
                         runner.runOnMainSync {
-                            socket = field("cueAdbSocket").get(activity) as Socket
+                            socket = activity.cueAdbSocket as Socket
                             dialog = activity.setupDialog!!
                             when (mode) {
                                 0 -> activity.setupDialog!!.cancel() // Back uses Dialog.cancel().
@@ -265,8 +326,8 @@ class CueSettingsCheck(private val runner: Instrumentation) {
                         check(worker?.isAlive != true)
                         runner.waitForIdleSync()
                         runner.runOnMainSync {
-                            check(field("cueAdbSocket").get(activity) == null)
-                            check(field("cueAdbDialog").get(activity) == null)
+                            check(activity.cueAdbSocket == null)
+                            check(activity.cueAdbDialog == null)
                             when (mode) {
                                 2 -> check(activity.setupDialog?.isShowing == true)
                                 3 -> {
@@ -282,7 +343,7 @@ class CueSettingsCheck(private val runner: Instrumentation) {
                     }
                 }
             } finally {
-                runner.runOnMainSync { endpoint.set(activity, saved) }
+                runner.runOnMainSync { endpoint.set(saved) }
             }
         }
     }

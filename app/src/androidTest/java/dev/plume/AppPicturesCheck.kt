@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.home.appPictures
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
@@ -8,10 +9,14 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.ExifInterface
 import android.os.SystemClock
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import dev.plume.home.AppPictures
+import dev.plume.settings.hashPin
+import dev.plume.wallpaper.UploadServer
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -140,10 +145,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
             }
             val order = (0 until row.childCount).map { row.getChildAt(it).tag }
             val list = app.findViewById<ViewGroup>(R.id.settingsList)
-            val upload = MainActivity::class.java.getDeclaredField("upload").apply { isAccessible = true }
-            val pictures = MainActivity::class.java.getDeclaredMethod("appPictures", String::class.java, String::class.java).apply { isAccessible = true }
-            val render = MainActivity::class.java.getDeclaredMethod("renderApps").apply { isAccessible = true }
-            runOnMainSync { tile().requestFocus(); pictures.invoke(app, pkg, name) }
+            runOnMainSync { tile().requestFocus(); app.appPictures(pkg, name) }
             await { app.findViewById<TextView>(R.id.settingsTitle).text.toString() == targetContext.getString(R.string.change_app_picture) }
             for (banner in listOf(false, true)) {
                 val file = AppPictures.file(targetContext, pkg, banner)
@@ -151,7 +153,7 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 file.writeBytes(png)
                 val before = file.readBytes()
                 runOnMainSync { list.getChildAt(if (banner) 1 else 0).performClick() }
-                val server = upload.get(app) as UploadServer
+                val server = app.upload!!
                 fun request(code: String) = Socket("127.0.0.1", server.port).use { socket ->
                     socket.soTimeout = 5_000
                     socket.getOutputStream().apply {
@@ -174,31 +176,32 @@ class AppPicturesCheck(private val runner: Instrumentation) {
                 if (!banner) {
                     for (style in listOf("mono", "colour")) {
                         prefs.edit().putString("icon_style", style).commit()
-                        runOnMainSync { render.invoke(app) }
-                        val image = (tile() as ViewGroup).getChildAt(0) as ImageView
-                        check((image.drawable.colorFilter != null) == (style == "mono")) { "Uploaded icon ignored $style style" }
+                        runOnMainSync { app.homeApps.renderApps() }
+                        var image = tile() as View?
+                        while (image != null && image !is ImageView) image = (image as? ViewGroup)?.getChildAt(0)
+                        check(((image as? ImageView)?.drawable?.colorFilter != null) == (style == "mono")) { "Uploaded icon ignored $style style" }
                     }
                 }
                 runOnMainSync { list.getChildAt(list.childCount - 1).performClick() }
-                check(upload.get(app) == null) { "Done left the server running" }
+                check(app.upload == null) { "Done left the server running" }
             }
             prefs.edit().putString("icon_style", "banner").commit()
-            runOnMainSync { render.invoke(app) }
+            runOnMainSync { app.homeApps.renderApps() }
             check(tile() is FrameLayout) { "Custom banner did not use the banner tile" }
             runOnMainSync { list.getChildAt(2).performClick() }
             check(listOf(false, true).none { AppPictures.file(targetContext, pkg, it).exists() }) { "Reset left custom pictures" }
             runOnMainSync { app.onBackPressed() }
             check(app.currentFocus?.tag == pkg) { "Closing the page lost the app selection" }
             prefs.edit().putString("lock_pin", hashPin("1234")).commit()
-            runOnMainSync { pictures.invoke(app, pkg, name); list.getChildAt(0).performClick() }
+            runOnMainSync { app.appPictures(pkg, name); list.getChildAt(0).performClick() }
             check(app.findViewById<TextView>(R.id.settingsTitle).text.toString() == targetContext.getString(R.string.enter_pin))
-            check(upload.get(app) == null) { "Locked layout started an upload" }
+            check(app.upload == null) { "Locked layout started an upload" }
             prefs.edit().remove("lock_pin").commit()
-            runOnMainSync { pictures.invoke(app, pkg, name); list.getChildAt(0).performClick() }
-            check(upload.get(app) != null)
+            runOnMainSync { app.appPictures(pkg, name); list.getChildAt(0).performClick() }
+            check(app.upload != null)
             runOnMainSync { app.finish() }
             await { app.isDestroyed }
-            check(upload.get(app) == null) { "Leaving the screen left the upload server running" }
+            check(app.upload == null) { "Leaving the screen left the upload server running" }
         } finally {
             runOnMainSync { home?.finish() }
             for ((file, bytes) in originals) if (bytes == null) file.delete() else file.writeBytes(bytes)

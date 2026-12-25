@@ -1,6 +1,10 @@
 package dev.plume
 
+import dev.plume.wallpaper.PHOTOS
+import dev.plume.wallpaper.pickUploads
 import android.app.Instrumentation
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,11 +13,13 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.TransitionDrawable
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import java.io.File
+import java.io.OutputStream
 
 /** Run on a test emulator with -e class dev.plume.WallpaperUploadsCheck. */
 class WallpaperUploadsCheck(private val runner: Instrumentation) {
@@ -25,6 +31,7 @@ class WallpaperUploadsCheck(private val runner: Instrumentation) {
         val scale = shell("settings get global animator_duration_scale")
         var launcher: MainActivity? = null
         try {
+            checkLatePhoto()
             shell("settings put global animator_duration_scale 2")
             writePhoto(files.getValue('A'), Color.RED)
             files.getValue('B').writeText("Not an image")
@@ -47,8 +54,7 @@ class WallpaperUploadsCheck(private val runner: Instrumentation) {
             }
             runOnMainSync {
                 activity.findViewById<View>(R.id.launcherSettings).performClick()
-                MainActivity::class.java.getDeclaredMethod("pickUploads", Boolean::class.javaPrimitiveType, String::class.java)
-                    .apply { isAccessible = true }.invoke(activity, false, null)
+                activity.pickUploads(false, null)
                 select('B')
             }
             SystemClock.sleep(300)
@@ -80,12 +86,48 @@ class WallpaperUploadsCheck(private val runner: Instrumentation) {
         }
     }
 
-    private fun writePhoto(file: File, colour: Int) {
+    /**
+     * At boot Home starts before MediaStore can read shared storage, so a chosen photo fails to load (#325). Here the
+     * photo cannot be read when Home starts; once it can be, the same screen must show it.
+     */
+    private fun checkLatePhoto() = with(runner) {
+        val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
+        val resolver = targetContext.contentResolver
+        val row = checkNotNull(resolver.insert(PHOTOS, ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "Wallpaper Late ${SystemClock.uptimeMillis()}.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        })) { "No media row" }
+        var launcher: MainActivity? = null
+        try {
+            // Not a picture yet. Left without a file instead, MediaStore drops the row at the first read.
+            checkNotNull(resolver.openOutputStream(row)).use { it.write(0) }
+            val choice = "photo:${ContentUris.parseId(row)}"
+            prefs.edit().putBoolean("setup_shown", true).putString("theme", "light")
+                .putString("seen_notes", targetContext.packageManager.getPackageInfo(targetContext.packageName, 0).versionName)
+                .putString("wp_dark", choice).putString("wp_light", choice).commit()
+            val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            launcher = activity
+            val wallpaper = activity.findViewById<ImageView>(R.id.wallpaper)
+            fun shown() = (wallpaper.drawable as? BitmapDrawable)?.bitmap != null
+            activity.io.submit {}.get() // the first load is over
+            waitForIdleSync()
+            runOnMainSync { check(!shown()) { "Photo showed before it could be read" } }
+            writePhoto(checkNotNull(resolver.openOutputStream(row)), Color.BLUE)
+            await("Photo stayed off the screen once it could be read") { shown() }
+        } finally {
+            runOnMainSync { launcher?.finish() }
+            resolver.delete(row, null, null)
+        }
+    }
+
+    private fun writePhoto(file: File, colour: Int) = writePhoto(file.outputStream(), colour)
+
+    private fun writePhoto(out: OutputStream, colour: Int) {
         val bitmap = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
         try {
             bitmap.eraseColor(colour)
             if (colour == Color.TRANSPARENT) bitmap.setPixel(160, 90, Color.GREEN)
-            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            out.use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         } finally {
             bitmap.recycle()
         }

@@ -45,6 +45,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
         <package android:name="com.google.android.apps.tv.launcherx" />
         <package android:name="com.google.android.tvlauncher" />
         <package android:name="com.cvte.tv.setting" />
@@ -66,7 +74,10 @@
         <provider android:authorities="android.media.tv" />
     </queries>
 
+    <!-- Back: Plume closes its menus on the Back key and in onBackPressed. Without enableOnBackInvokedCallback="false",
+         Android 16 sends an app that targets it neither, and Back leaves Home instead. -->
     <application
+        android:enableOnBackInvokedCallback="false"
         android:label="Plume"
         android:banner="@drawable/banner"
         android:icon="@drawable/ic_launcher"
@@ -162,9 +173,11 @@
             </intent-filter>
         </service>
 
-        <!-- Google TV's launcher must stay enabled; this service replaces it on screen whenever it shows. -->
+        <!-- Google TV's launcher must stay enabled; this service replaces it on screen whenever it shows.
+             Direct-boot aware so Android binds it before the user unlock, instead of holding shortcuts back. -->
         <service
             android:name=".HomeOverride"
+            android:directBootAware="true"
             android:exported="false"
             android:label="@string/home_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

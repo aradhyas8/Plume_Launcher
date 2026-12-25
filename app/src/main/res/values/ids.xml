@@ -1,3 +1,29 @@
 <resources>
     <item name="poster_loaded" type="id" />
+    <!-- Home ids the builder assigns (T2b.2): once declared here, no layout needs to define them. -->
+    <item name="root" type="id" />
+    <item name="content" type="id" />
+    <item name="clock" type="id" />
+    <item name="date" type="id" />
+    <item name="weather" type="id" />
+    <item name="featured" type="id" />
+    <item name="wifi" type="id" />
+    <item name="sourcesButton" type="id" />
+    <item name="allAppsButton" type="id" />
+    <item name="systemSettings" type="id" />
+    <item name="launcherSettings" type="id" />
+    <item name="timerButton" type="id" />
+    <item name="powerButton" type="id" />
+    <item name="recentsButton" type="id" />
+    <item name="screensaverButton" type="id" />
+    <item name="cue" type="id" />
+    <item name="appsTitle" type="id" />
+    <item name="appScroll" type="id" />
+    <item name="appRow" type="id" />
+    <item name="rowLabel" type="id" />
+    <item name="nameRow" type="id" />
+    <item name="watchTitle" type="id" />
+    <item name="watchScroll" type="id" />
+    <item name="watchRow" type="id" />
+    <item name="carouselClip" type="id" />
 </resources>

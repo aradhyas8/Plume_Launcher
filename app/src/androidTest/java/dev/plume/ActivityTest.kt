@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.setup.homePopup
 import android.app.Activity
 import android.app.Instrumentation
 import android.accessibilityservice.AccessibilityService
@@ -15,7 +16,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.accessibility.AccessibilityEvent
+import android.widget.GridLayout
 import android.widget.TextView
+import dev.plume.allapps.HomePress
+import dev.plume.home.fitAcross
+import dev.plume.home.shareWidth
+import dev.plume.home.startApp
+import dev.plume.remote.Remap
+import dev.plume.theme.ThemeFile
+import dev.plume.ui.dp
 
 /** Framework-only device tests: run connectedDebugAndroidTest on an awake TV with HDMI and tuner inputs. */
 class ActivityTest : Instrumentation() {
@@ -29,8 +38,20 @@ class ActivityTest : Instrumentation() {
     private var homeSequence = 0
     private var protectedLaunchOnly = false
     private var cueOnly = false
+    private var cueFocusOnly = false
+    private var inputOnly = false
+    private var backOnly = false
+    private var listEndsOnly = false
+    private var whatsNewOnly = false
+    private var focusStateOnly = false
+    private var columnOnly = false
     private var iconsOnly = false
     private var uploadsOnly = false
+    private var cardLinksOnly = false
+    private var uiOnly = false
+    private var taskRetentionOnly = false
+    private var cardsFitOnly = false
+    private var layoutFitOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -41,19 +62,92 @@ class ActivityTest : Instrumentation() {
         homeOnly = arguments?.getString("class") == "dev.plume.ActivityTest#homePopupHomeSequence"
         protectedLaunchOnly = arguments?.getString("class") == "dev.plume.ActivityTest#protectedAppLaunch"
         cueOnly = arguments?.getString("class") == CueSettingsCheck::class.java.name
+        cueFocusOnly = arguments?.getString("class") == CueFocusCheck::class.java.name
+        inputOnly = arguments?.getString("class") == InputFocusCheck::class.java.name
+        backOnly = arguments?.getString("class") == BackCheck::class.java.name
+        listEndsOnly = arguments?.getString("class") == ListEndsCheck::class.java.name
+        whatsNewOnly = arguments?.getString("class") == WhatsNewCheck::class.java.name
+        focusStateOnly = arguments?.getString("class") == FocusStateCheck::class.java.name
+        columnOnly = arguments?.getString("class") == ColumnActionsCheck::class.java.name
         iconsOnly = arguments?.getString("class") == IconPacksCheck::class.java.name
         uploadsOnly = arguments?.getString("class") == WallpaperUploadsCheck::class.java.name
+        cardLinksOnly = arguments?.getString("class") == CardLinksCheck::class.java.name
+        uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
+        taskRetentionOnly = arguments?.getString("class") == BackgroundTaskRetentionCheck::class.java.name
+        cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
+        layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         start()
     }
 
     override fun onStart() {
+        if (uiOnly) {
+            val uiCheck = EmulatorUiCheck(this)
+            test("emulatorUiDpadThemeLayoutAndRestore") { uiCheck.run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n${uiCheck.timings}\n") })
+            return
+        }
+        if (taskRetentionOnly) {
+            test("backgroundFetchDoesNotRetainRecreatedActivity") { BackgroundTaskRetentionCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (cardsFitOnly) {
+            test("cardsFitPerPack") { CardsFitCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (layoutFitOnly) {
+            test("layoutFitPacksStylesDisplays") { LayoutFitCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
         if (uploadsOnly) {
             test("uploadedWallpaperValidationAndFade") { WallpaperUploadsCheck(this).run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
+        if (cardLinksOnly) {
+            test("cardLinksOpenInTheAppThatPublishedThem") { CardLinksCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
         if (iconsOnly) {
             test("sharedIconPackResourcesAndRejectedMappings") { IconPacksCheck(this).run() }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (cueFocusOnly) {
+            CueFocusCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (inputOnly) {
+            InputFocusCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (backOnly) {
+            BackCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (listEndsOnly) {
+            ListEndsCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (whatsNewOnly) {
+            WhatsNewCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (focusStateOnly) {
+            FocusStateCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (columnOnly) {
+            ColumnActionsCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -138,6 +232,59 @@ class ActivityTest : Instrumentation() {
             withAllApps { activity ->
                 check(!activity.intent.getBooleanExtra(Remap.OPEN_ALL_APPS, false)) { "Request was not consumed" }
                 check(activity.currentFocus?.isDescendantOf(activity.findViewById(R.id.allApps)) == true)
+                val live = activity as MainActivity
+                waitForIdleSync()
+                runOnMainSync {
+                    val grid = live.findViewById<GridLayout>(R.id.allAppsGrid)
+                    val all = live.findViewById<View>(R.id.allApps)
+                    val box = all.width - all.paddingLeft - all.paddingRight
+                    val gap = live.dp(live.look.space.gridGap)
+                    check(box > 0) { "All apps box was not measured" }
+                    if (grid.childCount >= grid.columnCount) {
+                        check(grid.width == box) { "All apps grid width ${grid.width} != box $box" }
+                    }
+                    val widthDp = live.resources.configuration.screenWidthDp
+                    val columns = fitAcross(box, live.dp(130), gap, ThemeFile.MAX_COLUMNS)
+                    val expected = when (widthDp) {
+                        960 -> 6
+                        1280 -> 8
+                        else -> columns
+                    }
+                    check(columns == expected) { "All apps columns at ${widthDp}dp: expected $expected, computed $columns" }
+                    check(grid.columnCount == columns) { "All apps columns: expected $columns, actual ${grid.columnCount}" }
+                    val firstRow = minOf(grid.childCount, grid.columnCount)
+                    for (i in 0 until firstRow) {
+                        val lp = grid.getChildAt(i).layoutParams as GridLayout.LayoutParams
+                        check(lp.width == shareWidth(box, grid.columnCount, gap, i)) { "All apps tile $i width ${lp.width}" }
+                        val end = if (i < firstRow - 1) gap else 0
+                        check(lp.rightMargin == end) { "All apps tile $i end margin ${lp.rightMargin}, expected $end" }
+                    }
+                }
+                val key = "t_${live.homeApps.sortedApps().first().pkg}"
+                val old = live.prefs.all[key]
+                live.prefs.edit().putLong(key, SystemClock.uptimeMillis()).commit()
+                try {
+                    runOnMainSync { live.openAllApps(recent = true) }
+                    await("Recent apps did not show a window") {
+                        live.findViewById<ViewGroup>(R.id.recentWindowRow).childCount > 0
+                    }
+                    waitForIdleSync()
+                    runOnMainSync {
+                        val all = live.findViewById<View>(R.id.allApps)
+                        val row = live.findViewById<ViewGroup>(R.id.recentWindowRow)
+                        val width = minOf(all.width * 45 / 100, all.height * 4 / 5)
+                        check(row.getChildAt(0).layoutParams.width == width) {
+                            "Recent window width ${row.getChildAt(0).layoutParams.width}, expected $width"
+                        }
+                        check(row.paddingLeft == (all.width - width) / 2) {
+                            "Recent edge ${row.paddingLeft}, expected ${(all.width - width) / 2}"
+                        }
+                    }
+                } finally {
+                    live.prefs.edit().apply {
+                        if (old == null) remove(key) else putLong(key, old as Long)
+                    }.commit()
+                }
             }
         }
         test("repeatedRemoteActionAndHomeAndBack") {
@@ -211,11 +358,14 @@ class ActivityTest : Instrumentation() {
         val result = Bundle().apply {
             putString("class", this@ActivityTest.javaClass.name)
             putString("test", name)
-            putInt("numtests", if (previewOnly || transferOnly || muteOnly || picturesOnly || protectedLaunchOnly || iconsOnly) 1 else 13)
+            putInt("numtests", if (previewOnly || transferOnly || muteOnly || picturesOnly || protectedLaunchOnly || iconsOnly || uiOnly || layoutFitOnly) 1 else 13)
             putInt("current", ++current)
             if (homeOnly) putInt("numtests", 4)
         }
         if (cueOnly) result.putInt("numtests", 1)
+        if (cueFocusOnly) result.putInt("numtests", 9)
+        if (inputOnly) result.putInt("numtests", 9)
+        if (focusStateOnly) result.putInt("numtests", 11)
         sendStatus(1, result)
         try {
             action()
@@ -251,9 +401,6 @@ class ActivityTest : Instrumentation() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             waitForIdleSync()
-            val startApp = MainActivity::class.java.getDeclaredMethod("startApp", Intent::class.java, View::class.java)
-                .apply { isAccessible = true }
-            val returnTo = MainActivity::class.java.getDeclaredField("returnTo").apply { isAccessible = true }
             var attempts = 0
             val monitor = object : ActivityMonitor() {
                 override fun onStartActivity(intent: Intent): ActivityResult? {
@@ -264,9 +411,9 @@ class ActivityTest : Instrumentation() {
             addMonitor(monitor)
             try {
                 runOnMainSync {
-                    returnTo.set(activity, "previous")
-                    startApp.invoke(activity, Intent("dev.plume.test.PROTECTED"), null)
-                    check(returnTo.get(activity) == "previous") { "Failed launch changed return focus" }
+                    (activity as MainActivity).returnKey = "previous"
+                    (activity as MainActivity).startApp(Intent("dev.plume.test.PROTECTED"), null)
+                    check(activity.returnKey == "previous") { "Failed launch changed return focus" }
                     check(targetContext.getString(R.string.cant_open_app) in texts(activity.window.decorView)) {
                         "Missing app launch error"
                     }
@@ -288,9 +435,8 @@ class ActivityTest : Instrumentation() {
 
     private fun checkHomeSequence(activity: MainActivity, keyCode: Int? = null, popup: Boolean = false) {
         android.util.Log.i("HomeSequenceCheck", "START popup=$popup key=$keyCode activity=${System.identityHashCode(activity)}")
-        val homePress = MainActivity::class.java.getDeclaredField("systemHomePress").apply { isAccessible = true }
         val previous = HomePress::class.java.getDeclaredField("previous").apply { isAccessible = true }
-        fun armedAt(): Long? = previous.get(homePress.get(activity)) as Long?
+        fun armedAt(): Long? = previous.get(activity.recents.homePress) as Long?
         fun home() {
             val intent = homeIntent()
             val expected = intent.getIntExtra("test_home_sequence", 0)

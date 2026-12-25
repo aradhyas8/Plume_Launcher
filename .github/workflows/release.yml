@@ -1,0 +1,158 @@
+# Release workflow: run tests, build release artifacts, and validate them
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a release run must never be killed, so cancel-in-progress stays off
+  group: release-${{ github.ref }}
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug --parallel
+
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+
+      - name: Lint report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+
+  ui-regression:
+    name: ui-regression (API ${{ matrix.api }})
+    # The release gate refuses artifacts when the TV-emulator UI checks fail on this ref.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: regression
+    strategy:
+      # Run both API legs to the end: one failing leg must not cancel the other's evidence.
+      fail-fast: false
+      matrix:
+        api: [30, 31]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: KVM check
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq cpu-checker
+          kvm-ok
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build the app and its instrumentation
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
+        with:
+          api-level: ${{ matrix.api }}
+          target: android-tv
+          arch: x86
+          profile: tv_1080p # same TV shape as the UI integration workflow
+          script: sh tools/ci/ui/run-checks.sh
+
+      # run-checks.sh collects diag/ while the emulator is still up; this only fills
+      # it in when the run died before collecting (e.g. an install failure).
+      - name: Collect diagnostics
+        if: failure()
+        timeout-minutes: 5
+        run: |
+          if [ ! -f diag/failed-checks.txt ]; then
+            sh tools/ci/ui/collect-diag.sh || true
+          fi
+
+      - name: Diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: diag-${{ matrix.api }}
+          path: diag/
+          if-no-files-found: ignore
+
+  artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: [regression, ui-regression]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build release artifacts
+        run: ./gradlew assembleRelease bundleRelease
+
+      - name: Validate release
+        run: bash tools/ci/release/validate-release.sh # the script uses bash process substitution
+
+      - name: Release report
+        run: |
+          {
+            echo '### Release build'
+            echo ''
+            printf 'Tag: %s\n' "${GITHUB_REF_NAME:-local}"
+            printf 'versionName: %s, versionCode: %s\n' \
+              "$(grep '        versionName = ' app/build.gradle.kts | sed 's/.*= //; s/"//g')" \
+              "$(grep '        versionCode = ' app/build.gradle.kts | sed 's/.*= //')"
+            printf 'APK: %s bytes\n' "$(stat -c %s app/build/outputs/apk/release/app-release.apk)"
+            printf 'AAB: %s bytes\n' "$(stat -c %s app/build/outputs/bundle/release/app-release.aab)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-release
+          path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload AAB
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-bundle
+          path: app/build/outputs/bundle/release/app-release.aab

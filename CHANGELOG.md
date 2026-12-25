@@ -14,6 +14,45 @@ Write every entry in ASD-STE100 Simplified Technical English:
 
 Put changes that are not released under `## Unreleased`. Rename that heading to the version number when you release.
 
+## Unreleased
+
+- A small VPN icon shows beside the network icon while a VPN is active.
+- Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
+- **All apps** lists apps in alphabetical order.
+- **Theme packs.** Give your home screen a new layout. Select **Style → Theme pack**, then select **Rail** or **Wall**.
+- **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
+- **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.
+- Hold **OK** on an app or a show to open **Plume settings** from any theme.
+- The help QR code on the Home setup screen opens the setup guide on the Plume website.
+- Fixed: an icon pack you selected could be lost when an app updated at the same moment.
+- Fixed: a photo you selected as wallpaper could be missing after the TV restarted.
+- The selected button in **Cue** is now a solid shape. You can see it from the sofa.
+- The PIN box and the text box that you use are now solid. You can always see where you type.
+- The timer page tells you when the number of minutes is not correct.
+- Fixed: **Back** did not close **Cue** on the home screen.
+- Fixed: a new alert could replace the item you had open in **Cue**, and **OK** could press the wrong button.
+- Fixed: a show in **Continue Watching** could open in the browser. It now opens in its own app.
+- Fixed: an app that you turned off in **From apps** also lost its channels. **From apps** now changes Watch Next only. To hide a channel, select **Channels**.
+- **From apps** now tells you to select **Channels** to turn on app channels like Recommended.
+- Fixed: the upload page on your phone did not always say why the TV refused a file.
+- Focus now stops at the last app in the row, and at the top and bottom of a **Plume settings** page. It does not jump to the other end.
+- Fixed: on Android 16, **Back** left Plume. It now closes the menu that is open, and does nothing on the home screen.
+- Fixed: 4K wallpapers were black on some Hisense TVs.
+- Fixed: the **New in Plume** card could disappear just after an update. It now stays until you close it.
+- Fixed: on Fire TV, the Amazon home screen sometimes stayed open after the TV woke up.
+- Fixed: the **Apps** button on the remote did nothing on some TVs. It now opens **All apps** in Plume. To change it, select **Remote keys**.
+- Fixed: custom remote shortcuts could wait 30–40 seconds after startup. They now work as soon as Home opens.
+- Only the message card looks selected while it is open. The app behind it stays quiet.
+- An app that you move keeps its full colour and rises above the other apps.
+- Fixed: the selected app covered the date when **Size** was **Largest**.
+- Hold **OK** on an app in **Rail** or **Reel**: its actions take the place of the app column, and your shows stay in view.
+- The selected row in **Plume settings** is easier to see. Rows fade out at the edge of the list.
+- Fixed: **Clear all** in **Recent apps** now clears every app in the history, including apps past the 12 windows on screen.
+- An app that you remove from **Recent apps** starts a fresh task the next time Plume opens it, where Android allows.
+- Fixed: on Fire TV, **All apps** and **Recent apps** no longer show Home or Quick Parameters. **All apps** now shows Amazon Silk.
+- **Add new apps to Home** is on by default. Turn it off to show new apps only in **All apps**.
+- Select **Licences** in **Plume settings** to read the licences and find the source code.
+
 ## 1.8
 
 ### New

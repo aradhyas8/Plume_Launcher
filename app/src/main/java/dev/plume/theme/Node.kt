@@ -1,0 +1,162 @@
+package dev.plume.theme
+
+/** The four layout primitives. A spacer takes space in its parent; the other three hold children. */
+internal enum class NodeType {
+    ROW, COLUMN, STACK, SPACER,
+    ;
+
+    /** The JSON value, since an enum constant is `TOP_BAR` but its component is `topBar`. */
+    val storedName: String
+        get() = when (this) {
+            ROW -> "row"
+            COLUMN -> "column"
+            STACK -> "stack"
+            SPACER -> "spacer"
+        }
+
+    companion object {
+        fun ofStoredName(name: String): NodeType? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+/** The five components a theme may place. [storedName] is also the default instance id. */
+internal enum class Component {
+    CLOCK, TOP_BAR, APPS, CARDS, CUE,
+    ;
+
+    /** The JSON value, which is also the default instance id. */
+    val storedName: String
+        get() = when (this) {
+            CLOCK -> "clock"
+            TOP_BAR -> "topBar"
+            APPS -> "apps"
+            CARDS -> "cards"
+            CUE -> "cue"
+        }
+
+    companion object {
+        fun ofStoredName(name: String): Component? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+/** How the `apps` component lays out its tiles. */
+internal enum class Items(val storedName: String) {
+    ROW("row"), COLUMN("column"), GRID("grid"),
+    ;
+
+    companion object {
+        fun ofStoredName(name: String): Items? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+/** When the `cards` component is shown. */
+internal enum class ShowMode(val storedName: String) {
+    ALWAYS("always"), DOWN("down"), NEVER("never"),
+    ;
+
+    companion object {
+        fun ofStoredName(name: String): ShowMode? = entries.firstOrNull { it.storedName == name }
+    }
+}
+
+internal enum class SizeMode { WRAP, FILL }
+
+/** A width or height: wrap, fill, or a dp value. */
+internal data class Size(val dp: Int? = null, val mode: SizeMode = SizeMode.WRAP) {
+    companion object {
+        val WRAP = Size()
+        val FILL = Size(mode = SizeMode.FILL)
+    }
+}
+
+/** A fixed size in dp. */
+internal fun sizeOf(dp: Int) = Size(dp = dp)
+
+/** Four sides in dp; start and end follow the layout direction. */
+internal data class Insets(val top: Int, val start: Int, val bottom: Int, val end: Int) {
+    companion object {
+        val ZERO = Insets(0, 0, 0, 0)
+    }
+}
+
+internal enum class Horizontal { START, END, CENTER_HORIZONTAL }
+internal enum class Vertical { TOP, BOTTOM, CENTER_VERTICAL }
+
+/** `start`, `end` and `center_horizontal` set the horizontal side; `center` sets both. */
+internal data class Gravity(val horizontal: Horizontal? = null, val vertical: Vertical? = null)
+
+/**
+ * One node of a theme's layout tree. Exactly one of [type] and [component] is set. [ThemeFile] refuses every
+ * property that is not valid for the node or its parent, so a built tree holds only what the renderer builds.
+ * [name] is the node's id: the theme's own id if it gave one, else the type or component name.
+ */
+internal data class Node(
+    val type: NodeType? = null,
+    val component: Component? = null,
+    val name: String = "",
+    val children: List<Node> = emptyList(),
+    val width: Size = Size.WRAP,
+    val height: Size = Size.WRAP,
+    val weight: Int? = null,
+    val padding: Insets? = null,
+    val gap: Int? = null,
+    val margin: Insets? = null,
+    val gravity: Gravity? = null,
+    val clockSize: Int? = null,
+    val clockFace: String? = null,
+    val order: List<String>? = null,
+    val items: Items? = null,
+    /** Grid columns, or [AUTO_COLUMNS]: as many as fit the box at the home row's tile size. */
+    val columns: Int? = null,
+    /** Column only: each app is one line, a square tile of this many dp with its name beside it. */
+    val iconSize: Int? = null,
+    val rowSize: String? = null,
+    val align: String? = null,
+    val names: String? = null,
+    val show: ShowMode? = null,
+    val rows: String? = null,
+    val drop: Boolean? = null,
+    val title: Boolean? = null,
+    /** Cards only: "row" (null) or "carousel". Theme-only, no user pref. */
+    val view: String? = null,
+    val parent: NodeType? = null,
+    val locks: Set<Prop> = emptySet(),
+)
+
+/** The component properties that also have global user preferences. */
+internal enum class Prop(val component: Component, val jsonKey: String, val prefKey: String, val classic: String) {
+    CLOCK_SIZE(Component.CLOCK, "size", "clock_size", "48"),
+    CLOCK_FACE(Component.CLOCK, "face", "clock_style", "light"),
+    TOP_ORDER(Component.TOP_BAR, "order", "top_bar", "wifi,sources,apps,system,plume,timer"),
+    ROW_SIZE(Component.APPS, "rowSize", "row_size", "standard"),
+    ROW_ALIGN(Component.APPS, "align", "row_align", "left"),
+    NAMES(Component.APPS, "names", "names", "focus"),
+    CARDS_SHOW(Component.CARDS, "show", "row_show", "always"),
+    CARDS_ROWS(Component.CARDS, "rows", "cards_rows", "mixed"),
+    CARDS_DROP(Component.CARDS, "drop", "row_drop", "false");
+
+    fun themeValue(node: Node?) = when (this) {
+        CLOCK_SIZE -> node?.clockSize?.toString()
+        CLOCK_FACE -> node?.clockFace
+        TOP_ORDER -> node?.order?.joinToString(",")
+        ROW_SIZE -> node?.rowSize
+        ROW_ALIGN -> node?.align
+        NAMES -> node?.names
+        CARDS_SHOW -> node?.show?.storedName
+        CARDS_ROWS -> node?.rows
+        CARDS_DROP -> node?.drop?.toString()
+    }
+
+    fun appliesTo(node: Node?): Boolean = node != null && node.component == component && when (this) {
+        ROW_SIZE -> node.items == Items.ROW || node.items == null || (node.items == Items.COLUMN && node.iconSize != null)
+        ROW_ALIGN -> node.items == Items.ROW || node.items == null
+        CARDS_DROP -> node.parent == NodeType.ROW || node.parent == NodeType.COLUMN
+        else -> true
+    }
+}
+
+/** The square tile sizes `apps.iconSize` accepts, in dp. */
+val ICON_SIZES = 32..128
+
+/** `"columns": "auto"` in a theme file: the grid fits as many columns as its box holds. */
+const val AUTO_COLUMNS = 0

@@ -11,16 +11,16 @@
     <string name="photo_added">Added \"%1$s\". Send another, or press Done.</string>
     <string name="video_wallpapers">Live wallpapers</string>
     <string name="surprise_me">Surprise me</string>
-    <string name="random_scene">Random scene</string>
-    <string name="nasa_earth">NASA Earth</string>
-    <string name="apple_aerial">Apple Aerial</string>
-    <string name="amazon_fire_tv">Amazon Fire TV</string>
     <string name="video_added">Added \"%1$s\". Choose Use this video to apply it.</string>
     <string name="use_video">Use this video</string>
     <string name="remove_video">Remove a video…</string>
     <string name="video_sources_credit">Choose a moving scene for your home screen. Downloads start on selection.</string>
+    <string name="video_shuffle">Shuffle downloaded scenes</string>
+    <string name="video_shuffle_desc">Plays your downloaded catalog scenes in random order</string>
+    <string name="video_shuffle_empty">Download at least one scene first</string>
     <string name="video_keep_one">Delete unused scenes</string>
     <string name="video_keep_one_desc">Your own videos and screensaver scenes stay</string>
+    <string name="video_keep_one_shuffle">Turn off shuffle to delete unused scenes</string>
     <string name="video_downloading">Downloading video: %1$d%%</string>
     <string name="video_download_failed">Could not download or play this video. Check the network and storage.</string>
     <string name="video_cannot_play">This TV cannot play this video. Choose another wallpaper.</string>
@@ -47,16 +47,14 @@
     <string name="every_30">Every 30 min</string>
     <string name="every_60">Every hour</string>
     <string name="every_1440">Every day</string>
-    <string name="unlock_to_edit">Unlock to edit…</string>
+    <string name="unlock_to_edit">Unlock to edit</string>
     <string name="add_from_phone">Add from phone</string>
     <string name="choose_from_tv">Choose a folder</string>
     <string name="remove_photo_row">Remove a photo</string>
     <string name="photos_permission">Plume needs access to photos to show your folders</string>
     <string name="home_off_hint">Turn off \"Plume: Home button\" in Settings → System → Accessibility</string>
     <string name="home_on_hint">Turn on \"Plume: Home button\" in Settings → System → Accessibility</string>
-    <string name="dark_wallpaper">Dark wallpaper</string>
     <string name="wallpaper">Wallpaper</string>
-    <string name="light_wallpaper">Light wallpaper</string>
     <string name="folder_photo_changes">Change photo every</string>
     <string name="no_photos">No photos found. Copy some to the TV or plug in a USB drive with photos.</string>
     <string name="choose_folder">Choose a folder</string>
@@ -84,6 +82,7 @@
     <string name="manual">Manual</string>
     <string name="most_used">Most used</string>
     <string name="apps_in_row">Choose apps</string>
+    <string name="auto_add_apps">Add new apps to Home</string>
     <string name="all">All</string>
     <string name="app_names">App names</string>
     <string name="on_focus">On focus</string>
@@ -125,9 +124,14 @@
     <string name="home_button">Home opens Plume</string>
     <string name="smooth_volume">Smooth volume</string>
     <string name="default_launcher">Home app</string>
-    <string name="plume_press_change">Plume: press to change</string>
     <string name="press_to_set">Press to set</string>
     <string name="updates">Updates</string>
+    <string name="licences">Licences</string>
+    <string name="help_licences">Read the licences of Plume and the parts in it, and find the source code.</string>
+    <string name="licences_note">Plume is free software under the GNU GPL 3.0. It comes with no warranty. You can get the source code at %1$s.</string>
+    <string name="licence_gpl">Plume, and the Apple scene list from Aerial Views</string>
+    <string name="licence_apache">Material icons, Android focus search, and Kotlin</string>
+    <string name="licence_ofl">Fraunces, the serif clock font</string>
     <string name="updating">Updating…</string>
     <string name="checking">Checking…</string>
     <string name="lock_layout">PIN lock</string>
@@ -173,8 +177,8 @@
     <string name="cant_open_app">This TV does not allow Plume to open this app.</string>
     <string name="remove_from_cw">Remove from Continue Watching</string>
     <string name="open_app">Open app</string>
-    <string name="moving_hint">Moving:  ◀ ▶ move  ·  OK place</string>
-    <string name="editing_hint">Editing apps row:  OK pick up / drop  ·  ◀ ▶ move  ·  Back done</string>
+    <string name="moving_hint">Moving:  %1$s move  ·  OK place</string>
+    <string name="editing_hint">Editing apps row:  OK pick up / drop  ·  %1$s move  ·  Back done</string>
     <string name="shown">Shown</string>
     <string name="hidden">Hidden</string>
     <string name="off">Off</string>
@@ -223,6 +227,7 @@
         <item quantity="other">%d photos</item>
     </plurals>
     <string name="network_settings">Network settings</string>
+    <string name="vpn_active">VPN active</string>
     <string name="all_apps">All apps</string>
     <string name="recent_apps">Recent apps</string>
     <string name="act_plume_recents">Plume recent apps</string>
@@ -242,6 +247,9 @@
     <string name="continue_watching">Continue Watching</string>
     <!-- Shown in Android's Accessibility list. The two "Turn on/off" hints quote it, so keep them the same. -->
     <string name="home_service_label">Plume: Home button</string>
+    <string name="theme_pack">Theme pack</string>
+    <string name="theme_pack_failed">Theme failed, Classic kept</string>
+    <string name="theme_pack_fallback">That theme kept failing, so Plume went back to Classic</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_auto">Auto</string>
@@ -251,7 +259,6 @@
     <string name="auto_note_down">Auto stays dark today: the sun does not rise in %1$s.</string>
     <string name="auto_note_clock">Auto is light from %1$s to %2$s. Set a location in Weather to follow sunrise and sunset.</string>
     <string name="your_area">your area</string>
-    <string name="help_appearance">Light or dark, and the picture behind your apps.</string>
     <string name="help_clock_weather">The weather under the clock, and the place it is for.</string>
     <string name="help_apps_row">Which apps are in the row, their order and how they look.</string>
     <string name="help_shows_row">The row under your apps: Continue Watching and the channels your apps add.</string>
@@ -263,6 +270,7 @@
     <string name="help_location">For the weather, and for sunrise and sunset in Auto. Automatic finds it from your internet address.</string>
     <string name="help_rearrange">Move the apps in the row. You can also hold OK on an app.</string>
     <string name="help_choose_apps">Choose the apps in the row. The others stay in All apps.</string>
+    <string name="help_auto_add_apps">New apps join Home. Turn off to find them in All apps.</string>
     <string name="help_order">Manual keeps your order. Most used puts the apps you open most at the start.</string>
     <string name="help_icon_style">Press Left or Right to try each style. The row changes while you press.</string>
     <string name="help_apps_when_hidden">When the shows row hides, the apps stay in place or move down.</string>
@@ -278,7 +286,7 @@
     <string name="help_cards_each">One row for each source, shown one at a time. Press Down on a card for the next source, Up for the one before. The dots after the title show which source is on screen.</string>
     <string name="cards_rows_note">A source is Watch Next, or a channel that an app adds. By title and Per channel need two or more sources with shows.</string>
     <string name="cards_rows_one">Now only one source has shows, so the row looks the same.</string>
-    <string name="help_from_apps">Choose the apps that can add shows to this row.</string>
+    <string name="help_from_apps">Choose the apps that can add shows from Watch Next. To turn on app channels like Recommended, select Channels.</string>
     <string name="help_channels">Turn on or off the channels that apps add, like Recommended.</string>
     <string name="help_hidden_shows">Shows you hid from the row. Press OK to show all of them again.</string>
     <string name="help_screensaver_delay">Choose how long the TV waits before it starts the screensaver. This also changes the TV inactivity timeout.</string>
@@ -338,7 +346,6 @@
     <string name="align_left">Left</string>
     <string name="align_centre">Centre</string>
     <string name="align_right">Right</string>
-    <string name="section_appearance">Wallpaper &amp; theme</string>
     <string name="section_app_row">Apps row</string>
     <string name="section_screensaver">Screensaver</string>
     <string name="sources">Sources</string>
@@ -428,10 +435,7 @@
     <string name="help_screensaver_pick">Paintings, Aerial Views, your photos, or the TV\'s own screensaver.</string>
     <string name="help_preview">Starts the screensaver now. Press any button to stop it.</string>
     <string name="help_photo_every">How often the next picture shows.</string>
-    <string name="help_add_from_phone">Scan the QR code with your phone, then send a photo or a video.</string>
-    <string name="help_folder">A slideshow of the photos in a folder on this TV or a USB drive.</string>
     <string name="help_my_uploads">The photos and videos you sent from your phone.</string>
-    <string name="help_surprise">Plays a scene picked at random.</string>
     <string name="help_built_in">The pictures that come with Plume, and a plain colour.</string>
     <string name="get_wallpaper_pack">More photos (%1$s)</string>
     <string name="downloading_wallpapers">Downloading wallpapers (%1$s)…</string>

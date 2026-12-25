@@ -1,5 +1,6 @@
 package dev.plume
 
+import dev.plume.settings.openLauncherSettings
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Context
@@ -10,6 +11,8 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import dev.plume.home.IconPacks
+import java.util.concurrent.CountDownLatch
 
 class IconPackFixtureActivity : Activity()
 
@@ -79,8 +82,6 @@ class IconPacksCheck(private val runner: Instrumentation) {
             home = app
             val row = app.findViewById<ViewGroup>(R.id.appRow)
             await { row.childCount > 0 }
-            val refresh = MainActivity::class.java.getDeclaredMethod("refreshApps", String::class.java, Boolean::class.javaPrimitiveType).apply { isAccessible = true }
-            val selected = MainActivity::class.java.getDeclaredField("iconPack").apply { isAccessible = true }
             fun click(text: String) = runOnMainSync {
                 val matches = ArrayList<View>()
                 app.findViewById<View>(R.id.settingsList).findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT)
@@ -92,19 +93,56 @@ class IconPacksCheck(private val runner: Instrumentation) {
             click(targetContext.getString(R.string.icon_pack))
             await { app.findViewById<ViewGroup>(R.id.settingsList).childCount > 1 }
             click("Test icon pack")
-            await { prefs.getString("icon_pack", null) == pack && selected.get(app) != null }
+            await { prefs.getString("icon_pack", null) == pack && app.iconPack != null }
             runOnMainSync {
                 val tile = row.findViewWithTag<ViewGroup>(pack)
                 check(tile != null) { "Test pack app missing from home row" }
-                check((tile.getChildAt(0) as ImageView).drawable is LayerDrawable) { "Home row did not use pack artwork" }
+                var art = tile as View?
+                while (art != null && art !is ImageView) art = (art as? ViewGroup)?.getChildAt(0)
+                check((art as? ImageView)?.drawable is LayerDrawable) { "Home row did not use pack artwork" }
             }
+            // A package change during a selection must not drop the selection.
+            runOnMainSync { app.refreshApps(null, true) }
+            await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
+            val held = CountDownLatch(1)
+            app.io.execute { held.await() }
+            try {
+                runOnMainSync { app.refreshApps(pack, true) }
+                runOnMainSync { app.refreshApps() }
+            } finally { held.countDown() }
+            await { prefs.getString("icon_pack", null) == pack && app.iconPack != null }
             // A failed selection must leave the active selection intact.
-            runOnMainSync { refresh.invoke(app, "tv.nonexistent.pack", true) }
+            runOnMainSync { app.refreshApps("tv.nonexistent.pack", true) }
             SystemClock.sleep(1000)
             check(prefs.getString("icon_pack", null) == pack)
+            // A failed pending selection rejected during a package refresh must still publish the reloaded app list.
+            val staleList = arrayOfNulls<List<dev.plume.home.App>>(1)
+            runOnMainSync { staleList[0] = app.apps }
+            val heldRefresh = CountDownLatch(1)
+            app.io.execute { heldRefresh.await() }
+            try {
+                runOnMainSync { app.refreshApps("tv.nonexistent.pack", true) }
+                runOnMainSync { app.refreshApps() }
+            } finally {
+                heldRefresh.countDown()
+            }
+            await { app.apps !== staleList[0] && app.iconPack != null }
+            check(prefs.getString("icon_pack", null) == pack)
             // Only the newest request can publish its result.
-            runOnMainSync { refresh.invoke(app, pack, true); refresh.invoke(app, null, true) }
-            await { prefs.getString("icon_pack", null) == null && selected.get(app) == null }
+            runOnMainSync { app.refreshApps(pack, true); app.refreshApps(null, true) }
+            await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
+            // Latest selection wins across a generation bump: from an applied pack, pick the pack, then Default,
+            // then a package change. The reload must apply Default, not the saved pack.
+            runOnMainSync { app.refreshApps(pack, true) }
+            await { prefs.getString("icon_pack", null) == pack && app.iconPack != null }
+            val heldAgain = CountDownLatch(1)
+            app.io.execute { heldAgain.await() }
+            try {
+                runOnMainSync { app.refreshApps(pack, true) }
+                runOnMainSync { app.refreshApps(null, true) }
+                runOnMainSync { app.refreshApps() }
+            } finally { heldAgain.countDown() }
+            await { prefs.getString("icon_pack", null) == null && app.iconPack == null }
         } finally {
             runOnMainSync { home?.finish() }
             prefs.edit().apply {

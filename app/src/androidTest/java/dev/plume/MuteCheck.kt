@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.media.AudioManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import dev.plume.remote.Remap
 
 /** Uses the real audio service and restores its original mute state. Run on a device with adjustable volume. */
 class MuteCheck(private val runner: Instrumentation) {

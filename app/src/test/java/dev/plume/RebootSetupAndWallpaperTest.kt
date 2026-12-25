@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import dev.plume.setup.isGoogleTvLauncher
+import dev.plume.wallpaper.pickFolderPhoto
 
 class RebootSetupAndWallpaperTest {
 

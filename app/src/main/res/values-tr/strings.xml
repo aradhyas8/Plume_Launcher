@@ -11,16 +11,16 @@
     <string name="photo_added">\"%1$s\" eklendi. Başka bir fotoğraf gönderin veya Bitti\'ye basın.</string>
     <string name="video_wallpapers">Canlı duvar kağıtları</string>
     <string name="surprise_me">Beni şaşırt</string>
-    <string name="random_scene">Rastgele sahne</string>
-    <string name="nasa_earth">NASA Dünya</string>
-    <string name="apple_aerial">Apple Aerial</string>
-    <string name="amazon_fire_tv">Amazon Fire TV</string>
     <string name="video_added">\"%1$s\" eklendi. Uygulamak için Bu videoyu kullan\'ı seçin.</string>
     <string name="use_video">Bu videoyu kullan</string>
     <string name="remove_video">Videoyu kaldır…</string>
     <string name="video_sources_credit">Ana ekranınız için hareketli bir sahne seçin. Seçim yapınca indirme başlar.</string>
+    <string name="video_shuffle">İndirilen sahneleri karıştır</string>
+    <string name="video_shuffle_desc">İndirdiğiniz katalog sahnelerini rastgele sırada oynatır</string>
+    <string name="video_shuffle_empty">Önce en az bir sahne indirin</string>
     <string name="video_keep_one">Kullanılmayan sahneleri sil</string>
     <string name="video_keep_one_desc">Kendi videolarınız ve ekran koruyucu sahneleri kalır</string>
+    <string name="video_keep_one_shuffle">Kullanılmayan sahneleri silmek için karıştırmayı kapatın</string>
     <string name="video_downloading">Video indiriliyor: %%%1$d</string>
     <string name="video_download_failed">Bu video indirilemedi veya oynatılamadı. Ağı ve depolamayı kontrol edin.</string>
     <string name="video_cannot_play">Bu TV bu videoyu oynatamıyor. Başka bir duvar kağıdı seçin.</string>
@@ -47,16 +47,14 @@
     <string name="every_30">Her 30 dakikada bir</string>
     <string name="every_60">Her saat</string>
     <string name="every_1440">Her gün</string>
-    <string name="unlock_to_edit">Düzenlemek için kilidi açın…</string>
+    <string name="unlock_to_edit">Düzenlemek için kilidi açın</string>
     <string name="add_from_phone">Telefondan ekle</string>
     <string name="choose_from_tv">Bir klasör seçin</string>
     <string name="remove_photo_row">Fotoğraf kaldır</string>
     <string name="photos_permission">Plume\'un klasörlerinizi gösterebilmesi için fotoğraflara erişim izni gerekiyor</string>
     <string name="home_off_hint">Ayarlar → Sistem → Erişilebilirlik bölümünden \"Plume: Ana Ekran tuşu\" seçeneğini kapatın</string>
     <string name="home_on_hint">Ayarlar → Sistem → Erişilebilirlik bölümünden \"Plume: Ana Ekran tuşu\" seçeneğini açın</string>
-    <string name="dark_wallpaper">Karanlık duvar kağıdı</string>
     <string name="wallpaper">Duvar kağıdı</string>
-    <string name="light_wallpaper">Aydınlık duvar kağıdı</string>
     <string name="folder_photo_changes">Fotoğraf değişim sıklığı</string>
     <string name="no_photos">Fotoğraf bulunamadı. TV\'ye fotoğraf kopyalayın veya içinde fotoğraf olan bir USB bellek takın.</string>
     <string name="choose_folder">Bir klasör seçin</string>
@@ -84,6 +82,7 @@
     <string name="manual">Manuel</string>
     <string name="most_used">En çok kullanılanlar</string>
     <string name="apps_in_row">Uygulamaları seç</string>
+    <string name="auto_add_apps">Yeni uygulamaları Ana Ekrana ekle</string>
     <string name="all">Tümü</string>
     <string name="app_names">Uygulama adları</string>
     <string name="on_focus">Odaklandığında</string>
@@ -125,9 +124,14 @@
     <string name="home_button">Ana Ekran Plume\'u açsın</string>
     <string name="smooth_volume">Akıcı ses</string>
     <string name="default_launcher">Ana ekran uygulaması</string>
-    <string name="plume_press_change">Plume: değiştirmek için basın</string>
     <string name="press_to_set">Ayarlamak için basın</string>
     <string name="updates">Güncellemeler</string>
+    <string name="licences">Lisanslar</string>
+    <string name="help_licences">Plume ve içindeki parçaların lisanslarını okuyun, kaynak kodunu bulun.</string>
+    <string name="licences_note">Plume, GNU GPL 3.0 lisanslı özgür bir yazılımdır. Hiçbir garantisi yoktur. Kaynak kodu: %1$s</string>
+    <string name="licence_gpl">Plume ve Aerial Views’dan Apple sahne listesi</string>
+    <string name="licence_apache">Material simgeleri, Android odak araması ve Kotlin</string>
+    <string name="licence_ofl">Fraunces, saatin serif yazı tipi</string>
     <string name="updating">Güncelleniyor…</string>
     <string name="checking">Denetleniyor…</string>
     <string name="lock_layout">PIN kilidi</string>
@@ -173,8 +177,8 @@
     <string name="cant_open_app">Bu TV, Plume\'un bu uygulamayı açmasına izin vermiyor.</string>
     <string name="remove_from_cw">İzlemeye Devam Et\'ten kaldır</string>
     <string name="open_app">Uygulamayı aç</string>
-    <string name="moving_hint">Taşıma:  ◀ ▶ hareket  ·  OK yerleştir</string>
-    <string name="editing_hint">Uygulama satırı düzenleme:  OK seç / bırak  ·  ◀ ▶ hareket  ·  Geri bitti</string>
+    <string name="moving_hint">Taşıma:  %1$s hareket  ·  OK yerleştir</string>
+    <string name="editing_hint">Uygulama satırı düzenleme:  OK seç / bırak  ·  %1$s hareket  ·  Geri bitti</string>
     <string name="shown">Gösteriliyor</string>
     <string name="hidden">Gizli</string>
     <string name="off">Kapalı</string>
@@ -223,6 +227,7 @@
         <item quantity="other">%d fotoğraf</item>
     </plurals>
     <string name="network_settings">Ağ ayarları</string>
+    <string name="vpn_active">VPN etkin</string>
     <string name="all_apps">Tüm uygulamalar</string>
     <string name="recent_apps">Son uygulamalar</string>
     <string name="act_plume_recents">Plume son uygulamalar</string>
@@ -241,6 +246,9 @@
     <string name="settings">Ayarlar</string>
     <string name="continue_watching">İzlemeye Devam Et</string>
     <string name="home_service_label">Plume: Ana Ekran tuşu</string>
+    <string name="theme_pack">Tema paketi</string>
+    <string name="theme_pack_failed">Tema yüklenemedi, Klasik korundu</string>
+    <string name="theme_pack_fallback">Bu tema sürekli hata verdi, Plume Klasik\'e döndü</string>
     <string name="theme_light">Aydınlık</string>
     <string name="theme_dark">Karanlık</string>
     <string name="theme_auto">Otomatik</string>
@@ -250,7 +258,6 @@
     <string name="auto_note_down">Otomatik bugün karanlık kalır: %1$s için güneş doğmuyor.</string>
     <string name="auto_note_clock">Otomatik %1$s - %2$s arası aydınlıktır. Gün doğumu ve gün batımı için Hava Durumu\'ndan konum seçin.</string>
     <string name="your_area">bölgeniz</string>
-    <string name="help_appearance">Aydınlık veya karanlık tema ve uygulamalarınızın arkasındaki görsel.</string>
     <string name="help_clock_weather">Saatin altındaki hava durumu ve seçili konum.</string>
     <string name="help_apps_row">Satırdaki uygulamalar, sıralamaları ve görünümleri.</string>
     <string name="help_shows_row">Uygulamalarınızın altındaki satır: İzlemeye Devam Et ve uygulamaların eklediği kanallar.</string>
@@ -262,6 +269,7 @@
     <string name="help_location">Hava durumu ile Otomatik temadaki gün doğumu ve gün batımı içindir. Otomatik, konumunuzu internet adresinizden bulur.</string>
     <string name="help_rearrange">Satırdaki uygulamaları taşıyın. Bir uygulama üzerinde OK tuşuna basılı da tutabilirsiniz.</string>
     <string name="help_choose_apps">Satırda görünecek uygulamaları seçin. Diğerleri Tüm uygulamalar\'da kalır.</string>
+    <string name="help_auto_add_apps">Yeni uygulamalar Ana Ekrana eklenir. Kapatırsanız Tüm uygulamalar\'da görünürler.</string>
     <string name="help_order">Manuel kendi sıranızı korur. En çok kullanılanlar en sık açtıklarınızı başa alır.</string>
     <string name="help_icon_style">Her stili denemek için Sol veya Sağ\'a basın. Siz bastıkça satır güncellenir.</string>
     <string name="help_apps_when_hidden">İçerik satırı gizlendiğinde uygulamalar yerinde kalır veya aşağı iner.</string>
@@ -277,7 +285,7 @@
     <string name="help_cards_each">Her kaynak için bir satır, bir seferde biri gösterilir. Bir kartta Aşağı sonraki kaynağı, Yukarı öncekini gösterir. Başlıktan sonraki noktalar ekrandaki kaynağı gösterir.</string>
     <string name="cards_rows_note">Kaynak, Watch Next veya bir uygulamanın eklediği kanaldır. Başlığa göre ve Kanala göre için içerik barındıran iki veya daha fazla kaynak gerekir.</string>
     <string name="cards_rows_one">Şu anda yalnızca bir kaynakta içerik var, bu yüzden satır aynı görünür.</string>
-    <string name="help_from_apps">Bu satıra içerik ekleyebilecek uygulamaları seçin.</string>
+    <string name="help_from_apps">Watch Next\'ten içerik ekleyebilecek uygulamaları seçin. Önerilenler gibi uygulama kanallarını açmak için Kanallar\'ı seçin.</string>
     <string name="help_channels">Uygulamaların eklediği Önerilenler gibi kanalları açın veya kapatın.</string>
     <string name="help_hidden_shows">Satırdan gizlediğiniz içerikler. Hepsini tekrar göstermek için OK\'e basın.</string>
     <string name="help_screensaver_delay">Ekran koruyucunun başlaması için beklenecek süreyi seçin. Bu, TV\'nin bekleme süresini de değiştirir.</string>
@@ -335,7 +343,6 @@
     <string name="align_left">Sol</string>
     <string name="align_centre">Orta</string>
     <string name="align_right">Sağ</string>
-    <string name="section_appearance">Duvar kağıdı ve tema</string>
     <string name="section_app_row">Uygulama satırı</string>
     <string name="section_screensaver">Ekran Koruyucu</string>
     <string name="sources">Kaynaklar</string>
@@ -424,10 +431,7 @@
     <string name="help_screensaver_pick">Tablolar, Aerial Views, fotoğraflarınız veya TV\'nin kendi ekran koruyucusu.</string>
     <string name="help_preview">Ekran koruyucuyu şimdi başlatır. Durdurmak için herhangi bir tuşa basın.</string>
     <string name="help_photo_every">Sonraki fotoğrafın ne sıklıkla gösterileceği.</string>
-    <string name="help_add_from_phone">Telefonunuzla QR kodu tarayın, ardından fotoğraf veya video gönderin.</string>
-    <string name="help_folder">Bu TV\'deki veya bir USB bellekteki klasörde bulunan fotoğraflardan slayt gösterisi.</string>
     <string name="help_my_uploads">Telefonunuzdan gönderdiğiniz fotoğraflar ve videolar.</string>
-    <string name="help_surprise">Rastgele seçilen bir sahneyi oynatır.</string>
     <string name="help_built_in">Plume ile gelen görseller ve düz renkler.</string>
     <string name="get_wallpaper_pack">Daha fazla fotoğraf (%1$s)</string>
     <string name="downloading_wallpapers">Duvar kağıtları indiriliyor (%1$s)…</string>

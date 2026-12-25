@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" class="guide-page">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back up and restore settings | Plume</title>
+<meta name="description" content="Move Plume settings to another TV with a settings backup, including the file path, adb commands, supported fields, and JSON format.">
+<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edeef1" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://plumelauncher.xyz/backup-and-restore/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Plume Launcher">
+<meta property="og:title" content="Back up and restore settings | Plume">
+<meta property="og:description" content="Move Plume settings to another TV with a settings backup, including the file path, adb commands, supported fields, and JSON format.">
+<meta property="og:url" content="https://plumelauncher.xyz/backup-and-restore/">
+<meta property="og:image" content="https://plumelauncher.xyz/home-dark.webp">
+<meta property="og:image:alt" content="Plume home screen with a row of apps, Continue Watching, and a Moonlit Ridge wallpaper">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Back up and restore settings | Plume">
+<link rel="icon" href="../plume-icon.png">
+<link rel="preload" href="../fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../theme.js"></script>
+<script src="../site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "Back up and restore settings | Plume",
+      "description": "Move Plume settings to another TV with a settings backup, including the file path, adb commands, supported fields, and JSON format.",
+      "image": "https://plumelauncher.xyz/home-dark.webp",
+      "datePublished": "2026-12-16",
+      "dateModified": "2026-12-24",
+      "author": {
+        "@type": "Organization",
+        "name": "Plume Launcher",
+        "url": "https://plumelauncher.xyz/"
+      },
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://plumelauncher.xyz/backup-and-restore/"
+      },
+      "inLanguage": "en"
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Plume",
+          "item": "https://plumelauncher.xyz/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Backup and restore",
+          "item": "https://plumelauncher.xyz/backup-and-restore/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<script src="../measurement-config.js" defer></script>
+<script src="../measurement.js" defer></script>
+</head>
+<body>
+<a class="guide-skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="mark" href="../" aria-label="Plume home"><span class="logo" aria-hidden="true"></span></a>
+</header>
+<main id="main" tabindex="-1">
+  <article>
+    <header class="hero wrap guide-hero">
+      <h1>Back up and <span class="accent">restore settings</span></h1>
+      <p class="lede">Move your theme, layout, and preferences to another TV with a settings backup file.</p>
+      <div class="cta">
+        <a class="btn" href="../using-plume/">Using Plume</a>
+        <a class="btn line" href="../setup/">Setup guide</a>
+      </div>
+    </header>
+    <div class="wrap doc guide-copy">
+      <p class="date">Updated <time datetime="2026-12-24">24 December 2026</time> for Plume 1.8</p>
+
+      <section id="save" aria-labelledby="save-title">
+        <h2 id="save-title">Save a backup</h2>
+        <p>Open <strong>Plume settings → Backup → Save backup</strong>. Plume shows the file path after saving. Saving replaces the previous backup file. Copy the file off the TV before uninstalling Plume; uninstall removes the app's backup folder.</p>
+        <p>The usual path is <code>/sdcard/Android/media/dev.plume/backup/plume-settings.json</code>:</p>
+<pre><code>adb pull /sdcard/Android/media/dev.plume/backup/plume-settings.json</code></pre>
+      </section>
+
+      <section id="restore" aria-labelledby="restore-title">
+        <h2 id="restore-title">Restore on another TV</h2>
+        <p>On the destination TV, install and open Plume, then copy the file:</p>
+<pre><code>adb shell mkdir -p /sdcard/Android/media/dev.plume/backup
+adb push plume-settings.json /sdcard/Android/media/dev.plume/backup/plume-settings.json</code></pre>
+        <p>Select <strong>Plume settings → Backup → Restore backup</strong> and confirm. Plume reloads the home screen.</p>
+      </section>
+
+      <section id="what-moves" aria-labelledby="what-moves-title">
+        <h2 id="what-moves-title">What moves, and what stays</h2>
+        <p>The file transfers theme, glass, icon style, layout, clock, weather, app order, hidden apps, and photo timing. Custom app pictures stay on this TV; settings backups do not include picture files. Missing supported settings return to their defaults. Unknown settings are ignored. An unsupported file version or invalid supported value stops the import before settings change.</p>
+        <p>The PIN, setup state, wallpapers, photo folders, HDMI inputs, remote mappings, usage history, and system settings stay local. This includes Home permissions and screensaver timing. App order applies to apps installed on the destination TV. The file can contain the manual weather location, so keep the exported file private.</p>
+      </section>
+
+      <section id="format" aria-labelledby="format-title">
+        <h2 id="format-title">Backup format</h2>
+        <p>The JSON envelope uses this format. String sets use JSON arrays.</p>
+<pre><code>{"format":"plume-settings","version":1,"settings":{"theme":"dark","row_hidden":["com.example.app"]}}</code></pre>
+      </section>
+
+      <section class="card guide-install" aria-labelledby="get-title">
+        <h2 id="get-title">Get Plume</h2>
+        <p>Free and open source for Google TV and Android TV 8.0 or newer.</p>
+        <div class="cta"><a class="btn get" data-placement="install" href="https://play.google.com/store/apps/details?id=dev.plume"><img src="../google-play.svg" alt="" width="20" height="22">Get it on Google Play</a></div>
+        <p>Fire TV, or no Google Play? Enter <code class="dl">2125356</code> in the Downloader app, or <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">download the APK</a>.</p>
+      </section>
+
+      <section aria-labelledby="related-title">
+        <h2 id="related-title">Related guides</h2>
+        <ul class="guide-links" role="list">
+          <li><a href="../using-plume/">Use Plume on your TV</a></li>
+          <li><a href="../wallpapers-and-screensavers/">Wallpapers and screensavers</a></li>
+          <li><a href="../icon-packs/">App icon packs</a></li>
+          <li><a href="../setup/">Set up Plume and the Home button</a></li>
+          <li><a href="../privacy.html">Privacy and permissions</a></li>
+        </ul>
+        <p><a href="../#guides">All Plume guides</a></p>
+      </section>
+    </div>
+  </article>
+</main>
+<footer><div class="wrap">
+  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher</span>
+  <span class="foot-links"><a href="../#guides">Guides</a><a href="../privacy.html">Privacy</a><a href="../terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
+</div></footer>
+</body>
+</html>

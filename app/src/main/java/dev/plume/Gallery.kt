@@ -17,9 +17,16 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
+import dev.plume.screensaver.AERIAL_SCREENSAVER
+import dev.plume.screensaver.AerialShow
+import dev.plume.screensaver.aerialFiles
+import dev.plume.wallpaper.fitWallpaper
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
+import dev.plume.home.prefersDark
+import dev.plume.wallpaper.PHOTOS
+import dev.plume.wallpaper.folderPhotos
 
 /**
  * Public-domain museum scans, not bundled: downloaded on demand from the repo's `gallery-1` release (the

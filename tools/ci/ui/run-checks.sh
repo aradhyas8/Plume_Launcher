@@ -1,0 +1,142 @@
+#!/bin/sh
+# Runs EmulatorUiCheck and the isolated device checks on a booted device, each
+# in its own instrumentation run, then the v1.8 -> current upgrade check
+# (tools/ci/upgrade/upgrade-check.sh), and fails when any of them crashes or
+# reports a failure: `am instrument` exits 0 even on a crash, so each run is
+# judged by its own output. All checks run even when one fails; the failing
+# names are summarised at the end and in the job summary. On failure the crash
+# buffer is dumped and tools/ci/ui/collect-diag.sh collects diag/ for upload.
+set -u
+adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
+
+# Bound every adb call with GNU timeout where available (as collect-diag.sh
+# does): a hung device can block adb indefinitely. run_adb returns the real
+# exit code (124 on timeout) so the || exit 1 / || true handling below is
+# unchanged; a timed-out instrument leaves no success line in its log, so it
+# is recorded as a failed check and the loop continues. Limits are seconds,
+# roughly 3-5x the longest green-run (release 49345491757) observation for
+# each op, floored at 30s; overridable via env for tools/ci/test-adb-timeouts.sh.
+t_install=${ADB_INSTALL_TIMEOUT:-120}
+t_instrument=${ADB_INSTRUMENT_TIMEOUT:-240}
+t_instrument_small=${ADB_INSTRUMENT_SMALL_TIMEOUT:-60}
+# LayoutFitCheck: 18 pack x icon x display combinations plus restores, ~80 s locally.
+t_instrument_layout=${ADB_INSTRUMENT_LAYOUT_TIMEOUT:-600}
+t_shell=${ADB_SHELL_TIMEOUT:-30}
+t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
+
+run_adb() {
+    _adb_limit=$1
+    shift
+    if command -v timeout >/dev/null 2>&1; then
+        timeout -k 5 "$_adb_limit" "$@"
+    else
+        "$@"
+    fi
+}
+
+# The Play Store is off during the device checks so its package-change broadcasts
+# do not disturb them. Restore only if this script disabled it.
+play_store_disabled=0
+restore_play_store() {
+    [ "${play_store_disabled:-0}" = 1 ] || return 0
+    if run_adb "$t_shell" "$adb" shell pm enable --user 0 com.android.vending >/dev/null 2>&1; then
+        play_store_disabled=0
+    fi
+}
+cleanup() {
+    _rc=$?
+    restore_play_store
+    exit "$_rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
+run_adb "$t_install" "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
+run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle || true
+
+: > instrument.log
+: > failed-checks.txt
+failed=""
+
+run_check() {
+    name=$1
+    class=$2
+    limit=${3:-$t_instrument_small}
+    log="instrument-$name.log"
+    echo "=== $name ($class) ==="
+    rc=0
+    run_adb "$limit" "$adb" shell am instrument -w -e class "$class" dev.plume.test/dev.plume.ActivityTest > "$log" 2>&1 || rc=$?
+    # timeout kills only the local adb client: stop the run on the device too, so it cannot spill into the next check
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        echo "$name timed out after ${limit}s" >> "$log"
+        run_adb "$t_shell" "$adb" shell am force-stop dev.plume || true
+    fi
+    cat "$log"
+    cat "$log" >> instrument.log
+
+    # This app's custom runner reports "N tests, 0 failures" instead of the standard "OK (N test)".
+    if ! grep -qE "[0-9]+ tests, 0 failures" "$log" || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" "$log"; then
+        failed="$failed $name"
+        echo "$name" >> failed-checks.txt
+    fi
+}
+
+# Off from the first check to LayoutFit: on a fresh emulator the Play Store updates itself, and each package change
+# makes Home reload its apps row while EmulatorUiCheck waits for focus on a tile.
+if [ "$(run_adb "$t_shell" "$adb" shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = 1 ] &&
+    run_adb "$t_shell" "$adb" shell pm list packages --user 0 -e com.android.vending 2>/dev/null | grep -qx "package:com.android.vending"; then
+    play_store_disabled=1
+    if run_adb "$t_shell" "$adb" shell pm disable-user --user 0 com.android.vending >/dev/null 2>&1; then
+        # Let the package-change broadcast settle before the first check.
+        run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+    fi
+fi
+run_check EmulatorUiCheck dev.plume.EmulatorUiCheck "$t_instrument"
+run_check BackgroundTaskRetention dev.plume.BackgroundTaskRetentionCheck
+run_check Cue dev.plume.CueSettingsCheck
+run_check IconPacks dev.plume.IconPacksCheck
+run_check SettingsTransfer dev.plume.SettingsTransferCheck
+run_check WallpaperUploads dev.plume.WallpaperUploadsCheck
+run_check CardLinks dev.plume.CardLinksCheck
+run_check ListEnds dev.plume.ListEndsCheck
+run_check Back dev.plume.BackCheck
+run_check AppPictures dev.plume.AppPicturesCheck
+run_check GalleryPreview dev.plume.GalleryPreviewTest
+# Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
+# display itself, also on failure; the reset here covers a killed run. Runs last among device checks so
+# leaked app state or display cannot affect earlier checks.
+run_check LayoutFit dev.plume.LayoutFitCheck "$t_instrument_layout"
+run_adb "$t_shell" "$adb" shell wm size reset || true
+run_adb "$t_shell" "$adb" shell wm density reset || true
+# The What's new card needs an updated app, not a fresh install. Last, so that no other check gets the card.
+run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || true
+run_check WhatsNew dev.plume.WhatsNewCheck
+restore_play_store
+
+echo "=== Upgrade (v1.8 -> current) ==="
+if ! sh tools/ci/upgrade/upgrade-check.sh; then
+    failed="$failed Upgrade"
+    echo "Upgrade" >> failed-checks.txt
+fi
+
+if [ -n "$failed" ]; then
+    echo "FAILED checks:$failed"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+            echo "## UI integration failed (required check)"
+            echo ""
+            echo "Failing checks:$failed"
+            echo ""
+            echo "Diagnostics are uploaded as the \`diag-<api>\` artifact (for example \`diag-30\`; see the failed run)."
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
+    # The crash buffer survives the dead process.
+    run_adb "$t_logcat" "$adb" exec-out logcat -d -b crash -b main > crash.log || true
+    cat crash.log
+    sh tools/ci/ui/collect-diag.sh || true
+    exit 1
+fi
+
+echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"

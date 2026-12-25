@@ -1,7 +1,7 @@
 # Wallpapers
 
 The collection contains ten 3840 × 2160 WebP files, totalling 14,876,034 bytes (14.9 MB).
-The project owner supplied these files. No wallpaper image ships inside the APK.
+The project owner made these pictures with ChatGPT (OpenAI). No wallpaper image ships inside the APK.
 Plume stores the 4K files but currently renders still wallpapers at 1920 × 1080 to limit memory use.
 
 ## Publish a new wallpaper

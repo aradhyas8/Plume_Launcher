@@ -1,0 +1,28 @@
+# An outside pull request passes only when its author ticked the licence terms box (see CONTRIBUTING.md). Ticking it
+# edits the description, which runs this again. The owner's own pull requests skip the job, and a skipped job counts as passed.
+name: Contributor terms
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: terms-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  terms:
+    if: github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Licence terms accepted
+        env:
+          BODY: ${{ github.event.pull_request.body }} # from outside: read as data, never pasted into the script
+        run: |
+          printf '%s' "$BODY" | grep -qiE '^[-*] \[x\] I accept the \[licence terms\]' || {
+            echo "::error::Tick the licence terms box in the pull request description. See CONTRIBUTING.md, Licence of your contribution."
+            exit 1
+          }
