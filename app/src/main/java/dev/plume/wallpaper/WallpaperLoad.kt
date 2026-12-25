@@ -301,6 +301,8 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         video -> dir?.let { File(it, choice.removePrefix("video:")) }
         else -> null
     }
+    val videoDecoderOwner = if (videoShuffle) Any() else null
+    fun launchLoad() {
     io.execute {
         val photo = if (slideshow) try { folderPhotoFor(appContext, choice, homePrefs, deckRef) } catch (_: Exception) { null } else null
         val videoAssets = if (videoShuffle) try { videoFile?.let { appContext.videoAssets(it) } } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } else null
@@ -337,6 +339,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, shown, bmp == null && fromMediaStore(choice),
             if (videoShuffle) videoAssets?.meta else null, shuffleFiles, firstScene)
         handler.post {
+            videoDecoderOwner?.let { releaseVideoDecoder(it) }
             val activity = activityRef.get() ?: return@post
             if (activity.isDestroyed || load != activity.wallpaperLoad) return@post
             if (loaded.folderPending) {
@@ -350,6 +353,8 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
             activity.applyLoadedWallpaper(load, choice, video, slideshow, allowUhd, loaded)
         }
     }
+    }
+    if (videoDecoderOwner != null) useVideoDecoder(videoDecoderOwner) { launchLoad() } else launchLoad()
 }
 
 private fun decodeWallpaperChoice(context: Context, choice: String, allowUhd: Boolean, slideshow: Boolean,

@@ -958,31 +958,11 @@ class MainActivity : Activity() {
     internal var videoPreviewOwner: Any? = null
 
     // Main-thread queue: preview playback and scene extraction never own a decoder at the same time.
-    private var videoDecoderOwner: Any? = null
-    private val videoDecoderQueue = ArrayDeque<Pair<Any, () -> Unit>>()
+    private val videoDecoderGate = MainQueueGate()
 
-    internal fun useVideoDecoder(owner: Any, task: () -> Unit) {
-        if (videoDecoderOwner == null) {
-            videoDecoderOwner = owner
-            task()
-        } else {
-            videoDecoderQueue.addLast(owner to task)
-        }
-    }
+    internal fun useVideoDecoder(owner: Any, task: () -> Unit) = videoDecoderGate.acquire(owner, task)
 
-    internal fun releaseVideoDecoder(owner: Any) {
-        if (videoDecoderOwner !== owner) {
-            videoDecoderQueue.removeAll { it.first === owner }
-            return
-        }
-        if (videoDecoderQueue.isEmpty()) {
-            videoDecoderOwner = null
-        } else {
-            val (nextOwner, task) = videoDecoderQueue.removeFirst()
-            videoDecoderOwner = nextOwner
-            task()
-        }
-    }
+    internal fun releaseVideoDecoder(owner: Any) = videoDecoderGate.release(owner)
 
     internal var unlockedUntil = 0L // one PIN covers a few minutes of changes, until the home screen is left
     internal var pinFails = 0
