@@ -32,6 +32,7 @@ body:
     attributes:
       label: How did you install Plume?
       options:
+        - Google Play
         - Downloader app
         - USB drive / file manager
         - adb

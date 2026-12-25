@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plume Launcher for Android TV and Google TV</title>
-<meta name="description" content="Plume is a free, ad-free, open-source home screen for Android TV and Google TV. Install it on your TV with Downloader code 2125356.">
-<meta name="theme-color" content="#0f1012" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f9f9fb" media="(prefers-color-scheme: light)">
+<meta name="description" content="Plume is a free, ad-free, open-source home screen for Android TV and Google TV. Get it on Google Play.">
+<meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edeef1" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Plume Launcher for Android TV and Google TV">
 <meta property="og:site_name" content="Plume Launcher">
@@ -40,11 +40,12 @@
   "applicationCategory": "UtilitiesApplication",
   "softwareVersion": "1.8",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "downloadUrl": "https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk",
+  "downloadUrl": "https://play.google.com/store/apps/details?id=dev.plume",
+  "installUrl": "https://play.google.com/store/apps/details?id=dev.plume",
   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
   "image": "https://plumelauncher.xyz/home-dark.webp",
   "url": "https://plumelauncher.xyz/",
-  "sameAs": "https://github.com/aradhyas8/Plume_Launcher"
+  "sameAs": ["https://play.google.com/store/apps/details?id=dev.plume", "https://github.com/aradhyas8/Plume_Launcher"]
 }
 </script>
 <link rel="icon" href="plume-icon.png">
@@ -55,26 +56,19 @@
 <script src="site.js" defer></script>
 <script src="measurement-config.js" defer></script>
 <script src="measurement.js" defer></script>
+<noscript><style>.switch, [data-copy] { display: none; }</style></noscript>
 </head>
 <body>
-<div class="top">
-  <a class="mark frost" href="./"><span class="logo" role="img" aria-label="Plume logo"></span>Plume</a>
-  <a class="pill frost" href="#get"><span class="wide">Get Plume&nbsp;·&nbsp;</span><span id="top-version">v1.8</span></a>
-</div>
+<header class="top"><a class="mark" href="./" aria-label="Plume home"><span class="logo" aria-hidden="true"></span></a></header>
 
 <main>
   <section class="hero wrap">
     <h1>Your favorite apps. Your <span class="accent">next episode</span>.</h1>
-    <p class="lede">A lightweight, ad-free home for Android TV and Google TV. Open your favorite apps and resume shows in supported apps, with free wallpapers and app artwork.</p>
-    <div class="cta">
-      <a class="btn" id="download" data-placement="hero" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">
-        <span>Download APK</span><span class="meta" id="download-meta">0.6 MB</span>
-      </a>
-      <a class="btn line" href="#get" aria-label="Downloader code 2125356, see install steps">Downloader&nbsp;<code>2125356</code></a>
-    </div>
-    <div class="hero-notes fine">
-      <p>TV install: code 2125356 · <a href="setup/">Setup guide</a></p>
-      <p>Open source · No account or analytics · <a href="privacy.html">Permissions</a></p>
+    <p class="lede">A free home screen for your TV, without the ads.</p>
+    <div class="ways">
+      <a class="tile first" data-placement="hero" href="https://play.google.com/store/apps/details?id=dev.plume"><img src="google-play.svg" alt="" width="24" height="24"><span><strong>Google Play</strong><small>Google TV and Android TV</small></span></a>
+      <a class="tile" href="#fire-tv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 2h3v9.700l3.700-3.700 2.100 2.100-7.300 7.300-7.300-7.300 2.100-2.100 3.700 3.700zM3.500 19h17v3h-17z"/></svg><span><strong>Fire TV</strong><small>Downloader code <b>2125356</b></small></span></a>
+      <a class="code" href="https://github.com/aradhyas8/Plume_Launcher"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg><span>Steal our code (legally)</span></a>
     </div>
   </section>
 
@@ -93,109 +87,96 @@
 
   <div class="wrap">
     <section class="voices" id="reviews" aria-label="What people say">
-      <h2 class="sec-title">What people say.</h2>
+      <h2 class="sec-title">What people say</h2>
       <div class="press-grid">
         <figure class="card lead">
-          <p class="src">Android Authority · 24 Nov 2026</p>
-          <blockquote>“Navigating Plume feels far quicker and more intentional than any other launcher I've used on my Chromecast.”</blockquote>
-          <blockquote class="sub">“Plume goes a long way to making my aged streamer feel new again.”</blockquote>
-          <figcaption>Andy Walker · <a href="https://www.androidauthority.com/plume-launcher-google-tv-chromecast-3737579/">Read the review</a></figcaption>
+          <blockquote>“Navigating Plume feels far quicker and more intentional than any other launcher I’ve used on my Chromecast.”</blockquote>
+          <figcaption>Andy Walker, <a href="https://www.androidauthority.com/plume-launcher-google-tv-chromecast-3737579/">Android Authority</a></figcaption>
         </figure>
-        <figure class="card">
-          <p class="src">TuttoAndroid · 24 Nov 2026</p>
-          <blockquote lang="it">“L'essenzialità non sacrifica l'estetica.”</blockquote>
-          <figcaption>Minimalism that doesn't sacrifice looks · <a href="https://www.tuttoandroid.net/news/2026/11/24/plume-launcher-chromecast-google-tv-4k-veloce-1184668/">Read (Italian)</a></figcaption>
-        </figure>
-        <a class="card video" href="https://www.youtube.com/watch?v=d2ShJhqjqcM">
-          <p class="src"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>YouTube · Github Awesome</p>
+        <a class="card video" href="https://www.youtube.com/watch?v=d2ShJhqjqcM&amp;t=891s">
+          <p class="src"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>YouTube</p>
           <strong>GitHub Trending Weekly #55</strong>
-          <span>Plume at 14:51</span>
+          <span>Github Awesome, Plume at 14:51</span>
         </a>
         <a class="card video" href="https://www.youtube.com/watch?v=9ezA9iqsDJQ">
-          <p class="src"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>YouTube · Android TV Arabic</p>
-          <strong>Full video review, in Arabic</strong>
-          <span>Title, translated: “The best interface for TVs and TV boxes”</span>
+          <p class="src"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>YouTube</p>
+          <strong>Full review in Arabic</strong>
+          <span>Android TV Arabic</span>
         </a>
       </div>
       <div class="people">
-        <figure><blockquote>“Overall, it's a fantastic launcher and easily my new daily driver.”</blockquote><figcaption>u/Strict-Drummer7230 on Reddit</figcaption></figure>
-        <figure><blockquote>“I just discovered Plume by random, this is wonderful! More beautiful than the new FireTV home.”</blockquote><figcaption><a href="https://github.com/aradhyas8/Plume_Launcher/issues/271">DJiK on GitHub</a></figcaption></figure>
-        <figure><blockquote>“Everything I need, no ads, simple. I highly recommend it.”</blockquote><figcaption>u/java02 on Reddit</figcaption></figure>
-        <figure><blockquote>“As a UX/UI designer that is super clean and modern looking! I love that!”</blockquote><figcaption>u/UnhingedSloops on Reddit</figcaption></figure>
-        <figure><blockquote>“Huge kudos for Plume Launcher! The minimalist philosophy, the sleek Glass aesthetic, the zero-ads/zero-tracking approach…”</blockquote><figcaption><a href="https://github.com/aradhyas8/Plume_Launcher/issues/264">FloMarl69 on GitHub</a></figcaption></figure>
-        <figure><blockquote>“Thank you so much for your work. It looks like I have a new TV.”</blockquote><figcaption>u/MisantropoGO on Reddit</figcaption></figure>
+        <figure><blockquote>“Minimalism that doesn’t sacrifice looks.”</blockquote><figcaption><a href="https://www.tuttoandroid.net/news/2026/11/24/plume-launcher-chromecast-google-tv-4k-veloce-1184668/">TuttoAndroid</a>, translated</figcaption></figure>
+        <figure><blockquote>“Thank you so much for your work. It looks like I have a new TV.”</blockquote><figcaption>MisantropoGO, Reddit</figcaption></figure>
+        <figure><blockquote>“Everything I need, no ads, simple. I highly recommend it.”</blockquote><figcaption>java02, Reddit</figcaption></figure>
+        <figure><blockquote>“More beautiful than the new FireTV home.”</blockquote><figcaption><a href="https://github.com/aradhyas8/Plume_Launcher/issues/271">DJiK</a>, GitHub</figcaption></figure>
       </div>
     </section>
 
     <section class="feat" id="features">
       <h2 class="sec-title">Features</h2>
       <div class="small">
-        <div><h3>Wallpapers</h3><p>250+ Apple, Amazon and NASA scenes, Bing's photo of the day, your own photos or live video.</p></div>
-        <div><h3>Glass</h3><p>Clear or Frosted tiles. The selected one rises. Text stays readable on any picture.</p></div>
-        <div><h3>Continue Watching</h3><p>Your shows and films from your apps, with the time left. Stremio and Nuvio too.</p></div>
-        <div><h3>Cue</h3><p>A small pill for what's playing, live scores and rain alerts. Then it goes away.</p></div>
-        <div><h3>Make it yours</h3><p>Three tile sizes, logos, banners or icon packs. Reorder, hide, PIN-lock the layout.</p></div>
-        <div><h3>Your Home button</h3><p>Set Home to open Plume on supported builds. <a href="setup/#set-home">See the setup steps</a>.</p></div>
-        <div><h3>Sources and Recent apps</h3><p>Switch HDMI inputs from the top bar on supported devices. Hold OK on All apps to find Recent apps.</p></div>
-        <div><h3>No ads, no tracking</h3><p>No sponsored rows, no account, no analytics. Settings stay on your TV.</p></div>
+        <div><h3>Wallpapers</h3><p>250+ scenes, or your own photos and videos.</p></div>
+        <div><h3>Glass</h3><p>Clear or frosted tiles over any picture.</p></div>
+        <div><h3>Continue Watching</h3><p>Your shows, one press away.</p></div>
+        <div><h3>Cue</h3><p>Music, live scores and rain alerts.</p></div>
+        <div><h3>Your layout</h3><p>Icon packs, three tile sizes, PIN lock.</p></div>
+        <div><h3>Home button</h3><p>Home opens Plume on supported TVs.</p></div>
+        <div><h3>Recent apps</h3><p>Jump back to what you used last.</p></div>
+        <div><h3>HDMI inputs</h3><p>Switch inputs from the top bar on supported TVs.</p></div>
       </div>
       <div class="pair">
-        <figure><img src="feature-clear.webp" alt="Plume home screen with Arctic Aurora wallpaper and clear glass tiles" width="1920" height="1080" loading="lazy"><figcaption>Arctic Aurora · Dark · Clear glass</figcaption></figure>
-        <figure><img id="shot-2" src="home-light.webp" alt="Continue Watching and the Cue pill over the Humpback Whale wallpaper" width="1920" height="1080" loading="lazy"><figcaption id="shot-2-cap">Humpback Whale · Light · Frosted glass</figcaption></figure>
+        <figure><img src="feature-clear.webp" alt="Plume home screen with Arctic Aurora wallpaper and clear glass tiles" width="1920" height="1080" loading="lazy"><figcaption>Arctic Aurora, clear glass</figcaption></figure>
+        <figure><img id="shot-2" src="home-light.webp" alt="Continue Watching and the Cue pill over the Humpback Whale wallpaper" width="1920" height="1080" loading="lazy"><figcaption id="shot-2-cap">Humpback Whale, frosted glass</figcaption></figure>
       </div>
     </section>
 
     <section aria-label="Numbers">
       <div class="stats">
-        <div><strong id="apk-downloads">22,130</strong><span>Downloads, incl. updates</span></div>
-        <div><strong id="stars">433</strong><span>GitHub stars</span></div>
+        <div><strong id="apk-downloads">25,513</strong><span>GitHub downloads, incl. updates</span></div>
+        <div><strong id="stars">484</strong><span>GitHub stars</span></div>
         <div><strong>0</strong><span>Ads, trackers, accounts</span></div>
       </div>
-      <p class="stats-note">Total APK downloads from GitHub Releases, including in-app updates, as of <time id="apk-download-month" datetime="2026-12">December 2026</time>.</p>
     </section>
 
     <section class="end" id="get">
       <h2>Get Plume.</h2>
-      <p class="fine"><span id="hero-version">v1.8</span> · <time id="hero-date" datetime="2026-11-23">23 Nov 2026</time> · <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest">What's new</a></p>
-      <div class="digits" aria-label="Downloader code 2 1 2 5 3 5 6"><span>2</span><span>1</span><span>2</span><span>5</span><span>3</span><span>5</span><span>6</span></div>
+      <p class="lede">Search Google Play on your TV for <strong>Plume Launcher</strong>.<br>Needs Android 8.0 or newer.</p>
       <div class="cta">
-        <button type="button" class="btn" data-copy="2125356">Copy code</button>
-        <a class="btn line" id="download-2" data-placement="install" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
+        <a class="btn get" data-placement="install" href="https://play.google.com/store/apps/details?id=dev.plume"><img src="google-play.svg" alt="" width="20" height="22">Get it on Google Play</a>
       </div>
-      <ol class="steps">
-        <li><strong>Get Downloader</strong><span>Install <em>Downloader</em> by AFTVnews from your TV’s app store.</span></li>
-        <li><strong>Enter the code</strong><span>Type <b>2125356</b> and select Go. Allow installs when asked.</span></li>
-        <li><strong>Open Plume</strong><span>Follow the Home button setup. Plume updates itself after that.</span></li>
-      </ol>
-      <p class="fine">Android 8.0 or newer. Some Android-based Fire OS devices work with limits. <a href="setup/">Full setup guide</a></p>
-      <details class="more">
-        <summary>Other ways to install</summary>
-        <div class="more-body">
-          <p><strong>USB drive.</strong> <a href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download the APK</a>, copy it to a USB drive and open it with a file manager on the TV.</p>
-          <p><strong>adb.</strong> From a computer on the same network:</p>
-          <div class="cmd"><code>adb install Plume.apk</code><button type="button" class="copy" data-copy="adb install Plume.apk" aria-label="Copy command"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg></button></div>
-          <p><strong>Android 13 and newer.</strong> Some Android builds restrict Accessibility for sideloaded apps. The <a href="setup/#android-13">setup guide explains the one-time fix</a>.</p>
+      <div class="alt-install" id="fire-tv">
+        <div>
+          <h3>Fire TV</h3>
+          <p>Enter this code in the Downloader app. It also works on Android TVs without Google Play.</p>
+          <p><a href="setup/#fire-tv">Check that your Fire TV is supported</a></p>
         </div>
-      </details>
-      <p class="play">Plume is in Google Play testing. GitHub is the official source until the Play release.</p>
+        <div>
+          <div class="digits" role="img" aria-label="Downloader code 2 1 2 5 3 5 6"><span>2</span><span>1</span><span>2</span><span>5</span><span>3</span><span>5</span><span>6</span></div>
+          <div class="cta">
+            <button type="button" class="btn" data-copy="2125356">Copy code</button>
+            <a class="btn line" data-placement="install" href="https://github.com/aradhyas8/Plume_Launcher/releases/latest/download/Plume.apk">Download APK</a>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="home-guides" id="guides" aria-labelledby="guides-title">
       <h2 id="guides-title">Guides</h2>
       <ul class="guide-links" role="list">
+        <li><a href="setup/">Set up Plume</a></li>
         <li><a href="using-plume/">Use Plume on your TV</a></li>
         <li><a href="wallpapers-and-screensavers/">Wallpapers and screensavers</a></li>
         <li><a href="icon-packs/">App icon packs</a></li>
         <li><a href="backup-and-restore/">Back up and restore settings</a></li>
-        <li><a href="plume-vs-projectivy/">Plume vs Projectivy Launcher</a></li>
-        <li><a href="plume-vs-monet/">Plume vs Monet Launcher</a></li>
-        <li><a href="plume-vs-at4k/">Plume vs AT4K Launcher</a></li>
-        <li><a href="plume-vs-flauncher/">Plume vs FLauncher</a></li>
+        <li><a href="chromecast-launcher/">Plume on Chromecast</a></li>
+        <li><a href="hisense-tcl-launcher/">Plume on Hisense or TCL</a></li>
         <li><a href="speed-up-google-tv/">Speed up Google TV</a></li>
-        <li><a href="remove-google-tv-ads/">Remove Google TV home screen ads</a></li>
-        <li><a href="apple-tv-style-launcher/">Give Google TV an Apple TV-style home</a></li>
-        <li><a href="hisense-tcl-launcher/">Set up Plume on Hisense or TCL</a></li>
-        <li><a href="chromecast-launcher/">Set up Plume on Chromecast with Google TV</a></li>
+        <li><a href="remove-google-tv-ads/">Remove Google TV ads</a></li>
+        <li><a href="apple-tv-style-launcher/">Apple TV-style home</a></li>
+        <li><a href="plume-vs-projectivy/">Plume vs Projectivy</a></li>
+        <li><a href="plume-vs-monet/">Plume vs Monet</a></li>
+        <li><a href="plume-vs-at4k/">Plume vs AT4K</a></li>
+        <li><a href="plume-vs-flauncher/">Plume vs FLauncher</a></li>
       </ul>
     </section>
 
@@ -217,17 +198,13 @@
         <summary>Does it work on Fire TV?</summary>
         <div class="more-body"><p>Some devices with Android-based Fire OS 7 or later work with limits. Vega OS devices cannot install the Android APK. <a href="setup/#fire-tv">Fire TV setup</a>.</p></div>
       </details>
-      <details class="more">
-        <summary>Is Plume on the Play Store?</summary>
-        <div class="more-body"><p>Not yet. It is in testing. Get it from <a href="https://github.com/aradhyas8/Plume_Launcher/releases">GitHub</a>.</p></div>
-      </details>
     </section>
   </div>
 </main>
 
 <footer><div class="wrap">
-  <span class="foot-brand"><span class="logo" role="img" aria-label="Plume logo"></span>Plume Launcher · GPL-3.0</span>
-  <span class="foot-links"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
+  <span class="foot-brand"><span class="logo" aria-hidden="true"></span>Plume Launcher</span>
+  <span class="foot-links"><a href="./#guides">Guides</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/aradhyas8/Plume_Launcher/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/aradhyas8/Plume_Launcher">GitHub</a></span>
 </div></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -235,15 +212,15 @@
 <script>
 (function () {
   // The Dark/Light switch sets the theme of the whole site. The hero shows the matching home screen
-  // and the Continue Watching chapter shows the other one.
+  // and the second Features picture shows the other one.
   var shot = document.getElementById('shot');
   var shotSource = document.getElementById('shot-source');
   var shot2 = document.getElementById('shot-2');
   var cap2 = document.getElementById('shot-2-cap');
   var buttons = document.querySelectorAll('[data-shot]');
   var info = {
-    dark: { alt: 'Plume home screen with Sand Dunes wallpaper, dark theme and frosted glass', cap: 'Sand Dunes · Dark · Frosted glass' },
-    light: { alt: 'Plume home screen with Humpback Whale wallpaper, light theme and frosted glass', cap: 'Humpback Whale · Light · Frosted glass' }
+    dark: { alt: 'Plume home screen with Sand Dunes wallpaper, dark theme and frosted glass', cap: 'Sand Dunes, frosted glass' },
+    light: { alt: 'Plume home screen with Humpback Whale wallpaper, light theme and frosted glass', cap: 'Humpback Whale, frosted glass' }
   };
   function show(theme) {
     var other = theme === 'light' ? 'dark' : 'light';
@@ -301,35 +278,19 @@
     });
   });
 
-  // Show the latest version, its date and APK size, and the live star count, when GitHub answers.
+  // Show the live star count when GitHub answers.
   var api = 'https://api.github.com/repos/aradhyas8/Plume_Launcher';
   function publishStat(id, value) {
     var el = document.getElementById(id);
     el.dataset.rolling = '';
     el.textContent = value.toLocaleString('en-US');
   }
-  fetch(api + '/releases/latest')
-    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (rel) {
-      var apk = (rel.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
-      if (!apk) return;
-      var version = 'v' + rel.tag_name.replace(/^v/i, '');
-      var date = document.getElementById('hero-date');
-      document.getElementById('download-meta').textContent = (apk.size / 1048576).toFixed(1) + ' MB';
-      document.getElementById('top-version').textContent = version;
-      document.getElementById('hero-version').textContent = version;
-      if (rel.published_at) {
-        date.dateTime = rel.published_at.slice(0, 10);
-        date.textContent = new Date(rel.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-      }
-    })
-    .catch(function () {});
   fetch(api)
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (repo) { if (Number.isSafeInteger(repo.stargazers_count)) publishStat('stars', repo.stargazers_count); })
     .catch(function () {});
 
-  // Keep the dated snapshot if any page of GitHub's release list is unavailable.
+  // Keep the snapshot in the page if any page of GitHub's release list is unavailable.
   function countApkDownloads(url, total) {
     return fetch(url).then(function (response) {
       if (!response.ok) throw new Error('Release list is unavailable');
@@ -347,11 +308,7 @@
   countApkDownloads(api + '/releases?per_page=100', 0)
     .then(function (total) {
       if (!Number.isSafeInteger(total) || total <= 0) return;
-      var now = new Date();
-      var month = document.getElementById('apk-download-month');
       publishStat('apk-downloads', total);
-      month.dateTime = now.toISOString().slice(0, 7);
-      month.textContent = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     })
     .catch(function () {});
 })();
