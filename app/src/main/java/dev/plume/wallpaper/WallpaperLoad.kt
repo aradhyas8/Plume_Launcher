@@ -232,6 +232,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         }
         return
     }
+    if (choice == VIDEO_SHUFFLE && videoWallpaper.updateShuffle(wallpaperDir()?.let { shuffleCatalogFiles(videoScenes(this), it) }.orEmpty())) return
     val view = findViewById<ImageView>(R.id.wallpaper)
     if (resumed && choice == Bing.CHOICE) Bing.refresh(applicationContext, prefs)
     val video = choice.startsWith("video:")
@@ -525,15 +526,16 @@ private fun Context.extractVideoAssets(video: File, posterFile: File, metaFile: 
             val vw = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()?.coerceAtLeast(1) ?: dw
             val vh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()?.coerceAtLeast(1) ?: dh
             val mw = VIDEO_META_WIDTH.coerceAtMost(vw)
-            val mh = maxOf(1, mw * vh / vw)
+            val mh = (mw * vh / vw).coerceIn(1, VideoColorMeta.MAX_SIDE)
             val duration = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             val count = if (duration <= 0L) 1 else VIDEO_META_FRAMES
             val span = (duration - 1L).coerceAtLeast(0L)
             val frames = ArrayList<ByteArray>(count)
             for (i in 0 until count) {
                 val t = if (count == 1) 0L else span * i / (count - 1)
-                val f = if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(t * 1000, at, mw, mh)
-                else r.getFrameAtTime(t * 1000, at)?.let { b -> Bitmap.createScaledBitmap(b, mw, mh, true).also { s -> if (s !== b) b.recycle() } }
+                val raw = if (Build.VERSION.SDK_INT >= 27) r.getScaledFrameAtTime(t * 1000, at, mw, mh)
+                else r.getFrameAtTime(t * 1000, at)
+                val f = raw?.let { b -> if (b.width == mw && b.height == mh) b else Bitmap.createScaledBitmap(b, mw, mh, true).also { s -> if (s !== b) b.recycle() } }
                 if (f != null) {
                     val px = IntArray(mw * mh)
                     f.getPixels(px, 0, mw, 0, 0, mw, mh)

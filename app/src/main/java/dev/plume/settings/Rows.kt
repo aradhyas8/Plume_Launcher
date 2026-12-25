@@ -367,7 +367,8 @@ internal fun MainActivity.wallpaperThumb(choice: String, forDark: Boolean, big: 
         setColorFilter(look.ink(.4f))
     }
     // Fixed pictures keep their small copy, so a grid opened again shows them at once; Bing, shows and folders change.
-    val key = "$choice|$big".takeIf { listOf("pack:", "file:", "video:", "photo:").any { choice.startsWith(it) } }
+    // Shuffle's first scene can change when files are removed: re-read its cached poster instead of pinning a stale thumb.
+    val key = "$choice|$big".takeIf { choice != VIDEO_SHUFFLE && listOf("pack:", "file:", "video:", "photo:").any { choice.startsWith(it) } }
     val cached = key?.let { thumbCache.get(it) }
     if (cached != null) {
         scaleType = ImageView.ScaleType.CENTER_CROP

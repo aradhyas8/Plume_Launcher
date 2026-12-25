@@ -22,8 +22,11 @@ import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
 import dev.plume.setup.fireTv
+import dev.plume.wallpaper.VIDEO_SHUFFLE
 import dev.plume.wallpaper.VideoScene
+import dev.plume.wallpaper.currentWallpaper
 import dev.plume.wallpaper.downloadVideoScene
+import dev.plume.wallpaper.loadWallpaper
 import dev.plume.wallpaper.pickFolder
 import dev.plume.wallpaper.returnTo
 import dev.plume.wallpaper.wallpaperDir
@@ -123,9 +126,13 @@ internal fun MainActivity.pickAerialKind(kind: String, scenes: List<VideoScene>,
 internal fun MainActivity.removeAerialScene(scene: VideoScene, file: File, back: () -> Unit) {
     showPage(scene.name, listOf(page(getString(R.string.delete)) {
         val choice = "video:${file.name}"
-        // The wallpaper still uses it: keep it, or Home would lose its picture.
-        if (choice == prefs.getString("wp_light", null) || choice == prefs.getString("wp_dark", null)) {
+        val light = prefs.getString("wp_light", null)
+        val dark = prefs.getString("wp_dark", null)
+        // The wallpaper still uses it, or the active shuffle playlist does: keep it.
+        if (choice == light || choice == dark) {
             toast(getString(R.string.aerial_in_use), long = true)
+        } else if (light == VIDEO_SHUFFLE || dark == VIDEO_SHUFFLE) {
+            toast(getString(R.string.video_keep_one_shuffle), long = true)
         } else {
             file.delete()
             if (aerialScreensaverOn() && aerialFiles(this).isEmpty()) stopGallery()
@@ -144,6 +151,7 @@ internal fun MainActivity.downloadAerialScene(scene: VideoScene, file: File, bac
             aerialDownload = null
             if (isDestroyed) return@post
             if (!ok) toast(getString(R.string.video_download_failed), long = true)
+            if (ok && currentWallpaper() == VIDEO_SHUFFLE) loadWallpaper()
             if (settingsScrim.visibility == View.VISIBLE) back()
         }
     }

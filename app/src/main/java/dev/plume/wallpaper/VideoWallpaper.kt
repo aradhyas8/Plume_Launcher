@@ -33,6 +33,7 @@ internal class VideoWallpaper(
     private var lastPlayed: File? = null
     private val failed = mutableSetOf<File>()
     private var failures = 0
+    private var errorReported = false
     private var preparing = false
     private var generation = 0
 
@@ -47,6 +48,7 @@ internal class VideoWallpaper(
             lastPlayed = null
             failed.clear()
             failures = 0
+            errorReported = false
             deck.reset(emptyList(), previous = null)
             this.file = file
         } else if (play && rendered) onFrame() // same video, already on screen: the caller covered it with the picture again
@@ -55,8 +57,24 @@ internal class VideoWallpaper(
         if (ready && active) start()
     }
 
+    /** Keeps an already-running playlist alive on reloads; only the file list is refreshed. */
+    fun updateShuffle(files: List<File>): Boolean {
+        if (!shuffle) return false
+        val currentValid = current?.let { it.isFile && it in files } == true
+        if (!currentValid) return false
+        val before = shuffleFiles.toSet()
+        shuffleFiles = files
+        failed.retainAll(files.toSet())
+        if (files.any { it.isFile && it !in failed && it !in before }) {
+            failures = 0
+            errorReported = false
+        }
+        return true
+    }
+
     fun showShuffle(files: List<File>, play: Boolean, initial: File? = null) {
-        if (!shuffle) {
+        val currentValid = shuffle && current?.let { it.isFile && it in files } == true
+        if (!currentValid) {
             release()
             shuffle = true
             file = null
@@ -64,10 +82,16 @@ internal class VideoWallpaper(
             lastPlayed = null
             failed.clear()
             failures = 0
+            errorReported = false
             deck.reset(files.filter { it.isFile }, previous = null)
         }
+        val before = shuffleFiles.toSet()
         shuffleFiles = files
         failed.retainAll(files.toSet())
+        if (currentValid && files.any { it.isFile && it !in failed && it !in before }) {
+            failures = 0
+            errorReported = false
+        }
         if (initial != null && initial.isFile && initial in files && (current == null || current !in files)) {
             current = initial
             lastPlayed = initial
@@ -97,6 +121,7 @@ internal class VideoWallpaper(
         lastPlayed = null
         failed.clear()
         failures = 0
+        errorReported = false
         deck.reset(emptyList(), previous = null)
         surface.visibility = android.view.View.GONE
     }
@@ -109,7 +134,7 @@ internal class VideoWallpaper(
         if (player != null || preparing) return
         if (shuffle) {
             val target = current?.takeIf { it.isFile && it in shuffleFiles } ?: nextScene()
-            if (target == null) { surface.visibility = android.view.View.GONE; onError(); return }
+            if (target == null) { failPlaylist(); return }
             preparing = true
             val token = generation
             onScene(target) { ok ->
@@ -185,8 +210,13 @@ internal class VideoWallpaper(
         if (bad != null) failed += bad
         current = null
         failures++
-        if (failures < shuffleFiles.size) start() else {
-            surface.visibility = android.view.View.GONE
+        if (failures < shuffleFiles.size) start() else failPlaylist()
+    }
+
+    private fun failPlaylist() {
+        surface.visibility = android.view.View.GONE
+        if (!errorReported) {
+            errorReported = true
             onError()
         }
     }

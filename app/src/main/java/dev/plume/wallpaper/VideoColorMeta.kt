@@ -27,7 +27,7 @@ internal class VideoColorMeta(val width: Int, val height: Int, val frames: List<
     companion object {
         private const val MAGIC = 0x504C4D45 // "PLME"
         private const val VERSION = 1
-        private const val MAX_SIDE = 64
+        internal const val MAX_SIDE = 64
         private const val MAX_FRAMES = 16
 
         fun readFrom(input: InputStream): VideoColorMeta? {

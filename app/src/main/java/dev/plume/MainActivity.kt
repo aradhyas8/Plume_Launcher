@@ -124,9 +124,13 @@ import dev.plume.wallpaper.PackPhoto
 import dev.plume.wallpaper.PhotoWallpaperSurface
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.UploadServer
+import dev.plume.wallpaper.VIDEO_SHUFFLE
 import dev.plume.wallpaper.VideoColorMeta
 import dev.plume.wallpaper.VideoWallpaper
 import dev.plume.wallpaper.prepareVideoScene
+import dev.plume.wallpaper.shuffleCatalogFiles
+import dev.plume.wallpaper.videoScenes
+import dev.plume.wallpaper.wallpaperDir
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
 import java.io.File
 import dev.plume.home.BAKED_BUDGET
@@ -382,7 +386,14 @@ class MainActivity : Activity() {
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
             { layout.wallpaper?.alpha = 0f },
-            { layout.wallpaper?.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) },
+            {
+                layout.wallpaper?.alpha = 1f
+                if (resumed) {
+                    val empty = currentWallpaper() == VIDEO_SHUFFLE &&
+                        wallpaperDir()?.let { shuffleCatalogFiles(videoScenes(this), it) }.isNullOrEmpty()
+                    toast(getString(if (empty) R.string.video_shuffle_empty else R.string.video_cannot_play), long = true)
+                }
+            },
             { file, done -> prepareVideoScene(file, done) })
         for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
         homeApps = AppRow(this, layout.appRow, layout.appScroll)

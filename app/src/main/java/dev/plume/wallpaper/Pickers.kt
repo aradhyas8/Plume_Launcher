@@ -727,6 +727,7 @@ internal fun MainActivity.downloadVideo(forDark: Boolean, item: VideoScene, file
 
 internal fun MainActivity.previewVideo(forDark: Boolean, file: File, back: () -> Unit) {
     videoWallpaper.pause()
+    videoSceneLoad++
     findViewById<ImageView>(R.id.wallpaper).alpha = 1f
     val preview = VideoView(this).apply {
         layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(182)).apply {
@@ -758,7 +759,10 @@ internal fun MainActivity.previewVideo(forDark: Boolean, file: File, back: () ->
             videoPreview = null
             videoPreviewFile = null
         }
-        if (resumed && currentWallpaper().startsWith("video:")) videoWallpaper.resume()
+        if (resumed && currentWallpaper() == VIDEO_SHUFFLE) {
+            val files = wallpaperDir()?.let { shuffleCatalogFiles(videoScenes(this@previewVideo), it) }.orEmpty()
+            if (videoWallpaper.updateShuffle(files)) videoWallpaper.resume() else loadWallpaper()
+        } else if (resumed && currentWallpaper().startsWith("video:")) videoWallpaper.resume()
     }
     preview.start()
 }
