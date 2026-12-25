@@ -9,8 +9,10 @@
   --ink-2: oklch(76% 0.008 270);
   --ink-3: oklch(69% 0.008 270);
   --rule: oklch(34% 0.007 270);
-  --glow: oklch(70% 0.12 60 / .32);
+  --glow: oklch(62% 0.12 255 / .3);
   --accent: oklch(78% 0.10 230);
+  --tray: linear-gradient(oklch(25% .007 270), oklch(30% .008 270));
+  --tray-edge: inset 0 2px 4px oklch(0% 0 0 / .45), 0 1px 0 oklch(100% 0 0 / .07);
   --font-display: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -31,6 +33,8 @@
     --rule: oklch(84% 0.007 270);
     --glow: oklch(65% 0.12 330 / .3);
     --accent: oklch(48% 0.11 230);
+    --tray: linear-gradient(oklch(85.5% .008 265), oklch(90% .006 265));
+    --tray-edge: inset 0 2px 4px oklch(30% .03 265 / .22), 0 1px 0 oklch(99% 0 0 / .9);
     --logo: url("plume-icon.png");
     color-scheme: light;
   }
@@ -44,6 +48,8 @@
   --rule: oklch(84% 0.007 270);
   --glow: oklch(65% 0.12 330 / .3);
   --accent: oklch(48% 0.11 230);
+  --tray: linear-gradient(oklch(85.5% .008 265), oklch(90% .006 265));
+  --tray-edge: inset 0 2px 4px oklch(30% .03 265 / .22), 0 1px 0 oklch(99% 0 0 / .9);
   --logo: url("plume-icon.png");
   color-scheme: light;
 }
@@ -67,24 +73,65 @@ section[id], h3[id], [id="fire-tv"] { scroll-margin-top: 40px; }
 .mark .logo { display: block; width: 48px; height: 48px; border-radius: 13px; }
 
 /* Buttons */
-.btn { display: inline-flex; align-items: center; gap: 10px; padding: 16px 28px; border-radius: 14px; background: var(--ink); color: var(--paper); text-decoration: none; font: 600 17px/1.2 var(--font-body); border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: transform .15s var(--ease-out); }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 16px 28px; border-radius: 999px; background: var(--ink); color: var(--paper); text-decoration: none; font: 600 17px/1.2 var(--font-body); border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: transform .15s var(--ease-out); }
 .btn:active { transform: scale(.98); transition-duration: .1s; }
 .btn.line { background: none; color: var(--ink); border-color: var(--rule); }
 .btn.get { gap: 12px; font-size: 18px; }
 .btn.get img { flex: none; width: 20px; height: auto; }
 .cta { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px; }
 .cta-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; color: var(--ink-2); font-size: 16px; font-weight: 600; }
-/* Hero install choices: a matched pair, then the code link. */
-.ways { display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.tile { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 12px 24px 12px 22px; border-radius: 14px; background: var(--paper-2); color: var(--ink); text-align: left; transition: transform .15s var(--ease-out); }
-.tile.first { background: var(--ink); color: var(--paper); }
-.tile:active { transform: scale(.98); transition-duration: .1s; }
-.tile strong { display: block; font-weight: 600; font-size: 18px; line-height: 1.3; }
-.tile small { display: block; font-size: 15px; line-height: 1.4; color: color-mix(in oklab, currentColor 78%, transparent); }
-.tile small b { color: var(--accent); font-weight: 600; }
-.tile > :is(img, svg) { flex: none; width: 26px; height: 26px; fill: currentColor; }
-.code { grid-column: 1 / -1; justify-self: center; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; color: var(--ink-2); font-size: 16px; font-weight: 500; }
-.code svg { width: 20px; height: 20px; fill: currentColor; }
+/* Sliding pill: install choice and theme switch. site.js lays an inverted copy of the
+   labels on top and shows it through two sliding windows, one for each edge of the fill, so
+   text changes colour exactly where the fill passes. Only transforms move: no repaint. */
+.slide { position: relative; display: inline-flex; padding: 5px; border-radius: 999px; background: var(--tray); box-shadow: var(--tray-edge); --key: linear-gradient(oklch(27% 0 0), oklch(7% 0 0) 46%, oklch(0% 0 0)); --key-text: oklch(97% 0 0); transition: transform .2s var(--ease-out); }
+.slide:has(:active) { transform: scale(.975); }
+.slide > :not(.fill), .row > * { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: 600 16px/1.3 var(--font-body); white-space: nowrap; cursor: pointer; }
+.slide:not(.sliding) > :is([aria-pressed="true"], a) { background: var(--key); color: var(--key-text); }
+.fill { position: absolute; inset: 5px; pointer-events: none; filter: drop-shadow(0 2px 3px oklch(0% 0 0 / .4)); }
+.edge { height: 100%; overflow: hidden; border-radius: 999px; }
+.edge, .undo { display: block; }
+.undo { height: 100%; }
+.right { transform: translateX(var(--r)); }
+.right > .undo { transform: translateX(calc(-1 * var(--r))); }
+.left { transform: translateX(var(--l)); }
+.left > .undo { transform: translateX(calc(-1 * var(--l))); }
+/* The chosen half is a raised black key in a pressed-in tray. */
+.row { display: flex; height: 100%; background: var(--key); box-shadow: inset 0 1px 0 oklch(100% 0 0 / .38); }
+.row > * { color: var(--key-text); }
+.right::after, .left::after { content: ""; position: absolute; inset: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .2); -webkit-mask: linear-gradient(var(--side), #000 20px, transparent 46px); mask: linear-gradient(var(--side), #000 20px, transparent 46px); }
+.left { --side: 90deg; }
+.right { --side: 270deg; }
+/* The edge in front leaves first, the one behind catches up. */
+.moved :is(.right, .right > .undo, .left, .left > .undo) { transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
+.moved[data-on="1"] :is(.left, .left > .undo), .moved[data-on="0"] :is(.right, .right > .undo) { transition: transform .56s cubic-bezier(.5, .3, 0, 1); }
+.toggle > :not(.fill), .toggle .row > * { padding: 11px 24px; }
+
+.install > :not(.fill), .install .row > * { gap: 10px; min-height: 54px; padding: 0 26px; font-size: 17px; color: var(--ink); }
+.install .row > * { color: var(--key-text); }
+.install img { width: 19px; height: auto; }
+/* The second half trades its name for the Downloader code, one digit after another. */
+.install .swap { display: inline-grid; overflow: clip; }
+.swap > * { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; }
+.swap > .name, .swap i, .mark-copy { transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
+.swap i { min-width: .74em; font-style: normal; font-size: 19px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.row .swap i { color: oklch(78% .10 230); }
+.swap .mark-copy { position: relative; width: 17px; height: 17px; margin-left: 10px; }
+.swap svg { position: absolute; inset: 0; width: 17px; height: 17px; fill: currentColor; }
+.swap .tick { fill: none; stroke: currentColor; stroke-width: 3.200; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; }
+.copied .tick { stroke-dashoffset: 0; transition: stroke-dashoffset .3s .08s var(--ease-out); }
+.swap .sheets { transition: opacity .15s, transform .2s var(--ease-out); }
+.copied .sheets { opacity: 0; transform: scale(.6); }
+.install[data-on="0"] :is(.swap i, .mark-copy) { transform: translateY(42px); }
+.install[data-on="1"] .swap > .name { transform: translateY(-42px); }
+.install[data-on="1"] :is(i, .mark-copy) { transition-delay: calc(50ms + var(--i, 0) * 22ms); }
+.slide-note { display: grid; justify-items: center; margin: 12px 0 0; color: var(--ink-3); font-size: 15px; }
+.slide-note > * { grid-area: 1 / 1; transition: opacity .22s .1s, visibility 0s; }
+.slide-note a { color: var(--accent); font-weight: 600; }
+.install[data-on="0"] + .slide-note > :last-child, .install[data-on="1"] + .slide-note > :first-child { opacity: 0; visibility: hidden; transition: opacity .1s, visibility 0s .1s; }
+/* Link to the source. Stronger than the caption above it, with the small print kept small. */
+.code { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 14px; padding: 0 12px; color: var(--ink); font: 600 17px/1.3 var(--font-display); letter-spacing: 0; }
+.code small { color: var(--ink-3); font: 400 15px/1.3 var(--font-body); transition: color .2s; }
+.code svg { width: 22px; height: 22px; fill: currentColor; transition: transform .35s var(--ease-out); }
 
 /* Hero */
 .hero { padding: 128px 0 0; text-align: center; }
@@ -100,10 +147,6 @@ h1 { font: 800 clamp(52px, 11vw, 150px)/.92 var(--font-display); letter-spacing:
 .screen { max-width: 1200px; margin: 36px auto 0; padding: 0 16px; }
 .screen img { width: 100%; border-radius: 18px; box-shadow: 0 50px 120px -40px var(--glow); }
 .switch { display: flex; justify-content: center; margin-top: 28px; }
-.toggle { display: inline-flex; padding: 5px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--rule); }
-.toggle button { font: 600 16px var(--font-body); padding: 11px 24px; border-radius: 999px; border: 0; background: none; color: var(--ink-2); cursor: pointer; transition: background-color .18s var(--ease-out), color .18s var(--ease-out), transform .12s var(--ease-out); }
-.toggle button:active { transform: scale(.97); }
-.toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 
 
@@ -200,16 +243,21 @@ footer a:hover { color: var(--ink); }
 
 /* The selected theme opens from its switch button. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* The switch stays live above the opening circle, so its fill is seen sliding. */
+.toggle { view-transition-name: theme-switch; }
+::view-transition-old(theme-switch) { display: none; }
+::view-transition-new(theme-switch), ::view-transition-group(theme-switch) { animation: none; }
 
 /* Hover feedback only runs when a pointer can hover. */
 @media (hover: hover) and (pointer: fine) {
-  .btn:hover, .tile:hover { transform: translateY(-2px); }
-  .code:hover, .cta-link:hover { color: var(--ink); }
+  .btn:hover { transform: translateY(-2px); }
+  .cta-link:hover, .code:hover small { color: var(--ink); }
+  .code:hover svg { transform: translateY(-2px) rotate(-10deg); }
   .btn.line:hover { border-color: var(--ink-3); }
   .toggle button:not([aria-pressed="true"]):hover { color: var(--ink); }
   .card.video:hover { transform: translateY(-2px); }
-  .btn:active, .tile:active { transform: scale(.98); }
-  :where(a:not(.btn, .mark, .card, .tile)):hover { color: var(--ink); }
+  .btn:active { transform: scale(.98); }
+  :where(a:not(.btn, .mark, .card, .slide > a)):hover { color: var(--ink); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -227,7 +275,7 @@ footer a:hover { color: var(--ink); }
 @media (max-width: 520px) {
   .small, .people { grid-template-columns: minmax(0, 1fr); }
   .people { gap: 24px; }
-  .ways { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .install > :not(.fill), .install .row > * { gap: 8px; padding: 0 clamp(12px, 4.4vw, 22px); font-size: clamp(14px, 4.200vw, 17px); }
   .alt-install { padding: 24px 20px; }
   .hero { padding-top: 104px; }
   .screen img { border-radius: 10px; }
