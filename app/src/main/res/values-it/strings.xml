@@ -101,6 +101,12 @@
     <string name="default_launcher">Launcher predefinito</string>
     <string name="press_to_set">Premi per impostare</string>
     <string name="updates">Aggiornamenti</string>
+    <string name="licences">Licenze</string>
+    <string name="help_licences">Leggi le licenze di Plume e dei suoi componenti e trova il codice sorgente.</string>
+    <string name="licences_note">Plume è software libero con licenza GNU GPL 3.0. È fornito senza garanzia. Il codice sorgente è su %1$s.</string>
+    <string name="licence_gpl">Plume e l’elenco delle scene Apple di Aerial Views</string>
+    <string name="licence_apache">Icone Material, ricerca del focus di Android e Kotlin</string>
+    <string name="licence_ofl">Fraunces, il font serif dell’orologio</string>
     <string name="updating">Aggiornamento…</string>
     <string name="checking">Controllo…</string>
     <string name="lock_layout">Blocca layout</string>

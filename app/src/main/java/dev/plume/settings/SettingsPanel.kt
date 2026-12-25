@@ -619,6 +619,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             RowStyle(R.drawable.ms_folder, help = getString(R.string.help_backup))) +
         Triple(R.string.updates, rows[R.string.updates]!!.let { (t, _, a) -> page(t, "›", a) },
             RowStyle(R.drawable.ms_system_update, rows[R.string.updates]!!.second, help = getString(R.string.help_updates))) +
+        Triple(R.string.licences, page(getString(R.string.licences), "›") { showLicences() },
+            RowStyle(R.drawable.ms_code, help = getString(R.string.help_licences))) +
         listOfNotNull(if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
             else Triple(R.string.preview_home_setup, page(getString(R.string.preview_home_setup)) { closeLauncherSettings(); previewHomeSetup() },
                 RowStyle(R.drawable.ms_code)))

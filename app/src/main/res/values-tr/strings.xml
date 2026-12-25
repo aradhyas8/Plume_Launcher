@@ -84,6 +84,12 @@
     <string name="default_launcher">Varsayılan başlatıcı</string>
     <string name="press_to_set">Ayarlamak için basın</string>
     <string name="updates">Güncellemeler</string>
+    <string name="licences">Lisanslar</string>
+    <string name="help_licences">Plume ve içindeki parçaların lisanslarını okuyun, kaynak kodunu bulun.</string>
+    <string name="licences_note">Plume, GNU GPL 3.0 lisanslı özgür bir yazılımdır. Hiçbir garantisi yoktur. Kaynak kodu: %1$s</string>
+    <string name="licence_gpl">Plume ve Aerial Views’dan Apple sahne listesi</string>
+    <string name="licence_apache">Material simgeleri, Android odak araması ve Kotlin</string>
+    <string name="licence_ofl">Fraunces, saatin serif yazı tipi</string>
     <string name="updating">Güncelleniyor…</string>
     <string name="checking">Denetleniyor…</string>
     <string name="lock_layout">Düzeni kilitle</string>

@@ -11,7 +11,7 @@ Public-domain paintings; scans via Wikimedia Commons. Files are in [`screensaver
 
 ## Wallpaper pack
 
-Ten 3840 × 2160 WebP images in [`wallpapers/`](wallpapers), available as an optional 14.9 MB download: Alpine Dawn, Forest Mist, Coastal Dusk, Autumn Canopy, Arctic Aurora, Sand Dunes, Aerial River, Ocean Reef, Cherry Blossom, and Moonlit Ridge.
+Ten 3840 × 2160 WebP images in [`wallpapers/`](wallpapers), available as an optional 14.9 MB download: Alpine Dawn, Forest Mist, Coastal Dusk, Autumn Canopy, Arctic Aurora, Sand Dunes, Aerial River, Ocean Reef, Cherry Blossom, and Moonlit Ridge. The four small covers on the Wallpaper page (`wall_cover_*.webp`) are cut-down copies of Aerial River, Moonlit Ridge, Forest Mist, and Coastal Dusk.
 
 ## Aerial Views and NASA scenes
 
@@ -20,5 +20,11 @@ The Apple Aerial scene list comes from the [Aerial Views](https://github.com/the
 ## Icons and fonts
 
 - **App logos:** [Simple Icons](https://simpleicons.org) (CC0). All trademarks belong to their respective owners.
-- **HDMI input and settings icons:** [Material Symbols](https://fonts.google.com/icons) by Google (Apache 2.0).
-- **Clock font:** Fraunces subset (SIL Open Font License 1.1).
+- **HDMI input, settings, and Cue icons:** [Material Symbols and Material Icons](https://fonts.google.com/icons) by Google ([Apache 2.0](app/src/main/assets/licences/apache-2.0.txt)). Some are resized or recoloured.
+- **Clock font:** a subset of [Fraunces](https://github.com/undercasetype/Fraunces), Copyright 2020 The Fraunces Project Authors ([SIL Open Font License 1.1](app/src/main/assets/licences/ofl-1.1.txt)).
+- **Website fonts:** [Inter](https://github.com/rsms/inter), Copyright 2016 The Inter Project Authors, and [Inter Tight](https://github.com/rsms/inter-tight), Copyright 2022 The Inter Project Authors ([SIL Open Font License 1.1](docs/fonts/OFL.txt)).
+
+## Code
+
+- **Focus search:** [`NextBox.kt`](app/src/main/java/dev/plume/home/NextBox.kt) is a changed Kotlin version of `FocusFinder.java`, Copyright 2007 The Android Open Source Project ([Apache 2.0](app/src/main/assets/licences/apache-2.0.txt)).
+- **Kotlin standard library:** Copyright JetBrains s.r.o. and respective authors and developers ([Apache 2.0](app/src/main/assets/licences/apache-2.0.txt)).
