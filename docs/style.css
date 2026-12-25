@@ -11,11 +11,8 @@
   --rule: oklch(34% 0.007 270);
   --glow: oklch(62% 0.12 255 / .3);
   --accent: oklch(78% 0.10 230);
-  --pill: url(pill-dark.webp);
-  --pill-text: oklch(97% .01 240);
-  --pill-code: oklch(93% .05 230);
-  --pill-rim: oklch(95% .03 240 / .26);
-  --pill-top: oklch(97% .03 240 / .4);
+  --tray: linear-gradient(oklch(25% .007 270), oklch(30% .008 270));
+  --tray-edge: inset 0 2px 4px oklch(0% 0 0 / .45), 0 1px 0 oklch(100% 0 0 / .07);
   --font-display: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -36,11 +33,8 @@
     --rule: oklch(84% 0.007 270);
     --glow: oklch(65% 0.12 330 / .3);
     --accent: oklch(48% 0.11 230);
-    --pill: url(pill-light.webp);
-    --pill-text: oklch(24% .03 290);
-    --pill-code: oklch(36% .1 265);
-    --pill-rim: oklch(99% .01 300 / .55);
-    --pill-top: oklch(99% .01 300 / .8);
+    --tray: linear-gradient(oklch(85.5% .008 265), oklch(90% .006 265));
+    --tray-edge: inset 0 2px 4px oklch(30% .03 265 / .22), 0 1px 0 oklch(99% 0 0 / .9);
     --logo: url("plume-icon.png");
     color-scheme: light;
   }
@@ -54,11 +48,8 @@
   --rule: oklch(84% 0.007 270);
   --glow: oklch(65% 0.12 330 / .3);
   --accent: oklch(48% 0.11 230);
-  --pill: url(pill-light.webp);
-  --pill-text: oklch(24% .03 290);
-  --pill-code: oklch(36% .1 265);
-  --pill-rim: oklch(99% .01 300 / .55);
-  --pill-top: oklch(99% .01 300 / .8);
+  --tray: linear-gradient(oklch(85.5% .008 265), oklch(90% .006 265));
+  --tray-edge: inset 0 2px 4px oklch(30% .03 265 / .22), 0 1px 0 oklch(99% 0 0 / .9);
   --logo: url("plume-icon.png");
   color-scheme: light;
 }
@@ -92,11 +83,11 @@ section[id], h3[id], [id="fire-tv"] { scroll-margin-top: 40px; }
 /* Sliding pill: install choice and theme switch. site.js lays an inverted copy of the
    labels on top and shows it through two sliding windows, one for each edge of the fill, so
    text changes colour exactly where the fill passes. Only transforms move: no repaint. */
-.slide { position: relative; display: inline-flex; padding: 5px; border-radius: 999px; background: var(--paper-2); border: 1px solid var(--rule); transition: transform .2s var(--ease-out); }
+.slide { position: relative; display: inline-flex; padding: 5px; border-radius: 999px; background: var(--tray); box-shadow: var(--tray-edge); --key: linear-gradient(oklch(27% 0 0), oklch(7% 0 0) 46%, oklch(0% 0 0)); --key-text: oklch(97% 0 0); transition: transform .2s var(--ease-out); }
 .slide:has(:active) { transform: scale(.975); }
 .slide > :not(.fill), .row > * { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font: 600 16px/1.3 var(--font-body); white-space: nowrap; cursor: pointer; }
-.slide:not(.sliding) > :is([aria-pressed="true"], a) { background: var(--pill) right / cover; color: var(--pill-text); }
-.fill { position: absolute; inset: 5px; pointer-events: none; }
+.slide:not(.sliding) > :is([aria-pressed="true"], a) { background: var(--key); color: var(--key-text); }
+.fill { position: absolute; inset: 5px; pointer-events: none; filter: drop-shadow(0 2px 3px oklch(0% 0 0 / .4)); }
 .edge { height: 100%; overflow: hidden; border-radius: 999px; }
 .edge, .undo { display: block; }
 .undo { height: 100%; }
@@ -104,10 +95,10 @@ section[id], h3[id], [id="fire-tv"] { scroll-margin-top: 40px; }
 .right > .undo { transform: translateX(calc(-1 * var(--r))); }
 .left { transform: translateX(var(--l)); }
 .left > .undo { transform: translateX(calc(-1 * var(--l))); }
-/* The chosen half is a window onto the wallpaper of the picture above it. The wallpaper stays still. */
-.row { display: flex; height: 100%; background: var(--pill) right / cover; box-shadow: inset 0 1px 0 var(--pill-top); }
-.row > * { color: var(--pill-text); }
-.right::after, .left::after { content: ""; position: absolute; inset: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--pill-rim); -webkit-mask: linear-gradient(var(--side), #000 20px, transparent 46px); mask: linear-gradient(var(--side), #000 20px, transparent 46px); }
+/* The chosen half is a raised black key in a pressed-in tray. */
+.row { display: flex; height: 100%; background: var(--key); box-shadow: inset 0 1px 0 oklch(100% 0 0 / .38); }
+.row > * { color: var(--key-text); }
+.right::after, .left::after { content: ""; position: absolute; inset: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px oklch(100% 0 0 / .2); -webkit-mask: linear-gradient(var(--side), #000 20px, transparent 46px); mask: linear-gradient(var(--side), #000 20px, transparent 46px); }
 .left { --side: 90deg; }
 .right { --side: 270deg; }
 /* The edge in front leaves first, the one behind catches up. */
@@ -116,14 +107,14 @@ section[id], h3[id], [id="fire-tv"] { scroll-margin-top: 40px; }
 .toggle > :not(.fill), .toggle .row > * { padding: 11px 24px; }
 
 .install > :not(.fill), .install .row > * { gap: 10px; min-height: 54px; padding: 0 26px; font-size: 17px; color: var(--ink); }
-.install .row > * { color: var(--pill-text); }
+.install .row > * { color: var(--key-text); }
 .install img { width: 19px; height: auto; }
 /* The second half trades its name for the Downloader code, one digit after another. */
 .install .swap { display: inline-grid; overflow: clip; }
 .swap > * { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; }
 .swap > .name, .swap i, .mark-copy { transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
 .swap i { min-width: .74em; font-style: normal; font-size: 19px; font-variant-numeric: tabular-nums; color: var(--accent); }
-.row .swap i { color: var(--pill-code); }
+.row .swap i { color: oklch(78% .10 230); }
 .swap .mark-copy { position: relative; width: 17px; height: 17px; margin-left: 10px; }
 .swap svg { position: absolute; inset: 0; width: 17px; height: 17px; fill: currentColor; }
 .swap .tick { fill: none; stroke: currentColor; stroke-width: 3.200; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; }
