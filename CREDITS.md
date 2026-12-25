@@ -11,7 +11,7 @@ Public-domain paintings; scans via Wikimedia Commons. Files are in [`screensaver
 
 ## Wallpaper pack
 
-Ten 3840 × 2160 WebP images in [`wallpapers/`](wallpapers), available as an optional 14.9 MB download: Alpine Dawn, Forest Mist, Coastal Dusk, Autumn Canopy, Arctic Aurora, Sand Dunes, Aerial River, Ocean Reef, Cherry Blossom, and Moonlit Ridge. The four small covers on the Wallpaper page (`wall_cover_*.webp`) are cut-down copies of Aerial River, Moonlit Ridge, Forest Mist, and Coastal Dusk.
+Ten 3840 × 2160 WebP images in [`wallpapers/`](wallpapers), available as an optional 14.9 MB download: Alpine Dawn, Forest Mist, Coastal Dusk, Autumn Canopy, Arctic Aurora, Sand Dunes, Aerial River, Ocean Reef, Cherry Blossom, and Moonlit Ridge. The project owner made them with ChatGPT (OpenAI); they are generated pictures, not photos of real places. The four small covers on the Wallpaper page (`wall_cover_*.webp`) are cut-down copies of Aerial River, Moonlit Ridge, Forest Mist, and Coastal Dusk.
 
 ## Aerial Views and NASA scenes
 
