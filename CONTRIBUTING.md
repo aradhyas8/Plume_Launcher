@@ -42,13 +42,21 @@ Every pull request runs the CI tiers described in [docs/TESTING-POLICY.md](docs/
 - **Mention size and memory changes.** If your change adds resources or keeps things in memory, give the APK size before and after.
 - **No new permissions** without discussing them in an issue first.
 
-By sending a pull request you agree that your contribution is licensed under the project's [GPL-3.0 licence](LICENSE).
+### Licence of your contribution
+
+Plume itself is published under [GPL-3.0](LICENSE). By sending a pull request, you agree to these terms for your change:
+
+- You wrote the change, or you have the right to submit it. If a part comes from another project, name that project and its licence in the pull request.
+- You keep your copyright, and you license your change to everyone under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- Plume includes your change as part of a GPL-3.0 app. The project can also use it under other terms that Apache 2.0 allows.
+
+These terms apply to code, translations, documentation, and artwork. Tick the box in the pull request form to accept them. A check on the pull request fails until you do. Contributions merged before these terms stay under GPL-3.0.
 
 ## Translations
 
 Translations are welcome. Shipping every language costs very little: each language adds a few KB to the APK and no memory, because Android only loads the strings for the language the TV is set to.
 
-- A translation pull request adds or edits **only** `app/src/main/res/values-<code>/strings.xml`, for example `values-it/strings.xml`. No code changes, no new features.
+- A translation pull request adds or edits **only** `app/src/main/res/values-<code>/strings.xml`, for example `values-it/strings.xml`. No code changes, no new features. The [licence terms](#licence-of-your-contribution) are the same as for code.
 - Translate every string in `app/src/main/res/values/strings.xml`. Keep placeholders such as `%1$s` and `%d` exactly as they are.
 - Keep text short. TV screens are read from across the room, and long labels get cut off.
 - Run `python3 tools/lang.py check` before you send it: it lists the keys your language lacks, the keys it has that English does not, and the texts whose `%s` or `%d` markers differ from English. If your pull request adds a string to `values/strings.xml`, run it too and say in the description which languages were not translated.

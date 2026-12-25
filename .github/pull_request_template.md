@@ -9,6 +9,7 @@
 
 ## Checklist
 
+- [ ] I accept the [licence terms](https://github.com/aradhyas8/Plume_Launcher/blob/main/CONTRIBUTING.md#licence-of-your-contribution): I wrote this change or have the right to submit it, and I license it under Apache 2.0.
 - [ ] This pull request makes one change (a translation, a fix or a feature, not several).
 - [ ] It adds no third-party libraries, background services or new permissions.
 - [ ] Anything new that goes online is optional and off by default.
