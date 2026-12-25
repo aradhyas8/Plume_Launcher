@@ -124,8 +124,15 @@ import dev.plume.wallpaper.PackPhoto
 import dev.plume.wallpaper.PhotoWallpaperSurface
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.UploadServer
+import dev.plume.wallpaper.VIDEO_SHUFFLE
+import dev.plume.wallpaper.VideoColorMeta
 import dev.plume.wallpaper.VideoWallpaper
+import dev.plume.wallpaper.prepareVideoScene
+import dev.plume.wallpaper.shuffleCatalogFiles
+import dev.plume.wallpaper.videoScenes
+import dev.plume.wallpaper.wallpaperDir
 import dev.plume.wallpaper.wallpaperAfterAuroraRemoval
+import java.io.File
 import dev.plume.home.BAKED_BUDGET
 import dev.plume.home.BakedCache
 import dev.plume.home.ICON_STYLE_KEYS
@@ -379,7 +386,15 @@ class MainActivity : Activity() {
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
             { layout.wallpaper?.alpha = 0f },
-            { layout.wallpaper?.alpha = 1f; if (resumed) toast(getString(R.string.video_cannot_play), long = true) })
+            {
+                layout.wallpaper?.alpha = 1f
+                if (resumed) {
+                    val empty = currentWallpaper() == VIDEO_SHUFFLE &&
+                        wallpaperDir()?.let { shuffleCatalogFiles(videoScenes(this), it) }.isNullOrEmpty()
+                    toast(getString(if (empty) R.string.video_shuffle_empty else R.string.video_cannot_play), long = true)
+                }
+            },
+            { file, done -> prepareVideoScene(file, done) })
         for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
         homeApps = AppRow(this, layout.appRow, layout.appScroll)
         homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
@@ -511,7 +526,16 @@ class MainActivity : Activity() {
         ui.postDelayed({ if (resumed && settingsScrim.visibility != View.VISIBLE) isl.askAccess() }, 1500)
         val recentAppsRequested = intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false)
         val allAppsRequested = allAppsIntent(intent) || recentAppsRequested
-        if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
+        if (videoPreview != null) {
+            val preview = videoPreview
+            val file = videoPreviewFile
+            val owner = videoPreviewOwner
+            if (preview != null && file != null && owner != null) useVideoDecoder(owner) {
+                if (!resumed || videoPreview !== preview) { releaseVideoDecoder(owner); return@useVideoDecoder }
+                preview.setVideoPath(file.path)
+                preview.start()
+            }
+        } else if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
         returnKey = null // back by another way than Home: the next Home starts again at the first tile
         openedFrom?.get()?.let { tile ->
             ui.post {
@@ -592,7 +616,10 @@ class MainActivity : Activity() {
             resumed = false
             isl.stop()
             CueOverlay.home(false)
+            videoSceneLoad++
             videoWallpaper.pause()
+            videoPreview?.stopPlayback()
+            videoPreviewOwner?.let { releaseVideoDecoder(it) }
             layout.wallpaper?.alpha = 1f
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
@@ -625,7 +652,13 @@ class MainActivity : Activity() {
         cancelCueAdb()
         unregisterReceiver(unlockReceiver)
         if (ready) {
+            videoSceneLoad++
             videoWallpaper.clear()
+            videoPreview?.stopPlayback()
+            videoPreviewOwner?.let { releaseVideoDecoder(it) }
+            videoPreview = null
+            videoPreviewFile = null
+            videoPreviewOwner = null
             if (Bing.onChanged === bingChanged) Bing.onChanged = null
             // recreate() can keep the window, so a listener left on its observer holds this screen.
             window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(rowFocus)
@@ -765,7 +798,9 @@ class MainActivity : Activity() {
     // more from the pixels right behind them. Plain wallpapers keep the theme's colour.
 
     internal var wpThumb: Bitmap? = null
+    internal var wpMeta: VideoColorMeta? = null // shuffle video samples, cached; no frames held in memory
     internal var wpFrames: List<Bitmap> = emptyList() // what the text is measured on: the still's thumb, or a video's frames
+    internal var videoSceneLoad = 0
     internal var watchInk = Color.BLACK
     internal var iconInk = Color.BLACK
     internal var appsInk = Color.BLACK
@@ -918,6 +953,16 @@ class MainActivity : Activity() {
 
     internal var pageBack: (() -> Unit)? = null
     internal var pageExit: (() -> Unit)? = null // cleanup when the page goes away (stops the upload server)
+    internal var videoPreview: android.widget.VideoView? = null // picker preview, stops with Home
+    internal var videoPreviewFile: File? = null
+    internal var videoPreviewOwner: Any? = null
+
+    // Main-thread queue: preview playback and scene extraction never own a decoder at the same time.
+    private val videoDecoderGate = MainQueueGate()
+
+    internal fun useVideoDecoder(owner: Any, task: () -> Unit) = videoDecoderGate.acquire(owner, task)
+
+    internal fun releaseVideoDecoder(owner: Any) = videoDecoderGate.release(owner)
 
     internal var unlockedUntil = 0L // one PIN covers a few minutes of changes, until the home screen is left
     internal var pinFails = 0
@@ -995,7 +1040,7 @@ class MainActivity : Activity() {
     internal class RowStyle(val icon: Int? = null, val sub: String? = null, val choices: List<Pair<String, Int?>>? = null,
                            val thumb: Pair<String, Boolean>? = null, val help: String? = null, val area: Int? = null,
                            val art: String? = null, val ext: Boolean = false, val header: Boolean = false, val hero: Boolean = false,
-                           val dim: String? = null, val logo: String? = null)
+                           val dim: String? = null, val logo: String? = null, val enabled: Boolean = true)
 
     // Settings colours, one set for each surface (dark or light, solid or glass), live on [Look] (see [Look.ink]).
 

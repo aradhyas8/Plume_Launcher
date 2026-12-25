@@ -42,7 +42,10 @@ import dev.plume.wallpaper.mediaPhotoThumb
 import dev.plume.wallpaper.packDir
 import dev.plume.wallpaper.photoKey
 import dev.plume.wallpaper.savedPhotoSelection
+import dev.plume.wallpaper.VIDEO_SHUFFLE
+import dev.plume.wallpaper.shuffleCatalogFiles
 import dev.plume.wallpaper.videoPoster
+import dev.plume.wallpaper.videoScenes
 import dev.plume.wallpaper.wallpaperDir
 import java.io.File
 import dev.plume.MainActivity.Companion.AREA_ALL
@@ -216,6 +219,7 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
     }
     if (style?.ext == true) endIcon(R.drawable.ms_open_in_new, 18)
     if (end.childCount > 0) line.addView(end, LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = dp(12) })
+    if (style?.enabled == false) line.alpha = 0.45f
     return LinearLayout(this).apply {
         id = View.generateViewId()
         orientation = LinearLayout.VERTICAL
@@ -224,7 +228,7 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
         minimumHeight = dp(if (sub != null) 68 else 56)
         addView(line, LinearLayout.LayoutParams(MATCH_PARENT, wrap))
         below?.let { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, wrap).apply { topMargin = dp(10); marginStart = if (iconView != null) dp(40) else 0 }) }
-        setOnClickListener { action() }
+        setOnClickListener { if (style?.enabled != false) action() }
         panelFocus(this, 12, style?.help, style?.area) { focused ->
             // The title glides to bright rather than snapping, so moving through the list feels smooth.
             ValueAnimator.ofArgb(name.currentTextColor, if (focused) look.focusInk() else look.restInk()).apply {
@@ -236,7 +240,7 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
             sub?.setTextColor(look.valueInk(focused))
             restyle.forEach { it(focused) }
         }
-        tag = step // dispatchKeyEvent calls it for Left (-1) and Right (+1)
+        tag = if (style?.enabled == false) null else step // dispatchKeyEvent calls it for Left (-1) and Right (+1)
     }
 }
 
@@ -363,7 +367,8 @@ internal fun MainActivity.wallpaperThumb(choice: String, forDark: Boolean, big: 
         setColorFilter(look.ink(.4f))
     }
     // Fixed pictures keep their small copy, so a grid opened again shows them at once; Bing, shows and folders change.
-    val key = "$choice|$big".takeIf { listOf("pack:", "file:", "video:", "photo:").any { choice.startsWith(it) } }
+    // Shuffle's first scene can change when files are removed: re-read its cached poster instead of pinning a stale thumb.
+    val key = "$choice|$big".takeIf { choice != VIDEO_SHUFFLE && listOf("pack:", "file:", "video:", "photo:").any { choice.startsWith(it) } }
     val cached = key?.let { thumbCache.get(it) }
     if (cached != null) {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -379,6 +384,10 @@ internal fun MainActivity.wallpaperThumb(choice: String, forDark: Boolean, big: 
                 choice == ShowsWall.CHOICE -> BitmapFactory.decodeFile(ShowsWall.file(this@wallpaperThumb).path, small)
                 choice.startsWith("file:") -> BitmapFactory.decodeFile(File(wallpaperDir(), choice.removePrefix("file:")).path, small)
                 choice.startsWith("pack:") -> BitmapFactory.decodeFile(File(packDir(), choice.removePrefix("pack:")).path, small)
+                choice == VIDEO_SHUFFLE -> wallpaperDir()?.let { shuffleCatalogFiles(videoScenes(this@wallpaperThumb), it).firstOrNull() }?.let { videoPoster(it) }?.let { p ->
+                    val w = if (big) 480 else 160
+                    Bitmap.createScaledBitmap(p, w, maxOf(1, w * p.height / p.width), true).also { if (it !== p) p.recycle() }
+                }
                 choice.startsWith("video:") -> File(wallpaperDir(), choice.removePrefix("video:")).takeIf { it.isFile }?.let { videoPoster(it) }?.let { p ->
                     val w = if (big) 480 else 160
                     Bitmap.createScaledBitmap(p, w, maxOf(1, w * p.height / p.width), true).also { if (it !== p) p.recycle() }

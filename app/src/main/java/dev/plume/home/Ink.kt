@@ -39,10 +39,10 @@ internal fun inkFor(frames: List<FloatArray>): Int {
     return if (black > white * 1.5f) dark else Color.WHITE
 }
 
-internal fun MainActivity.fitInk() {
+internal fun MainActivity.fitInk(fade: Boolean = true) {
     val top = layout.clock.inkViews
     val topInk = inkBehind(top)
-    for (v in top) ink(v, topInk, fade = true)
+    for (v in top) ink(v, topInk, fade = fade)
     val icons = topIcons() + listOfNotNull(layout.vpnIndicator)
     iconInk = inkBehind(icons)
     for (v in icons) {
@@ -52,9 +52,9 @@ internal fun MainActivity.fitInk() {
     val names = layout.nameRow?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }.orEmpty()
     // Measured over the whole row, so the On focus name keeps one colour as it moves from tile to tile.
     appsInk = inkBehind(names + listOfNotNull(layout.appScroll))
-    for (v in names) ink(v, appsInk, fade = true)
-    layout.rowLabel?.let { ink(it, appsInk, fade = true) }
-    layout.appsTitle?.let { if (it.isShown) ink(it, inkBehind(listOf(it)), fade = true) }
+    for (v in names) ink(v, appsInk, fade = fade)
+    layout.rowLabel?.let { ink(it, appsInk, fade = fade) }
+    layout.appsTitle?.let { if (it.isShown) ink(it, inkBehind(listOf(it)), fade = fade) }
     // Mono tile marks with no explicit tint take the row's ink too, not the theme colour: on a clear-glass
     // tile over a dark wallpaper a light theme's near-black mark would vanish. Child 0 is the mark in every
     // tile layout; banner tiles carry no tag and keep their own picture.
@@ -70,7 +70,7 @@ internal fun MainActivity.fitInk() {
     val cols = homeCards.host?.takeIf { homeCards.carousel == null }?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()
     val watch = listOfNotNull(homeCards.title, homeCards.carousel?.dots) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
     watchInk = inkBehind(watch)
-    for (v in watch) if (v is TextView) ink(v, watchInk, fade = true)
+    for (v in watch) if (v is TextView) ink(v, watchInk, fade = fade)
     homeCards.carousel?.dots?.ink = watchInk
     // The progress bar and the source mark go with the card's text.
     for (col in cols) for (i in 0 until col.childCount) when (val v = col.getChildAt(i)) {
@@ -109,7 +109,9 @@ internal fun MainActivity.iconShadow(v: ImageView) {
  * samples, see [inkFor]); the theme colour without a picture.
  */
 internal fun MainActivity.inkBehind(views: List<View>): Int {
-    val t = wpFrames.firstOrNull() ?: return fg
+    val meta = wpMeta
+    val t = wpFrames.firstOrNull()
+    if (meta == null && t == null) return fg
     val wall = findViewById<View>(R.id.wallpaper)
     val at = IntArray(2)
     wall.getLocationInWindow(at)
@@ -120,12 +122,19 @@ internal fun MainActivity.inkBehind(views: List<View>): Int {
         r.union(at[0] - wx, at[1] - wy, at[0] - wx + v.width, at[1] - wy + v.height)
     }
     if (r.isEmpty || wall.width == 0) return fg
+    val sw = meta?.width ?: t!!.width
+    val sh = meta?.height ?: t!!.height
     // The wallpaper is centre-cropped: scaled to cover the screen, centred.
-    val s = maxOf(wall.width.toFloat() / t.width, wall.height.toFloat() / t.height)
-    val dx = (wall.width - t.width * s) / 2
-    val dy = (wall.height - t.height * s) / 2
-    fun tx(x: Int) = ((x - dx) / s).toInt().coerceIn(0, t.width - 1)
-    fun ty(y: Int) = ((y - dy) / s).toInt().coerceIn(0, t.height - 1)
+    val s = maxOf(wall.width.toFloat() / sw, wall.height.toFloat() / sh)
+    val dx = (wall.width - sw * s) / 2
+    val dy = (wall.height - sh * s) / 2
+    fun tx(x: Int) = ((x - dx) / s).toInt().coerceIn(0, sw - 1)
+    fun ty(y: Int) = ((y - dy) / s).toInt().coerceIn(0, sh - 1)
+    if (meta != null) return inkFor(meta.frames.indices.map { f ->
+        val px = ArrayList<Float>()
+        for (y in ty(r.top)..ty(r.bottom)) for (x in tx(r.left)..tx(r.right)) px += meta.luminance(f, x, y)
+        px.toFloatArray()
+    })
     // Every frame has the thumb's size, so one mapping serves all of them.
     return inkFor(wpFrames.map { f ->
         val px = ArrayList<Float>()
