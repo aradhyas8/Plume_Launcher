@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The two sample themes in `app/src/debug/assets/themes` are the examples for theme authors, so they must pass the
+ * The sample themes in `app/src/debug/assets/themes` are the examples for theme authors, so they must pass the
  * same checker as a user's file, in every state a setting can take, and keep every file they point to.
  */
 class SamplePacksTest {
@@ -32,14 +32,25 @@ class SamplePacksTest {
         return out
     }
 
-    @Test fun bothSamplesPassTheCheckerInEverySettingState() {
-        for (pack in listOf("board", "desk")) ThemeFile.check(file(pack).readBytes(), pack, vocab)
+    private val packs = listOf("board", "desk", "atlas")
+
+    /** Every object anywhere in [value] under the key [name]. */
+    private fun objects(value: Any?, name: String, out: MutableList<JSONObject> = mutableListOf()): List<JSONObject> {
+        when (value) {
+            is JSONObject -> value.keys().forEach { k -> if (k == name && value.get(k) is JSONObject) out += value.getJSONObject(k) else objects(value.get(k), name, out) }
+            is JSONArray -> for (i in 0 until value.length()) objects(value.get(i), name, out)
+        }
+        return out
+    }
+
+    @Test fun everySamplePassesTheCheckerInEverySettingState() {
+        for (pack in packs) ThemeFile.check(file(pack).readBytes(), pack, vocab)
     }
 
     @Test fun theSamplesUseOnlyTheirOwnFoldersAndStayInsideTheLimits() {
-        for (pack in listOf("board", "desk")) {
+        for (pack in packs) {
             assertTrue("$pack/theme.json is over 64 KB", file(pack).length() <= ThemeFile.MAX_FILE)
-            for (src in values(json(pack), "src").filter { !it.startsWith("icon:") && !it.startsWith("{") }) {
+            for (src in (values(json(pack), "src") + values(json(pack), "mask")).filter { !it.startsWith("icon:") && !it.startsWith("{") }) {
                 assertTrue("$pack: \"$src\" is not a picture file name", Regex("[a-z0-9_-]{1,64}\\.(webp|png)").matches(src))
                 val picture = File(themes, "$pack/$src")
                 assertTrue("$pack/$src is missing", picture.isFile)
@@ -73,6 +84,19 @@ class SamplePacksTest {
         val text = file("desk").readText()
         for (component in listOf("apps", "cards", "topBar", "cue")) assertTrue("desk places $component", !text.contains("\"component\": \"$component\""))
         for (lang in listOf("en", "fr", "ar")) assertTrue("desk has no $lang strings", json("desk").getJSONObject("strings").has(lang))
+    }
+
+    @Test fun atlasKeepsItsPicturesSmallAndShowsEachNewPart() {
+        val text = file("atlas").readText()
+        val total = File(themes, "atlas").listFiles { f -> f.name != "theme.json" }!!.sumOf { it.length() }
+        assertTrue("atlas pictures are $total bytes, over 60 KB", total <= 60 * 1024)
+        assertEquals("one stack behind the wallpaper", 1, Regex("\"behindWallpaper\": true").findAll(text).count())
+        for (key in listOf("\"layers\"", "\"loop\": true", "\"paged\": true", "\"panel\"", "\"start\"", "\"mask\"", "\"blur\"", "\"fade\"",
+            "\"accent\"", "\"shows\"", "\"view\": \"wide\"", "\"cover\"", "\"open:menu\"")) assertTrue("atlas does not use $key", text.contains(key))
+        // The diagonal: both x and y change from one place to the next, on both sides of the selected one.
+        val layers = objects(json("atlas"), "layers").single()
+        for (place in listOf("-2", "-1", "1", "2")) assertTrue("place $place has no x and y", layers.getJSONObject(place).let { it.has("x") && it.has("y") })
+        for (lang in listOf("en", "fr", "ar")) assertTrue("atlas has no $lang strings", json("atlas").getJSONObject("strings").has(lang))
     }
 
     @Test fun deskSettingsReadInEachLanguageAndFallBackToEnglish() {
