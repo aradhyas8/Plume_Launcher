@@ -138,6 +138,18 @@ internal fun MainActivity.styleGlass(g: GlassDrawable, round: Float, flatRight: 
 internal fun MainActivity.frostedBlur(): Bitmap? = if (glassLook().active == FROSTED) surfaceBlur
     else glassPixels?.let { Bitmap.createBitmap(glassBlur(it, FROSTED.radius, dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) }
 
+/** The blurs of [screen] for [look]: [blur] under the tiles, [surface] under menus, dialogs and the panel. */
+internal class Frost(val screen: IntArray, val look: GlassLook, val blur: Bitmap, val surface: Bitmap)
+
+/** [look] has a style. On any thread. */
+internal fun frostOf(screen: IntArray, look: GlassLook): Frost {
+    fun blur(radius: Int) = Bitmap.createBitmap(glassBlur(screen, radius, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888)
+    val tiles = look.active!!.radius
+    val surfaces = if (look.active == CLEAR) 4 else FROSTED.radius
+    val blur = blur(tiles)
+    return Frost(screen, look, blur, if (tiles == surfaces) blur else blur(surfaces))
+}
+
 /**
  * Brings everything glass paints in line with [glassLook] and [glassPixels]. Call it whenever the style, the theme
  * or the shown wallpaper changes; it does nothing when neither did.
@@ -152,22 +164,24 @@ internal fun MainActivity.applyGlass() {
     glass.grain = look.glass.active?.grain == true
     glass.edge = look.glass.active?.edge ?: 0
     glass.shade = look.glass.active?.shade ?: 0
-    if (look.glass.active != CLEAR) sharpPixels = null // 2 MB, kept only for Clear
+    if (look.glass.active != CLEAR) { // 2 MB, kept only for Clear
+        sharpPixels = null
+        cover?.now?.sharp = null
+    }
     if (was != null && was.first == look && was.second === px) return
     glassShown = look to px
-    val shown = px?.takeIf { look.glass.active != null }
     glass.setSharp(sharpPixels?.takeIf { look.glass.active == CLEAR }, io)
-    val reusable = retainedWallpaper?.takeIf { it.screen === px && it.glassLook == look.glass }
-    glass.setBlurBitmap(if (shown != null) reusable?.blur ?: Bitmap.createBitmap(glassBlur(shown, look.glass.active!!.radius, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888) else null)
-    val frost = if (look.glass.active == CLEAR) 4 else FROSTED.radius
-    surfaceBlur = if (look.glass.active?.radius == frost) glass.blur
-        else if (shown != null) reusable?.surfaceBlur ?: Bitmap.createBitmap(glassBlur(shown, frost, look.dark), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888)
-        else null
-    retainedWallpaper?.takeIf { it.screen === px }?.let {
-        it.glassLook = look.glass
-        it.blur = glass.blur
-        it.surfaceBlur = surfaceBlur
-    }
+    // Made once for a picture and a look: a recreated screen, a cover and a wallpaper that comes back bring theirs along.
+    val frost = if (px == null || look.glass.active == null) null else
+        listOf(cover?.now?.frost, wpFrost, retainedWallpaper?.frost).firstOrNull { it != null && it.screen === px && it.look == look.glass }
+            ?: frostOf(px, look.glass)
+    glass.setBlurBitmap(frost?.blur)
+    surfaceBlur = frost?.surface
+    if (cover?.now == null) {
+        wpFrost = frost
+        retainedWallpaper?.takeIf { it.screen === px }?.frost = frost
+    } else if (look.glass.active == CLEAR && sharpPixels == null) cover?.make() // it was made for another style
+    behind?.fit()
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
     if (was?.first != look) refreshHome() // the card tints and which tiles get frost follow the whole look
@@ -217,9 +231,7 @@ internal class RetainedWallpaper(
     val screen: IntArray?,
     val sharp: Bitmap?,
     val thumb: Bitmap?,
-    var glassLook: GlassLook? = null,
-    var blur: Bitmap? = null,
-    var surfaceBlur: Bitmap? = null,
+    var frost: Frost? = null,
 )
 
 internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
@@ -327,15 +339,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         val sharp = if (bmp != null && !video && clearGlass) glassSharp(bmp, groundColor) else null
         val thumb = bmp?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
         // Nothing reads the pixels from here on: keep the picture in graphics memory only, not once more in the process.
-        val shown = bmp?.let { b ->
-            try {
-                b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
-            } catch (e: Exception) {
-                b
-            } catch (_: OutOfMemoryError) {
-                b
-            }
-        }
+        val shown = bmp?.let { inGraphicsMemory(it) }
         val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, shown, bmp == null && fromMediaStore(choice),
             if (videoShuffle) videoAssets?.meta else null, shuffleFiles, firstScene)
         handler.post {
@@ -355,6 +359,15 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
     }
     }
     if (videoDecoderOwner != null) useVideoDecoder(videoDecoderOwner) { launchLoad() } else launchLoad()
+}
+
+/** [b] in graphics memory only, not once more in the process; [b] itself where that fails. */
+internal fun inGraphicsMemory(b: Bitmap): Bitmap = try {
+    b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
+} catch (_: Exception) {
+    b
+} catch (_: OutOfMemoryError) {
+    b
 }
 
 private fun decodeWallpaperChoice(context: Context, choice: String, allowUhd: Boolean, slideshow: Boolean,
@@ -383,7 +396,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
     }
     wpThumb = thumb
     wpMeta = if (shuffle) loaded.videoMeta else null
-    wpFrames = if (shuffle && wpMeta != null) emptyList() else listOfNotNull(thumb)
+    wpFrames = if (shuffle && loaded.videoMeta != null) emptyList() else listOfNotNull(thumb)
     if (!shuffle) {
         // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
         thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
@@ -401,7 +414,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
         view.setImageBitmap(shown)
         if (shown != null && !video && !slideshow)
             retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb,
-                glassShown?.first?.glass, glass.blur, surfaceBlur)
+                wpFrost?.takeIf { it.screen === screen })
         if (uhd != null) {
             val fallback = view.drawable
             photoWallpaper.show(uhd) { drewUhd ->
@@ -610,15 +623,7 @@ internal fun MainActivity.prepareVideoScene(file: File, done: (Boolean) -> Unit)
             val poster = assets?.poster
             val meta = assets?.meta
             val thumb = poster?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
-            val shown = poster?.let { b ->
-                try {
-                    b.copy(Bitmap.Config.HARDWARE, false)?.also { b.recycle() } ?: b
-                } catch (_: Exception) {
-                    b
-                } catch (_: OutOfMemoryError) {
-                    b
-                }
-            }
+            val shown = poster?.let { inGraphicsMemory(it) }
             handler.post {
                 val activity = activityRef.get()
                 if (activity == null || activity.isDestroyed || request != activity.videoSceneLoad) {
