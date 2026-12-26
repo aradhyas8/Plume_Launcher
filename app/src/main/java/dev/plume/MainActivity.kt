@@ -693,6 +693,7 @@ class MainActivity : Activity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         posters.evictAll()
+        parts?.trimPictures()
     }
 
     override fun onDestroy() {
