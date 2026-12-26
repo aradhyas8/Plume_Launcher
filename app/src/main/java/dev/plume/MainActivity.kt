@@ -134,6 +134,9 @@ import dev.plume.wallpaper.VIDEO_SHUFFLE
 import dev.plume.wallpaper.VideoColorMeta
 import dev.plume.wallpaper.VideoWallpaper
 import dev.plume.wallpaper.prepareVideoScene
+import dev.plume.wallpaper.BehindStack
+import dev.plume.wallpaper.Cover
+import dev.plume.wallpaper.Frost
 import dev.plume.wallpaper.shuffleCatalogFiles
 import dev.plume.wallpaper.videoScenes
 import dev.plume.wallpaper.wallpaperDir
@@ -831,9 +834,17 @@ class MainActivity : Activity() {
     // kept, and the clock block and the Continue watching text each take white or near-black, whichever stands out
     // more from the pixels right behind them. Plain wallpapers keep the theme's colour.
 
+    // While a cover stands in for the wallpaper these give the cover's; what is set stays the wallpaper's own, for after it.
     internal var wpThumb: Bitmap? = null
+        get() = cover?.now?.thumb ?: field
     internal var wpMeta: VideoColorMeta? = null // shuffle video samples, cached; no frames held in memory
+        get() = if (cover?.now == null) field else null
     internal var wpFrames: List<Bitmap> = emptyList() // what the text is measured on: the still's thumb, or a video's frames
+        get() = cover?.now?.let { listOf(it.thumb) } ?: field
+    /** The layer of [coverWallpaper]; null until a theme covers the wallpaper. */
+    internal var cover: Cover? = null
+    /** The theme's stack behind the wallpaper's foreground, while it is on screen. */
+    internal var behind: BehindStack? = null
     internal var videoSceneLoad = 0
     internal var watchInk = Color.BLACK
     internal var iconInk = Color.BLACK
@@ -846,9 +857,14 @@ class MainActivity : Activity() {
 
     /** The shown picture, sharp, for Clear's lens ([glassSharp]); null unless Clear was the style when it loaded. */
     internal var sharpPixels: Bitmap? = null
+        get() = cover?.now.let { if (it == null) field else it.sharp }
 
     /** The shown picture (a video's first frame) as [glassScreen] pixels, not blurred; null for a plain background. */
     internal var glassPixels: IntArray? = null
+        get() = cover?.now?.screen ?: field
+
+    /** The wallpaper's own blurs, kept while a cover stands in for it. */
+    internal var wpFrost: Frost? = null
 
     /** A card that is Frosted whatever the Glass setting is (see [homePopup]). */
     internal var frostedCard: java.lang.ref.WeakReference<GlassDrawable>? = null
@@ -927,6 +943,11 @@ class MainActivity : Activity() {
     internal var refreshPackPage: (() -> Unit)? = null
 
     internal var wallPreview: String? = null
+        set(v) {
+            val turns = (v == null) != (field == null)
+            field = v
+            if (turns) cover?.previewed() // a preview shows the wallpaper itself
+        }
     internal var hidden = false // stopped since settings opened another screen (a trampoline only pauses us)
 
     /** A picked wallpaper, shown whole: the panel and the dimming step aside until any button. */

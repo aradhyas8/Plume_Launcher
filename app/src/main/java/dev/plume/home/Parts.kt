@@ -1,5 +1,7 @@
 package dev.plume.home
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -9,7 +11,12 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.TransitionDrawable
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.text.TextUtils
+import android.util.LruCache
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -27,18 +34,30 @@ import dev.plume.theme.Motion
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
 import dev.plume.theme.Pack
+import dev.plume.theme.Part
 import dev.plume.theme.Template
 import dev.plume.theme.Tone
 import dev.plume.theme.applyTo
 import dev.plume.theme.themeSettingKey
+import dev.plume.ui.Accent
+import dev.plume.ui.BLUR_W
+import dev.plume.ui.Bake
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FittingLabel
+import dev.plume.ui.accentOf
+import dev.plume.ui.baked
+import dev.plume.ui.decode
 import dev.plume.ui.dp
+import dev.plume.ui.readable
 import dev.plume.wallpaper.glassActive
+import java.lang.ref.WeakReference
 import kotlin.math.abs
 
-/** What one list item shows and does. */
-internal class ItemValues(val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null)
+/** What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. */
+internal class ItemValues(
+    val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null, val picture: String? = null,
+    val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null,
+)
 
 /** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set; else [filter] is its own (a mono style's greyscale). */
 internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null, val filter: ColorFilter? = null)
@@ -57,9 +76,19 @@ internal fun pictureSample(w: Int, h: Int, toW: Int, toH: Int): Int {
     return sample
 }
 
+/** How much the show pictures in memory may take, on a TV that gives an app [memoryClass] MB. */
+internal fun pictureCacheBytes(memoryClass: Int) = (memoryClass / 16).coerceIn(4, 12) * 1024 * 1024
+
+/** Every tone a part can take. */
+private fun Part.tones() = (whens.map { it.set } + base).flatMap { listOf(it.color, (it.fill as? Fill.Plain)?.tone) } + track
+
+private fun Node.accented(): Boolean = Tone.Accent in part?.tones().orEmpty() || item?.accented() == true || children.any { it.accented() }
+
 /** The theme's own parts on screen. Only a theme that has some gets one. */
 internal class Parts(val a: MainActivity, val pack: Pack) {
-    val data: HomeData = HomeData(a, liveNames(pack.layout))
+    /** The theme uses the accent somewhere; without it no picture is looked at for one. */
+    val accented = pack.layout.accented()
+    val data: HomeData = HomeData(a, liveNames(pack.layout) + if (accented) setOf(SHOW_PICTURE) else emptySet())
     /** Nodes with an action, in tree order; tag R.id.themePart holds the String key. */
     val controls: MutableList<View> = mutableListOf()
     /** In tree order. */
@@ -71,19 +100,25 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         var control: Bound? = null
         var focused = false
         var selected = false
+        var far = false // see showPictures
         val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
     }
 
     /** One node with its view, and what the view shows now, so only what changed is set. */
     private class Bound(val view: View, val node: Node, val group: Group, val lifts: Boolean) {
         val part = node.part!!
-        val names = part.names()
+        private val tones = part.tones()
+        val accent = Tone.Accent in tones
+        /** The accent outside items is the selected show's. */
+        val names = part.names() + if (accent && group.item == null) setOf(SHOW_PICTURE) else emptySet()
         var now: Change? = null
         var text: String? = null
         var src: String? = null
         var mark: Mark? = null
-        var asset: String? = null // the picture file wanted
-        var picture: String? = null // the same, with the size it was asked in
+        /** Reads the picture wanted, at least as big as a size in px (0: any), off the UI thread; null: there is none to read. */
+        var read: ((Context, Int, Int) -> Bitmap?)? = null
+        var uri: String? = null // the show's picture that [read] reads
+        var picture: String? = null // the picture asked for: [src] with its size and what is baked in
         var radius = 0
         var paint: Any? = null
         var frosted = false
@@ -95,13 +130,12 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val lifted = view === group.view && group.item != null && !node.testsFocus()
         var place = if (lifted) Place(scale = Float.NaN, y = Float.NaN) else Place()
 
-        private val tones = (part.whens.map { it.set } + part.base).flatMap { listOf(it.color, (it.fill as? Fill.Plain)?.tone) } + part.track
         /** A shape that can be filled with ink. */
         val inkCard = node.type == NodeType.SHAPE && (Tone.Ink in tones || Tone.OnInk in tones)
         /** It has to match the ink card it is on, so both measure the same place. */
         val onCard = inkCard || Tone.OnInk in tones
         /** Its colour is measured on the wallpaper; ink is what a part has without a colour. */
-        val inked = onCard || Tone.Ink in tones ||
+        val inked = onCard || Tone.Ink in tones || accent ||
             part.base.color == null && (node.type == NodeType.TEXT || node.type == NodeType.IMAGE || node.type == NodeType.PROGRESS)
     }
 
@@ -119,8 +153,18 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private var styled = false // the first look is known: before it nothing can be drawn
     private var inkQueued = false
     private var itemInk: Int? = null // a rebuilt item starts in the last one's colour, not in a flash of the theme's
-    private val pictures = HashMap<String, Bitmap?>() // by file and size; null: it failed
-    private val asked = HashSet<String>()
+    private val pictures = HashMap<String, Bitmap?>() // the theme's files, by Bound.picture; null: it failed
+    /** The show pictures and baked banners used last, by Bound.picture. */
+    private val showCache = lazy(LazyThreadSafetyMode.NONE) {
+        object : LruCache<String, Bitmap>(pictureCacheBytes(a.getSystemService(ActivityManager::class.java).memoryClass)) {
+            override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+        }
+    }
+    private val shows by showCache
+    private val asked = HashSet<String>() // on their way
+    private val failed = HashSet<String>() // uris
+    private val accents = HashMap<String, Accent?>() // by uri; null: it has no colour
+    private var online = true
 
     private fun all() = groups.values.flatMap { it.nodes }
 
@@ -181,7 +225,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         }
         if (node.type == NodeType.IMAGE || b.lifts || b.replaced) view.addOnLayoutChangeListener { _, l, t, r, bottom, ol, ot, or, ob ->
             if (r - l == or - ol && bottom - t == ob - ot) return@addOnLayoutChangeListener
-            if (b.asset != null) view.post { load(b) }
+            if (b.read != null) view.post { load(b) }
             if (b.replaced && group.focused) view.post { b.now?.let { move(b, it, null) } } // after style()'s own listener
             if (b.lifts && group.focused && view !in leaving) b.now?.let { move(b, it, rule(b, Pace.FOCUS)) } // focus can land before the first layout
         }
@@ -274,6 +318,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
         if (styled) update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups }, Pace.OWN)
+        val back = "network" in groups && !online && a.netCaps != null
+        if ("network" in groups) online = a.netCaps != null
+        if (failed.isNotEmpty() && !republishing && (back || "shows" in groups)) retryPictures()
     }
 
     /** Look, ink or glass changed: everything again. */
@@ -480,7 +527,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         Tone.OnInk -> onInk(b.ink ?: a.fg)
         Tone.OnGlass -> a.fg
         Tone.None -> Color.TRANSPARENT
-        Tone.Accent -> b.ink ?: a.fg
+        Tone.Accent -> accent(b)
         is Tone.Fixed -> tone.argb
     }
 
@@ -575,66 +622,228 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     // ---------- pictures ----------
 
-    /** Shows [src]; false when its live picture is missing. */
+    /** Shows [src]; false when its live picture is missing or cannot be read. */
     private fun image(b: Bound, src: Template?): Boolean {
         val live = src?.live?.firstOrNull()
         val name = live ?: src?.render { null } ?: return false
         val banner = if (live == "item.banner") b.group.banner ?: return false else null
-        val key = if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)
-        if (key == b.src) return true
+        val uri = when (live) {
+            "item.picture" -> b.group.item?.picture ?: return false
+            SHOW_PICTURE -> data.text(live) ?: return false
+            else -> null
+        }
+        val key = uri ?: if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)
+        if (key == b.src) return uri !in failed
         b.src = key
-        b.mark = if (live == "item.icon") b.group.item?.icon else if (live != null || name.startsWith("icon:")) data.picture(name) else null
-        b.asset = name.takeIf { live == null && b.mark == null }
+        b.uri = uri
+        b.mark = if (live == "item.icon") b.group.item?.icon else if (uri == null && live != null || name.startsWith("icon:")) data.picture(name) else null
+        val part = b.part
+        val theme = pack.id
+        val baked = part.blur != null || part.fade != null || part.mask != null
+        b.read = when {
+            uri != null -> { ctx, w, h ->
+                // The width that also covers the height, if the picture is no wider than 16:9. Full colour where 565 would show.
+                val wide = maxOf(w, h * 16 / 9).takeIf { it > 0 } ?: ctx.resources.displayMetrics.widthPixels
+                ctx.decode(uri, wide, if (baked || wide * 2 >= ctx.resources.displayMetrics.widthPixels) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565, exact = true)
+            }
+            banner is BitmapDrawable && baked -> { _, _, _ -> banner.bitmap }
+            live == null && b.mark == null -> { ctx, w, h -> decode(ctx, theme, name, w, h) }
+            else -> null
+        }
         b.picture = null
         val v = b.view as ImageView
-        v.scaleType = if (b.mark == null && b.part.crop == "fill") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+        v.scaleType = if (b.mark == null && part.crop == "fill") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
         b.radius = if (b.mark == null) radius(b) else radius(b, own = 0)
         v.clipToOutline = b.radius > 0
         v.invalidateOutline()
-        if (b.asset != null) load(b)
-        else (banner ?: b.mark?.drawable)?.let { d ->
+        if (b.read != null) {
+            if (v.visibility != View.VISIBLE) v.setImageDrawable(null) // it does not come back with the picture it left with
+            load(b)
+        } else (banner ?: b.mark?.drawable)?.let { d ->
             // One drawable cannot be in two views: the second node with the same picture gets a copy.
             v.setImageDrawable(if (d.callback == null || d.callback === v) d else d.constantState?.newDrawable(a.resources) ?: d)
         }
-        return true
+        return uri !in failed
     }
 
-    /** Shows [b]'s file at the size it has on screen: from memory, or read on the io thread while the view stays as it is. */
+    /** Shows [b]'s picture at the size it has on screen: from memory, or read off the UI thread while the view stays as it is. */
     private fun load(b: Bound) {
-        val file = b.asset ?: return
+        val read = b.read ?: return
+        if (b.group.far) return
         val v = b.view as ImageView
         fun side(given: Int, now: Int) = if (given == WRAP_CONTENT) 0 else if (given > 0) given else now.takeIf { it > 0 }
         val w = side(v.layoutParams.width, v.width) ?: return // not laid out yet: its layout listener asks again
         val h = side(v.layoutParams.height, v.height) ?: return
-        val key = "$file $w $h"
+        val part = b.part
+        val uri = b.uri
+        val fill = part.crop == "fill"
+        val rtl = a.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val fade = part.fade
+        val bake = if (part.blur == null && fade == null && part.mask == null) null else Bake(part.blur,
+            (if (rtl) fade?.end else fade?.start) ?: 0f, fade?.top ?: 0f, (if (rtl) fade?.start else fade?.end) ?: 0f, fade?.bottom ?: 0f, part.mask)
+        // A theme's file alone stays as it is read; what cross-fades has to have the node's shape.
+        val cut = uri != null || bake != null || part.motion != null
+        val banner = if (uri == null && b.src == "item.banner") System.identityHashCode(b.group.banner) else 0 // one name for every app
+        val key = "${b.src} $w $h" + if (cut) " $fill $bake $banner" else ""
         if (key == b.picture) return
         b.picture = key
-        if (key in pictures) return v.setImageDrawable(pictures[key]?.let { BitmapDrawable(a.resources, it) })
+        val file = uri == null && banner == 0
+        if (file && key in pictures) return put(b, pictures[key])
+        if (!file) shows.get(key)?.let { return put(b, it) }
         if (a.isDestroyed || !asked.add(key)) return
-        a.io.execute {
-            val bmp = decode(file, w, h)
-            a.ui.post {
-                if (a.isDestroyed) return@post
-                pictures[key] = bmp
-                for (x in all()) if (x.picture == key) (x.view as ImageView).setImageDrawable(bmp?.let { BitmapDrawable(a.resources, it) })
+        val ctx = a.applicationContext
+        val theme = pack.id
+        val name = b.src
+        val small = if (part.blur != null && w > BLUR_W * 2) BLUR_W * 2f / w else 1f // a blur needs few pixels: read no more
+        val colour = uri != null && accented && uri !in accents
+        val ui = Handler(Looper.getMainLooper())
+        val me = WeakReference(this) // a slow server must not hold a Home that is gone
+        (if (file) a.io else a.posterIo).execute {
+            var accent: Accent? = null
+            val bmp = attempt("Picture $name") {
+                read(ctx, (w * small).toInt(), (h * small).toInt())?.let { pic ->
+                    if (colour) accent = accentOf(pic)
+                    if (cut) baked(pic, w, h, fill, bake) { mw, mh -> maskOf(ctx, theme, bake!!.mask!!, mw, mh) } else pic
+                }
+            }
+            ui.post { me.get()?.takeIf { !it.a.isDestroyed }?.arrived(key, uri, file, bmp, accent, colour) }
+        }
+    }
+
+    private fun arrived(key: String, uri: String?, file: Boolean, bmp: Bitmap?, accent: Accent?, colour: Boolean) {
+        asked -= key
+        if (file) pictures[key] = bmp else if (bmp != null) shows.put(key, bmp)
+        // Only what still wants this picture: another one may be on its way to a view by now.
+        if (bmp != null || uri == null) for (b in all()) if (b.picture == key) put(b, bmp)
+        if (uri == null) return
+        if (if (bmp == null) failed.add(uri) else failed.remove(uri)) update(all().filter { it.uri == uri }, Pace.OWN)
+        if (colour && bmp != null) coloured(uri, accent)
+    }
+
+    /** Shows [bmp] in [b]: with a motion of the theme's own the old picture goes over into it. */
+    private fun put(b: Bound, bmp: Bitmap?) {
+        val v = b.view as ImageView
+        val next = bmp?.let { BitmapDrawable(a.resources, it) }
+        val old = v.drawable.let { if (it is TransitionDrawable) it.getDrawable(1) else it }
+        val rule = b.part.motion
+        val ms = if (rule == null || next == null || old == null || !v.isShown || !a.resumed || !a.homeApps.animationsOn()) 0
+            else ((rule.spring?.let { 6000 / it } ?: (rule.duration ?: a.look.focus.duration).toFloat()) *
+                Settings.Global.getFloat(a.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)).toInt()
+        if (ms <= 0) return v.setImageDrawable(next)
+        val whole = b.part.crop == "fill" && !bmp!!.hasAlpha()
+        // A picture that covers the old one fades in over it; any other lets the old one go meanwhile.
+        val fade = TransitionDrawable(arrayOf(old, next)).apply {
+            isCrossFadeEnabled = !whole
+            if (b.part.crop != "fill") for (i in 0..1) setLayerGravity(i, Gravity.CENTER)
+        }
+        v.setImageDrawable(fade)
+        val delay = rule!!.delay.toLong()
+        v.postDelayed({ if (v.drawable === fade) fade.startTransition(ms) }, delay)
+        v.postDelayed({ if (v.drawable === fade) v.setImageDrawable(next) }, delay + ms) // lets the old picture go
+    }
+
+    /** Off: the item [root] is far from the selected one and lets its pictures go. On: it loads them again. */
+    fun showPictures(root: View, on: Boolean) {
+        val group = groups[root] ?: return
+        if (group.far == !on) return
+        group.far = !on
+        for (b in group.nodes) if (b.read != null) {
+            if (on) load(b) else {
+                b.picture = null
+                (b.view as ImageView).setImageDrawable(null)
             }
         }
     }
 
-    private fun decode(file: String, w: Int, h: Int): Bitmap? {
-        val path = "themes/${pack.id}/$file"
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        try {
-            a.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
-            require(o.outWidth in 1..MAX_PICTURE_W && o.outHeight in 1..MAX_PICTURE_H) { "${o.outWidth}x${o.outHeight} px, the most is ${MAX_PICTURE_W}x$MAX_PICTURE_H" }
-            o.inJustDecodeBounds = false
-            o.inSampleSize = pictureSample(o.outWidth, o.outHeight, w, h)
-            return a.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
-        } catch (e: Exception) {
-            android.util.Log.w("PlumeTheme", "Picture $path is left out", e)
-        } catch (e: OutOfMemoryError) {
-            android.util.Log.w("PlumeTheme", "Picture $path is left out: no memory")
+    /** Pictures that failed get one more try; they stay hidden until it works. */
+    private fun retryPictures() {
+        val (images, others) = failed.partition { uri -> all().any { it.uri == uri } }
+        for (b in all()) if (b.uri in images) {
+            b.picture = null
+            load(b)
         }
-        return null
+        failed -= others.toSet() // read for their colour alone: painting asks for it again
+        for (b in all()) if (b.accent && accentUri(b) in others) paint(b, Pace.OWN)
+    }
+
+    /** Low memory: pictures on screen stay, the others are read again when they are wanted. */
+    fun trimPictures() {
+        if (showCache.isInitialized()) shows.evictAll()
+    }
+
+    // ---------- the accent ----------
+
+    private fun accent(b: Bound): Int {
+        val ink = b.ink ?: a.fg
+        val item = b.group.item
+        val dark = onInk(ink) != Color.WHITE // light ink: the ground behind it is dark
+        item?.accent?.let { return readable(it, dark) }
+        val uri = accentUri(b) ?: return ink
+        if (uri !in accents) askAccent(uri)
+        return accents[uri]?.let { if (dark) it.onDark else it.onPale } ?: ink
+    }
+
+    private fun accentUri(b: Bound) = if (b.group.item == null) data.text(SHOW_PICTURE) else b.group.item.picture
+
+    /** The colour of a picture that no image shows: it is read small, only for that. Others bring it along (see [load]). */
+    private fun askAccent(uri: String) {
+        if (uri in failed || !asked.add("accent $uri")) return
+        a.ui.post { // the images of this change know by then what they show
+            if (a.isDestroyed) return@post
+            if (uri in accents || uri in failed || all().any { it.uri == uri && !it.group.far && it.view.isShown }) {
+                asked -= "accent $uri"
+                return@post
+            }
+            val ctx = a.applicationContext
+            val ui = Handler(Looper.getMainLooper())
+            val me = WeakReference(this)
+            a.posterIo.execute {
+                var accent: Accent? = null
+                val read = attempt("Accent of $uri") { ctx.decode(uri, 64)?.also { accent = accentOf(it) } } != null
+                ui.post {
+                    val parts = me.get()?.takeIf { !it.a.isDestroyed } ?: return@post
+                    parts.asked -= "accent $uri"
+                    if (read) parts.coloured(uri, accent) else parts.failed += uri
+                }
+            }
+        }
+    }
+
+    private fun coloured(uri: String, accent: Accent?) {
+        accents[uri] = accent
+        for (b in all()) if (b.accent && accentUri(b) == uri) paint(b, Pace.OWN)
+    }
+}
+
+/** The picture of the selected show. */
+internal const val SHOW_PICTURE = "show.picture"
+
+// ---------- reading pictures, on a background thread ----------
+
+private fun <T> attempt(what: String, read: () -> T?): T? = try {
+    read()
+} catch (e: Exception) {
+    android.util.Log.w("PlumeTheme", "$what is left out", e)
+    null
+} catch (e: OutOfMemoryError) {
+    android.util.Log.w("PlumeTheme", "$what is left out: no memory")
+    null
+}
+
+/** [file] of the theme [id], at least [w] x [h] px where it has them. */
+private fun decode(ctx: Context, id: String, file: String, w: Int, h: Int): Bitmap? {
+    val path = "themes/$id/$file"
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
+    require(o.outWidth in 1..MAX_PICTURE_W && o.outHeight in 1..MAX_PICTURE_H) { "${o.outWidth}x${o.outHeight} px, the most is ${MAX_PICTURE_W}x$MAX_PICTURE_H" }
+    o.inJustDecodeBounds = false
+    o.inSampleSize = pictureSample(o.outWidth, o.outHeight, w, h)
+    return ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
+}
+
+/** The mask [file], stretched to [w] x [h]; null, which cuts nothing, when it cannot be read. */
+private fun maskOf(ctx: Context, id: String, file: String, w: Int, h: Int): IntArray? = attempt("Mask $file") {
+    decode(ctx, id, file, w, h)?.let { m ->
+        IntArray(w * h).also { Bitmap.createScaledBitmap(m, w, h, true).getPixels(it, 0, w, 0, 0, w, h) }
     }
 }

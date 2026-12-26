@@ -24,4 +24,10 @@ class PartsTest {
         assertEquals(1, pictureSample(1920, 1080, 0, 0)) // its own size
         assertEquals(1, pictureSample(8, 8, 100, 100))
     }
+
+    @Test fun aSmallTvKeepsFewerPictures() {
+        assertEquals(4 * 1024 * 1024, pictureCacheBytes(48))
+        assertEquals(8 * 1024 * 1024, pictureCacheBytes(128))
+        assertEquals(12 * 1024 * 1024, pictureCacheBytes(512))
+    }
 }

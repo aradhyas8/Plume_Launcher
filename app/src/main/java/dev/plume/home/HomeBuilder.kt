@@ -33,6 +33,7 @@ import dev.plume.ui.FittingLabel
 import dev.plume.ui.SnapScrollView
 import dev.plume.ui.Space
 import dev.plume.ui.dp
+import dev.plume.wallpaper.BehindStack
 
 /** Asks for no size of its own. A plain View takes all it is offered, which would blow up a row or a card that wraps the rest. */
 internal class Bare(ctx: Context) : View(ctx) {
@@ -100,7 +101,7 @@ internal object HomeBuilder {
                 clipChildren = false
                 clipToPadding = false
             }
-            NodeType.STACK -> FrameLayout(ctx).apply {
+            NodeType.STACK -> (if (node.part?.behind == true) BehindStack(parts!!.a) else FrameLayout(ctx)).apply {
                 clipChildren = false
                 clipToPadding = false
             }
