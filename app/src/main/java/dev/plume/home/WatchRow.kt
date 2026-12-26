@@ -93,7 +93,7 @@ internal fun watchStep(at: Int, key: Int, count: Int): Int {
 }
 
 /** How many cards of at least [min] px (with [gap] between) fit in [width], clamped to 1..[max]: the row adapts to its box. */
-internal fun fitAcross(width: Int, min: Int, gap: Int, max: Int): Int = ((width + gap) / (min + gap)).coerceIn(1, max)
+internal fun fitAcross(width: Int, min: Int, gap: Int, max: Int): Int = ((width + gap) / (min + gap).coerceAtLeast(1)).coerceIn(1, max)
 
 /** The narrowest a Continue-watching card may get, in dp: a box too narrow for four at this width shows fewer, bigger cards. */
 internal const val CARD_MIN_DP = 180
@@ -901,7 +901,8 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
 
     /** Cards whose poster never arrived (offline, server timeout) try again; loaded ones are left alone. */
     internal fun retryPosters() {
-        if (view?.retry() == true) return
+        a.parts?.retryPictures()
+        if (view is ThemeCards) return // it has no others
         val watchRow = host ?: return
         with(a) {
             for (i in 0 until watchRow.childCount) {

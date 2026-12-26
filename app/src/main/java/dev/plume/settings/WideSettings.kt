@@ -43,7 +43,7 @@ internal class WideHome(private val a: MainActivity) {
         // scaled twice. The tiles keep their tint without it.
         a.glass.visibility = View.INVISIBLE
         // Before the first frame (the settings open again after a new theme) there is nothing to move from.
-        if (share == to || a.layout.root?.isLaidOut != true || !ValueAnimator.areAnimatorsEnabled()) place(to) else move.start()
+        if (share == to || a.layout.root?.isLaidOut != true || !a.homeApps.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) place(to) else move.start()
     }
 
     /** To the end of the motion, for what reads places from the screen. */

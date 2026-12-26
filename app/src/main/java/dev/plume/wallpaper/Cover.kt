@@ -45,7 +45,7 @@ internal class Covering(val shown: Bitmap, val thumb: Bitmap, val screen: IntArr
 internal class Cover(private val a: MainActivity) {
     private var wanted: String? = null
     private var blurred = false
-    private var load = 0
+    @Volatile private var load = 0
     private var picture: Covering? = null
     private val view = ImageView(a).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -81,6 +81,7 @@ internal class Cover(private val a: MainActivity) {
         val ui = Handler(Looper.getMainLooper())
         val me = WeakReference(this)
         a.posterIo.execute {
+            if (me.get()?.load != load) return@execute // another one is wanted by now
             val made = try {
                 ctx.decode(uri, if (bake == null) w else BLUR_W * 2, Bitmap.Config.ARGB_8888, exact = true)?.let { covering(solid(baked(it, w, h, fill = true, bake) { _, _ -> null }, ground), ground, glass) }
             } catch (e: Exception) {
@@ -160,6 +161,6 @@ private fun solid(pic: Bitmap, ground: Int): Bitmap {
 private fun covering(pic: Bitmap, ground: Int, glass: GlassLook): Covering {
     val screen = glassScreen(pic, ground)
     val thumb = Bitmap.createScaledBitmap(pic, 64, maxOf(1, 64 * pic.height / pic.width), true)
-    return Covering(inGraphicsMemory(pic), thumb, screen, if (glass.active == CLEAR) glassSharp(pic, ground) else null,
-        if (glass.active != null) frostOf(screen, glass) else null)
+    val sharp = if (glass.active == CLEAR) glassSharp(pic, ground) else null
+    return Covering(inGraphicsMemory(pic), thumb, screen, sharp, if (glass.active != null) frostOf(screen, glass) else null) // it gives [pic] up
 }

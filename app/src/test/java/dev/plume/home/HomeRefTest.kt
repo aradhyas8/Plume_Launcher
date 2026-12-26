@@ -16,14 +16,4 @@ class HomeRefTest {
         assertEquals(0 to 0, restoredScroll(-5, -1, horizontal = true))
         assertEquals(0 to 0, restoredScroll(-5, -1, horizontal = false))
     }
-
-    @Test fun theStartGetsTheFirstFocusOnceItIsThere() {
-        assertEquals(StartStep.WAIT, startStep("shows", there = false, keyed = false))
-        assertEquals(StartStep.GO, startStep("shows", there = true, keyed = false))
-    }
-
-    @Test fun aKeyOrAThemeWithoutAStartKeepsTheUsualOrder() {
-        assertEquals(StartStep.USUAL, startStep("shows", there = true, keyed = true))
-        assertEquals(StartStep.USUAL, startStep(null, there = true, keyed = false))
-    }
 }

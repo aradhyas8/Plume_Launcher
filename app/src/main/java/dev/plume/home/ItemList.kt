@@ -129,14 +129,14 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         })
     }
 
-    /** How many items there are. */
-    val count: Int get() = visibleChildren().size
+    /** How many items there are. In layers all count, also one the theme hides: only those near the selected one are built. */
+    val count: Int get() = layers?.count ?: visibleChildren().size
 
     /** The place of the item focus entered last, counted from 1; null before the first focus. */
     val selected: Int? get() = selectedKey?.let(::placeOf)
 
     /** The place of the item with [itemKey] among those shown, from 1; null when it is hidden or gone. */
-    fun placeOf(itemKey: String): Int? = visibleChildren().indexOfFirst { keyOf(it) == itemKey }.takeIf { it >= 0 }?.plus(1)
+    fun placeOf(itemKey: String): Int? = (if (layers != null) placeIn(itemKey) else visibleChildren().indexOfFirst { keyOf(it) == itemKey }).takeIf { it >= 0 }?.plus(1)
 
     private fun entries(): List<Entry> = when (source) {
         Source.SHOWS -> a.homeCards.run {
@@ -162,8 +162,8 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
 
     private fun keyOf(v: View) = (v.getTag(R.id.themePart) as? String)?.substringAfter('|')
 
-    /** Every item, those a theme hides too. */
-    private fun roots(): List<View> = if (layers != null) (0 until layers.count).mapNotNull(layers::root) else (0 until host.childCount).map(host::getChildAt)
+    /** Every item that is built, those a theme hides too. */
+    private fun roots(): List<View> = layers?.built() ?: (0 until host.childCount).map(host::getChildAt)
 
     private fun visibleChildren(): List<View> = roots().filter { it.visibility == View.VISIBLE }
 
@@ -274,7 +274,9 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     }
 
     /** The item, ready to take focus: in layers only the selected one does. */
-    fun viewFor(itemKey: String): View? = visibleChildren().firstOrNull { keyOf(it) == itemKey }?.also { layers?.select(placeIn(itemKey)) }
+    fun viewFor(itemKey: String): View? =
+        if (layers != null) placeIn(itemKey).takeIf { it >= 0 }?.let { layers.select(it); layers.root(it) }?.takeIf { it.visibility == View.VISIBLE }
+        else visibleChildren().firstOrNull { keyOf(it) == itemKey }
 
     fun first(): View? = if (layers != null) entry() else visibleChildren().firstOrNull()
 
@@ -294,9 +296,9 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         Items.GRID -> setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP)
     }
 
-    private fun layerStep(v: View, k: Int): View? {
+    private fun layerStep(k: Int): View? {
         val dir = if (k in forward) 1 else if (k in back) -1 else 0
-        val to = nextItem(roots().indexOf(v), dir, layers!!.count, node.layers?.loop == true) { layers.root(it)?.visibility == View.VISIBLE }
+        val to = nextItem(layers!!.selected, dir, layers.count, node.layers?.loop == true) { layers.root(it)?.visibility == View.VISIBLE }
         if (to >= 0) layers.select(to, dir)
         return layers.root(to)
     }
@@ -308,7 +310,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         entry = { _, _ -> entry() },
         owns = { v -> if (layers != null) v.parent?.parent === host else v.parent === host },
         step = { v, k ->
-            if (layers != null) return@Stop layerStep(v, k)
+            if (layers != null) return@Stop layerStep(k)
             val kids = visibleChildren()
             val at = appStep(kids.indexOf(v), k, kids.size, items, columns)
             if (at >= 0) kids[at] else null // past its end: what lies that way, else [edge]
