@@ -448,7 +448,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   clock/timer digits); width-changing updates still lay out.
 - **Conditions (`when`).** A setting is decided while the file is read and may change any size or leave a node out
   (so a setting swaps whole parts, components too). Focus, selection, `empty`, dark, glass, a plain state or a live
-  value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y` of the built view.
+  value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y`, `clip` of the built view.
 - **States and settings.** A state with `setting` is a user setting: saved per theme, one row in Plume settings, building
   Home again; a change that would leave the file unreadable is not stored. Settings hides rows that do nothing in the
   theme (App animations without `apps`; App names when the custom apps item draws `item.name`). A plain state changes
@@ -456,13 +456,31 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 - **Components and `use`.** A definition with `params` is used with values; the file is expanded before it is read, a
   cycle is refused, and an error names both the use and the definition. Every definition is structurally checked, used
   or not, without expanding it or counting its nodes against layout limits.
+- **Motion.** `motion` (duration, ease, delay, or a spring) moves a node's look changes and fades its plain colours;
+  `motions` names some for reuse. `enter` and `exit` play when a node appears or goes; a node on its way out takes no
+  focus. Everything runs on one frame callback that stops when nothing moves; a new end takes over from where the node
+  is. Off with the system's animator setting, and with App animations off except Plume's own focus lift. Colour
+  changes make small objects per frame; `alpha` on a container costs an offscreen buffer.
+- **Show cards of the theme.** `cards.item` draws each show; `items: "layers"` puts them one over the other, each at the
+  look its number of steps from the selected one has in `layers`, with or without `loop`. Only items near the selected one
+  are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
+  `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp or blurred; text colours and frost follow.
+- **Pictures.** `blur`, `fade` and `mask` are drawn into the picture once, off the UI thread; `accent` is the strongest
+  colour of the show's picture or the app's icon, kept readable, else ink. Theme files, show pictures and baked
+  banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.
+- **Foreground.** Put a cut-out picture over a node in a `stack`, or set `behindWallpaper` on a stack: its content ends at
+  the skyline of a still wallpaper. Plume finds a line only where dark land meets a calmer sky; else nothing is cut.
+- **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,
+  TalkBack skips the rest, and focus goes back to where it was.
+- **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; `start` names where focus
+  starts; `style.settings.view: "wide"` shows Home small beside Plume settings (without frost while small).
 - **Strings.** `@name` texts in `en` and any other language; the lookup is language tag, language, `en`.
 - **Limits.** At most 6 `fill: glass` outside items and 1 in one item; 2 images that fill width and height with a file;
   a picture file is at most 1920 x 1080.
 - **Source.** `home/Parts.kt`, `home/HomeData.kt`, `home/HomeActions.kt`, `home/ItemList.kt`, `theme/Values.kt`,
   `theme/Node.kt` (`Part`).
-- **Limitations.** No fonts, no motion between states other than the normal focus lift, no layer list, no blur, mask
-  or clip, no theme panels, no custom show cards. A theme that has `apps.item` is as safe as the item's own contrast:
+- **Limitations.** No fonts, no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
+  without a cause. The frost of a glass shape inside a `behindWallpaper` stack is not cut. A theme that has `apps.item` is as safe as the item's own contrast:
   the item must read on any wallpaper by `ink`, `onGlass` on a `glass` shape, or a solid fill.
 - **Samples.** `board` and `desk` in `app/src/debug/assets/themes/` (debug builds only) use every part;
   `ThemePartsCheck` walks them on an emulator.

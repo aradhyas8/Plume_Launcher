@@ -66,12 +66,12 @@ internal fun MainActivity.fitInk(fade: Boolean = true) {
         val mark = tile?.getChildAt(0) as? ImageView
         if (mark?.tag == INK_MARK) mark.setColorFilter(appsInk)
     }
-    // Carousel panels keep white text on their art; only their dots follow the wallpaper.
-    val cols = homeCards.host?.takeIf { homeCards.carousel == null }?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()
-    val watch = listOfNotNull(homeCards.title, homeCards.carousel?.dots) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
+    // Carousel panels keep white text on their art; only their dots follow the wallpaper. A theme's own cards are its parts' business.
+    val cols = homeCards.host?.takeIf { homeCards.view == null }?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as ViewGroup } }.orEmpty()
+    val watch = listOfNotNull(homeCards.title, homeCards.view?.dots) + cols.flatMap { col -> (0 until col.childCount).mapNotNull { col.getChildAt(it) as? TextView } }
     watchInk = inkBehind(watch)
     for (v in watch) if (v is TextView) ink(v, watchInk, fade = fade)
-    homeCards.carousel?.dots?.ink = watchInk
+    homeCards.view?.dots?.ink = watchInk
     // The progress bar and the source mark go with the card's text.
     for (col in cols) for (i in 0 until col.childCount) when (val v = col.getChildAt(i)) {
         is ProgressBar -> v.progressDrawable = homeCards.progressBarDrawable(watchInk)

@@ -49,7 +49,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
     private val partsField = MainActivity::class.java.getDeclaredField("parts").apply { isAccessible = true }
     private val appCache = MainActivity::class.java.getDeclaredField("APPS").apply { isAccessible = true }
-    private lateinit var home: MainActivity
+    internal lateinit var home: MainActivity
 
     private val packs = listOf("board", "desk")
     private val bannerPkg = "dev.plume.test.parts0"
@@ -67,10 +67,13 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         Setting("board", "art", "banners", { appItemPictures() }) { a, b -> b > a },
         // Desk: a smaller clock, and the clock text at the centre instead of the start.
         Setting("desk", "size", "medium", { clockText()?.textSize ?: -1f }) { a, b -> b < a },
-        Setting("desk", "place", "center", { clockLeft() }) { a, b -> b > a },
+        Setting("desk", "side", "center", { clockLeft() }) { a, b -> b > a },
     )
 
-    fun run(test: (String, () -> Unit) -> Unit) {
+    fun run(test: (String, () -> Unit) -> Unit) = session { tests(test) }
+
+    /** Runs [body] with 12 fixture apps and a banner; every preference, the font scale and the banner are put back after it. */
+    internal fun session(body: () -> Unit) {
         val saved = HashMap(prefs.all)
         val savedCache = appCache.get(null)
         val savedScale = shell("settings get system font_scale").trim()
@@ -79,43 +82,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         try {
             writeBanner(bannerFile)
             runner.runOnMainSync { appCache.set(null, fixture(12)) }
-            for (mode in listOf("light", "dark")) for (pack in packs) {
-                open(pack, mode)
-                test("$pack/$mode builds") { builds(pack) }
-                test("$pack/$mode walk") { walk(pack) }
-                test("$pack/$mode holdMenu") { holdMenus() }
-                if (mode == "light") {
-                    for (s in settings.filter { it.pack == pack }) test("$pack/${s.state} setting") { setting(s) }
-                    if (pack == "desk") {
-                        test("desk/plain state updates text") { plainState() }
-                        test("desk/ticks make no layout pass") { ticks() }
-                        test("desk/inputs open, return and go") { inputs() }
-                        test("desk/hidden items leave the counts and places") { hiddenItems() }
-                        test("desk/focus never hides the item it is on") { focusHides() }
-                    } else {
-                        test("board/zero one and 25 apps") { appCounts() }
-                        test("board/edit mode moves an item") { editMode() }
-                        test("board/keys reach and leave Cue") { cueReach() }
-                        test("board/mono icon style") { mono() }
-                        test("board/custom item keeps its own fill and shadow") { ownItemFill() }
-                    }
-                    test("$pack/labels") { labels() }
-                    test("$pack/long text") { longText(pack) }
-                    test("$pack/font scale 1.3") { fontScale(pack) }
-                    test("$pack/right to left") { rightToLeft(pack) }
-                    test("$pack/glass styles") { glassStyles(pack) }
-                }
-                finish()
-            }
-            test("shipped themes have no parts") {
-                for (pack in listOf("classic", "rail", "reel", "wall")) {
-                    open(pack, "light")
-                    check(main { home.parts } == null) { "$pack has parts" }
-                    // The glass layer lights an activated view as focused; only a theme's own shapes may be one.
-                    check(main { collect(home.window.decorView) { it.isActivated } }.isEmpty()) { "$pack has an activated view" }
-                    finish()
-                }
-            }
+            body()
         } finally {
             // Every step runs even when an earlier one throws (a Home that will not close must not leave the pack, font
             // scale or banner behind); the first failure is rethrown at the end.
@@ -146,6 +113,46 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         }
     }
 
+    private fun tests(test: (String, () -> Unit) -> Unit) {
+        for (mode in listOf("light", "dark")) for (pack in packs) {
+            open(pack, mode)
+            test("$pack/$mode builds") { builds(pack) }
+            test("$pack/$mode walk") { walk(pack) }
+            test("$pack/$mode holdMenu") { holdMenus() }
+            if (mode == "light") {
+                for (s in settings.filter { it.pack == pack }) test("$pack/${s.state} setting") { setting(s) }
+                if (pack == "desk") {
+                    test("desk/plain state updates text") { plainState() }
+                    test("desk/ticks make no layout pass") { ticks() }
+                    test("desk/inputs open, return and go") { inputs() }
+                    test("desk/hidden items leave the counts and places") { hiddenItems() }
+                    test("desk/focus never hides the item it is on") { focusHides() }
+                } else {
+                    test("board/zero one and 25 apps") { appCounts() }
+                    test("board/edit mode moves an item") { editMode() }
+                    test("board/keys reach and leave Cue") { cueReach() }
+                    test("board/mono icon style") { mono() }
+                    test("board/custom item keeps its own fill and shadow") { ownItemFill() }
+                }
+                test("$pack/labels") { labels() }
+                test("$pack/long text") { longText(pack) }
+                test("$pack/font scale 1.3") { fontScale(pack) }
+                test("$pack/right to left") { rightToLeft(pack) }
+                test("$pack/glass styles") { glassStyles(pack) }
+            }
+            finish()
+        }
+        test("shipped themes have no parts") {
+            for (pack in listOf("classic", "rail", "reel", "wall")) {
+                open(pack, "light")
+                check(main { home.parts } == null) { "$pack has parts" }
+                // The glass layer lights an activated view as focused; only a theme's own shapes may be one.
+                check(main { collect(home.window.decorView) { it.isActivated } }.isEmpty()) { "$pack has an activated view" }
+                finish()
+            }
+        }
+    }
+
     // --- Start and stop ---------------------------------------------------------------------------------------
 
     private fun fixture(n: Int, label: (Int) -> String = { "Parts fixture $it" }) =
@@ -163,7 +170,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     }
 
     /** A fresh Home on [pack]; settings of the sample themes are cleared first, so each run starts from the start values. */
-    private fun open(pack: String, mode: String) {
+    internal fun open(pack: String, mode: String) {
         val notes = context.packageManager.getPackageInfo(context.packageName, 0).versionName
         prefs.edit().apply {
             prefs.all.keys.filter { it.startsWith("theme_set.") }.forEach { remove(it) }
@@ -175,18 +182,23 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         awaitHome()
     }
 
-    private fun awaitHome() {
+    internal fun awaitHome() {
         await("Home has no focus") { home.hasWindowFocus() && home.currentFocus != null && home.parts?.controls?.isNotEmpty() != false }
         SystemClock.sleep(300)
     }
 
-    private fun finish() {
+    /** Closes Home when one is open. */
+    internal fun close() {
+        if (::home.isInitialized && !home.isDestroyed) finish()
+    }
+
+    internal fun finish() {
         runner.runOnMainSync { home.activeMenu?.dismiss(); home.finish() }
         await("Home did not close") { home.isDestroyed }
     }
 
     /** Runs [change] (a setting recreates Home) and returns once the new Home has focus. */
-    private fun recreated(change: () -> Unit) {
+    internal fun recreated(change: () -> Unit) {
         val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
         try {
             runner.runOnMainSync(change)
@@ -199,7 +211,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     // --- Per theme and mode -----------------------------------------------------------------------------------
 
-    private fun builds(pack: String) {
+    internal fun builds(pack: String) {
         check(home.homePack.id == pack) { "Home shows ${home.homePack.id}, not $pack: the file was refused" }
         val parts = checkNotNull(main { home.parts }) { "$pack has no parts" }
         val controls = main { parts.controls.filter { it.isShown } }
@@ -213,7 +225,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
      * (put there directly) make a graph. Every control and every list's first item is within six presses, and no
      * focusable view is a dead end (a key that leaves it, whichever).
      */
-    private fun walk(pack: String) {
+    internal fun walk(pack: String) {
         val first = checkNotNull(main { home.currentFocus }) { "$pack has no first focus" }
         val dist = HashMap<View, Int>().apply { put(first, 0) }
         val queue = ArrayDeque(listOf(first))
@@ -524,7 +536,9 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             while (v != null && !v.isClickable) v = v.parent as? View
             checkNotNull(v) { "The Move row cannot be pressed" }.performClick()
         }
-        await("Move did not pick the item up") { home.activeMenu == null && home.homeApps.grabbed === tile }
+        await("Move did not pick the item up") {
+            home.activeMenu == null && home.homeApps.grabbed === tile && home.hasWindowFocus() && home.currentFocus === tile
+        }
         val at = main { home.homeApps.host!!.indexOfChild(tile) }
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         await("The item did not move one place") { home.homeApps.host!!.indexOfChild(tile) == at + 1 }
@@ -812,12 +826,12 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     private fun offscreen() = main { home.parts!!.controls.filter { it.isShown && !insideScreen(it) }.map { name(it) } }
 
-    private fun card(id: String): View = home.parts!!.controls.first { it.getTag(R.id.themePart) == id }
+    internal fun card(id: String): View = home.parts!!.controls.first { it.getTag(R.id.themePart) == id }
 
-    private fun name(v: View): String = v.contentDescription?.toString() ?: (v.getTag(R.id.themePart) as? String) ?: v.javaClass.simpleName
+    internal fun name(v: View): String = v.contentDescription?.toString() ?: (v.getTag(R.id.themePart) as? String) ?: v.javaClass.simpleName
 
     /** Every view under [root] (and [root]) that [match]es. Main thread. */
-    private fun collect(root: View, match: (View) -> Boolean): List<View> {
+    internal fun collect(root: View, match: (View) -> Boolean): List<View> {
         val out = ArrayList<View>()
         fun walk(v: View) {
             if (match(v)) out += v
@@ -828,12 +842,12 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     }
 
     /** The texts shown under [root]. Main thread. */
-    private fun texts(root: View): List<String> =
+    internal fun texts(root: View): List<String> =
         collect(root) { it is TextView && it.isShown && it.text.isNotBlank() }.map { (it as TextView).text.toString() }
 
-    private fun findText(root: View, text: String): View? = collect(root) { it is TextView && it.text.toString() == text }.firstOrNull()
+    internal fun findText(root: View, text: String): View? = collect(root) { it is TextView && it.text.toString() == text }.firstOrNull()
 
-    private fun layoutPasses(during: () -> Unit): Int {
+    internal fun layoutPasses(during: () -> Unit): Int {
         val n = AtomicInteger()
         val listener = ViewTreeObserver.OnGlobalLayoutListener { n.incrementAndGet() }
         runner.runOnMainSync { home.window.decorView.viewTreeObserver.addOnGlobalLayoutListener(listener) }
@@ -847,24 +861,24 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     // --- Keys and waiting -------------------------------------------------------------------------------------
 
-    private fun shell(command: String): String =
+    internal fun shell(command: String): String =
         ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand(command)).use { String(it.readBytes()) }
 
-    private fun focus(v: View) {
+    internal fun focus(v: View) {
         main { v.requestFocus() }
         await("${name(v)} did not take focus") { v.isFocused }
         SystemClock.sleep(120)
     }
 
     /** Puts [on] in focus first when given. */
-    private fun key(code: Int, on: View? = null) {
+    internal fun key(code: Int, on: View? = null) {
         on?.let { focus(it) }
         runner.sendKeyDownUpSync(code)
         runner.waitForIdleSync()
     }
 
     /** OK held: down, a key repeat, up, like a remote that repeats. */
-    private fun hold() {
+    internal fun hold() {
         val t = SystemClock.uptimeMillis()
         runner.sendKeySync(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
         runner.sendKeySync(KeyEvent(t, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1))
@@ -872,13 +886,13 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         runner.waitForIdleSync()
     }
 
-    private fun <T> main(body: () -> T): T {
+    internal fun <T> main(body: () -> T): T {
         var out: Result<T>? = null
         runner.runOnMainSync { out = runCatching(body) }
         return out!!.getOrThrow()
     }
 
-    private fun await(what: String, condition: () -> Boolean) {
+    internal fun await(what: String, condition: () -> Boolean) {
         val until = SystemClock.uptimeMillis() + 8_000
         while (!main(condition)) {
             check(SystemClock.uptimeMillis() < until) { what }

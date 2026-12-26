@@ -1,0 +1,134 @@
+{
+  "schema": 1, "id": "atlas", "name": "Atlas",
+  "style": {
+    "settings": { "view": "wide" },
+    "shape": { "tileRadius": 18, "cardRadius": 18 },
+    "focus": { "duration": 200, "rise": 0 }
+  },
+  "motions": {
+    "soft": { "spring": 10 },
+    "quick": { "duration": 150, "ease": "out" },
+    "fade": { "duration": 220, "ease": "inOut" },
+    "pop": { "duration": 180, "ease": [0.2, 0.8, 0.2, 1] }
+  },
+  "start": "stage",
+  "strings": {
+    "en": {
+      "feel": "Motion", "soft": "Soft", "quick": "Quick",
+      "back": "Background", "wallpaper": "Wallpaper", "show": "Show picture",
+      "menu": "Menu", "close": "Close", "allApps": "All apps", "plume": "Plume settings", "apps": "Apps"
+    },
+    "fr": {
+      "feel": "Mouvement", "soft": "Doux", "quick": "Rapide",
+      "back": "Arrière-plan", "wallpaper": "Fond d'écran", "show": "Image de l'émission",
+      "menu": "Menu", "close": "Fermer", "allApps": "Toutes les applis", "plume": "Réglages Plume", "apps": "Applis"
+    },
+    "ar": {
+      "feel": "الحركة", "soft": "ناعمة", "quick": "سريعة",
+      "back": "الخلفية", "wallpaper": "خلفية الشاشة", "show": "صورة العرض",
+      "menu": "القائمة", "close": "إغلاق", "allApps": "كل التطبيقات", "plume": "إعدادات Plume", "apps": "التطبيقات"
+    }
+  },
+  "states": {
+    "feel": { "values": ["soft", "quick"],
+      "setting": { "title": "@feel", "labels": ["@soft", "@quick"] } },
+    "back": { "values": ["wallpaper", "show"],
+      "setting": { "title": "@back", "labels": ["@wallpaper", "@show"] } }
+  },
+  "components": {
+    "control": {
+      "params": ["icon", "label", "action"],
+      "type": "stack", "width": 190, "height": 48, "action": "{param.action}", "label": "{param.label}",
+      "children": [
+        { "type": "shape", "width": "fill", "height": "fill", "radius": 14, "fill": "glass",
+          "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },
+        { "type": "row", "width": "fill", "height": "fill", "gap": 12, "padding": [0, 14, 0, 14], "children": [
+          { "type": "image", "src": "icon:{param.icon}", "width": 24, "height": 24, "gravity": "center_vertical",
+            "color": "onGlass", "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] },
+          { "type": "text", "text": "{param.label}", "size": 16, "face": "medium", "weight": 1, "gravity": "center_vertical",
+            "color": "onGlass", "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] } ] }
+      ]
+    },
+    "poster": {
+      "type": "stack", "width": 230, "height": 150, "gravity": "center", "label": "{item.name}",
+      "children": [
+        { "type": "image", "src": "{item.picture}", "mask": "hex.webp", "crop": "fill", "width": "fill", "height": "fill" },
+        { "type": "image", "src": "{item.picture}", "mask": "hex.webp", "blur": 18, "fade": [0.55, 0, 0, 0], "crop": "fill",
+          "width": "fill", "height": "fill" },
+        { "type": "column", "width": "fill", "gravity": "bottom", "padding": [0, 44, 18, 44], "gap": 2,
+          "alpha": 0, "motion": "fade",
+          "when": [ { "if": { "place": "0" }, "set": { "alpha": 1 } } ],
+          "children": [
+            { "type": "text", "text": "{item.name}", "size": 15, "face": "bold", "color": "#FFFFFF", "width": "fill", "align": "center" },
+            { "type": "text", "text": "{item.episode}", "size": 12, "color": "#FFFFFF", "width": "fill", "align": "center" } ] },
+        { "type": "progress", "value": "{item.progress}", "thickness": 4, "color": "accent", "width": 120,
+          "gravity": "bottom|center_horizontal", "margin": [0, 0, 0, 8], "alpha": 0, "motion": "fade",
+          "when": [ { "if": { "place": "0" }, "set": { "alpha": 1 } } ] }
+      ]
+    },
+    "tile": {
+      "type": "stack", "width": 96, "height": 96, "label": "{item.name}", "motion": "pop",
+      "when": [ { "if": { "focused": true }, "set": { "scale": 1.12 } } ],
+      "children": [
+        { "type": "shape", "width": "fill", "height": "fill", "radius": 20, "fill": "glass",
+          "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },
+        { "type": "image", "src": "{item.icon}", "width": 48, "height": 48, "gravity": "center", "color": "onGlass",
+          "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] } ]
+    },
+    "dot": {
+      "type": "stack", "width": 16, "height": 16,
+      "children": [
+        { "type": "shape", "width": 10, "height": 10, "radius": 5, "fill": "ink", "gravity": "center", "alpha": 0.35, "motion": "fade",
+          "when": [ { "if": { "selected": true }, "set": { "alpha": 1, "scale": 1.4 } } ] } ]
+    }
+  },
+  "layout": {
+    "type": "stack",
+    "children": [
+      { "type": "stack", "id": "behind", "behindWallpaper": true, "width": "fill", "height": "fill", "children": [
+        { "type": "column", "gravity": "bottom|start", "margin": [0, 48, 150, 0], "gap": 2, "children": [
+          { "type": "text", "text": "{clock.date}", "size": 22, "face": "medium" },
+          { "type": "text", "text": "{weather.temp} {weather.text}", "size": 16 } ] } ] },
+      { "type": "column", "width": "fill", "height": "fill", "padding": [28, 48, 24, 48], "gap": 12, "children": [
+        { "type": "row", "width": "fill", "weight": 1, "gap": 28, "children": [
+          { "type": "column", "width": 380, "height": "fill", "gap": 10, "children": [
+            { "type": "stack", "id": "scene", "width": 380, "height": 190, "children": [
+              { "type": "image", "src": "bg.webp", "crop": "fill", "radius": 20, "width": "fill", "height": "fill" },
+              { "type": "text", "text": "{clock.time}", "size": 72, "face": "light", "color": "#FFFFFF", "width": "fill",
+                "align": "center", "gravity": "center" },
+              { "type": "image", "src": "front.webp", "crop": "fill", "radius": 20, "width": "fill", "height": "fill" } ] },
+            { "type": "row", "gap": 10, "children": [
+              { "type": "image", "src": "{weather.icon}", "width": 28, "height": 28, "gravity": "center_vertical" },
+              { "type": "text", "text": "{weather.temp}", "size": 20, "gravity": "center_vertical" } ] },
+            { "type": "spacer", "weight": 1 },
+            { "use": "control", "id": "menuButton", "icon": "tune", "label": "@menu", "action": "open:menu" } ] },
+          { "type": "column", "weight": 1, "height": "fill", "gap": 8, "children": [
+            { "component": "cards", "id": "stage", "items": "layers", "loop": true, "motion": "soft",
+              "width": "fill", "weight": 1,
+              "layers": {
+                "-2": { "x": -100, "y": -42, "scale": 0.84, "alpha": 0.5 },
+                "-1": { "x": -52, "y": -22, "scale": 0.92, "alpha": 0.85 },
+                "0": { "x": 0, "y": 0, "scale": 1, "alpha": 1 },
+                "1": { "x": 52, "y": 22, "scale": 0.92, "alpha": 0.85 },
+                "2": { "x": 100, "y": 42, "scale": 0.84, "alpha": 0.5 } },
+              "when": [
+                { "if": { "feel": "quick" }, "set": { "motion": "quick" } },
+                { "if": { "back": "show" }, "set": { "cover": "picture" } } ],
+              "item": { "use": "poster" } },
+            { "type": "list", "id": "dots", "source": "shows", "items": "row", "gap": 6, "height": 16,
+              "gravity": "center_horizontal",
+              "item": { "use": "dot" } } ] } ] },
+        { "component": "apps", "id": "apps", "items": "row", "paged": true, "width": "fill", "height": 112,
+          "item": { "use": "tile" } } ] },
+      { "type": "stack", "id": "menuPanel", "panel": "menu", "width": 320, "height": 264, "gravity": "center",
+        "enter": { "alpha": 0, "y": 28, "scale": 0.96 }, "motion": "fade",
+        "children": [
+          { "type": "shape", "width": "fill", "height": "fill", "radius": 24, "fill": "glass" },
+          { "type": "column", "width": "fill", "height": "fill", "padding": [20, 20, 20, 20], "gap": 10, "children": [
+            { "type": "text", "text": "@menu", "size": 18, "face": "medium", "color": "onGlass" },
+            { "use": "control", "icon": "left", "label": "@close", "action": "close", "width": "fill" },
+            { "use": "control", "icon": "apps", "label": "@allApps", "action": "openAllApps", "width": "fill" },
+            { "use": "control", "icon": "tune", "label": "@plume", "action": "openPlumeSettings", "width": "fill" } ] } ] }
+    ]
+  }
+}

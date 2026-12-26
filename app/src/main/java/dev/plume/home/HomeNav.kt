@@ -95,6 +95,13 @@ internal fun <T> navFlow(
     return Nav.None
 }
 
+/**
+ * [navFlow] while a theme's panel is open, over the panel's own [stops]: a direction with nothing in it keeps focus, so
+ * neither a rule nor Android's own search gets out to the Home behind.
+ */
+internal fun <T : Any> panelFlow(stops: List<Stop<T>>, focused: T, key: Int, srcBox: Box?): T? =
+    navFlow(stops, focused, key, srcBox).view ?: focused.takeIf { focusDir(key) != 0 }
+
 /** The key as a [View.FOCUS_LEFT] and friends direction, or 0 for a key that does not move focus. */
 internal fun focusDir(key: Int) = when (key) {
     KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT
@@ -112,6 +119,11 @@ internal fun liesToward(key: Int, from: Box, to: Box): Boolean = focusDir(key).l
  * moving between them is their boxes' business; each row's own keys stay its own.
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
+    wide?.finish() // the boxes are read from the screen: not while Home still grows back from the wide settings
+    parts?.takeIf { it.panel != null }?.let { own ->
+        val stops = own.stops()
+        return panelFlow(stops, v, key, sourceBox(v, stops.firstOrNull { it.owns(v) }))
+    }
     val top = homeTop.stop()
     val cue = isl.cue
     val stops = homeStops(top)
@@ -139,12 +151,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         }
     }
     val owner = stops.firstOrNull { it.owns(v) }
-    // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
-    // But the glide can leave the focused tile entirely outside for a moment (SnapScrollView lets focus run a whole row
-    // ahead), and an empty clip would leave the key to the component's own edge — Down would stay on the tile instead
-    // of reaching the rows below. The viewport itself is then the best evidence of where focus is, so stand it in.
-    val box = owner?.box()
-    val src = viewBox(v)?.clipped(box) ?: box
+    val src = sourceBox(v, owner)
     val revealed = cards?.takeIf { homeCards.rowOut }
     return when (val move = navFlow(stops, v, key, src, revealed, homeCards.revealedFrom, hidden)) {
         is Nav.Reveal -> reveal(move.stop, owner?.id)
@@ -154,13 +161,27 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
 }
 
 /**
+ * The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
+ * But the glide can leave the focused tile entirely outside for a moment (SnapScrollView lets focus run a whole row
+ * ahead), and an empty clip would leave the key to the component's own edge — Down would stay on the tile instead
+ * of reaching the rows below. The viewport itself is then the best evidence of where focus is, so stand it in.
+ */
+private fun sourceBox(v: View, owner: Stop<View>?): Box? {
+    val box = owner?.box()
+    return viewBox(v)?.clipped(box) ?: box
+}
+
+/** The theme's own controls and lists that may take focus now: under an open panel, only those in it. */
+private fun Parts.stops(): List<Stop<View>> = controls.filter(::takesFocus).map { controlStop(it) } +
+    lists.filter { list -> list.first()?.let(::takesFocus) == true }.map { it.stop() }
+
+/**
  * The stops in the order the flow reads them: apps, cards, the top bar, then the theme's own parts (none in the shipped
  * themes), then Cue when the layout has no top bar to reach it from (see [cueStop]).
  */
 private fun MainActivity.homeStops(top: Stop<View>): List<Stop<View>> {
     val base = listOf(homeApps.stop(), homeCards.stop(), top)
-    val own = parts
-    val all = if (own == null) base else base + own.controls.map { controlStop(it) } + own.lists.map { it.stop() }
+    val all = parts?.let { base + it.stops() } ?: base
     return if (top.box() == null) all + cueStop(isl.cue) else all
 }
 
@@ -225,17 +246,17 @@ internal fun MainActivity.homeViewFor(key: String): View? {
 
 /**
  * Where a restore lands: [preferred] when it can take focus, else the first usable view of the apps row, the cards row, the top bar,
- * then the theme's own parts (its first control, else its first list item).
+ * then the theme's own parts (its first control, else its first list item). Under an open panel it stays in the panel.
  */
 internal fun MainActivity.homeFallback(preferred: View?): View? {
-    fun usable(v: View?) = v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable }
-    return usable(preferred) ?: usable(homeApps.first()) ?: usable(homeCards.first()) ?: usable(homeTop.first())
+    fun usable(v: View?) = v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable && parts?.takesFocus(it) != false }
+    usable(preferred)?.let { return it }
+    parts?.takeIf { it.panel != null }?.let { return it.panelEntry() }
+    return usable(homeApps.first()) ?: usable(homeCards.first()) ?: usable(homeTop.first())
         ?: parts?.let { own -> own.controls.firstNotNullOfOrNull { usable(it) } ?: own.lists.firstNotNullOfOrNull { usable(it.first()) } }
 }
 
 /** The control, or the list item ("<list key>|<item key>"), that [key] names in [own]; null when it is gone. */
-internal fun partView(own: Parts, key: String): View? {
-    val bar = key.indexOf('|')
-    return if (bar < 0) own.controls.firstOrNull { it.getTag(R.id.themePart) == key }
-    else own.lists.firstOrNull { it.key == key.substring(0, bar) }?.viewFor(key.substring(bar + 1))
-}
+internal fun partView(own: Parts, key: String): View? =
+    if ('|' !in key) own.controls.firstOrNull { it.getTag(R.id.themePart) == key }
+    else own.lists.firstOrNull { it.key == listKeyOf(key) }?.viewFor(itemKeyOf(key))

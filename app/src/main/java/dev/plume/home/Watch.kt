@@ -11,9 +11,18 @@ import dev.plume.wallpaper.ShowsWall
 internal const val PER_APP = 3 // Continue Watching items per app ahead of the rest
 internal const val ROW_CARDS = 20 // the most cards a row holds
 
-/** [group]: what shares the front places in Continue Watching, the app or, for an app channel, that channel. */
+/**
+ * [group]: what shares the front places in Continue Watching, the app or, for an app channel, that channel.
+ * [sub] is [episode] and [left] in one line, for the card; a theme can show them apart.
+ */
 internal class Prog(val title: String, val sub: String, val progress: Int, val image: String?, val intent: String?, val pkg: String?,
-                    val group: String? = pkg, val wallpaperArt: List<String> = emptyList(), val tmdbType: String? = null)
+                    val group: String? = pkg, val wallpaperArt: List<String> = emptyList(), val tmdbType: String? = null,
+                    val episode: String? = null, val left: String? = null) {
+    /** How much is watched, 0-1; null when nothing is. */
+    val share: Float? get() = (progress / 100f).takeIf { progress > 0 }
+    /** The picture for a theme: wide art first. */
+    val picture: String? get() = wallpaperArt.firstOrNull() ?: image
+}
 /** One row of cards you can switch to: Watch Next, or one app channel that is on. */
 internal class CardSource(val key: String, val title: String)
 /** What the shows row holds: the [sources] it is split in (none when mixed), the one on show and its cards. */
@@ -206,11 +215,10 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
                 val episode = displayNumber(str("episode_display_number"))
                 val duration = num("duration_millis")
                 val position = num("last_playback_position_millis")
-                val sub = listOfNotNull(
-                    if (season != null && episode != null) context.getString(R.string.season_episode, season, episode) else null,
-                    // Under a second in means "not really started": no "time left", no bar.
-                    if (duration > 0 && position in 1000 until duration) timeLeft(duration - position) else null,
-                ).joinToString(" - ")
+                val number = if (season != null && episode != null) context.getString(R.string.season_episode, season, episode) else null
+                // Under a second in means "not really started": no "time left", no bar.
+                val left = if (duration > 0 && position in 1000 until duration) timeLeft(duration - position) else null
+                val sub = listOfNotNull(number, left).joinToString(" - ")
                 val progress = if (duration > 0 && position >= 1000) (position * 100 / duration).toInt().coerceIn(0, 100) else 0
                 val pkg = str("package_name")
                 val thumbnail = str("thumbnail_uri")
@@ -224,7 +232,7 @@ internal class Watch(private val context: Context, private val prefs: SharedPref
                     else -> ""
                 }
                 val prog = Prog(title, sub, progress, thumbnail ?: poster, str("intent_uri"), pkg, group ?: pkg,
-                    listOfNotNull(widePoster, thumbnail).distinct(), tmdbType)
+                    listOfNotNull(widePoster, thumbnail).distinct(), tmdbType, number, left)
                 val engaged = num("last_engagement_time_utc_millis")
                 out += Triple(num("weight"),
                     if (group == null) watchSortKey(num("watch_next_type"), engaged) else channelSortKey(engaged, prefs.getLong("t_$pkg", 0)), prog)

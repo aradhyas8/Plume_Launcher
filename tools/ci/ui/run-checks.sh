@@ -24,6 +24,9 @@ t_instrument_layout=${ADB_INSTRUMENT_LAYOUT_TIMEOUT:-600}
 # ThemePartsCheck: light and dark on Board and Desk, 38 tests: 142-171 s in six passing runs on an API 30 emulator,
 # 224 s in one slowed by a second emulator (the 60 s small limit killed it after 16 tests). The limit is 2.7x the slowest.
 t_instrument_parts=${ADB_INSTRUMENT_PARTS_TIMEOUT:-600}
+# ThemeMotionCheck: Atlas, Desk and the shipped themes with motion, panels, pictures and five recreations; 141 s in one
+# passing run on an API 30 emulator, the limit is 4x that.
+t_instrument_motion=${ADB_INSTRUMENT_MOTION_TIMEOUT:-600}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
 
@@ -115,6 +118,8 @@ run_check Back dev.plume.BackCheck
 run_check HoldSettings dev.plume.HoldSettingsCheck
 # The two sample themes of the debug build (board, desk): parts, settings, states, lists.
 run_check ThemeParts dev.plume.ThemePartsCheck "$t_instrument_parts"
+# Phase 3A of the theme engine: motion, enter and exit, layers, panels, baked pictures (Atlas, and Desk's note card).
+run_check ThemeMotion dev.plume.ThemeMotionCheck "$t_instrument_motion"
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
@@ -152,4 +157,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings ThemeParts AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"
+echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings ThemeParts ThemeMotion AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"

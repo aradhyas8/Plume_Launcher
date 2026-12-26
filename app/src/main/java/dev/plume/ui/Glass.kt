@@ -655,6 +655,9 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
                 geometryChanged = true
             }
             if (sharp != null && !t.area.isEmpty && (t.image == null || t.bakedArea != t.area)) needsBake = true
+            // A theme can clip the shape itself: that does not reach the frost either.
+            if (v.getClipBounds(row) && !visible.intersect((at[0] + row.left * sx).toInt(), (at[1] + row.top * sy).toInt(),
+                    (at[0] + row.right * sx).toInt(), (at[1] + row.bottom * sy).toInt())) continue
             c.save()
             c.clipRect(visible.left - ox.toFloat(), visible.top - oy.toFloat(), visible.right - ox.toFloat(), visible.bottom - oy.toFloat())
             val sh = sharpShader

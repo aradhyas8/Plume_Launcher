@@ -8,6 +8,7 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.settings.restoreSettingsFocus
 import dev.plume.theme.Component
+import dev.plume.ui.SnapScrollView
 
 /**
  * A focus target that survives a rebuild: the component's name and a key inside it (an app's tag, a card's
@@ -110,7 +111,7 @@ private fun revealAppView(scroll: View, target: View?) {
 internal fun MainActivity.restoreCardScroll() {
     if (!pendingCardScroll || homeCards.watchKey == null) return
     pendingCardScroll = false
-    if (homeCards.carousel != null) return // the carousel places itself from its selection
+    if ((layout.watchScroll as? SnapScrollView)?.follow == false) return // the carousel and layers place themselves from the selection
     val (cardX, cardY) = restoredScroll(pendingCardScrollX, pendingCardScrollY, layout.watchScroll is HorizontalScrollView)
     layout.watchScroll?.post { layout.watchScroll?.scrollTo(cardX, cardY) }
 }
@@ -124,7 +125,7 @@ internal fun MainActivity.restoreHomeRef() {
     restoreAppScroll()
     restoreCardScroll()
     if (settingsScrim.visibility == View.VISIBLE) restoreSettingsFocus()
-    val ref = pendingHomeRef ?: return firstPartFocus()
+    val ref = pendingHomeRef ?: return if (startFocus()) Unit else firstPartFocus()
     if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
     pendingHomeRef = null
     // A revealed "down" cards row is hidden again in a fresh layout: show it before its card can take focus.
@@ -150,4 +151,25 @@ internal fun MainActivity.restoreHomeRef() {
 private fun MainActivity.firstPartFocus() {
     if (parts == null || currentFocus != null || settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return
     homeFallback(null)?.requestFocus()
+}
+
+/** The first view of what the theme's `start` names; null when it is missing, hidden or empty. */
+internal fun MainActivity.startView(): View? {
+    val id = homePack.start ?: return null
+    val v = when (id) {
+        component(Component.APPS)?.name -> homeApps.first()
+        // The row is asked first: it knows whether its shows are on Home at all.
+        component(Component.CARDS)?.name -> homeCards.first()?.let { homeCards.watchList.firstOrNull() }?.let { homeCards.viewFor(cardKey(it)) }
+        component(Component.TOP_BAR)?.name -> homeTop.first()
+        else -> parts?.let { own -> partView(own, id) ?: own.lists.firstOrNull { it.key == id }?.first() }
+    }
+    return v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable && parts?.takesFocus(it) != false }
+}
+
+/** Puts the first focus where the theme wants it, as soon as that is there; false when it did not. */
+internal fun MainActivity.startFocus(): Boolean {
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return false
+    if (!startWaits || startView()?.requestFocus() != true) return false
+    startWaits = false
+    return true
 }

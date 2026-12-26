@@ -360,6 +360,288 @@ class ValuesTest {
         assertFalse(list.item!!.fixedId)
     }
 
+    // ---- motion, layers, shows, baked pictures, panels ----
+
+    /** As [col] with apps, for a theme without cards. */
+    private fun noCards(children: String) = """{"type":"column","children":[$children,{"component":"apps","width":"fill"}]}"""
+
+    /** A stack of [children] and a cards row, where a panel may stand. */
+    private fun stack(children: String) = """{"type":"stack","children":[$children,{"component":"cards","width":"fill"}]}"""
+
+    private val box = """{"type":"stack","width":100,"height":"fill","children":[{"type":"text","text":"{item.name}"}]}"""
+    private val go = """{"type":"text","text":"Go","action":"close"}"""
+
+    private fun cards(more: String, item: String = box) = """{"type":"column","children":[{"component":"cards","width":"fill","item":$item,$more}]}"""
+
+    private fun dots(more: String, item: String = box) = col("""{"type":"list","source":"shows","item":$item,$more}""")
+
+    @Test fun motionTakesAnObjectOrAName() {
+        val top = """"motions":{"soft":{"spring":12,"delay":40},"slow":{"duration":600,"ease":"inOut"}},"""
+        val motion = { json: String -> part(parse(col("""{"type":"shape","motion":$json}"""), top)).motion }
+        for ((json, want) in listOf(
+            "{}" to Motion(),
+            "\"soft\"" to Motion(spring = 12f, delay = 40),
+            "\"slow\"" to Motion(600, Ease.IN_OUT),
+            """{"ease":"linear"}""" to Motion(ease = Ease.LINEAR),
+            """{"ease":"in"}""" to Motion(ease = Ease.IN),
+            """{"duration":2000,"ease":[0.2,-1,1,2],"delay":2000}""" to Motion(2000, Ease(.2f, -1f, 1f, 2f), 2000),
+        )) assertEquals(json, want, motion(json))
+        // On a container and on a list it is the node's own.
+        assertEquals(Motion(), part(parse(col("""{"type":"row","motion":{},"children":[{"type":"shape"}]}"""))).motion)
+        assertEquals(Motion(), part(parse(col("""{"type":"list","source":"inputs","motion":{},"item":$box}"""))).motion)
+        val at = "layout.children[0].motion"
+        for ((json, anchor) in listOf(
+            "\"nope\"" to "$at: no motion \"nope\"", "3" to "$at must be a motion", """{"duration":2001}""" to "$at.duration must be 0-2000",
+            """{"delay":-1}""" to "$at.delay must be 0-2000", """{"spring":1}""" to "$at.spring must be", """{"spring":41}""" to "$at.spring must be",
+            """{"spring":9,"duration":1}""" to "$at.duration is not allowed with a spring", """{"spring":9,"ease":"in"}""" to "$at.ease is not allowed",
+            """{"ease":"bounce"}""" to "$at.ease must be", """{"ease":[0,0,1]}""" to "$at.ease must be", """{"ease":[2,0,1,1]}""" to "$at.ease[0]",
+            """{"ease":[0,0,1,3]}""" to "$at.ease[3]", """{"speed":1}""" to "Unknown key $at.speed",
+        )) refused(col("""{"type":"shape","motion":$json}"""), top, anchor)
+        refused(col("""{"type":"spacer","weight":1,"motion":{}}"""), "", "motion is not a property of a container")
+        refused(noCards("""{"component":"clock","motion":{}}"""), "", "motion is not a property of clock")
+        refused(cards(""""motion":{}"""), "", "motion is only allowed when items is \"layers\"")
+        val ok = col("""{"type":"shape"}""")
+        refused(ok, """"motions":{"a":{"spring":0}},""", "motions.a.spring")
+        refused(ok, """"motions":{"A":{}},""", "motions.A: the name must match")
+        refused(ok, """"motions":{"a":"soft"},""", "motions.a must be an object")
+        refused(ok, """"motions":{${List(17) { "\"m$it\":{}" }.joinToString(",")}},""", "motions has more than 16")
+    }
+
+    @Test fun enterExitAndClipAreLooks() {
+        val both = part(parse(col("""{"type":"shape","enter":{"alpha":0,"y":20},"exit":{"clip":[0,0,1,0]}}""")))
+        assertEquals(Change(alpha = 0f, y = 20), both.enter)
+        assertEquals(Change(clip = Edges(0f, 0f, 1f, 0f)), both.exit)
+        val clip = part(parse(col("""{"type":"shape","clip":[0.7,0.1,0.3,0.9],"when":[{"if":{"dark":true},"set":{"clip":[0,0,0,0.5]}}]}""")))
+        assertEquals(Edges(.7f, .1f, .3f, .9f), clip.base.clip)
+        assertEquals(Edges(0f, 0f, 0f, .5f), clip.whens.applyTo(clip.base, live(mapOf("dark" to "true"))).clip)
+        val at = "layout.children[0]"
+        for ((keys, anchor) in listOf(
+            """"enter":{}""" to "$at.enter is empty", """"enter":"fade"""" to "$at.enter must be an object",
+            """"exit":{"color":"ink"}""" to "Unknown key $at.exit.color", """"enter":{"alpha":2}""" to "$at.enter.alpha",
+            """"clip":[0,0,0]""" to "$at.clip needs [top, start, bottom, end]", """"clip":[0,0,0,2]""" to "$at.clip[3]",
+            """"clip":[0.6,0,0.6,0]""" to "$at.clip cuts more", """"clip":[0,0.6,0,0.6]""" to "$at.clip cuts more",
+        )) refused(col("""{"type":"shape",$keys}"""), "", anchor)
+        refused(col("""{"type":"spacer","weight":1,"enter":{"alpha":0}}"""), "", "enter is not a property of a container")
+        refused(cards(""""enter":{"alpha":0}"""), "", "enter is not a property of cards")
+        refused(cards(""""title":false""", box.replace("\"children\"", "\"exit\":{\"alpha\":0},\"children\"")), "", "item.exit: an item's outermost node")
+        parse(cards(""""title":false""", box.replace("\"text\":\"{", "\"enter\":{\"alpha\":0},\"text\":\"{")))
+    }
+
+    @Test fun layersReadBackOnCardsAndLists() {
+        val places = """"items":"layers","loop":true,"motion":{"spring":8},"layers":{"-1":{"visible":false,"x":-90},"1":{"x":90,"scale":0.8,"z":-3},"2":{"alpha":0}}"""
+        val want = Layers(mapOf(
+            0 to Layer(Change()), -1 to Layer(Change(visible = false, x = -90)), 1 to Layer(Change(x = 90, scale = .8f), -3), 2 to Layer(Change(alpha = 0f)),
+        ), true, Motion(spring = 8f))
+        val cards = parse(cards(places)).layout.children[0]
+        assertEquals(want, cards.layers)
+        assertEquals(Items.LAYERS, cards.items)
+        val list = parse(dots(places)).layout.children[0]
+        assertEquals(want, list.layers)
+        assertNull(list.part!!.motion) // it is the items'
+        // `place` as a number and as text.
+        val placed = box.replace("\"text\":\"{", "\"when\":[{\"if\":{\"place\":1},\"set\":{\"alpha\":0}},{\"if\":{\"place\":\"-1\"},\"set\":{\"alpha\":0}}],\"text\":\"{")
+        val whens = parse(cards(places, placed)).layout.children[0].item!!.children[0].part!!.whens
+        assertEquals(listOf("1", "-1"), whens.map { it.tests["place"] })
+        refused(cards(""""title":true""", placed), "", "if.place: only inside an item of layers")
+        refused(cards(places, placed.replace(":1}", ":9}")), "", "if.place must be a whole number -8..8")
+        refused(cards(places, placed.replace("\"-1\"", "\"next\"")), "", "if.place must be a whole number -8..8")
+        val at = "layout.children[0]"
+        for ((layers, anchor) in listOf(
+            "{}" to "$at.layers needs 1-9 places", "{${(-5..4).joinToString(",") { "\"$it\":{}" }}}" to "$at.layers needs 1-9 places",
+            """{"9":{}}""" to "$at.layers.9 is not a place", """{"+1":{}}""" to "$at.layers.+1 is not a place", """{"2":{}}""" to "$at.layers leaves out a place",
+            """{"-1":{},"1":{},"3":{}}""" to "$at.layers leaves out a place", """{"1":{"z":17}}""" to "$at.layers.1.z must be -16..16",
+            """{"1":{"fill":"ink"}}""" to "Unknown key $at.layers.1.fill", """{"0":{"visible":false}}""" to "$at.layers.0.visible", """{"1":3}""" to "$at.layers.1 must be an object",
+        )) for (layout in listOf(cards(""""items":"layers","layers":$layers"""), dots(""""items":"layers","layers":$layers"""))) refused(layout, "", anchor)
+        refused(cards(""""items":"layers""""), "", "Missing $at.layers")
+        refused(cards(""""items":"layers","layers":{"0":{}}""", """{"type":"text","text":"a","width":10}"""), "", "item.height must be a dp value")
+        refused(cards(""""items":"layers","layers":{"0":{}}""", """{"type":"text","text":"a","height":10}"""), "", "item.width must be a dp value")
+        refused(col("").replace("[,", "[").replace("\"width\":\"fill\"", "\"width\":\"fill\",\"items\":\"layers\",\"layers\":{\"0\":{}}"), "", "Missing layout.children[0].item")
+        refused(cards(""""layers":{"0":{}}"""), "", "layers is only allowed when items is \"layers\"")
+        refused(dots(""""loop":true"""), "", "loop is only allowed when items is \"layers\"")
+        refused(dots(""""items":"layers","layers":{"0":{}},"gap":4"""), "", "gap is not allowed when items is \"layers\"")
+        refused(cards(""""items":"grid""""), "", "items must be row or layers")
+        refused(noCards("""{"type":"shape"}""").replace("\"component\":\"apps\"", "\"component\":\"apps\",\"items\":\"layers\""), "", "items must be row, column or grid")
+    }
+
+    @Test fun cardsTakeAnItemAndACover() {
+        val item = """{"type":"column","width":200,"height":120,"children":[{"type":"image","src":"{item.picture}"},{"type":"image","src":"{item.icon}"},
+            {"type":"text","text":"{item.name} {item.episode} {item.left}"},{"type":"progress","value":"{item.progress}"}]}"""
+        val cards = parse(cards(""""items":"row","cover":"blur"""", item)).layout.children[0]
+        assertEquals(4, cards.item!!.children.size)
+        assertEquals("blur", cards.cover)
+        parse(dots(""""items":"column"""", item)) // a list of shows has the same values
+        refused(cards(""""cover":"dark""""), "", "cover has an unknown value")
+        refused(cards(""""view":"carousel""""), "", "view cannot be \"carousel\" with an item")
+        refused(cards(""""title":true""", """{"type":"image","src":"{item.banner}"}"""), "", "{item.banner} is only for an app")
+        for (part in listOf("""{"type":"text","text":"{item.left}"}""", """{"type":"image","src":"{item.picture}"}""", """{"type":"progress","value":"{item.progress}"}""")) {
+            refused(col("""{"component":"apps","width":"fill","item":$part}"""), "", "only for inside an item of cards or shows")
+            refused(col(part), "", "only for inside an item")
+        }
+    }
+
+    @Test fun whatIsAboutShowsNeedsTheCards() {
+        val at = "layout.children[0]"
+        for ((node, anchor) in listOf(
+            """{"type":"text","text":"{show.name}, {show.episode}, {show.left}"}""" to "$at.text: {show.name} needs the cards component",
+            """{"type":"text","text":"{shows.selected}/{shows.count}"}""" to "$at.text: {shows.selected} needs",
+            """{"type":"text","text":"{lists.selected}/{lists.count}"}""" to "$at.text: {lists.selected} needs",
+            """{"type":"progress","value":"{show.progress}"}""" to "$at.value: {show.progress} needs",
+            """{"type":"image","src":"{show.picture}"}""" to "$at.src: {show.picture} needs", """{"type":"image","src":"{show.icon}"}""" to "$at.src: {show.icon} needs",
+            """{"type":"shape","when":[{"if":{"shows.count":"0"},"set":{"alpha":0}}]}""" to "$at.when[0].if.shows.count: {shows.count} needs",
+            """{"type":"list","source":"shows","item":$box}""" to "$at.source \"shows\" needs", """{"type":"list","source":"showLists","item":$box}""" to "$at.source \"showLists\" needs",
+        )) {
+            parse(col(node))
+            refused(noCards(node), "", anchor)
+        }
+        parse(noCards("""{"type":"text","text":"{apps.row}","when":[{"if":{"apps.row":"0"},"set":{"alpha":0}}]}"""))
+        refused(col("""{"type":"text","text":"{show.progress}"}"""), "", "{show.progress} is a number, it goes only in value")
+        refused(col("""{"type":"text","text":"{show.picture}"}"""), "", "a picture, it goes only in src")
+        refused("""{"type":"column","children":[{"type":"list","source":"shows","item":$box}]}""", "", "an action or a list") // it takes no focus
+        refused(dots(""""controls":["openTimer"]"""), "", "controls is only allowed")
+    }
+
+    @Test fun accentIsATone() {
+        val pack = parse(col("""{"type":"shape","fill":"accent"},{"type":"progress","value":0.5,"color":"accent","track":"accent"}"""))
+        assertEquals(Fill.Plain(Tone.Accent), part(pack).base.fill)
+        assertEquals(Tone.Accent, part(pack, 1).base.color)
+        assertEquals(Tone.Accent, part(pack, 1).track)
+        refused(col("""{"type":"shape","fill":["accent","#000000"]}"""), "", "layout.children[0].fill[0]")
+    }
+
+    @Test fun picturesAreBlurredFadedAndMaskedWithinLimits() {
+        val image = { src: String, more: String -> """{"type":"image","src":"$src",$more}""" }
+        val part = part(parse(col(image("a.png", """"blur":25,"fade":[1,0,1,0.5],"mask":"m.webp""""))))
+        assertEquals(25, part.blur)
+        assertEquals(Edges(1f, 0f, 1f, .5f), part.fade) // the sides may overlap
+        assertEquals("m.webp", part.mask)
+        val at = "layout.children[0]"
+        for ((node, anchor) in listOf(
+            image("a.png", """"blur":26""") to "$at.blur must be 1-25", image("a.png", """"blur":0""") to "$at.blur must be 1-25",
+            image("a.png", """"fade":[0,0,0]""") to "$at.fade needs", image("a.png", """"fade":[0,0,0,2]""") to "$at.fade[3]",
+            image("a.png", """"mask":"icon:timer"""") to "$at.mask must be a .webp or .png file", image("icon:timer", """"blur":4""") to "$at.blur is only for a picture",
+            image("{show.icon}", """"mask":"m.png"""") to "$at.mask is only for a picture", image("{weather.icon}", """"fade":[0,0,1,0]""") to "$at.fade is only for a picture",
+            image("a.png", """"blur":4,"when":[{"if":{"dark":true},"set":{"src":"icon:timer"}}]""") to "$at.blur is only for a picture",
+            """{"type":"shape","blur":4}""" to "$at.blur is not a property of a shape",
+        )) refused(col(node), "", anchor)
+        val many = { n: Int, src: String -> List(n) { image(src, """"blur":4""") }.joinToString(",") }
+        parse(col(many(6, "{show.picture}")))
+        refused(col(many(7, "a.png")), "", "more than 6 pictures")
+        val item = { n: Int -> cards(""""title":true""", """{"type":"stack","children":[${many(n, "{item.picture}")}]}""") }
+        parse(item(2))
+        refused(item(3), "", "an item has more than 2 pictures")
+        // A show's picture over the whole screen counts as a file there.
+        val full = { src: String -> image(src, """"width":"fill","height":"fill"""") }
+        parse(stack("${full("a.png")},${full("{show.picture}")}"))
+        refused(stack("${full("a.png")},${full("{show.picture}")},${full("{show.picture}")}"), "", "More than 2 pictures")
+    }
+
+    @Test fun oneStackMayBeBehindTheWallpaper() {
+        val behind = """{"type":"stack","behindWallpaper":true,"children":[{"type":"shape"}]}"""
+        assertTrue(part(parse(col(behind))).behind)
+        assertNull(parse(col(behind.replace("true", "false"))).layout.children[0].part)
+        refused(col("$behind,$behind"), "", "layout.children[1].behindWallpaper: only one")
+        refused(col(behind.replace("stack", "row")), "", "behindWallpaper is not a property of a container")
+        refused(cards(""""title":true""", behind), "", "behindWallpaper is not allowed in an item")
+        refused(stack("""{"type":"shape"}""").replace("{\"type\":\"stack\"", "{\"type\":\"stack\",\"behindWallpaper\":true"), "", "behindWallpaper is not allowed at the root")
+    }
+
+    @Test fun panelsOpenByName() {
+        val panel = { name: String, more: String, inside: String -> """{"type":"column","panel":"$name"$more,"children":[$inside]}""" }
+        // The test and the action come before the panel they name.
+        val pack = parse(stack("""{"type":"text","text":"More","action":"open:more","when":[{"if":{"panel":"more"},"set":{"alpha":0}},{"if":{"panel":"none"},"set":{"alpha":1}}]},
+            ${panel("more", ""","enter":{"alpha":0},"motion":{}""", go)},${panel("lists", "", """{"type":"list","source":"inputs","item":$box}""")}"""))
+        assertEquals(Action(Act.OPEN, "more"), part(pack).action)
+        assertEquals("more", part(pack, 1).panel)
+        assertEquals(Action(Act.CLOSE), pack.layout.children[1].children[0].part!!.action)
+        for ((layout, anchor) in listOf(
+            stack("""{"type":"text","text":"a","action":"open:more"}""") to "layout.children[0].action: no panel \"more\"",
+            stack("""{"type":"shape","when":[{"if":{"panel":"more"},"set":{"alpha":0}}]}""") to "when[0].if.panel: no panel \"more\"",
+            stack("""{"type":"text","text":"a","action":"open"}""") to "action is not an action",
+            stack("""{"type":"list","source":"controls","controls":["close"],"item":$box}""") to "controls[0]",
+            stack(panel("none", "", go)) to "panel must match", stack(panel("Big", "", go)) to "panel must match",
+            col(panel("a", "", go)) to "panel is only allowed on a child of a stack",
+            stack(panel("a", "", """{"type":"stack","children":[${panel("b", "", go)}]}""")) to "panel is not allowed inside",
+            stack("""{"type":"stack","label":"x","action":"close","children":[${panel("a", "", go)}]}""") to "panel is not allowed inside",
+            cards(""""title":true""", panel("a", "", """{"type":"text","text":"a"}""")) to "panel is not allowed inside",
+            stack("${panel("a", "", go)},${panel("a", "", go)}") to "panel repeats \"a\"", stack(panel("a", ""","visible":true""", go)) to "layout.children[0].visible",
+            stack(panel("a", ""","when":[{"if":{"dark":true},"set":{"visible":false}}]""", go)) to "layout.children[0].visible",
+            stack(panel("a", "", """{"type":"shape"}""")) to "a panel needs a control or a list",
+            stack(panel("a", "", """{"type":"list","source":"shows","item":$box}""")) to "a panel needs a control or a list",
+            stack(panel("a", "", """$go,{"component":"clock"}""")) to "a panel holds no component",
+            stack("""{"type":"shape","panel":"a"}""") to "panel is not a property of a shape",
+            stack(List(9) { panel("p$it", "", go) }.joinToString(",")) to "more than 8 panels",
+            // What is in a panel does not make a Home that can be used.
+            """{"type":"stack","children":[${panel("a", "", go)}]}""" to "an action or a list",
+        )) refused(layout, "", anchor)
+        refused(stack(List(8) { p -> panel("p$p", "", "$go," + List(3) { """{"type":"row","children":[${List(8) { """{"type":"shape","fill":"ink"}""" }.joinToString(",")}]}""" }.joinToString(",")) }.joinToString(",")),
+            "", "more than 200")
+        for (name in listOf("place", "panel")) refused(col(go), """"states":{"$name":{"values":["a","b"]}},""", "belongs to the engine")
+    }
+
+    @Test fun appsArePagedAndHomeHasAStart() {
+        val apps = { more: String -> """{"type":"stack","children":[{"component":"apps","width":"fill",$more},{"type":"text","id":"go","text":"Go","action":"openTimer"},
+            {"type":"column","panel":"p","children":[{"type":"text","id":"hidden","text":"a","action":"close"}]},{"type":"text","id":"plain","text":"a"}]}""" }
+        assertTrue(parse(apps(""""paged":true""")).layout.children[0].paged)
+        refused(apps(""""items":"column","height":200,"paged":true"""), "", "layout.children[0].paged is only allowed when items is \"row\"")
+        refused(cards(""""paged":true"""), "", "paged is not a property of cards")
+        assertNull(parse(apps(""""paged":false""")).start)
+        for (id in listOf("apps", "go")) assertEquals(id, parse(apps(""""names":"always""""), """"start":"$id",""").start)
+        for (id in listOf("nope", "plain", "hidden", "cards")) refused(apps(""""names":"always""""), """"start":"$id",""", "start: \"$id\" is not the id")
+        assertEquals("dots", parse(col("""{"type":"list","id":"dots","source":"inputs","item":$box}"""), """"start":"dots",""").start)
+        refused(dots(""""id":"dots""""), """"start":"dots",""", "start: \"dots\"")
+        val wide = { view: String -> parse(col(go), """"style":{"settings":{$view}},""").wideSettings }
+        assertTrue(wide(""""view":"wide""""))
+        assertFalse(wide(""""view":"side""""))
+        assertFalse(wide(""))
+        refused(col(go), """"style":{"settings":{"view":"full"}},""", "style.settings.view has an unknown value")
+        refused(col(go), """"style":{"settings":{"size":1}},""", "Unknown key style.settings.size")
+    }
+
+    @Test fun parametersReachInsideMotionLooksAndLayers() {
+        val defs = """"motions":{"soft":{"spring":9}},"components":{
+            "chip":{"params":["wait","from","name"],"type":"row","motion":{"delay":"{param.wait}"},"enter":{"x":"{param.from}","clip":[0,"{param.wait}",0,0]},
+                "children":[{"type":"shape","motion":"{param.name}"}]},
+            "deck":{"params":["step","at"],"component":"cards","width":"fill","items":"layers","layers":{"1":{"x":"{param.step}"}},
+                "item":{"type":"text","text":"a","width":9,"height":9,"when":[{"if":{"place":"{param.at}"},"set":{"alpha":0}}]}}},"""
+        val pack = parse("""{"type":"column","children":[{"use":"chip","wait":1,"from":-30,"name":"soft"},{"use":"deck","step":50,"at":1}]}""", defs)
+        assertEquals(Motion(delay = 1), part(pack).motion)
+        assertEquals(Change(x = -30, clip = Edges(0f, 1f, 0f, 0f)), part(pack).enter)
+        assertEquals(Motion(spring = 9f), pack.layout.children[0].children[0].part!!.motion)
+        assertEquals(50, pack.layout.children[1].layers!!.places.getValue(1).look.x)
+        assertEquals(mapOf("place" to "1"), pack.layout.children[1].item!!.part!!.whens.single().tests)
+        refused(col("""{"use":"chip","wait":9000,"from":1,"name":"soft"}"""), defs, """layout.children[0] (component "chip").motion.delay""")
+        // A definition nobody uses is checked inside its motion, looks and layers too.
+        for ((body, anchor) in listOf(
+            """"motion":{"speed":1}""" to "motion.speed", """"motion":3""" to "motion must be an object", """"enter":{"size":1}""" to "enter.size",
+            """"exit":1""" to "exit must be an object", """"layers":{"1":{"zz":1}}""" to "layers.1.zz",
+            """"when":[{"if":{"dark":true},"set":{"motion":{"speed":1}}}]""" to "when[0].set.motion.speed",
+        )) refused(col(go), """"components":{"d":{"type":"list",$body}},""", "components.d.$anchor")
+    }
+
+    @Test fun aSettingChangesMotionLayersAndPictures() {
+        val small = { set: String -> """"when":[{"if":{"size":"small"},"set":{$set}}]""" }
+        val layout = """{"type":"stack","children":[
+            {"type":"image","src":"a.png","motion":{"spring":9},"enter":{"alpha":0},${small(""""motion":{"duration":0},"enter":{"y":4},"blur":8,"clip":[0,0,0.5,0]""")}},
+            {"component":"cards","width":"fill","item":$box,${small(""""items":"layers","layers":{"1":{"x":9}},"loop":true,"cover":"picture","motion":{}""")}},
+            {"component":"apps","width":"fill",${small(""""paged":true""")}},
+            {"type":"text","text":"{show.name}","when":[{"if":{"size":"small","panel":"p"},"set":{"alpha":0}}]},
+            {"type":"stack","children":[$go],${small(""""panel":"p"""")}}]}"""
+        val big = parse(layout, strings + sizeState) // the test on the panel is dropped with it
+        assertEquals(Motion(spring = 9f), part(big).motion)
+        assertNull(big.layout.children[1].layers)
+        val pack = parse(layout, strings + sizeState, mapOf("size" to "small"))
+        assertEquals(Motion(0), part(pack).motion)
+        assertEquals(Change(y = 4), part(pack).enter)
+        assertEquals(8, part(pack).blur)
+        assertEquals(Edges(0f, 0f, .5f, 0f), part(pack).base.clip)
+        val cards = pack.layout.children[1]
+        assertEquals(setOf(0, 1), cards.layers!!.places.keys)
+        assertTrue(cards.layers!!.loop)
+        assertEquals("picture", cards.cover)
+        assertTrue(pack.layout.children[2].paged)
+        assertEquals("p", part(pack, 4).panel)
+    }
+
     @Test fun shippedThemesBuildNoParts() {
         val themes = ThemeFileTest.classicFile().parentFile.parentFile.listFiles()!!.filter { it.isDirectory }
         assertTrue(themes.size >= 4)
@@ -370,6 +652,9 @@ class ValuesTest {
             fun check(node: Node) {
                 assertNull(node.part)
                 assertNull(node.item)
+                assertNull(node.layers)
+                assertNull(node.cover)
+                assertFalse(node.paged)
                 node.children.forEach(::check)
             }
             check(pack.layout)

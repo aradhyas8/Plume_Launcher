@@ -60,7 +60,11 @@ internal fun ViewGroup.shownChildren(): List<View> = (0 until childCount).map(::
 internal class HomeData(val a: MainActivity, val used: Set<String>) {
     private val last = HashMap<String, String?>()
     /** By group ("apps", "inputs", "controls"): the tag of the item that had focus last. Its place is found when read: items may hide or move. */
-    val selected = HashMap<String, String>()
+    private val selected = HashMap<String, String>()
+
+    fun select(group: String, tag: String) {
+        selected[group] = tag
+    }
     private val clock = used.any { it.startsWith("clock.") }
     private val timer = "timer.left" in used || "timer.progress" in used
     private var on = false
@@ -89,8 +93,9 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         return names
     }
 
-    /** weather.icon, network.icon, "icon:<name>". */
+    /** weather.icon, network.icon, show.icon, "icon:<name>". */
     fun picture(name: String): Mark? {
+        if (name == "show.icon") return a.homeCards.show?.let { a.homeCards.sourceMark(it.pkg) }
         val id = if (name.startsWith("icon:")) ICONS[name.removePrefix("icon:")] else text(name)?.toIntOrNull()
         return id?.let { a.getDrawable(it) }?.let { Mark(it, mono = true) }
     }
@@ -111,11 +116,36 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "network.connected" -> (a.netCaps != null).toString()
         "network.icon" -> networkIcon(a.netCaps).toString()
         "apps.count" -> count("apps").toString()
+        "apps.row" -> a.homeApps.page.toString()
         "inputs.count" -> count("inputs").toString()
         "controls.count" -> count("controls").toString()
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
             selected[group]?.let { place(group, it) }?.toString()
         }
+        else -> if (name.startsWith("show")) show(name) else if (name.startsWith("lists.")) lists(name) else null
+    }
+
+    /** About the show the cards are on, and how many there are. */
+    private fun show(name: String): String? {
+        val cards = a.homeCards
+        if (name == "shows.count") return cards.watchList.size.toString()
+        val show = cards.show ?: return null
+        return when (name) {
+            "shows.selected" -> (cards.selected + 1).toString()
+            "show.name" -> show.title
+            "show.episode" -> show.episode
+            "show.left" -> show.left
+            "show.progress" -> show.share?.toString()
+            "show.picture" -> show.picture
+            "show.icon" -> "${show.pkg} ${cards.cwColour()}" // another text is another picture
+            else -> null
+        }
+    }
+
+    /** The show lists the user can switch between; none in one mixed row. */
+    private fun lists(name: String): String? = when (name) {
+        "lists.count" -> a.homeCards.cardSources.size.toString()
+        "lists.selected" -> a.homeCards.run { cardSources.indexOfFirst { it.key == cardCurrent?.key } }.takeIf { it >= 0 }?.plus(1)?.toString()
         else -> null
     }
 
@@ -132,7 +162,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
     /** The place from 1 among the items shown, of the item with [tag]; null when it is hidden or gone. */
     private fun place(group: String, tag: String): Int? =
         if (group == "apps") a.homeApps.host?.shownChildren()?.indexOfFirst { it.tag == tag }?.takeIf { it >= 0 }?.plus(1)
-        else a.parts?.lists?.firstOrNull { it.key == tag.substringBefore('|') }?.placeOf(tag.substringAfter('|'))
+        else a.parts?.lists?.firstOrNull { it.key == listKeyOf(tag) }?.placeOf(itemKeyOf(tag))
 
     private fun pattern() = a.timePattern(DateFormat.is24HourFormat(a))
 

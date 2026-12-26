@@ -96,7 +96,7 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     // One thread of its own, so the pictures do not wait behind the apps and icons on io.
     Thread {
         for (cell in cells) {
-            val art = try { assets.open("themes/${cell.tag}/preview.webp").use(BitmapFactory::decodeStream) } catch (_: Exception) { null } // it is only its name then
+            val art = try { themeAssets.open(cell.tag.toString(), "preview.webp")?.use(BitmapFactory::decodeStream) } catch (_: Exception) { null } // it is only its name then
             if (art != null) ui.post { if (dialog.isShowing) (cell.getChildAt(0) as ImageView).setImageBitmap(art) } // not after the page closed
         }
     }.start()

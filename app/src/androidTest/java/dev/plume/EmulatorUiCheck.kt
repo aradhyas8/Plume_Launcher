@@ -585,7 +585,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             }
             runner.runOnMainSync { live.prefs.registerOnSharedPreferenceChangeListener(listener) }
             try {
-                repeat(names.size) { if (focusedTheme() != target) runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT).also { SystemClock.sleep(250) } }
+                // Classic is first. The target can be on a later row when debug samples are installed.
+                val index = galleryPictures().indexOfFirst { it.contentDescription.toString() == target }
+                check(index >= 0) { "No picture for $target" }
+                repeat(index / 4) { runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN); SystemClock.sleep(250) }
+                repeat(index % 4) { runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT); SystemClock.sleep(250) }
                 check(focusedTheme() == target) { "Could not reach $target, focus is ${focusedTheme()}" }
                 runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
                 var next: MainActivity? = null

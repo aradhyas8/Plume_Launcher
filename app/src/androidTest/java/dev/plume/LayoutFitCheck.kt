@@ -13,6 +13,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -24,6 +25,7 @@ import dev.plume.home.fitAcross
 import dev.plume.home.isBannerStyle
 import dev.plume.home.shareWidth
 import dev.plume.theme.ThemeFile
+import dev.plume.ui.TurnRow
 import dev.plume.ui.dp
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -127,6 +129,18 @@ class LayoutFitCheck(private val runner: Instrumentation) {
             checkHiddenRow(live, "no cards")
             val apps = ensureApps(live)
             checkComponents(live, "rest")
+            // Atlas has paged custom tiles and layered posters (covered by ThemeMotionCheck),
+            // not the scrolling tiles and 2:1 poster strip measured below.
+            if (onMain { live.homeApps.host is TurnRow }) {
+                focusApp(live, 0, "first tile")
+                checkPage(live, 0)
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+                checkPage(live, live.homeApps.columns)
+                focusApp(live, apps - 1, "last tile")
+                checkPage(live, apps - 1)
+                if (style == "mono") checkAllApps(live)
+                return
+            }
             checkTiles(live, "rest")
             checkFocusEnds(live, apps)
             CardsFitCheck(runner).measure(live, "[$label]", expectedCards(pack), failures, prepared = true, appsCount = apps)
@@ -205,6 +219,10 @@ class LayoutFitCheck(private val runner: Instrumentation) {
     private fun ensureApps(live: MainActivity): Int {
         var apps = APPS
         if (onMain { live.homeApps.host?.childCount } != apps) seedApps(live, apps)
+        if (onMain { live.homeApps.host is TurnRow }) {
+            check(live.homeApps.columns in 1 until apps) { "Expected multiple pages with $apps apps" }
+            return apps
+        }
         if (onMain { scrollRange(live.layout.appScroll) } == 0) {
             apps = APPS_GROWN
             seedApps(live, apps)
@@ -220,6 +238,19 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         return if (scroll is HorizontalScrollView)
             maxOf(0, inner.width - (scroll.width - scroll.paddingLeft - scroll.paddingRight))
         else maxOf(0, inner.height - (scroll.height - scroll.paddingTop - scroll.paddingBottom))
+    }
+
+    /** Paged rows translate inside a fixed box. Their scroller has no scroll range. */
+    private fun checkPage(live: MainActivity, index: Int) {
+        await("Page did not turn to app $index") {
+            live.homeApps.host?.indexOfChild(live.currentFocus) == index && live.homeApps.page == index / live.homeApps.columns
+        }
+        val r = settled(live, "paged app $index")
+        runner.runOnMainSync {
+            val scroll = checkNotNull(live.layout.appScroll)
+            check(drawn(scroll).contains(r)) { "Paged app $index outside row: $r" }
+            checkFocused(live, "paged app $index", r, scroll)
+        }
     }
 
     private fun focusApp(live: MainActivity, index: Int, what: String) {
@@ -390,7 +421,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         if (frames.size < CARDS) return fail("cards: expected at least $CARDS cards, actual ${frames.size}")
         runner.runOnMainSync {
             val base = frames.minOf { it.width }
-            val carousel = live.homeCards.carousel != null // panels share one height; only the cards row is 2:1
+            val carousel = live.homeCards.view is dev.plume.home.Carousel // panels share one height; only the cards row is 2:1
             frames.forEachIndexed { i, f ->
                 val want = if (carousel) frames[0].height else base / 2
                 if (f.height != want) fail("cards card $i: expected height $want, actual ${f.width}x${f.height}")
@@ -525,6 +556,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
                 val f = onMain { next.currentFocus }
                 error("recreated Home did not refocus app $tag: focus is ${f?.javaClass?.simpleName} tag=${f?.tag} index=${onMain { next.homeApps.host?.indexOfChild(f) }}")
             }
+            if (onMain { next.homeApps.host is TurnRow }) return checkPage(next, apps - 1)
             val r = settled(next, "restored tile")
             runner.runOnMainSync {
                 val scroll = checkNotNull(next.layout.appScroll) { "no app scroller after restore" }

@@ -116,7 +116,7 @@ class CardsFitCheck(private val runner: Instrumentation) {
             "cardWidths=${snap.widths} across=$across")
         // The counts are the 960 dp design's; a wider screen in dp (1080p at 240 dpi is 1280 dp) fits more.
         // 1280x720 at 213 dpi is 961 dp wide.
-        if (onMain { live.homeCards.carousel != null }) {
+        if (onMain { live.homeCards.view is dev.plume.home.Carousel }) {
             // Carousel: one wide panel, the rest equally narrow; four narrow and the wide one fill the box (checkFill).
             if (snap.widths.count { it == snap.widths.max() } != 1 || snap.widths.filter { it != snap.widths.max() }.distinct().size != 1)
                 failures += "$label carousel wants one wide panel and equal narrow ones ${snap.widths}"
@@ -227,7 +227,7 @@ class CardsFitCheck(private val runner: Instrumentation) {
      */
     private fun checkFill(live: MainActivity, pack: String, state: String, failures: MutableList<String>) = runner.runOnMainSync {
         val gap = live.dp(live.look.space.gridGap)
-        val carousel = live.homeCards.carousel != null
+        val carousel = live.homeCards.view is dev.plume.home.Carousel
         fun rowFill(name: String, scroll: View?, items: List<View>, across: Int, horizontal: Boolean) {
             if (scroll == null || items.isEmpty() || !scroll.isShown) return
             val inner = scroll.width - scroll.paddingLeft - scroll.paddingRight
