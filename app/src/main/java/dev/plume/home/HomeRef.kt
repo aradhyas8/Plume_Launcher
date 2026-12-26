@@ -8,6 +8,7 @@ import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.settings.restoreSettingsFocus
 import dev.plume.theme.Component
+import dev.plume.ui.SnapScrollView
 
 /**
  * A focus target that survives a rebuild: the component's name and a key inside it (an app's tag, a card's
@@ -110,7 +111,7 @@ private fun revealAppView(scroll: View, target: View?) {
 internal fun MainActivity.restoreCardScroll() {
     if (!pendingCardScroll || homeCards.watchKey == null) return
     pendingCardScroll = false
-    if (homeCards.carousel != null) return // the carousel places itself from its selection
+    if ((layout.watchScroll as? SnapScrollView)?.follow == false) return // the carousel and layers place themselves from the selection
     val (cardX, cardY) = restoredScroll(pendingCardScrollX, pendingCardScrollY, layout.watchScroll is HorizontalScrollView)
     layout.watchScroll?.post { layout.watchScroll?.scrollTo(cardX, cardY) }
 }

@@ -89,8 +89,9 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         return names
     }
 
-    /** weather.icon, network.icon, "icon:<name>". */
+    /** weather.icon, network.icon, show.icon, "icon:<name>". */
     fun picture(name: String): Mark? {
+        if (name == "show.icon") return a.homeCards.show?.let { a.homeCards.sourceMark(it.pkg) }
         val id = if (name.startsWith("icon:")) ICONS[name.removePrefix("icon:")] else text(name)?.toIntOrNull()
         return id?.let { a.getDrawable(it) }?.let { Mark(it, mono = true) }
     }
@@ -116,6 +117,30 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
             selected[group]?.let { place(group, it) }?.toString()
         }
+        else -> if (name.startsWith("show")) show(name) else if (name.startsWith("lists.")) lists(name) else null
+    }
+
+    /** About the show the cards are on, and how many there are. */
+    private fun show(name: String): String? {
+        val cards = a.homeCards
+        if (name == "shows.count") return cards.watchList.size.toString()
+        val show = cards.show ?: return null
+        return when (name) {
+            "shows.selected" -> (cards.selected + 1).toString()
+            "show.name" -> show.title
+            "show.episode" -> show.episode
+            "show.left" -> show.left
+            "show.progress" -> show.share?.toString()
+            "show.picture" -> show.picture
+            "show.icon" -> "${show.pkg} ${cards.cwColour()}" // another text is another picture
+            else -> null
+        }
+    }
+
+    /** The show lists the user can switch between; none in one mixed row. */
+    private fun lists(name: String): String? = when (name) {
+        "lists.count" -> a.homeCards.cardSources.size.toString()
+        "lists.selected" -> a.homeCards.run { cardSources.indexOfFirst { it.key == cardCurrent?.key } }.takeIf { it >= 0 }?.plus(1)?.toString()
         else -> null
     }
 

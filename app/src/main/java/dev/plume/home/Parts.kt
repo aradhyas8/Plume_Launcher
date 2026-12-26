@@ -38,7 +38,10 @@ import dev.plume.wallpaper.glassActive
 import kotlin.math.abs
 
 /** What one list item shows and does. */
-internal class ItemValues(val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null)
+internal class ItemValues(
+    val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null,
+    val picture: String? = null, val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null,
+)
 
 /** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set; else [filter] is its own (a mono style's greyscale). */
 internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null, val filter: ColorFilter? = null)
@@ -71,6 +74,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         var control: Bound? = null
         var focused = false
         var selected = false
+        var place: Int? = null // in layers: the steps from the selected item
         val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
     }
 
@@ -197,6 +201,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         groups[root]?.let { focus(it, focused, selected) }
     }
 
+    /** In layers: the item stands [place] steps from the selected one. Only the nodes that test it change. */
+    fun itemPlace(root: View, place: Int, animate: Boolean) {
+        val group = groups[root]?.takeIf { it.place != place } ?: return
+        group.place = place
+        val nodes = group.nodes.filter { "place" in it.names }
+        if (nodes.isNotEmpty()) update(nodes, animate)
+    }
+
+    /** STUB: the pictures agent provides this. The item's pictures are loaded and shown, or given up. */
+    fun showPictures(root: View, on: Boolean) {}
+
     /** Forget the views under [root] (a list is built again). */
     fun release(root: View) {
         val gone = groups[root]?.let { listOf(it) } ?: groups.values.filter { it.view?.inside(root) == true }
@@ -250,7 +265,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** Whether [v] may have focus: it is not on its way out, and not under an open panel. */
     fun takesFocus(v: View): Boolean = v.isFocusable && v.isShown
 
-    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls". */
+    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
@@ -272,7 +287,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         for (list in lists) list.render()
         if (data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
-        changed("clock", "weather", "timer", "network", "inputs", "controls")
+        changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists")
     }
 
     /** Home hidden. */
@@ -311,7 +326,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         "dark" -> a.dark.toString()
         "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
         "panel" -> panel ?: "none"
+        "place" -> b.group.place?.toString()
         "item.name" -> b.group.item?.name
+        "item.episode" -> b.group.item?.episode
+        "item.left" -> b.group.item?.left
+        "item.progress" -> b.group.item?.progress?.toString()
         else -> states[name] ?: data.text(name)
     }
 
