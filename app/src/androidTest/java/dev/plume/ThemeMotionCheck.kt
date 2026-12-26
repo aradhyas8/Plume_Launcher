@@ -305,7 +305,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             repeat(40) { runner.sendKeyDownUpSync(if (it % 7 == 6) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
             SystemClock.sleep(1000)
         }
-        check(onShown.all { it }) { "focus was on a hidden node during the keys" }
+        check(onShown.size > 5 && onShown.all { it }) { "focus was on a hidden node during the keys" }
         runner.waitForIdleSync()
         val focused = main { rawItems().filter { it.isFocused } }
         check(focused.size == 1) { "${focused.size} shows have focus after the keys" }
@@ -349,7 +349,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         // Back closes it, focus is back where it was at once, and the panel takes no focus while it leaves.
         key(KeyEvent.KEYCODE_BACK)
         val leaving = traced({ home.currentFocus in inside }) { SystemClock.sleep(700) }
-        check(leaving.none { it }) { "focus was in the panel while it closed" }
+        check(leaving.isNotEmpty() && leaving.none { it }) { "focus was in the panel while it closed" }
         parts.await("The panel did not close") { home.parts!!.panel == null && !root.isShown }
         check(main { button.isFocused }) { "Back did not return focus to the control that opened the panel" }
         check(main { inside.none { home.parts!!.takesFocus(it) } }) { "a closed panel still takes focus" }
@@ -451,9 +451,13 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         parts.recreated { home.recreate() }
         check(main { home.look.glass.active } == dev.plume.ui.CLEAR) { "glass is not Clear" }
         seed(3)
-        SystemClock.sleep(1200) // the selection rests 300 ms, then the cover fades in
-        val shot = screenshot()
-        val c = shot.getPixel(shot.width - 40, 40) // top right: nothing of the theme lies there
+        // The selection rests 300 ms, then the picture is read and fades in: how long that takes is the emulator's.
+        var c = 0
+        for (i in 1..16) {
+            SystemClock.sleep(500)
+            c = screenshot().let { it.getPixel(it.width - 40, 40) } // top right: nothing of the theme lies there
+            if (near(c, orange, 60)) break
+        }
         check(near(c, orange, 60)) { "Clear glass: the top right shows #${Integer.toHexString(c)}, not the show's picture" }
     }
 

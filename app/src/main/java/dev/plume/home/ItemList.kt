@@ -195,7 +195,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         if (placeIn(selectedKey) < 0) selectedKey = null
         follow()
         if (focus != null && host.focusedChild == null) {
-            val fallback = visibleChildren().minByOrNull { abs(roots().indexOf(it) - at) }
+            val fallback = visibleChildren().minByOrNull { abs(placeIn(keyOf(it)) - at) }
             (focusKey?.let(::viewFor) ?: fallback ?: near(box) ?: a.homeFallback(null))?.requestFocus()
         }
         parts.changed(group)
@@ -275,7 +275,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
 
     /** The item, ready to take focus: in layers only the selected one does. */
     fun viewFor(itemKey: String): View? =
-        if (layers != null) placeIn(itemKey).takeIf { it >= 0 }?.let { layers.select(it); layers.root(it) }?.takeIf { it.visibility == View.VISIBLE }
+        if (layers != null) placeIn(itemKey).takeIf { layers.root(it)?.visibility == View.VISIBLE }?.let { layers.select(it); layers.root(it) }
         else visibleChildren().firstOrNull { keyOf(it) == itemKey }
 
     fun first(): View? = if (layers != null) entry() else visibleChildren().firstOrNull()
