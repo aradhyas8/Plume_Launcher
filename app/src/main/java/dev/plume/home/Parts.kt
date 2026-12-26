@@ -18,12 +18,12 @@ import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.TextView
 import dev.plume.MainActivity
-import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.R
 import dev.plume.settings.readSettings
 import dev.plume.settings.settingsFor
 import dev.plume.theme.Change
 import dev.plume.theme.Fill
+import dev.plume.theme.Motion
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
 import dev.plume.theme.Pack
@@ -88,9 +88,12 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         var paint: Any? = null
         var frosted = false
         var ink: Int? = null
-        var place = Place()
+        var hue: Int? = null // the plain colour it has, or is changing to
         /** An item that moves itself with focus: its list's style() puts it back at rest, so it is placed each time. */
         val replaced = view === group.view && group.item != null && node.testsFocus()
+        /** An item its list lifts: size and height are the list's. */
+        val lifted = view === group.view && group.item != null && !node.testsFocus()
+        var place = if (lifted) Place(scale = Float.NaN, y = Float.NaN) else Place()
 
         private val tones = (part.whens.map { it.set } + part.base).flatMap { listOf(it.color, (it.fill as? Fill.Plain)?.tone) } + part.track
         /** A shape that can be filled with ink. */
@@ -102,7 +105,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             part.base.color == null && (node.type == NodeType.TEXT || node.type == NodeType.IMAGE || node.type == NodeType.PROGRESS)
     }
 
+    /** When a change shows. NOW: at once. OWN: over the node's own motion, if it has one. FOCUS: that, or the style's focus time. */
+    private enum class Pace { NOW, OWN, FOCUS }
+
     val mover = Mover(a)
+    private val leaving = HashSet<View>() // on their way out: still drawn, but gone for everything else
     /** The theme's panel that is open; null: none. */
     var panel: String? = null
         private set
@@ -160,6 +167,10 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val b = Bound(view, node, group, lifts = action != null && !node.testsFocus())
         group.nodes += b
         if (item != null) b.ink = itemInk
+        // One thing that fades needs no buffer to fade in. A text that scrolls fades its edges, and does.
+        val part = b.part
+        if ((view is PartText || view is ImageView || node.type == NodeType.SHAPE) &&
+            (part.motion != null || part.enter != null || part.exit != null || part.whens.any { it.set.alpha != null })) view.forceHasOverlappingRendering(false)
         if (node.type == NodeType.IMAGE) {
             view.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) {
@@ -171,8 +182,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (node.type == NodeType.IMAGE || b.lifts || b.replaced) view.addOnLayoutChangeListener { _, l, t, r, bottom, ol, ot, or, ob ->
             if (r - l == or - ol && bottom - t == ob - ot) return@addOnLayoutChangeListener
             if (b.asset != null) view.post { load(b) }
-            if (b.replaced && group.focused) view.post { b.now?.let { move(b, it, animate = false) } } // after style()'s own listener
-            if (b.lifts && group.focused) b.now?.let { move(b, it, animate = true) } // focus can land before the first layout
+            if (b.replaced && group.focused) view.post { b.now?.let { move(b, it, null) } } // after style()'s own listener
+            if (b.lifts && group.focused && view !in leaving) b.now?.let { move(b, it, rule(b, Pace.FOCUS)) } // focus can land before the first layout
         }
         if (action == null) return
         group.control = b
@@ -187,7 +198,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** Builds an item's tree, not focusable; the caller styles it and adds focus. */
     fun item(node: Node, item: ItemValues): View {
         val root = HomeBuilder.buildItem(a, node, pack.style.space, this, item)
-        groups[root]?.let { update(it.nodes) }
+        groups[root]?.let { update(it.nodes, Pace.NOW) }
         queueInk()
         return root
     }
@@ -202,7 +213,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val gone = groups[root]?.let { listOf(it) } ?: groups.values.filter { it.view?.inside(root) == true }
         for (g in gone) {
             groups.remove(g.view)
-            for (b in g.nodes) if (b.frosted) a.glass.remove(b.view)
+            for (b in g.nodes) {
+                mover.drop(b.view)
+                leaving -= b.view
+                if (b.frosted) a.glass.remove(b.view)
+            }
         }
     }
 
@@ -229,32 +244,36 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             return a.recreate()
         }
         states[name] = value
-        update(all().filter { name in it.names })
+        update(all().filter { name in it.names }, Pace.FOCUS)
         queueInk() // what moved stands on another part of the wallpaper
     }
 
     /** Shows the panel [name], over Home. */
     fun openPanel(name: String) {
         panel = name
-        update(all().filter { it.part.panel != null || "panel" in it.names })
+        update(all().filter { it.part.panel != null || "panel" in it.names }, Pace.FOCUS)
     }
 
     /** False when none was open. */
     fun closePanel(): Boolean {
         if (panel == null) return false
         panel = null
-        update(all().filter { it.part.panel != null || "panel" in it.names })
+        update(all().filter { it.part.panel != null || "panel" in it.names }, Pace.FOCUS)
         return true
     }
 
     /** Whether [v] may have focus: it is not on its way out, and not under an open panel. */
-    fun takesFocus(v: View): Boolean = v.isFocusable && v.isShown
+    fun takesFocus(v: View): Boolean = v.isFocusable && v.isShown && !leaving(v) &&
+        (panel == null || groups[null]?.nodes?.firstOrNull { it.part.panel == panel }?.let { v.inside(it.view) } != false)
+
+    /** Whether [v], or a node it is in, is on its way out: still on screen, but no longer there for focus and counts. */
+    fun leaving(v: View): Boolean = leaving.isNotEmpty() && (v in leaving || (v.parent as? View)?.let { leaving(it) } == true)
 
     /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
-        if (styled) update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups })
+        if (styled) update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups }, Pace.OWN)
     }
 
     /** Look, ink or glass changed: everything again. */
@@ -262,7 +281,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         styled = true
         val all = all()
         for (b in all) b.paint = null
-        update(all)
+        update(all, Pace.NOW)
         queueInk()
     }
 
@@ -273,12 +292,15 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
         changed("clock", "weather", "timer", "network", "inputs", "controls")
+        mover.on = true // only now: what changed while Home was hidden is there at once
     }
 
     /** Home hidden. */
     fun stop() {
         a.window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(picked)
         data.stop()
+        mover.on = false
+        mover.finish()
     }
 
     /** Which app, input or control has focus, for "2 of 5". */
@@ -300,8 +322,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (group.focused == focused && group.selected == selected) return
         group.focused = focused
         group.selected = selected
-        update(group.nodes, animate = true)
-        if (group.nodes.any { it.frosted }) kickGlass() // the lift moves it, also when the list does the lift
+        update(group.nodes, Pace.FOCUS)
+        // The lift moves its glass, also when the list does the lift.
+        if (a.look.glass.active != null && group.nodes.any { it.frosted }) a.glass.kick(a.look.focus.duration + 100)
     }
 
     private fun value(b: Bound, name: String): String? = when (name) {
@@ -320,10 +343,10 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private var republishing = false
 
     /** An item a theme hides or shows changes the counts and places of its group: they are read again, once, so no condition can loop. */
-    private fun update(nodes: List<Bound>, animate: Boolean = false) {
+    private fun update(nodes: List<Bound>, pace: Pace) {
         val roots = nodes.map { it.view }.filter { groups[it]?.item != null }
         val seen = roots.map { it.visibility }
-        refresh(nodes, animate)
+        refresh(nodes, pace)
         if (republishing) return
         val moved = roots.filterIndexed { i, v -> v.visibility != seen[i] }.mapNotNull(::groupOf).toSet()
         if (moved.isEmpty()) return
@@ -331,20 +354,35 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         try { changed(*moved.toTypedArray()) } finally { republishing = false }
     }
 
-    private fun refresh(nodes: List<Bound>, animate: Boolean) {
-        val gone = nodes.filter { !update(it, animate) && it.view.visibility != View.GONE }.map { it.view }
-        if (gone.isEmpty()) return
+    private fun refresh(nodes: List<Bound>, pace: Pace) {
+        val out = nodes.filter { !update(it, pace) && it.view.visibility != View.GONE }
+        if (out.isEmpty()) return
+        val gone = out.map { it.view }
+        val rules = out.map { if (it.part.exit ?: it.part.enter == null) null else rule(it, pace, crosses = true) }
+        out.forEachIndexed { i, b -> if (rules[i] != null) leaving += b.view }
         // Focus leaves before its view does, or Android puts it on whatever comes first: to the nearest control still there.
         val focus = a.currentFocus?.takeIf { f -> gone.any { f.inside(it) } }
         val at = controls.indexOfFirst { focus?.inside(it) == true }
-        val moved = at >= 0 && controls.filter { c -> c.isShown && gone.none { c.inside(it) } }
+        val moved = at >= 0 && controls.filter { c -> takesFocus(c) && gone.none { c.inside(it) } }
             .minByOrNull { abs(controls.indexOf(it) - at) }?.requestFocus() == true
-        for (v in gone) v.visibility = View.GONE
+        out.forEachIndexed { i, b ->
+            val rule = rules[i]
+            if (rule == null) {
+                move(b, b.now!!, null)
+                hide(b.view)
+            } else if (b.view in leaving) move(b, b.now!!.with((b.part.exit ?: b.part.enter)!!), rule) { if (b.view in leaving) hide(b.view) }
+        }
         if (focus != null && !moved) a.homeFallback(null)?.requestFocus()
     }
 
-    /** Sets what changed on [b]; false when it must not show. */
-    private fun update(b: Bound, animate: Boolean): Boolean {
+    private fun hide(v: View) {
+        leaving -= v
+        v.visibility = View.GONE
+    }
+
+    /** Sets what changed on [b]; false when it must not show: then [refresh] takes it away. */
+    private fun update(b: Bound, pace: Pace): Boolean {
+        val hidden = b.view.visibility != View.VISIBLE
         val c = b.part.whens.applyTo(b.part.base) { value(b, it) }
         b.now = c
         val there = when (b.node.type) {
@@ -353,19 +391,30 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             NodeType.PROGRESS -> c.value?.text(b)?.toFloatOrNull()?.also { (b.view as PartBar).share = it.coerceIn(0f, 1f) } != null
             else -> true
         }
-        paint(b)
-        move(b, c, animate)
+        paint(b, if (hidden) Pace.NOW else pace)
         (b.view as? FittingLabel)?.setActive(b.group.focused)
         val control = b.group.control
         if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
         else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
             control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
         if ((!there || c.visible == false || b.part.panel != panel && b.part.panel != null) && !hiddenByFocus(b, c)) return false
-        if (b.view.visibility != View.VISIBLE) {
+        val back = leaving.remove(b.view)
+        if (hidden) {
             b.view.visibility = View.VISIBLE
             queueInk()
         }
+        val enter = b.part.enter
+        val rule = if (hidden && enter == null) null else rule(b, pace, crosses = hidden || back)
+        if (hidden && enter != null && rule != null) move(b, c.with(enter), null)
+        move(b, c, rule)
         return true
+    }
+
+    /** How a change of [b] goes; null: at once. [crosses]: it appears or leaves, by its enter or exit. */
+    private fun rule(b: Bound, pace: Pace, crosses: Boolean = false): Motion? {
+        // What is not on screen yet, or is just built, has nothing to come from.
+        if (pace == Pace.NOW || !b.view.isShown || !b.lifts && (if (b.group.item != null) b.group.view else a.layout.root)?.isLaidOut != true) return null
+        return b.part.motion ?: if (b.lifts && pace == Pace.FOCUS && !crosses) LIFT else if (crosses || pace == Pace.FOCUS) PLAIN else null
     }
 
     /**
@@ -384,33 +433,18 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         return next != null
     }
 
-    /** Size, place and strength. The focus lift takes its time, everything else is at once. */
-    private fun move(b: Bound, c: Change, animate: Boolean) {
+    /** Size, place and strength, by [rule]. */
+    private fun move(b: Bound, c: Change, rule: Motion?, end: (() -> Unit)? = null) {
         val v = b.view
         val lift = b.lifts && b.group.focused && v.width > 0
         val grow = if (!lift) 1f else focusGrow(a.look.focus.lift, a.dp(a.look.space.gridGap).toFloat(), v.width.toFloat(), a.dp(BLEED_SIDE).toFloat())
         val risen = if (!lift) 0f else focusRise(v.height.toFloat(), grow, a.dp(CLASSIC_RISE).toFloat(), a.look.focus.rise, a.dp(BLEED_TOP).toFloat())
-        val to = Place(c.alpha ?: 1f, (c.scale ?: 1f) * grow, a.dp(c.x ?: 0).toFloat(), a.dp(c.y ?: 0) - risen, if (lift) a.dp(14).toFloat() else 0f)
-        if (to == b.place && !b.replaced) return
+        val to = Place(c.alpha ?: 1f, if (b.lifted) Float.NaN else (c.scale ?: 1f) * grow, a.dp(c.x ?: 0).toFloat(),
+            if (b.lifted) Float.NaN else a.dp(c.y ?: 0) - risen, if (lift) a.dp(14).toFloat() else 0f, c.clip)
+        if (b.replaced) v.animate().cancel()
+        if (to == b.place && end == null && (!b.replaced || mover.moving(v))) return // there, or on its way
         b.place = to
-        if (animate && b.lifts) {
-            v.animate().alpha(to.alpha).scaleX(to.scale).scaleY(to.scale).translationX(to.x).translationY(to.y).translationZ(to.z)
-                .setDuration(a.look.focus.duration).setInterpolator(DECELERATE).start()
-        } else {
-            v.animate().cancel()
-            v.alpha = to.alpha
-            v.scaleX = to.scale
-            v.scaleY = to.scale
-            v.translationX = to.x
-            v.translationY = to.y
-            v.translationZ = to.z
-        }
-        kickGlass()
-    }
-
-    /** Glass is drawn behind Home, not by the shapes: it has to follow what moves. */
-    private fun kickGlass() {
-        if (a.look.glass.active != null) a.glass.kick(a.look.focus.duration + 100)
+        mover.move(v, to, rule, end)
     }
 
     // ---------- colours ----------
@@ -428,16 +462,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     fun fitInk(fade: Boolean) {
         val cards = groups[null]?.nodes.orEmpty().filter { it.inkCard }.map { it.view.parent }
         val seen = HashMap<View, Int?>()
-        for (b in all()) if (b.inked && b.now != null) {
+        mover.atEnd { for (b in all()) if (b.inked && b.now != null && !leaving(b.view)) {
             val own = b.group.view ?: b.view
             val card = if (b.onCard && cards.isNotEmpty()) generateSequence(own.parent) { it.parent }.firstOrNull { it in cards } else null
             val base = card as? View ?: if (b.group.view == null) (b.view.parent as? View ?: b.view) else own
             seen.getOrPut(base) { if (base.isShown && base.width > 0) a.inkBehind(listOf(base)) else null }?.let { b.ink = it }
             if (b.group.item != null) itemInk = b.ink
             if (b.view is TextView) b.paint = null // the shadow can change alone
-            // A colour that a condition can change meanwhile must not still be fading.
-            paint(b, fade && b.group.view == null && b.part.whens.isEmpty())
-        }
+            // A colour that a condition can change meanwhile must not still be fading, unless the node has its own motion for it.
+            paint(b, if (b.part.motion != null && fade || mover.tinting(b.view)) Pace.OWN else Pace.NOW,
+                fade && b.part.motion == null && b.group.view == null && b.part.whens.isEmpty())
+        } }
     }
 
     private fun color(tone: Tone, b: Bound): Int = when (tone) {
@@ -449,13 +484,28 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         is Tone.Fixed -> tone.argb
     }
 
-    private fun paint(b: Bound, fade: Boolean = false) {
+    /** Shows the plain colour [to] with [paints]: over the node's own motion, else at once. */
+    private fun tint(b: Bound, to: Int, pace: Pace, paints: Paints) {
+        if (b.part.motion == null) return paints.set(to)
+        val from = b.hue ?: to
+        b.hue = to
+        mover.color(b.view, from, to, rule(b, pace), paints)
+    }
+
+    /** [b] has no plain colour now: none may still be on its way. */
+    private fun untint(b: Bound) {
+        if (b.hue != null) mover.dropColor(b.view)
+        b.hue = null
+    }
+
+    private fun paint(b: Bound, pace: Pace, fade: Boolean = false) {
         val c = b.now ?: return
         val tone = c.color ?: Tone.Ink
         when (val v = b.view) {
             is PartBar -> {
                 val color = color(tone, b)
-                b.set(color to (b.part.track?.let { color(it, b) } ?: ((color and 0xFFFFFF) or ((color ushr 24) / 4 shl 24)))) { v.colors(it.first, it.second) }
+                val track = b.part.track?.let { color(it, b) }
+                b.set(color to track) { tint(b, color, pace) { v.colors(it, track ?: ((it and 0xFFFFFF) or ((it ushr 24) / 4 shl 24))) } }
             }
             is TextView -> b.set(tone to color(tone, b)) { (_, color) ->
                 if (tone === Tone.Ink) a.ink(v, color, fade) // only ink stands on the wallpaper and needs the shadow
@@ -463,6 +513,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                     v.setShadowLayer(0f, 0f, 0f, 0)
                     v.setTextColor(color)
                 }
+                if (b.part.motion != null) tint(b, color, pace) { v.setTextColor(it) }
             }
             is ImageView -> {
                 val mark = b.mark
@@ -474,10 +525,12 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                 }
                 b.set(listOf(filter)) { target ->
                     val f = target[0]
-                    if (f is ColorFilter) v.setColorFilter(f) else if (f is Int) v.setColorFilter(f) else v.clearColorFilter()
+                    if (f is Int) return@set tint(b, f, pace) { v.setColorFilter(it) }
+                    untint(b)
+                    if (f is ColorFilter) v.setColorFilter(f) else v.clearColorFilter()
                 }
             }
-            else -> if (b.node.type == NodeType.SHAPE) face(b, c.fill ?: Fill.Glass)
+            else -> if (b.node.type == NodeType.SHAPE) face(b, c.fill ?: Fill.Glass, pace)
         }
     }
 
@@ -491,7 +544,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private fun radius(b: Bound, own: Int = pack.style.shape.tileRadius) = a.dp(b.part.radius ?: own)
 
     /** A shape's fill. Glass is an app tile's surface: lit while its control has focus, a solid card with glass off. */
-    private fun face(b: Bound, fill: Fill) {
+    private fun face(b: Bound, fill: Fill, pace: Pace) {
         val v = b.view
         val lit = fill === Fill.Glass && b.group.focused
         val color = (fill as? Fill.Plain)?.let { color(it.tone, b) }
@@ -506,11 +559,15 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         }
         val look = a.look
         v.background = when (fill) {
-            is Fill.Plain -> GradientDrawable().apply { cornerRadius = r.toFloat(); setColor(color!!) }
+            is Fill.Plain -> GradientDrawable().apply {
+                cornerRadius = r.toFloat()
+                tint(b, color!!, pace) { setColor(it) }
+            }
             is Fill.Gradient -> gradient(*fill.colors.toIntArray())
             Fill.Glass -> if (look.dark) a.rimCard(r, lit, frosted = frosted) else Baked(a.baked, cardBakeKey(look, a.lookRev, r, lit),
                 if (lit) gradient(look.cardLitTop, look.cardLitBottom) else gradient(look.cardRestTop, look.cardRestBottom))
         }
+        if (color == null) untint(b)
         if (frosted) a.glass.add(v, r.toFloat()) else if (b.frosted) a.glass.remove(v)
         b.frosted = frosted
         v.isActivated = lit && frosted // the glass layer gives it a focused tile's light
