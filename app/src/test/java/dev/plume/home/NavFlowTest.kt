@@ -330,4 +330,22 @@ class NavFlowTest {
         assertEquals("#0", navFlow(others, null, KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = pill).view)
         assertNull(navFlow(others, null, KeyEvent.KEYCODE_DPAD_UP, srcBox = pill).view)
     }
+
+    // An open panel: only its own two controls are stops, wherever the Home behind has something.
+    private val panelTop = Box(1400, 300, 1800, 380)
+    private val panel = listOf(control("#0", panelTop), control("#1", Box(1400, 400, 1800, 480)))
+
+    @Test fun anOpenPanelMovesBetweenItsOwnControls() {
+        assertEquals("#1", panelFlow(panel, "#0", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = panelTop))
+    }
+
+    @Test fun anOpenPanelNeverLetsFocusOut() {
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT))
+            assertEquals("#0", panelFlow(panel, "#0", key, srcBox = panelTop))
+        assertEquals("nothing in it to focus", "x", panelFlow(emptyList(), "x", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = panelTop))
+    }
+
+    @Test fun anOpenPanelLeavesOtherKeysAlone() {
+        assertNull(panelFlow(panel, "#0", KeyEvent.KEYCODE_BACK, srcBox = panelTop))
+    }
 }

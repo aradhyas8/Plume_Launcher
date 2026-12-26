@@ -32,6 +32,7 @@ import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.FittingLabel
 import dev.plume.ui.SnapScrollView
 import dev.plume.ui.Space
+import dev.plume.ui.TurnRow
 import dev.plume.ui.dp
 
 /** Asks for no size of its own. A plain View takes all it is offered, which would blow up a row or a card that wraps the rest. */
@@ -200,7 +201,7 @@ internal object HomeBuilder {
             // Icon-size columns keep the box's top.
             Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1, room,
                 bleed = if (node.iconSize != null) 0 else BLEED_TOP)
-            else -> appsBlock(ctx, space.gridGap, room)
+            else -> appsBlock(ctx, space.gridGap, room, node.paged)
         }
         Component.CARDS -> cardsBlock(ctx, space, room)
         Component.CUE -> LinearLayout(ctx).apply {
@@ -288,7 +289,7 @@ internal object HomeBuilder {
         }
     }
 
-    private fun appsBlock(ctx: Context, gap: Int, room: Insets): View = LinearLayout(ctx).apply {
+    private fun appsBlock(ctx: Context, gap: Int, room: Insets, paged: Boolean): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         clipChildren = false
         clipToPadding = false
@@ -296,7 +297,7 @@ internal object HomeBuilder {
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
-                addView(LinearLayout(ctx).apply {
+                addView((if (paged) TurnRow(ctx, room = ctx.dp(BLEED_TOP)) else LinearLayout(ctx)).apply {
                     id = R.id.appRow
                     orientation = LinearLayout.HORIZONTAL
                     clipChildren = false
@@ -307,7 +308,7 @@ internal object HomeBuilder {
                     gravity = Gravity.CENTER
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 }, LinearLayout.LayoutParams(ctx.dp(200), ctx.dp(20)).apply { topMargin = ctx.dp(4) })
-                addView(LinearLayout(ctx).apply {
+                addView((if (paged) TurnRow(ctx, room = ctx.dp(4), hides = true) else LinearLayout(ctx)).apply {
                     id = R.id.nameRow
                     orientation = LinearLayout.HORIZONTAL
                     visibility = View.GONE

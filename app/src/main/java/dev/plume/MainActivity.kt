@@ -34,7 +34,9 @@ import dev.plume.home.cardKey
 import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
+import dev.plume.home.focusKey
 import dev.plume.home.focusRef
+import dev.plume.home.startView
 import dev.plume.home.homeViewFor
 import dev.plume.home.restoreAppScroll
 import dev.plume.home.restoreCardScroll
@@ -188,6 +190,7 @@ import dev.plume.wallpaper.refreshShows
 import dev.plume.wallpaper.nextPhoto
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
+import dev.plume.settings.WideHome
 import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
 import dev.plume.settings.themeSettingKeys
@@ -213,6 +216,11 @@ class MainActivity : Activity() {
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
     internal var parts: Parts? = null
         private set
+    /** The small Home beside the settings; null unless the theme's settings are wide. */
+    internal var wide: WideHome? = null
+        private set
+    /** The theme's `start` still has to get the first focus: until it does, or a key is pressed. */
+    internal var startWaits = false
     internal val io = Executors.newSingleThreadExecutor()
     /** Small wallpaper pictures for the settings grids, by choice and size; 8 MB holds every built-in twice over. */
     internal val thumbCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
@@ -430,6 +438,8 @@ class MainActivity : Activity() {
         homeApps = AppRow(this, layout.appRow, layout.appScroll)
         homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
         homeTop = TopRow(this, layout.topBar, layout.topIcons)
+        if (homePack.wideSettings) wide = WideHome(this)
+        startWaits = homePack.start != null && pendingHomeRef == null
         allApps = layout.allApps ?: findViewById(R.id.allApps)
         // A new install starts with the light theme and Frosted glass.
         val info = packageManager.getPackageInfo(packageName, 0)
@@ -668,6 +678,8 @@ class MainActivity : Activity() {
         if (ready) {
             if (upload != null) closeLauncherSettings()
             hidden = true
+            // An app opened from a theme's panel: Home comes back without it, on what the panel was opened from.
+            if (parts?.closePanel() == true && returnKey != null) returnKey = focusKey(currentFocus)
             unlockedUntil = 0L // leaving the home screen locks it again (onPause would also fire for permission dialogs)
             Remap.learn = null // never keep swallowing keys for a page that's no longer on screen
             if (homeTest != 0) leftDuringTest = true
@@ -755,10 +767,11 @@ class MainActivity : Activity() {
         homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
         if (allApps.visibility == View.VISIBLE) closeAllApps()
+        parts?.closePanel()
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
-        // or the tile or card is gone, Home starts again at the first tile.
+        // or the tile or card is gone, Home starts again at the first tile, or at the theme's `start`.
         val target = back?.let { homeViewFor(it) }
-        val focus = homeFallback(target ?: homeApps.first())
+        val focus = homeFallback(target ?: startView() ?: homeApps.first())
         if (focus == null || focus !== target) homeCards.scroll?.scrollTo(0, 0) // not back on the card: cards start at the left
         focus?.requestFocus()
     }
@@ -772,6 +785,7 @@ class MainActivity : Activity() {
             allApps.visibility == View.VISIBLE && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
                 recentWindows.leave { if (recents.isOpen) leaveRecentApps() }
             allApps.visibility == View.VISIBLE -> if (recents.isOpen) leaveRecentApps() else closeAllApps()
+            parts?.closePanel() == true -> Unit
             isl.cue.isFocused -> isl.back()
         }
     }
@@ -814,7 +828,7 @@ class MainActivity : Activity() {
         if (!ready || !::homeApps.isInitialized) return
         // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
         val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
-        focusRef(from)?.let { ref ->
+        (parts?.panelFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
             outState.putString("home_ref_group", ref.group)
             outState.putString("home_ref_key", ref.key)
         }
@@ -927,12 +941,14 @@ class MainActivity : Activity() {
     internal var refreshPackPage: (() -> Unit)? = null
 
     internal var wallPreview: String? = null
+        set(v) { field = v; wide?.fit() } // a preview needs the whole Home
     internal var hidden = false // stopped since settings opened another screen (a trampoline only pauses us)
 
     /** A picked wallpaper, shown whole: the panel and the dimming step aside until any button. */
     internal var previewBack: (() -> Unit)? = null
 
     internal var photoPreview: PhotoPreview? = null
+        set(v) { field = v; wide?.fit() }
 
     internal val bingChanged: () -> Unit = { if (currentWallpaper() == Bing.CHOICE) loadWallpaper() }
 
@@ -1238,6 +1254,7 @@ class MainActivity : Activity() {
      */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
+            startWaits = false
             recents.homePress.interruptedBy(e.keyCode)
             // The user is moving the settings focus themselves: stop any pending pull-back.
             if (pendingSettingsFocus != null && settingsScrim.visibility == View.VISIBLE &&
@@ -1390,6 +1407,7 @@ class MainActivity : Activity() {
      * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
      */
     internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false) {
+        parts?.closePanel() // focus is back on what the panel was opened from: closing goes back there too
         // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
         if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)

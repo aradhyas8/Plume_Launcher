@@ -111,6 +111,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "network.connected" -> (a.netCaps != null).toString()
         "network.icon" -> networkIcon(a.netCaps).toString()
         "apps.count" -> count("apps").toString()
+        "apps.row" -> a.homeApps.page.toString()
         "inputs.count" -> count("inputs").toString()
         "controls.count" -> count("controls").toString()
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
