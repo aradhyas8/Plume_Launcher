@@ -349,11 +349,21 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             }
         }
         // Back closes it, focus is back where it was at once, and the panel takes no focus while it leaves.
-        key(KeyEvent.KEYCODE_BACK)
-        parts.await("Back did not close the panel") { home.parts!!.panel == null }
-        val leaving = traced({ home.currentFocus in inside }) { SystemClock.sleep(700) }
-        check(leaving.isNotEmpty() && leaving.none { it }) { "focus was in the panel while it closed" }
-        parts.await("The panel did not close") { home.parts!!.panel == null && !root.isShown }
+        val decor = main { home.window.decorView }
+        val closing = ArrayList<Boolean>()
+        val leaveListener = ViewTreeObserver.OnPreDrawListener {
+            if (home.parts!!.panel == null) closing += home.currentFocus in inside
+            true
+        }
+        main { decor.viewTreeObserver.addOnPreDrawListener(leaveListener) }
+        try {
+            key(KeyEvent.KEYCODE_BACK)
+            parts.await("Back did not close the panel") { home.parts!!.panel == null }
+            parts.await("The panel did not close") { home.parts!!.panel == null && !root.isShown }
+        } finally {
+            main { decor.viewTreeObserver.removeOnPreDrawListener(leaveListener) }
+        }
+        check(closing.isNotEmpty() && closing.none { it }) { "focus was in the panel while it closed" }
         check(main { button.isFocused }) { "Back did not return focus to the control that opened the panel" }
         check(main { inside.none { home.parts!!.takesFocus(it) } }) { "a closed panel still takes focus" }
 
