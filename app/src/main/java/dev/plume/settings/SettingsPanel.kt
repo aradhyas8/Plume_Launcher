@@ -187,6 +187,7 @@ internal fun MainActivity.showPanelGlass() {
 }
 
 internal fun MainActivity.closeLauncherSettings() {
+    themesPage?.dismiss() // Home closes the Themes page with the panel
     val updateTheme = wallpaperPickerOpen() && wantDark() != dark
     finishPhotoPreview(false, returnToPicker = false)
     wallPreview = null
