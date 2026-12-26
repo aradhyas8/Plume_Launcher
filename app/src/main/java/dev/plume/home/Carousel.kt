@@ -97,16 +97,15 @@ internal fun dotSpot(at: Float, count: Int): Float = if (count <= DOTS) at else 
  * the shows, their posters (the same cache and loader), opening, the hold menu, focus steps and restore: a panel is
  * the same column of poster frame, progress, title and details that [WatchRow.bindCard] fills, stacked over the art.
  */
-internal class Carousel(private val a: MainActivity, private val row: WatchRow, private val host: LinearLayout, private val scroll: SnapScrollView) {
+internal class Carousel(private val a: MainActivity, private val row: WatchRow, private val host: LinearLayout, private val scroll: SnapScrollView) : CardsView {
     /** The selected show's place; it stays expanded when focus leaves the row. */
-    internal var selected = 0
-        private set
+    private val selected get() = row.selected
     private var at = 0f
     private var sizes = PanelSizes(1, 1, 1)
     private var box = 1
     private val gap get() = a.dp(a.look.space.gridGap)
     private val block = scroll.parent as LinearLayout
-    internal val dots = Dots(a)
+    override val dots = Dots(a)
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
         interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
         addUpdateListener { at = it.animatedValue as Float; apply() }
@@ -135,7 +134,7 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
     }
 
     /** New box: new sizes from the cards block's width and height (never the screen's), the same selection, no rebuild. */
-    internal fun fit() {
+    override fun fit() {
         val lp = scroll.layoutParams as LinearLayout.LayoutParams
         val inner = block.width - block.paddingLeft - block.paddingRight - lp.marginStart - lp.marginEnd - scroll.paddingLeft - scroll.paddingRight
         if (inner <= 0) return // not laid out yet: the layout listener fits it
@@ -169,10 +168,10 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
     }
 
     /** Moves the selection to [i]; a press during the motion turns it from where it is now (no second animator). */
-    internal fun select(i: Int) {
+    override fun select(i: Int, dir: Int) {
         if (i == selected && !anim.isRunning && at == i.toFloat()) return
         val running = anim.isRunning
-        selected = i
+        row.pick(i)
         anim.cancel()
         if (!ValueAnimator.areAnimatorsEnabled() || !host.isLaidOut) { at = i.toFloat(); settle(); return }
         // One layout now, none while it moves: every panel that will be wider than narrow on the way is laid out wide,
@@ -186,16 +185,15 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
     }
 
     /** After the row was rebuilt: keep the selection where the list allows it, without motion. */
-    internal fun reset() {
+    override fun reset() {
         anim.cancel()
-        selected = selected.coerceIn(0, maxOf(0, row.watchList.size - 1))
+        row.pick(selected.coerceIn(0, maxOf(0, row.watchList.size - 1)))
         at = selected.toFloat()
         row.addCardsTo(selected)
         settle()
     }
 
-    /** The panel focus enters the row on: the selected one. */
-    internal fun panelAt(): View? = (host.getChildAt(selected) as? ViewGroup)?.getChildAt(0)
+    override fun at(i: Int, dir: Int): View? = (host.getChildAt(i) as? ViewGroup)?.getChildAt(0)
 
     /** At rest: every panel laid out at the width it shows (wide or narrow), so focus and checks see true bounds. */
     private fun settle() {
@@ -249,7 +247,7 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
     }
 
     /** One panel: the poster frame (art, fade, marks) with progress, title and details over its bottom. */
-    internal fun panel(p: Prog, index: Int): View {
+    override fun card(p: Prog, index: Int): View {
         with(a) {
             val radius = dp(look.shape.cardRadius).toFloat()
             val col = FrameLayout(this).apply {
@@ -328,11 +326,11 @@ internal class Carousel(private val a: MainActivity, private val row: WatchRow, 
     }
 
     /** Called by [WatchRow.bindCard] after it filled a panel: the marks on the art, white text, no mark on the details line. */
-    internal fun bind(col: ViewGroup, p: Prog) {
-        val frame = col.getChildAt(0) as ViewGroup
+    override fun bind(card: ViewGroup, p: Prog) {
+        val frame = card.getChildAt(0) as ViewGroup
         (frame.getChildAt(3) as ImageView).setImageDrawable(mark(p.pkg, mono = true))
         (frame.getChildAt(4) as ImageView).setImageDrawable(mark(p.pkg))
-        (col.getChildAt(3) as TextView).setCompoundDrawablesRelative(null, null, null, null) // the logo is on the art
+        (card.getChildAt(3) as TextView).setCompoundDrawablesRelative(null, null, null, null) // the logo is on the art
     }
 
     /** The show's source mark, white unless the user wants brand colours ([mono]: always white) or it is the app's own icon. */

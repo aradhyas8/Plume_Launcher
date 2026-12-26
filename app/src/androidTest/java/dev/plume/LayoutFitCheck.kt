@@ -390,7 +390,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         if (frames.size < CARDS) return fail("cards: expected at least $CARDS cards, actual ${frames.size}")
         runner.runOnMainSync {
             val base = frames.minOf { it.width }
-            val carousel = live.homeCards.carousel != null // panels share one height; only the cards row is 2:1
+            val carousel = live.homeCards.view is dev.plume.home.Carousel // panels share one height; only the cards row is 2:1
             frames.forEachIndexed { i, f ->
                 val want = if (carousel) frames[0].height else base / 2
                 if (f.height != want) fail("cards card $i: expected height $want, actual ${f.width}x${f.height}")

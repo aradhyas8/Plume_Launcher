@@ -101,6 +101,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         var focused = false
         var selected = false
         var far = false // see showPictures
+        var place: Int? = null // in layers: the steps from the selected item
         val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
     }
 
@@ -252,6 +253,14 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         groups[root]?.let { focus(it, focused, selected) }
     }
 
+    /** In layers: the item stands [place] steps from the selected one. Only the nodes that test it change. */
+    fun itemPlace(root: View, place: Int, animate: Boolean) {
+        val group = groups[root]?.takeIf { it.place != place } ?: return
+        group.place = place
+        val nodes = group.nodes.filter { "place" in it.names }
+        if (nodes.isNotEmpty()) update(nodes, if (animate) Pace.FOCUS else Pace.NOW)
+    }
+
     /** Forget the views under [root] (a list is built again). */
     fun release(root: View) {
         val gone = groups[root]?.let { listOf(it) } ?: groups.values.filter { it.view?.inside(root) == true }
@@ -313,7 +322,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** Whether [v], or a node it is in, is on its way out: still on screen, but no longer there for focus and counts. */
     fun leaving(v: View): Boolean = leaving.isNotEmpty() && (v in leaving || (v.parent as? View)?.let { leaving(it) } == true)
 
-    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls". */
+    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
@@ -338,7 +347,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         for (list in lists) list.render()
         if (data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
-        changed("clock", "weather", "timer", "network", "inputs", "controls")
+        changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists")
         mover.on = true // only now: what changed while Home was hidden is there at once
     }
 
@@ -381,7 +390,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         "dark" -> a.dark.toString()
         "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
         "panel" -> panel ?: "none"
+        "place" -> b.group.place?.toString()
         "item.name" -> b.group.item?.name
+        "item.episode" -> b.group.item?.episode
+        "item.left" -> b.group.item?.left
+        "item.progress" -> b.group.item?.progress?.toString()
         else -> states[name] ?: data.text(name)
     }
 
