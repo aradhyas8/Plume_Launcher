@@ -61,6 +61,11 @@ internal object ThemeFile {
     const val MAX_GLASS = 6
     const val MAX_ITEM_GLASS = 1
     const val MAX_FILE_IMAGES = 2
+    /** Pictures with a blur, fade or mask: each is a bitmap of its own. */
+    const val MAX_BAKED = 6
+    const val MAX_ITEM_BAKED = 2
+    const val MAX_MOTIONS = 16
+    const val MAX_PANELS = 8
     const val MAX_DEFS = 64
     const val MAX_PARAMS = 16
     const val MAX_STATES = 24
@@ -76,41 +81,59 @@ internal object ThemeFile {
 
     val ID = Regex("[a-z][a-zA-Z0-9-]{0,31}")
 
-    private val TOP_KEYS = setOf("schema", "id", "name", "layout", "style", "strings", "states", "components")
+    private val TOP_KEYS = setOf("schema", "id", "name", "layout", "style", "strings", "states", "components", "motions", "start")
     private val COMMON_KEYS = setOf("type", "component", "id", "children", "width", "height", "weight", "padding", "margin", "gravity")
     private val NODE_KEYS = COMMON_KEYS + setOf(
         "size", "face", "order", "items", "columns", "iconSize", "rowSize", "align", "names", "show", "rows", "drop", "title", "view", "lock", "gap",
+        "cover", "paged",
     )
     private val FOCUS_TAKERS = setOf(Component.APPS, Component.CARDS, Component.TOP_BAR)
 
-    private val PART_COMMON = setOf("visible", "alpha", "scale", "x", "y", "action", "label", "when")
+    private val PART_COMMON = setOf("visible", "alpha", "scale", "x", "y", "clip", "action", "label", "when", "motion", "enter", "exit")
+    private val PANEL_KEYS = setOf("panel")
+    private val STACK_KEYS = PANEL_KEYS + "behindWallpaper"
     private val TEXT_KEYS = setOf("text", "size", "face", "color", "lines", "align", "fit")
-    private val IMAGE_KEYS = setOf("src", "crop", "color", "radius")
+    private val IMAGE_KEYS = setOf("src", "crop", "color", "radius", "blur", "fade", "mask")
     private val SHAPE_KEYS = setOf("fill", "radius", "shadow")
     private val PROGRESS_KEYS = setOf("value", "shape", "thickness", "color", "track")
-    private val LIST_KEYS = setOf("source", "controls", "items", "columns", "gap", "item")
-    private val ALL_KEYS = NODE_KEYS + PART_COMMON + TEXT_KEYS + IMAGE_KEYS + SHAPE_KEYS + PROGRESS_KEYS + LIST_KEYS
+    private val LIST_KEYS = setOf("source", "controls", "items", "columns", "gap", "item", "layers", "loop")
+    private val ALL_KEYS = NODE_KEYS + PART_COMMON + STACK_KEYS + TEXT_KEYS + IMAGE_KEYS + SHAPE_KEYS + PROGRESS_KEYS + LIST_KEYS
     private val PARTS = setOf(NodeType.TEXT, NodeType.IMAGE, NodeType.SHAPE, NodeType.PROGRESS, NodeType.LIST)
+
+    private val MOTION_KEYS = setOf("duration", "ease", "delay", "spring")
+    /** What `enter` and `exit` lay over a node's look. */
+    private val ENTER_KEYS = setOf("alpha", "scale", "x", "y", "clip")
+    private val LAYER_KEYS = ENTER_KEYS + setOf("visible", "z")
+    /** The places an item can have in layers, in steps from the selected one. */
+    private val PLACES = -8..8
 
     /** What a `use` may give besides its parameters; they replace the definition's own. */
     private val USE_KEYS = listOf("id", "width", "height", "weight", "margin", "gravity")
 
     /** Names that belong to the engine, so a theme's state may not use them. */
-    private val ENGINE_STATES = setOf("focused", "selected", "empty", "dark", "glass")
+    private val ENGINE_STATES = setOf("focused", "selected", "empty", "dark", "glass", "place", "panel")
 
     /** Keys a `when` set may not change while the file is read. */
     private val NOT_SETTABLE = setOf("id", "use", "type", "component", "children", "item", "lock", "when", "params")
 
     /** The look keys any part may change while the theme runs. */
-    private val LIVE_LOOK = setOf("visible", "alpha", "scale", "x", "y")
+    private val LIVE_LOOK = setOf("visible", "alpha", "scale", "x", "y", "clip")
 
     private val LIVE_TEXT = setOf(
         "clock.time", "clock.date", "clock.hour1", "clock.hour2", "clock.minute1", "clock.minute2",
         "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "network.connected",
         "apps.count", "apps.selected", "inputs.count", "inputs.selected", "controls.count", "controls.selected", "item.name",
+        "item.episode", "item.left", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
+        "lists.count", "lists.selected", "apps.row",
     )
-    private val LIVE_PICTURES = setOf("weather.icon", "network.icon", "item.icon", "item.banner")
-    private val LIVE_NUMBERS = setOf("timer.progress")
+    private val LIVE_PICTURES = setOf("weather.icon", "network.icon", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
+    private val LIVE_NUMBERS = setOf("timer.progress", "item.progress", "show.progress")
+    /** What only a show has. */
+    private val SHOW_ITEM = setOf("item.episode", "item.left", "item.progress", "item.picture")
+    /** The live pictures that are a photo or a poster, not an icon. */
+    private val LIVE_PHOTOS = setOf("item.picture", "show.picture", "item.banner")
+    /** Actions that are a name alone. */
+    private val PLAIN_ACTS = Act.entries - setOf(Act.SET, Act.NEXT, Act.OPEN)
 
     private val LANG = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
     private val LIVE_REF = Regex("\\{([^{}]*)\\}")
@@ -171,10 +194,24 @@ internal object ThemeFile {
         private var glass = 0
         private var itemGlass = 0
         private var fileImages = 0
+        private var baked = 0
+        private var itemBaked = 0
         private var inItem = false
+        /** The item is a show: of `cards`, or of a list of `shows`. */
+        private var inShow = false
+        private var inLayers = false
+        private var inPanel = false
         private var inControl = false
         private var focusable = false
-        private var nextShows = false
+        private var behind = false
+        private var motions: Map<String, Motion> = emptyMap()
+        private val panels = HashSet<String>()
+        /** Panels named by an action or a test, with the message when there is none: a panel may come later in the file. */
+        private val panelRefs = ArrayList<Pair<String, String>>()
+        /** The first thing that is about the shows of `cards`. */
+        private var needsCards: String? = null
+        /** Ids focus can start on. */
+        private val starts = HashSet<String>()
 
         /** A component definition: [body] is the node without its `params`. */
         private class Def(val params: List<String>, val body: JSONObject)
@@ -206,6 +243,7 @@ internal object ThemeFile {
             states = readStates(root)
             // Only a setting takes a saved value; an unknown name or value is ignored (the start value stays).
             values = states.associate { s -> s.name to (settings[s.name]?.takeIf { s.title != null && it in s.values } ?: s.values[0]) }
+            motions = readMotions(root)
             defs = readDefs(root)
             validateDefs()
             val layout = required(root, "layout", "layout") as? JSONObject ?: fail("layout must be an object")
@@ -214,9 +252,104 @@ internal object ThemeFile {
             walk(tree) { each -> if (each.show == ShowMode.DOWN) down++ }
             if (down > 1) fail("At most one component may use show \"down\"")
             if (!focusable) fail("Theme needs at least one of apps, cards or topBar, an action or a list")
-            if (nextShows && Component.CARDS !in components) fail("The action nextShowList needs the cards component")
-            val style = given(root, "style", "style")?.let { readStyle(objectAt(it, "style")) } ?: Style()
-            return Pack(id, name, tree, style, states, values)
+            needsCards?.let { if (Component.CARDS !in components) fail("$it needs the cards component") }
+            panelRefs.firstOrNull { it.first !in panels }?.let { fail(it.second) }
+            val start = given(root, "start", "start")?.let { string(it, "start") }
+            if (start != null && start !in starts) fail("start: \"$start\" is not the id of a component, control or list that takes focus")
+            val styles = given(root, "style", "style")?.let { objectAt(it, "style") } ?: JSONObject()
+            val style = readStyle(styles)
+            val view = given(styles, "settings", "style.settings")?.let {
+                val json = objectAt(it, "style.settings")
+                keys(json, "style.settings.", setOf("view"))
+                given(json, "view", "style.settings.view")?.let { v -> choice(v, "style.settings.view", setOf("side", "wide")) }
+            }
+            return Pack(id, name, tree, style, states, values, start, wideSettings = view == "wide")
+        }
+
+        // ---- motion and looks ----
+
+        private fun readMotions(root: JSONObject): Map<String, Motion> {
+            val all = given(root, "motions", "motions")?.let { objectAt(it, "motions") } ?: return emptyMap()
+            if (all.length() > MAX_MOTIONS) fail("motions has more than $MAX_MOTIONS entries")
+            return all.keys().asSequence().associateWith { name ->
+                val path = "motions.$name"
+                if (!ID.matches(name)) fail("$path: the name must match ${ID.pattern}")
+                motion(objectAt(required(all, name, path), path), path)
+            }
+        }
+
+        /** A motion, or the name of one of the theme's. */
+        private fun motion(raw: Any, path: String): Motion {
+            if (raw is String) return motions[raw] ?: fail("$path: no motion \"$raw\"")
+            val json = raw as? JSONObject ?: fail("$path must be a motion or the name of one")
+            keys(json, "$path.", MOTION_KEYS)
+            fun ms(key: String) = given(json, key, "$path.$key")?.let { integer(it, "$path.$key").also { v -> if (v !in 0..2000) fail("$path.$key must be 0-2000") } }
+            val spring = given(json, "spring", "$path.spring")?.let { number(it, "$path.spring", 2.0, 40.0).toFloat() }
+            if (spring != null) for (k in listOf("duration", "ease")) if (present(json, k)) fail("$path.$k is not allowed with a spring")
+            return Motion(ms("duration"), given(json, "ease", "$path.ease")?.let { ease(it, "$path.ease") } ?: Ease.OUT, ms("delay") ?: 0, spring)
+        }
+
+        private fun ease(raw: Any, path: String): Ease = when (raw) {
+            "linear" -> Ease.LINEAR
+            "in" -> Ease.IN
+            "out" -> Ease.OUT
+            "inOut" -> Ease.IN_OUT
+            else -> {
+                if (raw !is JSONArray || raw.length() != 4) fail("$path must be linear, in, out, inOut or [x1, y1, x2, y2]")
+                fun at(i: Int, low: Double, high: Double) = number(raw.get(i), "$path[$i]", low, high).toFloat()
+                Ease(at(0, 0.0, 1.0), at(1, -1.0, 2.0), at(2, 0.0, 1.0), at(3, -1.0, 2.0))
+            }
+        }
+
+        /** `[top, start, bottom, end]`, each 0-1. */
+        private fun edges(raw: Any, path: String): Edges {
+            if (raw !is JSONArray || raw.length() != 4) fail("$path needs [top, start, bottom, end]")
+            fun at(i: Int) = number(raw.get(i), "$path[$i]", 0.0, 1.0).toFloat()
+            return Edges(at(0), at(1), at(2), at(3))
+        }
+
+        private fun clip(raw: Any, path: String): Edges = edges(raw, path).also {
+            // A little more than 1, for decimals that do not add up exactly.
+            if (it.top + it.bottom > 1.0001f || it.start + it.end > 1.0001f) fail("$path cuts more than the whole node")
+        }
+
+        /** The look that `enter` or `exit` ([name]) lays over the node's own. */
+        private fun edgeLook(json: JSONObject, key: String, name: String): Change? {
+            val over = given(json, name, "$key$name")?.let { objectAt(it, "$key$name") } ?: return null
+            keys(over, "$key$name.", ENTER_KEYS)
+            if (over.length() == 0) fail("$key$name is empty")
+            return look(over, "$key$name.", visible = true)
+        }
+
+        /** `layers` and what goes with it, for a list or cards; null when its [items] is something else. */
+        private fun layers(json: JSONObject, key: String, items: Items?, item: Node?): Layers? {
+            if (items != Items.LAYERS) {
+                for (k in listOf("layers", "loop")) if (present(json, k)) fail("$key$k is only allowed when items is \"layers\"")
+                return null
+            }
+            if (item == null) fail("Missing ${key}item")
+            if (item.width == Size.WRAP) fail("${key}item.width must be a dp value or \"fill\" in layers")
+            if (item.height == Size.WRAP) fail("${key}item.height must be a dp value or \"fill\" in layers")
+            val path = "${key}layers"
+            val all = objectAt(required(json, "layers", path), path)
+            if (all.length() !in 1..9) fail("$path needs 1-9 places")
+            val places = HashMap<Int, Layer>()
+            for (name in all.keys()) {
+                val at = "$path.$name"
+                val place = name.toIntOrNull()?.takeIf { it in PLACES && it.toString() == name } ?: fail("$at is not a place from ${PLACES.first} to ${PLACES.last}")
+                val one = objectAt(required(all, name, at), at)
+                keys(one, "$at.", LAYER_KEYS)
+                val visible = given(one, "visible", "$at.visible")?.let { bool(it, "$at.visible") } ?: true
+                if (place == 0 && !visible) fail("$at.visible: the selected item is always shown")
+                val z = given(one, "z", "$at.z")?.let { integer(it, "$at.z").also { v -> if (v !in -16..16) fail("$at.z must be -16..16") } }
+                places[place] = Layer(look(one, "$at.", visible), z)
+            }
+            if (0 !in places) places[0] = Layer(Change())
+            if (places.keys.max() - places.keys.min() + 1 != places.size) fail("$path leaves out a place between its first, 0 and its last")
+            return Layers(
+                places, given(json, "loop", "${key}loop")?.let { bool(it, "${key}loop") } ?: false,
+                given(json, "motion", "${key}motion")?.let { motion(it, "${key}motion") },
+            )
         }
 
         // ---- strings, states, component definitions ----
@@ -355,6 +488,7 @@ internal object ThemeFile {
                 return
             }
             keys(json, key, ALL_KEYS)
+            validateLooks(json, key)
             val hasType = present(json, "type")
             val hasComponent = present(json, "component")
             if (hasType == hasComponent) fail("$path needs exactly one of type or component")
@@ -379,6 +513,7 @@ internal object ThemeFile {
                         if (k !in ALL_KEYS) fail("Unknown key $at.set.$k")
                         if (k in NOT_SETTABLE) fail("$at.set.$k cannot be set")
                     }
+                    validateLooks(set, "$at.set.")
                 }
             }
             given(json, "children", "${key}children")?.let { raw ->
@@ -392,6 +527,17 @@ internal object ThemeFile {
             given(json, "item", "${key}item")?.let { raw ->
                 val child = raw as? JSONObject ?: fail("${key}item must be an object")
                 validateNode(child, "${key}item", done)
+            }
+        }
+
+        /** The keys inside a definition's motion, enter, exit and layers. */
+        private fun validateLooks(json: JSONObject, key: String) {
+            given(json, "motion", "${key}motion")?.let { if (it !is String) keys(objectAt(it, "${key}motion"), "${key}motion.", MOTION_KEYS) }
+            for (k in listOf("enter", "exit")) given(json, k, "$key$k")?.let { keys(objectAt(it, "$key$k"), "$key$k.", ENTER_KEYS) }
+            val places = given(json, "layers", "${key}layers")?.let { objectAt(it, "${key}layers") } ?: return
+            for (place in places.keys()) {
+                val at = "${key}layers.$place"
+                keys(objectAt(required(places, place, at), at), "$at.", LAYER_KEYS)
             }
         }
 
@@ -445,7 +591,7 @@ internal object ThemeFile {
         private fun objectAt(raw: Any, path: String) = raw as? JSONObject ?: fail("$path must be an object")
 
         private fun readStyle(json: JSONObject): Style {
-            keys(json, "style.", setOf("type", "space", "shape", "focus"))
+            keys(json, "style.", setOf("type", "space", "shape", "focus", "settings"))
             fun group(key: String, vararg allowed: String): JSONObject {
                 val path = "style.$key"
                 val group = given(json, key, path)?.let { objectAt(it, path) } ?: JSONObject()
@@ -520,6 +666,8 @@ internal object ThemeFile {
             if (inItem && (component != null || type == NodeType.LIST)) fail("$path: an item holds no component or list")
             // A setting's entries are decided now and merged; what is left changes the built View.
             val (json, lives) = settle(expanded, key, type)
+            val panel = given(json, "panel", "${key}panel")?.let { string(it, "${key}panel") }
+            if (panel != null && (present(json, "visible") || lives.any { it.set.visible != null })) fail("${key}visible: only open:$panel shows a panel")
             val visible = given(json, "visible", "${key}visible")?.let { bool(it, "${key}visible") } ?: true
             if (!visible && lives.none { it.set.visible != null }) {
                 if (root) fail("layout cannot be hidden")
@@ -537,13 +685,13 @@ internal object ThemeFile {
                 null -> (when (component!!) {
                     Component.CLOCK -> setOf("size", "face")
                     Component.TOP_BAR -> setOf("order")
-                    Component.APPS -> setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item")
-                    Component.CARDS -> setOf("show", "rows", "drop", "title", "view")
+                    Component.APPS -> setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged")
+                    Component.CARDS -> setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover")
                     Component.CUE -> emptySet()
                 }) + setOf("lock", "visible", "when")
                 NodeType.SPACER -> setOf("visible", "when")
-                NodeType.ROW, NodeType.COLUMN -> PART_COMMON + "gap"
-                NodeType.STACK -> PART_COMMON
+                NodeType.ROW, NodeType.COLUMN -> PART_COMMON + PANEL_KEYS + "gap"
+                NodeType.STACK -> PART_COMMON + STACK_KEYS
                 NodeType.TEXT -> PART_COMMON + TEXT_KEYS
                 NodeType.IMAGE -> PART_COMMON + IMAGE_KEYS
                 NodeType.SHAPE -> PART_COMMON + SHAPE_KEYS
@@ -627,12 +775,27 @@ internal object ThemeFile {
                     if (inItem) fail("${key}action: an item is itself the control")
                     if (inControl) fail("${key}action: a control inside a control")
                     focusable = true
+                    if (fixedId && !inPanel) starts.add(name)
                 }
                 val label = given(json, "label", "${key}label")?.let { template(plain(it, "${key}label"), "${key}label") }
                 val look = look(json, key, visible)
+                val motion = given(json, "motion", "${key}motion")?.let { motion(it, "${key}motion") }
+                val enter = edgeLook(json, key, "enter")
+                val exit = edgeLook(json, key, "exit")
+                if (inItem && itemNodes == 1 && (enter != null || exit != null)) {
+                    fail("$key${if (enter != null) "enter" else "exit"}: an item's outermost node comes and goes with its list")
+                }
+                val back = given(json, "behindWallpaper", "${key}behindWallpaper")?.let { bool(it, "${key}behindWallpaper") } ?: false
+                if (back) {
+                    if (inItem || root) fail("${key}behindWallpaper is not allowed ${if (root) "at the root" else "in an item"}")
+                    if (behind) fail("${key}behindWallpaper: only one stack may be behind the wallpaper")
+                    behind = true
+                }
                 // Only a node that uses a part key gets a Part, so the shipped themes' trees stay as they were.
-                var part = if (type in PARTS || look != Change() || action != null || label != null || lives.isNotEmpty()) {
-                    Part(base = look, whens = lives, action = action, label = label)
+                var part = if (type in PARTS || look != Change() || action != null || label != null || lives.isNotEmpty() ||
+                    motion != null || enter != null || exit != null || back || panel != null
+                ) {
+                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, behind = back, panel = panel)
                 } else {
                     null
                 }
@@ -647,16 +810,23 @@ internal object ThemeFile {
                     part = more
                     built = node
                     checkGlass(more, type)
-                    if (type == NodeType.IMAGE && width == Size.FILL && height == Size.FILL &&
-                        (listOf(more.base.src) + lives.map { it.set.src }).any { isFile(it) } && ++fileImages > MAX_FILE_IMAGES
-                    ) {
-                        fail("More than $MAX_FILE_IMAGES pictures fill the width and the height")
-                    }
+                    if (type == NodeType.IMAGE) checkPicture(more, key, full = width == Size.FILL && height == Size.FILL)
                 } else {
                     val was = inControl
+                    val focus = focusable
+                    if (panel != null) {
+                        checkPanel(panel, "${key}panel", parent)
+                        inPanel = true
+                        focusable = false
+                    }
                     inControl = was || action != null
                     built = built.copy(children = children(json, key, type, depth))
                     inControl = was
+                    if (panel != null) {
+                        if (!focusable) fail("$path: a panel needs a control or a list inside")
+                        inPanel = false
+                        focusable = focus // Home needs something to focus outside its panels, or none could be opened
+                    }
                 }
                 if (action != null && label == null && !hasText(built)) fail("${key}action needs a label or a text inside")
                 return built.copy(part = part)
@@ -665,7 +835,11 @@ internal object ThemeFile {
             if (present(json, "children")) fail("${key}children: a component has none")
             if (padding != null) fail("${key}padding: a component is not a container")
             if (inControl) fail("$path: a control inside a control")
-            if (component in FOCUS_TAKERS) focusable = true
+            if (inPanel) fail("$path: a panel holds no component")
+            if (component in FOCUS_TAKERS) {
+                focusable = true
+                starts.add(name)
+            }
             val built = Node(
                 component = component, name = name, width = width, height = height, weight = weight,
                 margin = margin, gravity = gravity, parent = parent, fixedId = fixedId,
@@ -679,7 +853,7 @@ internal object ThemeFile {
                     order(it, "${key}order").also { keys -> if ("plume" !in keys) fail("${key}order must keep \"plume\"") }
                 })
                 Component.APPS -> apps(json, key, parent, built, depth)
-                Component.CARDS -> cards(json, key, parent, built)
+                Component.CARDS -> cards(json, key, parent, built, depth)
                 Component.CUE -> {
                     if (parent != NodeType.STACK) fail("$path is a cue outside a stack")
                     built
@@ -701,8 +875,30 @@ internal object ThemeFile {
 
         private fun hasText(node: Node): Boolean = node.type == NodeType.TEXT || node.children.any(::hasText)
 
-        private fun isFile(src: Template?): Boolean =
-            (src?.pieces?.singleOrNull() as? Piece.Fixed)?.text?.let { !it.startsWith("icon:") } == true
+        private fun isFile(src: Template): Boolean = (src.pieces.single() as? Piece.Fixed)?.text?.startsWith("icon:") == false
+
+        /** The limits of an image, and that its blur, fade and mask have a picture whatever a condition shows. */
+        private fun checkPicture(part: Part, key: String, full: Boolean) {
+            val sources = (part.whens.map { it.set.src } + part.base.src).filterNotNull()
+            if (full && sources.any { isFile(it) || "show.picture" in it.live } && ++fileImages > MAX_FILE_IMAGES) {
+                fail("More than $MAX_FILE_IMAGES pictures fill the width and the height")
+            }
+            val name = if (part.blur != null) "blur" else if (part.fade != null) "fade" else if (part.mask != null) "mask" else return
+            if (sources.any { src -> !isFile(src) && src.live.none { it in LIVE_PHOTOS } }) fail("$key$name is only for a picture, not an icon")
+            if (inItem) {
+                if (++itemBaked > MAX_ITEM_BAKED) fail("$key$name: an item has more than $MAX_ITEM_BAKED pictures with a blur, fade or mask")
+            } else if (++baked > MAX_BAKED) {
+                fail("$key$name: the theme has more than $MAX_BAKED pictures with a blur, fade or mask")
+            }
+        }
+
+        private fun checkPanel(name: String, path: String, parent: NodeType?) {
+            if (!ID.matches(name) || name == "none") fail("$path must match ${ID.pattern} and not be \"none\"")
+            if (inItem || inControl || inPanel) fail("$path is not allowed inside an item, a control or a panel")
+            if (parent != NodeType.STACK) fail("$path is only allowed on a child of a stack")
+            if (!panels.add(name)) fail("$path repeats \"$name\"")
+            if (panels.size > MAX_PANELS) fail("$path: the theme has more than $MAX_PANELS panels")
+        }
 
         private fun checkGlass(part: Part, type: NodeType) {
             if (type != NodeType.SHAPE) return
@@ -715,13 +911,14 @@ internal object ThemeFile {
             }
         }
 
-        /** The alpha, scale, x and y the theme gave; `visible` only when false (a live entry can show the node again). */
+        /** The alpha, scale, x, y and clip the theme gave; `visible` only when false (a live entry can show the node again). */
         private fun look(json: JSONObject, key: String, visible: Boolean) = Change(
             visible = if (visible) null else false,
             alpha = given(json, "alpha", "${key}alpha")?.let { number(it, "${key}alpha", 0.0, 1.0).toFloat() },
             scale = given(json, "scale", "${key}scale")?.let { number(it, "${key}scale", 0.5, 2.0).toFloat() },
             x = given(json, "x", "${key}x")?.let { offset(it, "${key}x") },
             y = given(json, "y", "${key}y")?.let { offset(it, "${key}y") },
+            clip = given(json, "clip", "${key}clip")?.let { clip(it, "${key}clip") },
         )
 
         private fun offset(raw: Any?, path: String) = integer(raw, path).also { if (it !in -MAX_DP..MAX_DP) fail("$path must be -$MAX_DP..$MAX_DP") }
@@ -751,6 +948,9 @@ internal object ThemeFile {
                     base = base.copy(src = src(need("src"), "${key}src"), color = opt("color") { tone(it, "${key}color", none = true) }),
                     crop = pick("crop", setOf("fill", "fit"), Defaults.IMAGE_CROP),
                     radius = radius(),
+                    blur = opt("blur") { integer(it, "${key}blur").also { v -> if (v !in 1..25) fail("${key}blur must be 1-25") } },
+                    fade = opt("fade") { edges(it, "${key}fade") },
+                    mask = opt("mask") { string(it, "${key}mask").also { v -> if (!FILE.matches(v)) fail("${key}mask must be a .webp or .png file") } },
                 ) to node
                 NodeType.SHAPE -> part.copy(
                     base = base.copy(fill = opt("fill") { fill(it, "${key}fill") } ?: Fill.Glass),
@@ -776,14 +976,15 @@ internal object ThemeFile {
                 if (array.length() !in 1..12) fail("${key}controls needs 1-12 actions")
                 (0 until array.length()).map { i ->
                     val name = string(array.get(i), "${key}controls[$i]")
-                    Act.entries.firstOrNull { it.storedName == name && it != Act.SET && it != Act.NEXT }
+                    PLAIN_ACTS.firstOrNull { it.storedName == name && it != Act.CLOSE }
                         ?: fail("${key}controls[$i] is not an action a control list can run")
                 }.also { acts ->
                     if (acts.toSet().size != acts.size) fail("${key}controls repeats an action")
-                    if (Act.NEXT_SHOWS in acts) nextShows = true
+                    if (Act.NEXT_SHOWS in acts) needCards("The action nextShowList")
                 }
             }
             if (source == Source.CONTROLS && controls == null) fail("Missing ${key}controls")
+            if (source == Source.SHOWS || source == Source.LISTS) needCards("${key}source \"${source.storedName}\"")
             val items = given(json, "items", "${key}items")?.let { Items.ofStoredName(string(it, "${key}items")) ?: fail("${key}items is unknown") }
                 ?: Items.ofStoredName(Defaults.LIST_ITEMS)!!
             val columns = given(json, "columns", "${key}columns")?.let {
@@ -791,24 +992,36 @@ internal object ThemeFile {
                 integer(it, "${key}columns").also { n -> if (n !in 1..MAX_COLUMNS) fail("${key}columns must be 1-$MAX_COLUMNS") }
             }
             if (items == Items.GRID && columns == null) fail("${key}columns is required when items is \"grid\"")
+            if (items == Items.LAYERS && present(json, "gap")) fail("${key}gap is not allowed when items is \"layers\"")
             val gap = given(json, "gap", "${key}gap")?.let { integer(it, "${key}gap").also { n -> if (n !in 0..MAX_GAP) fail("${key}gap must be 0-$MAX_GAP") } }
                 ?: Defaults.LIST_GAP
             if (inControl) fail("${key.trimEnd('.')}: a list inside a control")
-            focusable = true
-            val item = item(required(json, "item", "${key}item"), key, depth)
-            return part.copy(source = source, controls = controls ?: emptyList()) to node.copy(items = items, columns = columns, gap = gap, item = item)
+            if (source != Source.SHOWS) { // that one only follows the cards
+                focusable = true
+                if (node.fixedId && !inPanel) starts.add(node.name)
+            }
+            val item = item(required(json, "item", "${key}item"), key, depth, show = source == Source.SHOWS, layers = items == Items.LAYERS)
+            val layers = layers(json, key, items, item)
+            // In layers the motion is the items', not the list's own.
+            return part.copy(source = source, controls = controls ?: emptyList(), motion = part.motion.takeIf { layers == null }) to
+                node.copy(items = items, columns = columns, gap = gap, item = item, layers = layers)
         }
 
         /** The author's look of one list entry. It is the control, so it holds no action and no list. */
-        private fun item(raw: Any, key: String, depth: Int): Node {
+        private fun item(raw: Any, key: String, depth: Int, show: Boolean = false, layers: Boolean = false): Node {
             val json = raw as? JSONObject ?: fail("${key}item must be an object")
             inItem = true
+            inShow = show
+            inLayers = layers
             itemNodes = 0
             itemGlass = 0
+            itemBaked = 0
             val was = inControl
             inControl = false
             val result = node(json, "${key}item.", NodeType.STACK, false, depth + 1) ?: fail("${key}item cannot be hidden")
             inItem = false
+            inShow = false
+            inLayers = false
             inControl = was
             return result
         }
@@ -838,6 +1051,10 @@ internal object ThemeFile {
                 for (name in tests.keys()) wanted[name] = test(name, tests.opt(name), "$at.if.$name", type, control)
                 if (!wanted.all { (name, value) -> !isSetting(name) || values[name] == value }) continue
                 val rest = wanted.filterKeys { !isSetting(it) }
+                for ((name, value) in rest) { // only now: a setting that drops the entry may leave out what it is about too
+                    aboutShows(name, "$at.if.$name")
+                    if (name == "panel" && value != "none") panelRefs.add(value to "$at.if.panel: no panel \"$value\"")
+                }
                 if (rest.isEmpty()) {
                     if (out === json) out = JSONObject().also { copy -> for (k in json.keys()) copy.put(k, json.get(k)) }
                     for (k in set.keys()) {
@@ -866,6 +1083,7 @@ internal object ThemeFile {
             val wanted = when (raw) {
                 is Boolean -> raw.toString()
                 is String -> raw
+                is Number -> if (name == "place") integer(raw, path).toString() else fail("$path must be a string or a boolean")
                 else -> fail("$path must be a string or a boolean")
             }
             val state = states.firstOrNull { it.name == name }
@@ -879,7 +1097,12 @@ internal object ThemeFile {
                 name == "empty" -> { flag(); if (type != NodeType.LIST) fail("$path: only on a list") }
                 name == "dark" -> flag()
                 name == "glass" -> if (wanted !in setOf("off", "frosted", "clear")) fail("$path must be off, frosted or clear")
-                name in LIVE_TEXT -> if (name.startsWith("item.") && !inItem) fail("$path: only inside an item")
+                name == "place" -> {
+                    if (!inLayers) fail("$path: only inside an item of layers")
+                    if (PLACES.none { it.toString() == wanted }) fail("$path must be a whole number ${PLACES.first}..${PLACES.last}")
+                }
+                name == "panel" -> Unit // its name is looked up at the end
+                name in LIVE_TEXT -> inPlace(name, path)
                 else -> fail("$path is not a state or a live value")
             }
             return wanted
@@ -909,12 +1132,35 @@ internal object ThemeFile {
                 scale = at("scale")?.let { number(it, "$path.scale", 0.5, 2.0).toFloat() },
                 x = at("x")?.let { offset(it, "$path.x") },
                 y = at("y")?.let { offset(it, "$path.y") },
+                clip = at("clip")?.let { clip(it, "$path.clip") },
             )
         }
 
         // ---- texts, colours, actions ----
 
-        /** Text with `{live}` values: a picture name goes only in src, and `item.` only inside an item. */
+        /** Refuses an `item.` value where the item, if any, has none. */
+        private fun inPlace(name: String, path: String) {
+            if (name.startsWith("item.") && !inItem) fail("$path: {$name} is only for inside an item")
+            if (name in SHOW_ITEM && !inShow) fail("$path: {$name} is only for inside an item of cards or shows")
+            if (name == "item.banner" && inShow) fail("$path: {$name} is only for an app")
+        }
+
+        private fun aboutShows(name: String, path: String) {
+            if (name.startsWith("show.") || name.startsWith("shows.") || name.startsWith("lists.")) needCards("$path: {$name}")
+        }
+
+        private fun needCards(what: String) {
+            if (needsCards == null) needsCards = what
+        }
+
+        /** The live value [name], shown at [path]. */
+        private fun live(name: String, path: String): Piece.Live {
+            inPlace(name, path)
+            aboutShows(name, path)
+            return Piece.Live(name)
+        }
+
+        /** Text with `{live}` values: a picture name goes only in src, a number only in value. */
         private fun template(text: String, path: String): Template {
             val pieces = ArrayList<Piece>()
             var last = 0
@@ -922,11 +1168,11 @@ internal object ThemeFile {
                 val name = m.groupValues[1]
                 when {
                     name in LIVE_PICTURES -> fail("$path: {$name} is a picture, it goes only in src")
+                    name in LIVE_NUMBERS && name !in LIVE_TEXT -> fail("$path: {$name} is a number, it goes only in value")
                     name !in LIVE_TEXT -> fail("$path: {$name} is not a live value")
-                    name.startsWith("item.") && !inItem -> fail("$path: {$name} is only for inside an item")
                 }
                 if (m.range.first > last) pieces.add(Piece.Fixed(text.substring(last, m.range.first)))
-                pieces.add(Piece.Live(name))
+                pieces.add(live(name, path))
                 last = m.range.last + 1
             }
             if (last < text.length) pieces.add(Piece.Fixed(text.substring(last)))
@@ -945,8 +1191,7 @@ internal object ThemeFile {
                 else -> {
                     val name = LIVE_REF.matchEntire(text)?.groupValues?.get(1)
                     if (name == null || name !in LIVE_PICTURES) fail("$path must be icon:<name>, a .webp or .png file or one live picture")
-                    if (name.startsWith("item.") && !inItem) fail("$path: {$name} is only for inside an item")
-                    Piece.Live(name)
+                    live(name, path)
                 }
             }
             return Template(listOf(piece))
@@ -957,7 +1202,7 @@ internal object ThemeFile {
             if (raw is String) {
                 val name = LIVE_REF.matchEntire(raw)?.groupValues?.get(1)
                 if (name == null || name !in LIVE_NUMBERS) fail("$path must be a number 0-1 or one live number")
-                return Template(listOf(Piece.Live(name)))
+                return Template(listOf(live(name, path)))
             }
             return Template(listOf(Piece.Fixed(number(raw, path, 0.0, 1.0).toString())))
         }
@@ -969,12 +1214,13 @@ internal object ThemeFile {
             "ink" -> Tone.Ink
             "onInk" -> Tone.OnInk
             "onGlass" -> Tone.OnGlass
+            "accent" -> Tone.Accent
             "none" -> if (none) Tone.None else fail("$path cannot be \"none\"")
             else -> Tone.Fixed(hex(text, path))
         }
 
         private fun hex(text: String, path: String): Int {
-            if (!HEX.matches(text)) fail("$path must be ink, onInk, onGlass, #RRGGBB or #AARRGGBB")
+            if (!HEX.matches(text)) fail("$path must be ink, onInk, onGlass, accent, #RRGGBB or #AARRGGBB")
             val value = text.substring(1).toLong(16).toInt()
             return if (text.length == 7) value or 0xFF000000.toInt() else value
         }
@@ -989,9 +1235,14 @@ internal object ThemeFile {
 
         private fun action(raw: Any?, path: String): Action {
             val text = string(raw, path)
-            Act.entries.firstOrNull { it.storedName == text && it != Act.SET && it != Act.NEXT }?.let {
-                if (it == Act.NEXT_SHOWS) nextShows = true
+            PLAIN_ACTS.firstOrNull { it.storedName == text }?.let {
+                if (it == Act.NEXT_SHOWS) needCards("The action nextShowList")
                 return Action(it)
+            }
+            if (text.startsWith("open:")) {
+                val panel = text.removePrefix("open:")
+                panelRefs.add(panel to "$path: no panel \"$panel\"")
+                return Action(Act.OPEN, panel)
             }
             val set = text.startsWith("set:")
             if (set || text.startsWith("next:")) {
@@ -1007,8 +1258,12 @@ internal object ThemeFile {
         private fun apps(json: JSONObject, key: String, parent: NodeType?, node: Node, depth: Int): Node {
             val items = given(json, "items", "${key}items")?.let {
                 val value = string(it, "${key}items")
-                Items.ofStoredName(value) ?: fail("${key}items is unknown")
+                Items.ofStoredName(value)?.takeIf { it != Items.LAYERS } ?: fail("${key}items must be row, column or grid")
             } ?: Items.ROW
+            val paged = given(json, "paged", "${key}paged")?.let {
+                if (items != Items.ROW) fail("${key}paged is only allowed when items is \"row\"")
+                bool(it, "${key}paged")
+            } ?: false
             val columns = given(json, "columns", "${key}columns")?.let {
                 if (items != Items.GRID) fail("${key}columns is only allowed when items is \"grid\"")
                 columnCount(it, "${key}columns")
@@ -1038,6 +1293,7 @@ internal object ThemeFile {
                 align = given(json, "align", "${key}align")?.let { choice(it, "${key}align", vocab.rowAligns) },
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
                 item = item,
+                paged = paged,
             )
             if (items == Items.ROW) {
                 // A weight under a row bounds the rendered width (the engine sets 0 + weight), so it
@@ -1051,14 +1307,26 @@ internal object ThemeFile {
             return result
         }
 
-        private fun cards(json: JSONObject, key: String, parent: NodeType?, node: Node): Node {
+        private fun cards(json: JSONObject, key: String, parent: NodeType?, node: Node, depth: Int): Node {
             val drop = given(json, "drop", "${key}drop")?.let { bool(it, "${key}drop") }
             if (drop != null && parent != NodeType.ROW && parent != NodeType.COLUMN) fail("${key}drop needs a row or column parent")
             // As in apps(): a weight under a row bounds the rendered width.
             if (node.width == Size.WRAP && !(parent == NodeType.ROW && node.weight != null)) {
                 fail("${key}width must be \"fill\" or a dp value: a wrapped row never scrolls")
             }
+            val items = given(json, "items", "${key}items")?.let { raw ->
+                Items.ofStoredName(string(raw, "${key}items"))?.takeIf { it == Items.ROW || it == Items.LAYERS } ?: fail("${key}items must be row or layers")
+            }
+            if (items != Items.LAYERS && present(json, "motion")) fail("${key}motion is only allowed when items is \"layers\"")
+            // The author's look of one show: the show itself stays the control.
+            val item = given(json, "item", "${key}item")?.let { item(it, key, depth, show = true, layers = items == Items.LAYERS) }
+            val view = given(json, "view", "${key}view")?.let { choice(it, "${key}view", setOf("row", "carousel")) }
+            if (item != null && view == "carousel") fail("${key}view cannot be \"carousel\" with an item")
             return node.copy(
+                items = items,
+                item = item,
+                layers = layers(json, key, items, item),
+                cover = given(json, "cover", "${key}cover")?.let { choice(it, "${key}cover", setOf("picture", "blur")) },
                 show = given(json, "show", "${key}show")?.let {
                     val value = string(it, "${key}show")
                     ShowMode.ofStoredName(value) ?: fail("${key}show is unknown")
@@ -1066,7 +1334,7 @@ internal object ThemeFile {
                 rows = given(json, "rows", "${key}rows")?.let { choice(it, "${key}rows", vocab.cardsRows) },
                 drop = drop,
                 title = given(json, "title", "${key}title")?.let { bool(it, "${key}title") },
-                view = given(json, "view", "${key}view")?.let { choice(it, "${key}view", setOf("row", "carousel")) },
+                view = view,
             )
         }
 
