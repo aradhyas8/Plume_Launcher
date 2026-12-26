@@ -1294,8 +1294,8 @@ class MainActivity : Activity() {
             }
             return true
         }
-        // By title, the title is a pill you select: Left and Right (or OK) show another source.
-        if (currentFocus === homeCards.title && (confirm || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+        // By title, the title is a pill you select: Left and Right show another source; OK does too, as a click (see showTitle).
+        if (currentFocus === homeCards.title && (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)) {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) homeCards.cycleSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
             return true
         }
