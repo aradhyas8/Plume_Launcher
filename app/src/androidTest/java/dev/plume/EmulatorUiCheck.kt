@@ -453,7 +453,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         // Actual focus must be where a restore lands: homeFallback of the saved tile, never forced.
         fun awaitHomeFallbackFocus(message: String) {
             await(message) {
-                val expected = homeFallback(live.homeViewFor(tileTag.get()!!), live.homeApps, live.homeCards, live.homeTop)
+                val expected = live.homeFallback(live.homeViewFor(tileTag.get()!!))
                 live.currentFocus != null && live.currentFocus === expected
             }
         }
@@ -544,14 +544,25 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 SystemClock.sleep(250)
                 seen += checkNotNull(focusedTheme()) { "Focus left the Themes page on Right" }
             }
-            check(seen == names.values.toSet()) { "Right reached $seen, expected ${names.values}" }
+            // Debug builds list the sample themes too: with more than four there is a second row, one Down away.
+            val more = (names.size - 1) / 4
+            repeat(more) {
+                for (code in listOf(KeyEvent.KEYCODE_DPAD_DOWN) + List(3) { KeyEvent.KEYCODE_DPAD_LEFT } + List(3) { KeyEvent.KEYCODE_DPAD_RIGHT }) {
+                    runner.sendKeyDownUpSync(code)
+                    SystemClock.sleep(250)
+                    seen += checkNotNull(focusedTheme()) { "Focus left the Themes page in the second row" }
+                }
+            }
+            repeat(more) { runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP); SystemClock.sleep(250) }
+            check(seen == names.values.toSet()) { "Right and Down reached $seen, expected ${names.values}" }
             repeat(names.size + 1) {
                 runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
                 SystemClock.sleep(250)
                 checkNotNull(focusedTheme()) { "Focus left the Themes page on Left" }
             }
-            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            SystemClock.sleep(250)
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP) // back in the first row
             SystemClock.sleep(250)
             checkNotNull(focusedTheme()) { "Focus left the Themes page on Up or Down" }
             // OK on the theme in use only closes the page: the screen is not recreated.

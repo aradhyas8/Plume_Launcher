@@ -22,6 +22,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - **Theme packs.** Give your home screen a new layout. Select **Style → Themes**, then select **Rail** or **Wall**.
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
 - **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.
+- A theme can add its own choices to **Plume settings**.
 - Hold **OK** on any item on the home screen to open **Plume settings**.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 - Fixed: an icon pack you selected could be lost when an app updated at the same moment.

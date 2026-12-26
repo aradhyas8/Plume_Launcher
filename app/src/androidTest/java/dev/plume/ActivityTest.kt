@@ -53,6 +53,7 @@ class ActivityTest : Instrumentation() {
     private var taskRetentionOnly = false
     private var cardsFitOnly = false
     private var layoutFitOnly = false
+    private var partsOnly = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -78,6 +79,7 @@ class ActivityTest : Instrumentation() {
         taskRetentionOnly = arguments?.getString("class") == BackgroundTaskRetentionCheck::class.java.name
         cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
+        partsOnly = arguments?.getString("class") == ThemePartsCheck::class.java.name
         start()
     }
 
@@ -150,6 +152,11 @@ class ActivityTest : Instrumentation() {
         }
         if (columnOnly) {
             ColumnActionsCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (partsOnly) {
+            ThemePartsCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
