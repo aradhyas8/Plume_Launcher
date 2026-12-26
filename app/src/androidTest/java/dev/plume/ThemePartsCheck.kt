@@ -67,7 +67,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         Setting("board", "art", "banners", { appItemPictures() }) { a, b -> b > a },
         // Desk: a smaller clock, and the clock text at the centre instead of the start.
         Setting("desk", "size", "medium", { clockText()?.textSize ?: -1f }) { a, b -> b < a },
-        Setting("desk", "place", "center", { clockLeft() }) { a, b -> b > a },
+        Setting("desk", "side", "center", { clockLeft() }) { a, b -> b > a },
     )
 
     fun run(test: (String, () -> Unit) -> Unit) = session { tests(test) }

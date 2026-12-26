@@ -3,7 +3,7 @@
   "style": {
     "settings": { "view": "wide" },
     "shape": { "tileRadius": 18, "cardRadius": 18 },
-    "focus": { "duration": 200 }
+    "focus": { "duration": 200, "rise": 0 }
   },
   "motions": {
     "soft": { "spring": 10 },

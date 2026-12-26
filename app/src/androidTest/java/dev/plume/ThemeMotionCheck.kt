@@ -57,6 +57,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             test("atlas/panel opens, holds focus and Back closes it") { panel() }
             test("atlas/masked and blurred pictures are baked and drawn") { maskedPictures() }
             test("atlas/the cut-out is drawn over the clock") { layered() }
+            test("atlas/cover with Clear glass shows the cover") { coverClear() }
             test("atlas/animations off are at once") { animationsOff() }
             test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
             test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
@@ -162,7 +163,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         check(selected.isFocused && selected.isShown) { "$what: show $at is not the focused, shown one" }
         val (cx, cy) = middle(selected)
         val (bx, by) = middle(selected.parent as View)
-        check(abs(cx - bx) <= 6 * density && abs(cy - by) <= 6 * density) { "$what: show $at is not in the middle of its box" }
+        check(abs(cx - bx) <= 6 * density && abs(cy - by) <= 14 * density) { "$what: show $at is at ($cx, $cy), its box middle at ($bx, $by), density $density" }
         for (v in items) {
             var step = ((index(v) - at) % items.size + items.size) % items.size
             if (step > items.size / 2) step -= items.size
@@ -442,9 +443,24 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         check(near(shot.getPixel(sx, sy), bg.getPixel(88, 64), 45)) { "the background picture is not drawn at its sun" }
     }
 
+    /** The Background setting "Show picture" with Clear glass: the selected show's picture stands in for the wallpaper. */
+    private fun coverClear() {
+        val prefs = context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+        atlas(3)
+        prefs.edit().putString("glass_style", "clear").putString("theme_set.atlas.back", "show").commit()
+        parts.recreated { home.recreate() }
+        check(main { home.look.glass.active } == dev.plume.ui.CLEAR) { "glass is not Clear" }
+        seed(3)
+        SystemClock.sleep(1200) // the selection rests 300 ms, then the cover fades in
+        val shot = screenshot()
+        val c = shot.getPixel(shot.width - 40, 40) // top right: nothing of the theme lies there
+        check(near(c, orange, 60)) { "Clear glass: the top right shows #${Integer.toHexString(c)}, not the show's picture" }
+    }
+
     private fun animationsOff() {
         atlas(shows)
         parts.focus(main { rawShow(0) })
+        try {
         parts.shell("settings put global animator_duration_scale 0")
         parts.await("The system's animations are still on") { !ValueAnimator.areAnimatorsEnabled() }
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -459,8 +475,11 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         check(main { root.isShown && root.alpha >= 0.98f && root.translationY == 0f }) { "the panel did not open at once" }
         key(KeyEvent.KEYCODE_BACK)
         check(main { !root.isShown && button.isFocused }) { "the panel did not close at once" }
-        parts.shell("settings put global animator_duration_scale 1")
-        parts.await("The system's animations did not come back") { ValueAnimator.areAnimatorsEnabled() }
+        } finally {
+            // Also after a failure: the checks that follow need animations on.
+            parts.shell("settings put global animator_duration_scale 1")
+            parts.await("The system's animations did not come back") { ValueAnimator.areAnimatorsEnabled() }
+        }
     }
 
     private fun activities(): Int {

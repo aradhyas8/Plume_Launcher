@@ -5,20 +5,20 @@
       "timer": "Timer", "timerIdle": "Press OK to set a timer", "inputs": "Inputs", "noInputs": "No inputs connected",
       "note": "Note", "today": "Today", "network": "Network", "online": "Online", "offline": "Offline",
       "size": "Clock size", "large": "Large", "medium": "Medium",
-      "place": "Alignment", "start": "Start", "center": "Centre"
+      "side": "Alignment", "start": "Start", "center": "Centre"
     },
     "fr": {
       "timer": "Minuteur", "timerIdle": "Appuyez sur OK pour régler un minuteur", "inputs": "Entrées",
       "noInputs": "Aucune entrée connectée", "note": "Note", "today": "Aujourd'hui", "network": "Réseau",
       "online": "En ligne", "offline": "Hors ligne",
       "size": "Taille de l'horloge", "large": "Grande", "medium": "Moyenne",
-      "place": "Alignement", "start": "Début", "center": "Centre"
+      "side": "Alignement", "start": "Début", "center": "Centre"
     },
     "ar": {
       "timer": "المؤقت", "timerIdle": "اضغط OK لضبط مؤقت", "inputs": "المداخل", "noInputs": "لا توجد مداخل متصلة",
       "note": "ملاحظة", "today": "اليوم", "network": "الشبكة", "online": "متصل", "offline": "غير متصل",
       "size": "حجم الساعة", "large": "كبير", "medium": "متوسط",
-      "place": "المحاذاة", "start": "البداية", "center": "الوسط"
+      "side": "المحاذاة", "start": "البداية", "center": "الوسط"
     }
   },
   "motions": { "ease": { "duration": 200, "ease": "inOut" } },
@@ -26,8 +26,8 @@
     "note": { "values": ["day", "net"] },
     "size": { "values": ["large", "medium"],
       "setting": { "title": "@size", "labels": ["@large", "@medium"] } },
-    "place": { "values": ["start", "center"],
-      "setting": { "title": "@place", "labels": ["@start", "@center"] } }
+    "side": { "values": ["start", "center"],
+      "setting": { "title": "@side", "labels": ["@start", "@center"] } }
   },
   "layout": {
     "type": "row", "padding": [32, 48, 32, 48], "gap": 32,
@@ -37,11 +37,11 @@
           { "type": "text", "text": "{clock.time}", "size": 80, "face": "light", "width": "fill",
             "when": [
               { "if": { "size": "medium" }, "set": { "size": 56 } },
-              { "if": { "place": "center" }, "set": { "align": "center" } } ] },
+              { "if": { "side": "center" }, "set": { "align": "center" } } ] },
           { "type": "text", "text": "{clock.date}", "size": 22, "width": "fill",
-            "when": [ { "if": { "place": "center" }, "set": { "align": "center" } } ] },
+            "when": [ { "if": { "side": "center" }, "set": { "align": "center" } } ] },
           { "type": "row", "gap": 10, "margin": [8, 0, 0, 0], "gravity": "start",
-            "when": [ { "if": { "place": "center" }, "set": { "gravity": "center_horizontal" } } ],
+            "when": [ { "if": { "side": "center" }, "set": { "gravity": "center_horizontal" } } ],
             "children": [
               { "type": "image", "src": "{weather.icon}", "width": 32, "height": 32, "gravity": "center_vertical" },
               { "type": "text", "text": "{weather.temp}", "size": 24, "gravity": "center_vertical" },
