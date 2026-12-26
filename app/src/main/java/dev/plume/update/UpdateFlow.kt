@@ -167,7 +167,7 @@ internal fun MainActivity.notesUnseen(): Boolean {
 
 /** A dot on the Plume settings icon while an update waits or its notes are unread. */
 internal fun MainActivity.updateBadge() {
-    val icon = findViewById<ImageView>(R.id.launcherSettings)
+    val icon = layout.topIcons[R.id.launcherSettings] ?: return // a theme may have no top bar
     icon.overlay.clear()
     if (availableUpdate() == null && !notesUnseen()) return
     val size = dp(9)

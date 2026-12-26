@@ -80,7 +80,8 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         val savedCache = appCache.get(null)
         val savedSize = shell("wm size").lines().firstOrNull { it.startsWith("Override size:") }?.substringAfter(":")?.trim()
         val savedDensity = shell("wm density").lines().firstOrNull { it.startsWith("Override density:") }?.substringAfter(":")?.trim()
-        val packs = targetContext.assets.list("themes").orEmpty().sorted()
+        // The debug build also carries the sample themes board and desk; ThemePartsCheck covers those.
+        val packs = targetContext.assets.list("themes").orEmpty().sorted().filter { it != "board" && it != "desk" }
         check(packs.containsAll(listOf("classic", "rail", "wall"))) { "Expected classic, rail and wall packs, found $packs" }
         shell("rm -rf $SHOTS")
         shell("mkdir -p $SHOTS")

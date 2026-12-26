@@ -133,6 +133,23 @@ internal object CueTimers {
     /** Stops the stopwatch and clears it. */
     fun resetStopwatch(ctx: Context) = edit(ctx) { remove(W_STATE).remove(W_BASE).remove(W_SHOWN).remove(W_START) }
 
+    /** What the timer shows at [now], or null without one. One that is done has no time left and does not run. */
+    class TimerNow(val left: Long, val total: Long, val running: Boolean)
+
+    /** Whether the pref [key] is one of the timer's. */
+    fun isTimer(key: String?) = key?.startsWith("isl_t_") == true
+
+    fun timer(p: SharedPreferences, now: Long): TimerNow? {
+        val state = p.getInt(T_STATE, NONE)
+        val left = when (state) {
+            RUNNING -> islLeft(p.getLong(T_END, 0L), now)
+            PAUSED -> p.getLong(T_LEFT, 0L)
+            DONE -> 0L
+            else -> return null
+        }
+        return TimerNow(left, p.getLong(T_TOTAL, 0L), state == RUNNING)
+    }
+
     fun items(now: Long): List<CueItem> {
         val c = app ?: return emptyList()
         val p = prefs(c)

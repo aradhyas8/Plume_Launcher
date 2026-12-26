@@ -339,4 +339,9 @@
     <string name="act_all_apps">Tutte le app di Plume</string>
     <string name="themes">Temi</string>
     <string name="help_themes">Guarda tutti i temi e scegline uno.</string>
+    <string name="theme_settings">Impostazioni del tema</string>
+    <string name="help_theme_settings">Scelte proprie di questo tema.</string>
+    <string name="next_show_list">Elenco di contenuti successivo</string>
+    <string name="theme_reset">Ripristina</string>
+    <string name="theme_setting_failed">Questa impostazione non ha funzionato. Nulla è cambiato.</string>
 </resources>

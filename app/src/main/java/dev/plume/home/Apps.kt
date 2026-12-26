@@ -261,7 +261,8 @@ internal fun MainActivity.launch(app: App) {
     val clear = clearTaskOnLaunch(prefs.getLong("r_${app.pkg}", 0), prefs.getLong("t_${app.pkg}", 0))
     prefs.edit().putInt("n_" + app.pkg, prefs.getInt("n_" + app.pkg, 0) + 1).putLong("t_" + app.pkg, System.currentTimeMillis()).apply()
     if (prefs.getString("sort", "manual") == "usage") appsDirty = true
-    val from = currentFocus?.takeIf { it.tag == app.pkg } // the tile that was pressed, not one a remote key opened it from
+    // The tile (or a theme's list item) that was pressed, not one a remote key opened it from.
+    val from = currentFocus?.takeIf { it.tag == app.pkg || (it.getTag(R.id.themePart) as? String)?.substringAfter('|') == app.pkg }
     fun Intent.fresh() = if (clear) Intent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) else this
     try {
         if (app.pkg.startsWith(HDMI)) {

@@ -115,8 +115,28 @@ class SettingsTransferTest {
         assertFalse(inRow("com.maker.new", stored["row_hidden"] as Set<String>, extra = true))
     }
 
-    private fun restoreRow(values: Map<String, *>, extras: Set<String>): Map<String, Any?> {
-        val prefs = mutableMapOf<String, Any?>("extras_moved" to true, "row_hidden" to setOf("com.maker.phone"))
+    @Test fun themeSettingsTravelWithTheBackup() {
+        val out = SettingsTransfer.portable(mapOf("theme_set.sample.size" to "small", "theme_set.x" to "y", "theme_pack" to "sample"))
+        assertEquals(mapOf("theme_set.sample.size" to "small"), out)
+        for (bad in listOf(mapOf("theme_set.sample.size" to "Big Size"), mapOf("theme_set.sample.size" to 3)))
+            assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(bad) }
+        assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate((0..200).associate { "theme_set.p.s$it" to "v" }) }
+        assertEquals(200, SettingsTransfer.validate((0 until 200).associate { "theme_set.p.s$it" to "v" }).size)
+    }
+
+    @Test fun restoreRemovesThemeSettingsThatAreNotInTheBackup() {
+        val stored = restoreRow(mapOf("theme_set.sample.size" to "small"), emptySet(), mapOf("theme_set.sample.look" to "dark", "theme_set.rail.size" to "big"))
+        assertEquals("small", stored["theme_set.sample.size"])
+        assertFalse(stored.containsKey("theme_set.sample.look"))
+        assertFalse(stored.containsKey("theme_set.rail.size"))
+    }
+
+    @Test fun oldBackupWithoutThemeSettingsStillLoads() {
+        assertEquals(mapOf("theme" to "dark"), SettingsTransfer.validate(mapOf("theme" to "dark")))
+    }
+
+    private fun restoreRow(values: Map<String, *>, extras: Set<String>, before: Map<String, Any?> = emptyMap()): Map<String, Any?> {
+        val prefs = mutableMapOf<String, Any?>("extras_moved" to true, "row_hidden" to setOf("com.maker.phone")).apply { putAll(before) }
         val fake = Proxy.newProxyInstance(SharedPreferences::class.java.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, _ ->
             when (method.name) {
                 "getAll" -> prefs.toMap()

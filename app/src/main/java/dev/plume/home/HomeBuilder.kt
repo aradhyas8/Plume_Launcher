@@ -34,9 +34,14 @@ import dev.plume.ui.SnapScrollView
 import dev.plume.ui.Space
 import dev.plume.ui.dp
 
+/** Asks for no size of its own. A plain View takes all it is offered, which would blow up a row or a card that wraps the rest. */
+internal class Bare(ctx: Context) : View(ctx) {
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) = setMeasuredDimension(resolveSize(0, widthSpec), resolveSize(0, heightSpec))
+}
+
 /**
  * Builds a theme's layout tree into native views (design §4.2, §4.4): row/column to LinearLayout,
- * stack to FrameLayout, spacer to a plain View, and each component to the block the rows already
+ * stack to FrameLayout, spacer to a [Bare] View, and each component to the block the rows already
  * expect, with the same ids and internal sizes the old XML home had. Prefs still drive component
  * behaviour; theme component properties (defaults, locks) land with T3.
  */
@@ -68,13 +73,20 @@ internal fun childRoom(parent: Node, room: Insets, index: Int): Insets {
 
 internal object HomeBuilder {
 
-    fun buildHome(ctx: Context, pack: Pack): ViewGroup {
-        val root = buildNode(ctx, pack.layout, parent = null, space = pack.style.space, room = Insets.ZERO) as ViewGroup
+    fun buildHome(ctx: Context, pack: Pack, parts: Parts? = null): ViewGroup {
+        val root = buildNode(ctx, pack.layout, parent = null, space = pack.style.space, room = Insets.ZERO, parts = parts) as ViewGroup
         root.id = R.id.content
         return root
     }
 
-    private fun buildNode(ctx: Context, node: Node, parent: NodeType?, space: Space, room: Insets): View {
+    /** One item of a list or of the apps, [node], showing [item]. Its params are a row's; its list sets its own. */
+    fun buildItem(ctx: Context, node: Node, space: Space, parts: Parts, item: ItemValues): View =
+        buildNode(ctx, node, NodeType.ROW, space, Insets.ZERO, parts, item = item)
+
+    /** [owner]: the control or item the node is inside. */
+    private fun buildNode(
+        ctx: Context, node: Node, parent: NodeType?, space: Space, room: Insets, parts: Parts?, owner: View? = null, item: ItemValues? = null,
+    ): View {
         // Containers never clip: a focused tile's lift and a scroller's bleed may cross their edges. Scrollers clip
         // themselves, to their own box.
         val view = when (node.type) {
@@ -92,10 +104,13 @@ internal object HomeBuilder {
                 clipChildren = false
                 clipToPadding = false
             }
-            NodeType.SPACER -> View(ctx)
+            NodeType.SPACER -> Bare(ctx)
+            NodeType.TEXT, NodeType.IMAGE, NodeType.SHAPE, NodeType.PROGRESS, NodeType.LIST -> parts!!.leaf(node)
             null -> componentBlock(ctx, node, space, room)
         }
         view.layoutParams = layoutParams(ctx, node, parent)
+        val inside = if (node.part?.action != null || (item != null && owner == null)) view else owner
+        if (node.part != null && node.component == null) parts!!.bind(view, node, inside, item) // before its children: tree order
         val gap = node.gap
         if ((node.type == NodeType.ROW || node.type == NodeType.COLUMN) && gap != null && gap > 0) {
             // LinearLayout skips dividers next to GONE children, so a hidden component leaves no double gap.
@@ -107,7 +122,13 @@ internal object HomeBuilder {
         if (node.type == NodeType.ROW || node.type == NodeType.COLUMN || node.type == NodeType.STACK) {
             node.padding?.let { (view as ViewGroup).setPaddingRelative(ctx.dp(it.start), ctx.dp(it.top), ctx.dp(it.end), ctx.dp(it.bottom)) }
             val group = view as ViewGroup
-            node.children.forEachIndexed { i, child -> group.addView(buildNode(ctx, child, node.type, space, childRoom(node, room, i))) }
+            node.children.forEachIndexed { i, child -> group.addView(buildNode(ctx, child, node.type, space, childRoom(node, room, i), parts, inside, item)) }
+            if (parts != null) {
+                (group as? LinearLayout)?.isBaselineAligned = false // gravity alone places a theme's texts
+                // A shape's shadow raises it, and what is higher is drawn later: lift what comes after it as high.
+                var z = 0f
+                for (i in 0 until group.childCount) group.getChildAt(i).let { z = maxOf(z, it.elevation); it.elevation = z }
+            }
         }
         return view
     }

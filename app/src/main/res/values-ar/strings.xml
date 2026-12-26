@@ -262,4 +262,9 @@
     <string name="act_all_apps">كل تطبيقات Plume</string>
     <string name="themes">السمات</string>
     <string name="help_themes">شاهد كل السمات واختر واحدة.</string>
+    <string name="theme_settings">إعدادات السمة</string>
+    <string name="help_theme_settings">خيارات خاصة بهذه السمة.</string>
+    <string name="next_show_list">قائمة العروض التالية</string>
+    <string name="theme_reset">إعادة ضبط</string>
+    <string name="theme_setting_failed">لم ينجح هذا الإعداد. لم يتغير شيء.</string>
 </resources>

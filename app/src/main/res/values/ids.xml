@@ -3,6 +3,7 @@
     <!-- Home ids the builder assigns (T2b.2): once declared here, no layout needs to define them. -->
     <item name="root" type="id" />
     <item name="content" type="id" />
+    <item name="themePart" type="id" />
     <item name="clock" type="id" />
     <item name="date" type="id" />
     <item name="weather" type="id" />

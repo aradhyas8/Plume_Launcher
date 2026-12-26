@@ -44,8 +44,7 @@ class ColdStartFocusCheck(private val runner: Instrumentation) {
                 activity.homeApps.renderApps()
             }
             await("Cold start: first fill did not focus the first app tile") {
-                activity.currentFocus === homeFallback(
-                    activity.homeApps.first(), activity.homeApps, activity.homeCards, activity.homeTop)
+                activity.currentFocus === activity.homeFallback(activity.homeApps.first())
             }
             await("Cold start: first tile did not apply focus scale and rise") {
                 val first = activity.homeApps.first()

@@ -10,7 +10,6 @@ import dev.plume.screensaver.downloadPaintings
 import dev.plume.screensaver.galleryOn
 import dev.plume.screensaver.photoScreensaver
 import dev.plume.screensaver.aerialScreensaverOn
-import dev.plume.screensaver.startScreensaver
 import dev.plume.setup.ensureHomeService
 import dev.plume.setup.fakeSetup
 import dev.plume.setup.homeSetUp
@@ -22,11 +21,15 @@ import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
 import dev.plume.home.HomeBuilder
 import dev.plume.home.HomeLayout
+import dev.plume.home.ICONS
+import dev.plume.home.Parts
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
 import dev.plume.home.wantDark
 import dev.plume.home.fireHold
+import dev.plume.home.runAction
+import dev.plume.home.PART_GROUP
 import dev.plume.home.cardKey
 import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
@@ -36,6 +39,8 @@ import dev.plume.home.homeViewFor
 import dev.plume.home.restoreAppScroll
 import dev.plume.home.restoreCardScroll
 import dev.plume.home.restoreHomeRef
+import dev.plume.theme.Act
+import dev.plume.theme.Action
 import dev.plume.theme.Pack
 import dev.plume.theme.Prop
 import dev.plume.theme.CLASSIC_PACK
@@ -103,7 +108,6 @@ import dev.plume.allapps.RecentApps
 import dev.plume.allapps.RecentWindows
 import dev.plume.cue.CueOverlay
 import dev.plume.cue.CueView
-import dev.plume.cue.weatherIcon
 import dev.plume.home.IconPacks
 import dev.plume.home.ShowRows
 import dev.plume.remote.Remap
@@ -142,7 +146,9 @@ import dev.plume.home.App
 import dev.plume.home.fitInk
 import dev.plume.home.iconShadow
 import dev.plume.home.ink
+import dev.plume.home.networkIcon
 import dev.plume.home.showsFocus
+import dev.plume.home.weatherNow
 import dev.plume.home.style
 import dev.plume.home.tile
 import dev.plume.home.Watch
@@ -183,6 +189,9 @@ import dev.plume.wallpaper.nextPhoto
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
 import dev.plume.settings.unlock
+import dev.plume.settings.themeLocale
+import dev.plume.settings.themeSettingKeys
+import dev.plume.settings.themeSettings
 import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
 import dev.plume.settings.renderSettings
@@ -201,6 +210,8 @@ class MainActivity : Activity() {
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     internal val watchData by lazy { Watch(applicationContext, prefs) }
     internal lateinit var homePack: Pack
+    /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
+    internal var parts: Parts? = null
         private set
     internal val io = Executors.newSingleThreadExecutor()
     /** Small wallpaper pictures for the settings grids, by choice and size; 8 MB holds every built-in twice over. */
@@ -342,7 +353,17 @@ class MainActivity : Activity() {
         val readPackAsset = { id: String -> assets.open("themes/$id/theme.json").use { it.readBytes() } }
         // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
         // is a release bug caught by tests, surfaced here instead of building a broken Home.
-        val load = loadThemePack(guard.pack, themeVocab(), readPackAsset)
+        val all = prefs.all
+        var load = loadThemePack(guard.pack, themeVocab(), readPackAsset, { themeSettings(all, it) }, themeLocale())
+        // The user's settings made the pack unreadable: try its start values before Classic stands in.
+        if (load.pack != guard.pack && themeSettings(all, guard.pack).isNotEmpty()) {
+            val start = loadThemePack(guard.pack, themeVocab(), readPackAsset, { emptyMap() }, themeLocale())
+            if (start.reason == null) {
+                android.util.Log.e("PlumeTheme", "Settings of \"${guard.pack}\" ignored: ${load.reason}")
+                prefs.edit().apply { for (key in themeSettingKeys(all, guard.pack)) remove(key) }.apply()
+                load = start
+            }
+        }
         if (load.reason != null) {
             android.util.Log.e("PlumeTheme", load.reason)
             // System toast: the pill path resolves the lazy HomeLayout, which would cache nulls for
@@ -354,7 +375,8 @@ class MainActivity : Activity() {
         // A pack that parses but throws while building is built again as Classic in this same onCreate;
         // the stored id is kept and the fail count clears at the first frame. Classic throwing propagates.
         val builtHome = try {
-            HomeBuilder.buildHome(this, homePack)
+            parts = if (homePack.custom) Parts(this, homePack) else null
+            HomeBuilder.buildHome(this, homePack, parts)
         } catch (e: Exception) {
             buildClassicHome(e, readPackAsset)
         } catch (e: StackOverflowError) {
@@ -391,7 +413,7 @@ class MainActivity : Activity() {
             }
             decor.viewTreeObserver.addOnDrawListener(listener)
         }
-        glass = GlassLayer(this) { showsFocus(it) }
+        glass = GlassLayer(this) { showsFocus(it) || it.isActivated } // activated: a glass shape in a focused theme control
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
             { layout.wallpaper?.alpha = 0f },
@@ -443,16 +465,16 @@ class MainActivity : Activity() {
         }
 
         // Top bar: network, All apps, Android settings, launcher settings. Round, lit on focus.
-        for ((id, action) in listOf<Pair<Int, () -> Unit>>(
-            R.id.wifi to { unlock { openSettings(Settings.ACTION_WIFI_SETTINGS) } },
-            R.id.sourcesButton to { layout.topIcons[R.id.sourcesButton]?.let { homeTop.showSources(it) } },
-            R.id.allAppsButton to { openAllApps() },
-            R.id.systemSettings to { unlock { openSettings(Settings.ACTION_SETTINGS) } },
-            R.id.launcherSettings to { unlock { openLauncherSettings() } },
+        for ((id, action) in listOf<Pair<Int, (View) -> Unit>>(
+            R.id.wifi to { runAction(Action(Act.NETWORK), it) },
+            R.id.sourcesButton to { runAction(Action(Act.INPUTS), it) },
+            R.id.allAppsButton to { runAction(Action(Act.ALL_APPS), it) },
+            R.id.systemSettings to { runAction(Action(Act.TV_SETTINGS), it) },
+            R.id.launcherSettings to { runAction(Action(Act.PLUME_SETTINGS), it) },
             R.id.powerButton to { homeTop.powerDialog() },
-            R.id.timerButton to { layout.topIcons[R.id.timerButton]?.let { isl.menu(it) } },
-            R.id.recentsButton to { openAllApps(recent = true) },
-            R.id.screensaverButton to { startScreensaver() },
+            R.id.timerButton to { runAction(Action(Act.TIMER), it) },
+            R.id.recentsButton to { runAction(Action(Act.RECENTS), it) },
+            R.id.screensaverButton to { runAction(Action(Act.SCREENSAVER), it) },
         )) layout.topIcons[id]?.apply {
             setColorFilter(fg)
             val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL }
@@ -472,7 +494,7 @@ class MainActivity : Activity() {
                 animate().scaleX(if (focused) 1.15f else 1f).scaleY(if (focused) 1.15f else 1f)
                     .setDuration(160).setInterpolator(DECELERATE).start()
             }
-            setOnClickListener { action() }
+            setOnClickListener { action(it) }
             setOnLongClickListener { if (!holdFired) fireHold(this); true } // hold OK: edit the bar
         }
         layout.vpnIndicator?.apply {
@@ -567,6 +589,7 @@ class MainActivity : Activity() {
             recreate()
             return
         }
+        parts?.start()
         // Only rebuild what changed, so focus stays where it was when returning from an app.
         if (appsDirty) refreshApps() else if (homeApps.host?.childCount == 0) homeApps.renderApps()
         restoreHomeRef() // a recreate's saved focus/scroll lands now the window is attached (cards follow in WatchRow)
@@ -623,6 +646,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         if (ready) {
             resumed = false
+            parts?.stop()
             isl.stop()
             CueOverlay.home(false)
             videoSceneLoad++
@@ -734,7 +758,7 @@ class MainActivity : Activity() {
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
         // or the tile or card is gone, Home starts again at the first tile.
         val target = back?.let { homeViewFor(it) }
-        val focus = homeFallback(target ?: homeApps.first(), homeApps, homeCards, homeTop)
+        val focus = homeFallback(target ?: homeApps.first())
         if (focus == null || focus !== target) homeCards.scroll?.scrollTo(0, 0) // not back on the card: cards start at the left
         focus?.requestFocus()
     }
@@ -758,7 +782,7 @@ class MainActivity : Activity() {
     internal fun themeVocab() = Vocab(
         topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = ROW_SIZES.keys, rowAligns = ROW_ALIGN.keys,
         clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
-        names = setOf("focus", "always", "never"))
+        names = setOf("focus", "always", "never"), icons = ICONS.keys)
 
     /** Builds Classic after the chosen pack threw while building (§4.8); a Classic failure itself propagates. */
     private fun buildClassicHome(e: Throwable, readPackAsset: (String) -> ByteArray?): ViewGroup {
@@ -766,6 +790,7 @@ class MainActivity : Activity() {
         android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)
         toast(getString(R.string.theme_pack_fallback), long = true, system = true)
         homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), readPackAsset).theme)
+        parts = null
         return HomeBuilder.buildHome(this, homePack)
     }
 
@@ -1053,10 +1078,15 @@ class MainActivity : Activity() {
 
     // Settings colours, one set for each surface (dark or light, solid or glass), live on [Look] (see [Look.ink]).
 
+    /** The network now, null without one. */
+    internal var netCaps: NetworkCapabilities? = null
+        private set
+
     private fun showNet(caps: NetworkCapabilities?) {
+        netCaps = caps
+        parts?.changed("network")
         val wifi = layout.topIcons[R.id.wifi] ?: return
-        val ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
-        wifi.setImageResource(if (ethernet) R.drawable.ic_ethernet else R.drawable.ic_wifi)
+        wifi.setImageResource(networkIcon(caps))
         iconShadow(wifi) // the shadow takes the new picture's shape
         // Dim only the icon: the focus ring is the background and should stay full strength.
         wifi.imageAlpha = if (caps == null) 90 else 255
@@ -1167,6 +1197,7 @@ class MainActivity : Activity() {
                 MainActivity.CVTE_SOURCE_PANEL = panel
                 if (!activity.homeTop.editing) activity.homeTop.applyTopBar()
                 activity.homeApps.renderApps()
+                activity.parts?.let { p -> p.lists.forEach { it.render() }; p.changed("inputs") } // the theme's own lists
                 if (activity.allApps.visibility == View.VISIBLE) {
                     val selected = activity.currentFocus?.tag
                     activity.openAllApps(activity.recents.isOpen)
@@ -1342,6 +1373,7 @@ class MainActivity : Activity() {
         }, focus, back = done)
     }
 
+    private var allAppsFrom: dev.plume.home.HomeRef? = null // the theme's own part that opened All apps or Recent apps
     internal var openedFrom: WeakReference<View>? = null // the tile or card an app was opened from, until we come back
 
     /** What Home goes back to: the pressed tile's package or the pressed card's [cardKey], and null for an app that Plume did not start. */
@@ -1358,6 +1390,8 @@ class MainActivity : Activity() {
      * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
      */
     internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false) {
+        // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
+        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)
         recents.hide()
         allAppsScreen.open()
@@ -1368,6 +1402,7 @@ class MainActivity : Activity() {
         applyTheme()
         baked.clear()
         glass.clearTiles()
+        parts?.restyle()
         homeApps.renderApps()
         homeCards.redraw()
         isl.style()
@@ -1380,8 +1415,9 @@ class MainActivity : Activity() {
         homeFocusable(true)
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
-        val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow }
-        homeFallback(again ?: layout.topIcons[R.id.allAppsButton], homeApps, homeCards, homeTop)?.requestFocus() // back where it was opened from
+        val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow } ?: homeViewFor(allAppsFrom)
+        allAppsFrom = null
+        homeFallback(again ?: layout.topIcons[R.id.allAppsButton])?.requestFocus() // back where it was opened from
     }
 
     /** Back closes Recent apps alone, or returns to All apps when its shortcut opened it. */
@@ -1445,37 +1481,21 @@ class MainActivity : Activity() {
     }
 
     internal fun showWeather() {
+        parts?.changed("weather")
         val view = layout.clock.weather ?: return
-        val unit = prefs.getString("weather", "off")
-        if (unit == "off" || !prefs.contains("wx_temp")) {
+        val now = weatherNow()
+        if (now == null) {
             view.visibility = View.GONE
             return
         }
-        val c = prefs.getFloat("wx_temp", 0f)
-        val temp = Math.round(if (unit == "f") c * 9 / 5 + 32 else c)
         // Sits after the date on the same line: an icon for the sky, then the temperature. The city stays in settings.
-        val code = prefs.getInt("wx_code", 0)
-        view.text = "$temp°"
-        view.contentDescription = "$temp° ${weatherWord(code)}"
-        val icon = getDrawable(weatherIcon(code, prefs.getBoolean("wx_day", true)))!!.mutate().apply { setBounds(0, 0, dp(18), dp(18)) }
+        view.text = now.temp
+        view.contentDescription = "${now.temp} ${now.word}"
+        val icon = getDrawable(now.icon)!!.mutate().apply { setBounds(0, 0, dp(18), dp(18)) }
         view.setCompoundDrawablesRelative(icon, null, null, null)
         view.compoundDrawableTintList = ColorStateList.valueOf(view.currentTextColor)
         view.visibility = View.VISIBLE
         view.post { fitInk() }
-    }
-
-    /** The same WMO codes as icons. Clear and partly cloudy have a night version. */
-    /** WMO weather codes, as Open-Meteo reports them. */
-    private fun weatherWord(code: Int) = when (code) {
-        0 -> getString(R.string.wx_clear)
-        1, 2 -> getString(R.string.wx_partly_cloudy)
-        3 -> getString(R.string.wx_cloudy)
-        45, 48 -> getString(R.string.wx_fog)
-        in 51..57 -> getString(R.string.wx_drizzle)
-        in 61..67, in 80..82 -> getString(R.string.wx_rain)
-        in 71..77, 85, 86 -> getString(R.string.wx_snow)
-        in 95..99 -> getString(R.string.wx_thunderstorm)
-        else -> ""
     }
 
     internal fun getJson(url: String) = JSONObject(openStream(url).use { it.readBytes().decodeToString() })
@@ -1517,7 +1537,7 @@ class MainActivity : Activity() {
         /** Rows whose choices are drawn as pictures (see OptionArt). */
         val ROW_ART = mapOf(R.string.row_size to "size", R.string.row_position to "position")
         val ROW_ICONS = mapOf(
-            R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
+            R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.theme_settings to R.drawable.ic_tune, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
             R.string.edit_apps_row to R.drawable.ms_swap_horiz, R.string.apps_in_row to R.drawable.ms_checklist, R.string.sort_apps to R.drawable.ms_sort,
             R.string.auto_add_apps to R.drawable.ms_apps,
             R.string.icon_style to R.drawable.ms_apps, R.string.icon_pack to R.drawable.ms_apps, R.string.row_size to R.drawable.ms_format_size, R.string.app_names to R.drawable.ms_label,
@@ -1547,7 +1567,7 @@ class MainActivity : Activity() {
         /** The help line shown at the bottom of Plume settings while a row is selected. */
         val ROW_HELP = mapOf(
             R.string.section_style to R.string.help_style, R.string.section_clock_weather to R.string.help_clock_weather,
-            R.string.theme to R.string.help_theme, R.string.glass to R.string.help_glass, R.string.app_animations to R.string.help_app_animations,
+            R.string.theme to R.string.help_theme, R.string.theme_settings to R.string.help_theme_settings, R.string.glass to R.string.help_glass, R.string.app_animations to R.string.help_app_animations,
             R.string.app_names to R.string.help_app_names, R.string.row_position to R.string.help_row_position, R.string.show_row to R.string.help_show_row,
             R.string.clock_style to R.string.help_clock_style, R.string.clock_size to R.string.help_clock_size, R.string.weather to R.string.help_weather, R.string.weather_units to R.string.help_units, R.string.screensaver to R.string.help_screensaver_pick,
             R.string.test_screensaver to R.string.help_preview, R.string.folder_photo_changes to R.string.help_photo_every,

@@ -15,6 +15,9 @@ import dev.plume.theme.Component
  */
 internal data class HomeRef(val group: String, val key: String)
 
+/** The group of a theme's own control or list item; its key is the view's themePart tag. */
+internal const val PART_GROUP = "part"
+
 /** The scroll a layout keeps: a horizontal scroller keeps only X, a vertical one only Y (§2.6 isolation). */
 internal fun restoredScroll(x: Int, y: Int, horizontal: Boolean): Pair<Int, Int> =
     if (horizontal) x.coerceAtLeast(0) to 0 else 0 to y.coerceAtLeast(0)
@@ -22,6 +25,7 @@ internal fun restoredScroll(x: Int, y: Int, horizontal: Boolean): Pair<Int, Int>
 /** The component and key [v] belongs to, or null when it is not a Home view (a settings row, a dialog…). */
 internal fun MainActivity.focusRef(v: View?): HomeRef? {
     v ?: return null
+    if (parts != null) (v.getTag(R.id.themePart) as? String)?.let { return HomeRef(PART_GROUP, it) }
     var up: View? = v
     while (up != null) {
         if (up === isl.cue) return HomeRef(Component.CUE.storedName, "cue")
@@ -43,6 +47,7 @@ internal fun MainActivity.homeViewFor(ref: HomeRef?): View? = ref?.let {
         Component.TOP_BAR.storedName ->
             layout.topIcons.entries.firstOrNull { entry -> TopRow.TOP_KEYS[entry.key] == it.key }?.value
         Component.CUE.storedName -> isl.cue.takeIf { view -> view.isShown }
+        PART_GROUP -> parts?.let { own -> partView(own, it.key) }
         else -> null
     }
 }
@@ -119,7 +124,7 @@ internal fun MainActivity.restoreHomeRef() {
     restoreAppScroll()
     restoreCardScroll()
     if (settingsScrim.visibility == View.VISIBLE) restoreSettingsFocus()
-    val ref = pendingHomeRef ?: return
+    val ref = pendingHomeRef ?: return firstPartFocus()
     if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
     pendingHomeRef = null
     // A revealed "down" cards row is hidden again in a fresh layout: show it before its card can take focus.
@@ -132,8 +137,17 @@ internal fun MainActivity.restoreHomeRef() {
         if (view != null) panelFrom = view
         return
     }
-    val target = homeFallback(view, homeApps, homeCards, homeTop)
+    val target = homeFallback(view)
     val focused = target?.requestFocus() ?: false
     if (!focused) pendingHomeRef = ref // views not attached/shown yet: retry at the next hook
     else if (ref.group == Component.APPS.storedName) layout.appScroll?.let { revealAppView(it, target) }
+}
+
+/**
+ * A theme with only its own controls has no tile that takes the first focus, and Android's pick is the first view it
+ * finds: with nothing focused on Home, put focus on the theme's first control (or list item). Only for themes with parts.
+ */
+private fun MainActivity.firstPartFocus() {
+    if (parts == null || currentFocus != null || settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return
+    homeFallback(null)?.requestFocus()
 }

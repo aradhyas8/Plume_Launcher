@@ -1,0 +1,81 @@
+package dev.plume.home
+
+import dev.plume.FakePrefs
+import dev.plume.cue.CueTimers
+import dev.plume.theme.Act
+import dev.plume.theme.Change
+import dev.plume.theme.Node
+import dev.plume.theme.NodeType
+import dev.plume.theme.Part
+import dev.plume.theme.Piece
+import dev.plume.theme.Source
+import dev.plume.theme.Template
+import dev.plume.theme.When
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeDataTest {
+    private fun live(name: String) = Template(listOf(Piece.Live(name)))
+
+    @Test
+    fun theDigitsFollowThePersonsPattern() {
+        assertTrue(hour24("HH:mm"))
+        assertFalse(hour24("h:mm a"))
+        assertFalse(hour24("h 'Hours'"))
+        assertNull(clockDigit("0941", 0, h24 = false))
+        assertEquals("0", clockDigit("0941", 0, h24 = true))
+        assertEquals("1", clockDigit("1241", 0, h24 = false))
+        assertEquals("9", clockDigit("0941", 1, h24 = false))
+        assertEquals("0", clockDigit("0900", 2, h24 = false)) // only the hour's first digit goes
+        assertNull(clockDigit("٠٩٤١", 0, h24 = false)) // Arabic digits
+    }
+
+    @Test
+    fun itWaitsForTheNextChangeOnly() {
+        val now = 10 * 60_000L + 59_250
+        assertNull(nextTick(now, clock = false, seconds = false, left = null))
+        assertEquals(750L, nextTick(now, clock = true, seconds = false, left = null))
+        assertEquals(60_000L, nextTick(120_000, clock = true, seconds = false, left = null))
+        assertEquals(1000L, nextTick(120_000, clock = true, seconds = true, left = null))
+        // The timer shows 0:05 from 5000 down to 4001 ms, so it changes with its own seconds, not the clock's.
+        assertEquals(1000L, nextTick(120_000, clock = true, seconds = false, left = 5000))
+        assertEquals(1L, nextTick(120_000, clock = true, seconds = false, left = 4001))
+        assertNull(nextTick(now, clock = false, seconds = false, left = 0)) // over: CueTimers ends it, no empty loop
+    }
+
+    @Test
+    fun theTreeNamesWhatItNeeds() {
+        val tree = Node(NodeType.STACK, children = listOf(
+            Node(NodeType.TEXT, part = Part(Change(text = live("clock.time")), whens = listOf(
+                When(mapOf("focused" to "true", "timer.running" to "true"), Change(text = live("timer.left")))), label = live("clock.date"))),
+            Node(NodeType.LIST, part = Part(source = Source.INPUTS, whens = listOf(When(mapOf("empty" to "true"), Change(visible = false)))),
+                item = Node(NodeType.TEXT, part = Part(Change(text = Template(listOf(Piece.Live("item.name"), Piece.Live("inputs.selected"))))))),
+            Node(NodeType.LIST, part = Part(source = Source.CONTROLS, controls = listOf(Act.TIMER))),
+        ))
+        assertEquals(setOf("clock.time", "timer.running", "timer.left", "clock.date", "inputs.count", "inputs.selected"), liveNames(tree))
+        assertEquals(emptySet<String>(), liveNames(Node(NodeType.STACK)))
+    }
+
+    @Test
+    fun listCountsStopAtTheRenderedCap() {
+        assertEquals(0, listItemCount(0))
+        assertEquals(5, listItemCount(5))
+        assertEquals(MAX_LIST_ITEMS, listItemCount(MAX_LIST_ITEMS))
+        assertEquals(MAX_LIST_ITEMS, listItemCount(25))
+    }
+
+    @Test
+    fun theTimerIsReadInEveryState() {
+        val prefs = FakePrefs()
+        assertNull(CueTimers.timer(prefs, 1000))
+        prefs.edit().putInt("isl_t_state", 1).putLong("isl_t_end", 61_000).putLong("isl_t_total", 120_000)
+        CueTimers.timer(prefs, 1000)!!.let { assertEquals(60_000L, it.left); assertTrue(it.running); assertEquals(120_000L, it.total) }
+        prefs.edit().putInt("isl_t_state", 2).putLong("isl_t_left", 30_000)
+        CueTimers.timer(prefs, 1000)!!.let { assertEquals(30_000L, it.left); assertFalse(it.running) }
+        prefs.edit().putInt("isl_t_state", 3)
+        CueTimers.timer(prefs, 1000)!!.let { assertEquals(0L, it.left); assertFalse(it.running) }
+    }
+}

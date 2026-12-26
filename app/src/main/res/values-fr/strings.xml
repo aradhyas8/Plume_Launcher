@@ -302,4 +302,9 @@
     <string name="act_all_apps">Toutes les applications Plume</string>
     <string name="themes">Thèmes</string>
     <string name="help_themes">Voyez tous les thèmes et choisissez-en un.</string>
+    <string name="theme_settings">Réglages du thème</string>
+    <string name="help_theme_settings">Les choix propres à ce thème.</string>
+    <string name="next_show_list">Liste de séries suivante</string>
+    <string name="theme_reset">Réinitialiser</string>
+    <string name="theme_setting_failed">Ce réglage n\'a pas fonctionné. Rien n\'a changé.</string>
 </resources>

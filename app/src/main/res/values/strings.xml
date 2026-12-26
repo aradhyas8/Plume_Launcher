@@ -349,6 +349,7 @@
     <string name="section_app_row">Apps row</string>
     <string name="section_screensaver">Screensaver</string>
     <string name="sources">Sources</string>
+    <string name="next_show_list">Next show list</string>
     <string name="tv_sources">TV sources</string>
     <string name="tv_sources_failed">Could not open TV sources.</string>
     <string name="no_signal">No signal</string>
@@ -502,4 +503,8 @@
     <string name="wall_open_folder_hint">Press OK to open the folder.</string>
     <string name="themes">Themes</string>
     <string name="help_themes">See every theme and pick one.</string>
+    <string name="theme_settings">Theme settings</string>
+    <string name="help_theme_settings">Choices that belong to this theme.</string>
+    <string name="theme_reset">Reset</string>
+    <string name="theme_setting_failed">That setting did not work. Nothing changed.</string>
 </resources>
