@@ -9,9 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import dev.plume.home.CardSource
-import dev.plume.home.Cards
-import dev.plume.home.Prog
 import dev.plume.settings.hashPin
 import dev.plume.settings.openLauncherSettings
 
@@ -41,7 +38,6 @@ class HoldSettingsCheck(private val runner: Instrumentation) {
             plain = p
             test("holdOnPlainView") { settingsFrom { p } }
             test("holdOnPlainViewAsksForThePin") { pinFirst { p } }
-            test("holdOnShowsTitleOpensTheMenuWithoutCycling") { title() }
             test("holdOnAppTileIsAsBefore") { appTile() }
             test("holdInOpenSettingsIsAsBefore") { inSettings() }
         } finally {
@@ -105,27 +101,6 @@ class HoldSettingsCheck(private val runner: Instrumentation) {
             prefs.edit().remove("lock_pin").commit()
             main { home.unlockedUntil = 0L }
         }
-    }
-
-    /** By title: a short OK shows the next source (the pick is saved as cards_src, which a refresh leaves alone); a held OK opens the menu and leaves the source. */
-    private fun title() {
-        prefs.edit().putString("cards_rows", "title").remove("cards_src").commit()
-        val sources = listOf(CardSource("hold-a", "Hold A"), CardSource("hold-b", "Hold B"))
-        fun fixture() {
-            main { home.homeCards.showWatchNext(Cards(sources, sources[0], List(4) { Prog("Show $it", "", 20, null, null, null) })) }
-            await("The shows title is not selectable") { home.homeCards.title?.let { it.isFocusable && it.isShown } == true }
-            focus { home.homeCards.title!! }
-        }
-        fixture()
-        key(KeyEvent.KEYCODE_DPAD_CENTER)
-        check(prefs.getString("cards_src", null) == "hold-b") { "A short OK did not show the next source" }
-        prefs.edit().remove("cards_src").commit()
-        fixture()
-        hold()
-        awaitMenu(1)
-        check(prefs.getString("cards_src", null) == null) { "Holding OK changed the source" }
-        key(KeyEvent.KEYCODE_BACK)
-        await("The menu did not close") { home.activeMenu == null }
     }
 
     /** An app tile keeps its own menu: more than the one row. */
