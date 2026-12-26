@@ -3,6 +3,7 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
@@ -10,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -28,6 +30,8 @@ import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppRow
+import dev.plume.settings.themesPage
+import dev.plume.theme.themePacks
 import dev.plume.home.BLEED_SIDE
 import dev.plume.home.BLEED_TOP
 import dev.plume.home.CLASSIC_RISE
@@ -332,12 +336,13 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
     /**
      * T4b (plan §4.8, §5): switching packs recreates into the new layout — classic (horizontal apps
      * scroller) to rail/wall (vertical scroller, the saved-state cast case of §2.6) and back — keeping
-     * the focused tile, reopening Settings on the Theme pack row, and dropping to Classic after repeated
+     * the focused tile, reopening Settings on the Themes row, and dropping to Classic after repeated
      * build deaths. Skipped until the rail/wall packs ship (T5a); switch times are logged, not asserted
      * (the §5 limits are physical-TV measures). Ten switches against those limits ran for T4b locally.
-     * One switch (classic to rail) goes through the real Settings picker — open Settings, move to the
-     * Theme pack row, press Right — and must persist theme_pack to disk before recreating, so a
-     * commit() turned apply() (or a dropped picker step) fails here instead of passing on cached prefs.
+     * One switch (classic to rail) goes through the real Themes page — open Settings, Style, the Themes row,
+     * move, OK — and must persist theme_pack to disk before recreating, so a commit() turned apply()
+     * (or a dropped picker step) fails here instead of passing on cached prefs. The page's Back, its
+     * reach and OK on the theme in use are checked on the way.
      * After every pack the actual current focus must equal homeFallback(the saved tile); focus is
      * never forced to prove it.
      */
@@ -457,54 +462,134 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val xml = File(runner.targetContext.dataDir, "shared_prefs/home.xml").readText()
             return Regex("""<string name="theme_pack">([^<]*)</string>""").find(xml)?.groupValues?.get(1)
         }
-        // The real picker path: Settings -> Style -> Theme pack row -> Right. The Right key is
-        // dispatched on the main thread and the disk prefs are read synchronously after its Down,
-        // before the Up: commit() has already written the file by then, apply() has only queued
-        // the write, so a commit-to-apply mutation fails the disk assert deterministically.
+        // The Themes page is its own window: read its pictures and focus from the open dialog (main thread).
+        // await() runs its condition on the main thread already.
+        fun onMain(block: () -> Unit) = if (Looper.myLooper() === Looper.getMainLooper()) block() else runner.runOnMainSync(block)
+        fun galleryPictures(): List<View> {
+            val found = ArrayList<View>()
+            onMain {
+                (themesPage?.window?.decorView as? ViewGroup)?.let { root ->
+                    walk(root) { if (it.isFocusable && it.contentDescription != null) found += it }
+                }
+            }
+            return found
+        }
+        fun focusedTheme(): String? {
+            var name: String? = null
+            onMain { name = themesPage?.currentFocus?.contentDescription?.toString() }
+            return name
+        }
+        // The Themes row in Style, with focus on it (the page's Back must land here).
+        fun openThemesRow() {
+            runner.runOnMainSync { live.findViewById<View>(R.id.launcherSettings).performClick() }
+            await("Settings did not open for the picker") { live.findViewById<View>(R.id.settingsScrim).isShown }
+            val styleRow = AtomicReference<View?>()
+            runner.runOnMainSync {
+                val row = checkNotNull(rowWithText(live.getString(R.string.section_style))) {
+                    "Style section row not found in Settings"
+                }
+                styleRow.set(row)
+                check(row.requestFocus()) { "Style section row did not take focus" }
+            }
+            await("Style section row did not take focus") { live.currentFocus === styleRow.get() }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("Style section did not open") {
+                live.findViewById<TextView>(R.id.settingsTitle).text.toString() ==
+                    live.getString(R.string.section_style)
+            }
+            await("Theme row did not take focus in Style") { rowTitle(live.currentFocus) == live.getString(R.string.theme) }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            await("Themes row did not take focus") { rowTitle(live.currentFocus) == live.getString(R.string.themes) }
+        }
+        fun awaitThemesClosed() {
+            await("Previous Themes page did not finish closing") { themesPage == null && live.hasWindowFocus() }
+        }
+        fun openPage(inUse: String) {
+            awaitThemesClosed()
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            await("Themes page did not open with focus on $inUse (focus is ${focusedTheme()})") { focusedTheme() == inUse }
+        }
+        fun awaitThemesRowFocus(why: String) {
+            await("$why: focus is not on the Themes row") {
+                themesPage == null && live.hasWindowFocus() &&
+                    rowTitle(live.currentFocus) == live.getString(R.string.themes)
+            }
+        }
+        // The real picker path: Settings -> Style -> Themes row -> OK -> move to a theme -> OK. The pref is read from
+        // disk in the change listener, which runs inside the click before recreate(): commit() has written the file by
+        // then and apply() has only queued the write, so a commit-to-apply mutation fails the disk assert.
         fun switchViaPicker(expectedPack: String): MainActivity {
+            val ids = runner.targetContext.assets.list("themes")?.toList().orEmpty()
+            val names = themePacks(ids, live.themeVocab()) { id ->
+                runner.targetContext.assets.open("themes/$id/theme.json").use { it.readBytes() }
+            }.filter { it.valid }.associate { it.id to it.name }
+            val inUse = checkNotNull(names[live.homePack.id])
+            val target = checkNotNull(names[expectedPack])
+            check(live.homePack.id != expectedPack) { "Picker test needs another theme than $expectedPack" }
+            openThemesRow()
+            // Back closes the page, changes nothing, and focus is on the Themes row again.
+            openPage(inUse)
+            check(galleryPictures().size == names.size) { "Page lists ${galleryPictures().size} themes, expected ${names.size}" }
+            check(galleryPictures().count { it.isSelected } == 1 && galleryPictures().single { it.isSelected }.contentDescription.toString() == inUse) {
+                "Exactly the theme in use ($inUse) must read as selected"
+            }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+            awaitThemesRowFocus("Back from the Themes page")
+            check(!live.isDestroyed && live.prefs.getString("theme_pack", null) == live.homePack.id) { "Back changed the theme" }
+            // Every theme is reachable, and focus cannot leave the page past either end.
+            openPage(inUse)
+            val seen = linkedSetOf(inUse)
+            repeat(names.size + 1) {
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
+                SystemClock.sleep(250)
+                seen += checkNotNull(focusedTheme()) { "Focus left the Themes page on Right" }
+            }
+            check(seen == names.values.toSet()) { "Right reached $seen, expected ${names.values}" }
+            repeat(names.size + 1) {
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+                SystemClock.sleep(250)
+                checkNotNull(focusedTheme()) { "Focus left the Themes page on Left" }
+            }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            SystemClock.sleep(250)
+            checkNotNull(focusedTheme()) { "Focus left the Themes page on Up or Down" }
+            // OK on the theme in use only closes the page: the screen is not recreated.
+            val before = live
+            repeat(names.size) { if (focusedTheme() != inUse) runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT).also { SystemClock.sleep(250) } }
+            check(focusedTheme() == inUse) { "Could not return to $inUse, focus is ${focusedTheme()}" }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            awaitThemesRowFocus("OK on the theme in use")
+            SystemClock.sleep(1500)
+            check(live === before && !before.isDestroyed && before.prefs.getString("theme_pack", null) == before.homePack.id) {
+                "OK on the theme in use recreated the screen or changed the pref"
+            }
+            // Now pick another one.
+            openPage(inUse)
             val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
             val began = SystemClock.uptimeMillis()
+            val diskPack = AtomicReference<String?>()
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == "theme_pack") diskPack.set(readDiskThemePack())
+            }
+            runner.runOnMainSync { live.prefs.registerOnSharedPreferenceChangeListener(listener) }
             try {
-                runner.runOnMainSync { live.findViewById<View>(R.id.launcherSettings).performClick() }
-                await("Settings did not open for the picker") { live.findViewById<View>(R.id.settingsScrim).isShown }
-                val styleRow = AtomicReference<View?>()
-                runner.runOnMainSync {
-                    val row = checkNotNull(rowWithText(live.getString(R.string.section_style))) {
-                        "Style section row not found in Settings"
-                    }
-                    styleRow.set(row)
-                    check(row.requestFocus()) { "Style section row did not take focus" }
-                }
-                await("Style section row did not take focus") { live.currentFocus === styleRow.get() }
+                repeat(names.size) { if (focusedTheme() != target) runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT).also { SystemClock.sleep(250) } }
+                check(focusedTheme() == target) { "Could not reach $target, focus is ${focusedTheme()}" }
                 runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-                await("Style section did not open") {
-                    live.findViewById<TextView>(R.id.settingsTitle).text.toString() ==
-                        live.getString(R.string.section_style)
-                }
-                await("Theme row did not take focus in Style") { rowTitle(live.currentFocus) == live.getString(R.string.theme) }
-                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-                await("Theme pack row did not take focus") {
-                    rowTitle(live.currentFocus) == live.getString(R.string.theme_pack)
-                }
-                val diskPack = AtomicReference<String?>()
-                runner.runOnMainSync {
-                    val at = SystemClock.uptimeMillis()
-                    live.dispatchKeyEvent(KeyEvent(at, at, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, 0))
-                    diskPack.set(readDiskThemePack())
-                    live.dispatchKeyEvent(KeyEvent(at, at + 50, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT, 0))
-                }
-                check(diskPack.get() == expectedPack) {
-                    "Picker did not persist theme_pack=$expectedPack to disk prefs (read ${diskPack.get()})"
-                }
                 var next: MainActivity? = null
                 val until = SystemClock.uptimeMillis() + 10_000
                 do {
                     next = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
                 } while (next === live && SystemClock.uptimeMillis() < until)
+                check(diskPack.get() == expectedPack) {
+                    "Picker did not persist theme_pack=$expectedPack to disk prefs before recreating (read ${diskPack.get()})"
+                }
                 val rebuilt = checkNotNull(next) { "Picker switch to $expectedPack did not recreate the activity" }
                 await("Picker-switched activity ($expectedPack) did not regain focus") {
                     rebuilt.hasWindowFocus() && !rebuilt.isDestroyed
                 }
+                runner.runOnMainSync { runCatching { before.prefs.unregisterOnSharedPreferenceChangeListener(listener) } }
                 live = rebuilt
                 switchMs += SystemClock.uptimeMillis() - began
                 return rebuilt
@@ -538,7 +623,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         }
         runner.runOnMainSync {
             val row = live.settingsList.indexOfChild(live.currentFocus)
-            check(row == 1) { "Settings reopened on row $row, expected Theme pack row 1" }
+            check(row == 1) { "Settings reopened on row $row, expected Themes row 1" }
             live.closeLauncherSettings()
             check(live.settingsList.childCount == 0) { "Closed settings kept ${live.settingsList.childCount} rows" }
         }
@@ -557,9 +642,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         awaitHomeFallbackFocus("Classic focus is not homeFallback(saved tile)")
         checkBarCueEntry(live, "classic")
 
-        // The real picker, classic to rail: disk prefs must already hold rail when Right returns,
-        // a fresh prefs read and the rebuilt homePack must agree, and Settings must reopen on the
-        // Theme pack row exactly as after a direct-pref switch.
+        // The real Themes page, classic to rail: disk prefs must already hold rail before the screen is recreated,
+        // a fresh prefs read and the rebuilt homePack must agree, and the user lands on Home, not in Settings.
         switchViaPicker("rail")
         check(live.homePack.id == "rail") { "Picker landed on ${live.homePack.id}, expected rail" }
         runner.runOnMainSync {
@@ -570,17 +654,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
             "Picker rail apps scroller is not vertical: ${live.layout.appScroll}"
         }
-        await("Picker switch did not reopen Settings") { live.findViewById<View>(R.id.settingsScrim).isShown }
-        await("Picker switch did not focus the Theme pack row") {
-            live.settingsList.indexOfChild(live.currentFocus) == 1
-        }
-        runner.runOnMainSync {
-            val row = live.settingsList.indexOfChild(live.currentFocus)
-            check(row == 1) { "Picker switch reopened Settings on row $row, expected Theme pack row 1" }
-            live.closeLauncherSettings()
-            check(live.settingsList.childCount == 0) { "Closed settings kept ${live.settingsList.childCount} rows" }
-        }
-        await("Closing picker settings did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
+        check(!live.findViewById<View>(R.id.settingsScrim).isShown) { "Picker switch reopened Settings, it must show Home" }
+        await("Picker switch did not restore the focused tile") { live.currentFocus?.tag == tileTag.get() }
         awaitHomeFallbackFocus("Picker rail focus is not homeFallback(saved tile)")
 
         // §5's ten switches: seven more alternating classic/rail, focus restored every time.

@@ -500,4 +500,6 @@
     <string name="wall_tv_photos_detail">Browse folders or make a slideshow</string>
     <string name="wall_phone_detail">Scan a QR code to send photos or videos</string>
     <string name="wall_open_folder_hint">Press OK to open the folder.</string>
+    <string name="themes">Themes</string>
+    <string name="help_themes">See every theme and pick one.</string>
 </resources>

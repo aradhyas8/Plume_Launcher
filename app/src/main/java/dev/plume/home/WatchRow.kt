@@ -330,6 +330,11 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
         with(a) {
             val cycle = canCycle()
             watchTitle.isFocusable = cycle
+            // OK is a click, so holding it does not also show the next source: fireHold cancels the click.
+            watchTitle.setOnClickListener(if (cycle) View.OnClickListener { cycleSource(1) } else null)
+            watchTitle.setOnLongClickListener(if (cycle) View.OnLongClickListener { if (!holdFired) fireHold(it); true } else null)
+            watchTitle.isClickable = cycle
+            watchTitle.isLongClickable = cycle
             scroll?.let { watchTitle.visibility = titleVisibility(it.visibility) }
             val ink = watchTitle.currentTextColor
             watchTitle.chipColor = if (Color.luminance(ink) > 0.5f) 0x38FFFFFF else 0x24000000

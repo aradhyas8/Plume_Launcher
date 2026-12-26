@@ -22,6 +22,30 @@ internal fun themeGuard(stored: String?, fails: Int): ThemeGuard {
     else ThemeGuard(wanted, count + 1, false)
 }
 
+/** The pack id and wall-clock time (`id|millis`) of the last uncaught crash while that pack ran. */
+internal const val THEME_CRASH = "theme_crash"
+internal const val THEME_CRASH_WINDOW_MS = 10 * 60 * 1000L
+
+/** What the crash handler stores: the new crash record (null = none) and whether the limit is reached. */
+internal data class ThemeCrash(val record: String?, val limit: Boolean)
+
+/**
+ * Decides what to store for an uncaught crash while [running] was on screen (after the first frame
+ * too). Classic never counts. A second crash of the same pack within ten minutes reaches the limit;
+ * a record of another pack, a broken record or a time in the future (clock jump) counts as no earlier crash.
+ */
+internal fun themeCrash(record: String?, running: String, now: Long): ThemeCrash? {
+    if (running == CLASSIC_PACK) return null
+    val parts = record?.split('|')
+    val at = parts?.takeIf { it.size == 2 && it[0] == running }?.get(1)?.toLongOrNull()
+    return if (at != null && at <= now && now - at <= THEME_CRASH_WINDOW_MS) ThemeCrash(null, true)
+    else ThemeCrash("$running|$now", false)
+}
+
+/** Choosing a pack is a fresh start: a crash record that names another pack than [selected] is dropped. */
+internal fun themeCrashFor(record: String?, selected: String?): String? =
+    record?.takeIf { it.substringBefore('|') == (selected?.takeIf { s -> s.isNotBlank() } ?: CLASSIC_PACK) }
+
 /** The default pack and the fallback for a pack that will not load. */
 internal const val CLASSIC_PACK = "classic"
 

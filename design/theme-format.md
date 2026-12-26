@@ -10,7 +10,7 @@ is the bug.
 - One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. Only bundled packs are read.
 - The file is UTF-8 JSON, one object, at most 64 KB.
 - The `id` inside the file must equal the folder name.
-- The user picks a pack in **Plume settings → Style → Theme pack**. The choice is stored as `theme_pack`.
+- The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
 
 ## 2. The file
@@ -180,7 +180,7 @@ reachable:
 
 1. Hold **OK** on any app tile or card: the last hold-menu item is **Plume settings**.
 2. With nothing on Home to focus, **OK** opens Plume settings.
-3. The Settings panel is not part of a theme. Its Theme pack row returns to Classic.
+3. The Settings panel is not part of a theme. Its Themes row returns to Classic.
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
    while a non-Classic pack builds store Classic and show a toast. Classic itself is not guarded.
 

@@ -377,4 +377,6 @@
     <string name="cards_rows_one">Agora só uma fonte tem programas, então a fileira fica igual.</string>
     <string name="watch_next_tab">Watch Next</string>
     <string name="act_all_apps">Todos os apps do Plume</string>
+    <string name="themes">Temas</string>
+    <string name="help_themes">Veja todos os temas e escolha um.</string>
 </resources>

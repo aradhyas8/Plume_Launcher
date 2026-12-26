@@ -19,10 +19,10 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - A small VPN icon shows beside the network icon while a VPN is active.
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.
-- **Theme packs.** Give your home screen a new layout. Select **Style → Theme pack**, then select **Rail** or **Wall**.
+- **Theme packs.** Give your home screen a new layout. Select **Style → Themes**, then select **Rail** or **Wall**.
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
 - **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.
-- Hold **OK** on an app or a show to open **Plume settings** from any theme.
+- Hold **OK** on any item on the home screen to open **Plume settings**.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 - Fixed: an icon pack you selected could be lost when an app updated at the same moment.
 - Fixed: a photo you selected as wallpaper could be missing after the TV restarted.
@@ -52,6 +52,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: on Fire TV, **All apps** and **Recent apps** no longer show Home or Quick Parameters. **All apps** now shows Amazon Silk.
 - **Add new apps to Home** is on by default. Turn it off to show new apps only in **All apps**.
 - Select **Licences** in **Plume settings** to read the licences and find the source code.
+- A theme pack that crashes twice in 10 minutes is replaced by **Classic** at the next start.
 
 ## 1.8
 
