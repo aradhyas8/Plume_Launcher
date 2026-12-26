@@ -52,6 +52,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Fixed: on Fire TV, **All apps** and **Recent apps** no longer show Home or Quick Parameters. **All apps** now shows Amazon Silk.
 - **Add new apps to Home** is on by default. Turn it off to show new apps only in **All apps**.
 - Select **Licences** in **Plume settings** to read the licences and find the source code.
+- A theme pack that crashes twice in 10 minutes is replaced by **Classic** at the next start.
 
 ## 1.8
 

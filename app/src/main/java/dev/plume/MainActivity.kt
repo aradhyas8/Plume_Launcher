@@ -39,7 +39,11 @@ import dev.plume.home.restoreHomeRef
 import dev.plume.theme.Pack
 import dev.plume.theme.Prop
 import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.THEME_CRASH
 import dev.plume.theme.THEME_FAILS
+import dev.plume.theme.THEME_FAIL_LIMIT
+import dev.plume.theme.ThemeCrashGuard
+import dev.plume.theme.themeCrashFor
 import dev.plume.theme.THEME_PACK
 import dev.plume.theme.Vocab
 import dev.plume.theme.loadThemePack
@@ -328,11 +332,15 @@ class MainActivity : Activity() {
         // build leaves the count behind; two such deaths store Classic. Classic itself is never counted.
         val guard = themeGuard(prefs.getString(THEME_PACK, null), prefs.getInt(THEME_FAILS, 0))
         if (guard.fellBack) {
-            prefs.edit().putString(THEME_PACK, CLASSIC_PACK).putInt(THEME_FAILS, 0).commit()
+            prefs.edit().putString(THEME_PACK, CLASSIC_PACK).putInt(THEME_FAILS, 0).remove(THEME_CRASH).commit()
             toast(getString(R.string.theme_pack_fallback), long = true, system = true)
         } else if (guard.fails != null) {
             prefs.edit().putInt(THEME_FAILS, guard.fails).commit()
         }
+        // Crashes after the first frame: a record of another pack is stale, then count crashes of this one.
+        val crash = prefs.getString(THEME_CRASH, null)
+        if (themeCrashFor(crash, prefs.getString(THEME_PACK, null)) != crash) prefs.edit().remove(THEME_CRASH).apply()
+        ThemeCrashGuard.install(this)
         val readPackAsset = { id: String -> assets.open("themes/$id/theme.json").use { it.readBytes() } }
         // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
         // is a release bug caught by tests, surfaced here instead of building a broken Home.
@@ -344,6 +352,7 @@ class MainActivity : Activity() {
             toast(load.reason, long = true, system = true)
         }
         homePack = checkNotNull(load.theme) { load.reason.orEmpty() }
+        ThemeCrashGuard.running = homePack.id
         // A pack that parses but throws while building is built again as Classic in this same onCreate;
         // the stored id is kept and the fail count clears at the first frame. Classic throwing propagates.
         val builtHome = try {
@@ -353,6 +362,7 @@ class MainActivity : Activity() {
         } catch (e: StackOverflowError) {
             buildClassicHome(e, readPackAsset)
         }
+        ThemeCrashGuard.running = homePack.id // Classic when it stood in for a pack that failed to build
         // No saved view state crosses layouts (§2.6): the same id is a horizontal scroller in one pack
         // and a vertical one in another, and Android's restore would cast and throw. Focus/scroll are ours.
         builtHome.setSaveFromParentEnabled(false)
@@ -375,7 +385,8 @@ class MainActivity : Activity() {
                     // Removal is posted too: the captured observer is the dead pre-attach one, and
                     // mutating the listener list mid-dispatch is unsafe, so re-read the live observer.
                     decor.post {
-                        prefs.edit().putInt(THEME_FAILS, 0).apply()
+                        // Not over a limit the crash handler wrote meanwhile.
+                        if (prefs.getInt(THEME_FAILS, 0) < THEME_FAIL_LIMIT) prefs.edit().putInt(THEME_FAILS, 0).apply()
                         decor.viewTreeObserver.removeOnDrawListener(listener!!)
                     }
                 }

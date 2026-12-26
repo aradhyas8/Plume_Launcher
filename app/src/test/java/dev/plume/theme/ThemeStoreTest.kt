@@ -141,4 +141,51 @@ class ThemeStoreTest {
         assertEquals(CLASSIC_PACK, load.theme?.id)
         assertTrue(load.reason.orEmpty(), expectedReason in load.reason.orEmpty())
     }
+
+    // ---- crashes after the first frame ----
+    private val t0 = 1_000_000_000L
+    private val ten = THEME_CRASH_WINDOW_MS
+
+    @Test fun oneCrashStoresARecordAndKeepsTheTheme() {
+        assertEquals(ThemeCrash("rail|$t0", false), themeCrash(null, "rail", t0))
+    }
+
+    @Test fun twoCrashesInsideTheWindowReachTheLimit() {
+        assertEquals(ThemeCrash(null, true), themeCrash("rail|$t0", "rail", t0 + ten))
+        assertEquals(ThemeCrash(null, true), themeCrash("rail|$t0", "rail", t0 + 1))
+    }
+
+    @Test fun twoCrashesOutsideTheWindowCountAsOne() {
+        assertEquals(ThemeCrash("rail|${t0 + ten + 1}", false), themeCrash("rail|$t0", "rail", t0 + ten + 1))
+    }
+
+    @Test fun aCrashOfAnotherPackIsNotAnEarlierCrash() {
+        assertEquals(ThemeCrash("wall|${t0 + 5}", false), themeCrash("rail|$t0", "wall", t0 + 5))
+    }
+
+    @Test fun classicNeverCounts() {
+        assertNull(themeCrash(null, CLASSIC_PACK, t0))
+        assertNull(themeCrash("classic|$t0", CLASSIC_PACK, t0 + 1))
+    }
+
+    @Test fun brokenOrFutureRecordsCountAsNoEarlierCrash() {
+        for (bad in listOf("", "rail", "rail|", "rail|x", "rail|1|2", "|$t0")) {
+            assertEquals(ThemeCrash("rail|$t0", false), themeCrash(bad, "rail", t0))
+        }
+        // The clock went back: the stored time is in the future.
+        assertEquals(ThemeCrash("rail|$t0", false), themeCrash("rail|${t0 + 1}", "rail", t0))
+    }
+
+    @Test fun afterTheFallbackTheRecordIsGoneSoTheNextCrashIsTheFirst() {
+        val limit = themeCrash("rail|$t0", "rail", t0 + 1)
+        assertNull(limit?.record)
+        assertEquals(ThemeCrash("rail|${t0 + 2}", false), themeCrash(limit?.record, "rail", t0 + 2))
+    }
+
+    @Test fun choosingAPackDropsTheRecordOfAnotherPack() {
+        assertEquals("rail|$t0", themeCrashFor("rail|$t0", "rail"))
+        assertNull(themeCrashFor("rail|$t0", "wall"))
+        assertNull(themeCrashFor("rail|$t0", null))
+        assertNull(themeCrashFor(null, "rail"))
+    }
 }
