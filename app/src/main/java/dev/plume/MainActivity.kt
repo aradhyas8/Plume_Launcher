@@ -190,6 +190,7 @@ import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
 import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
+import dev.plume.settings.themeSettingKeys
 import dev.plume.settings.themeSettings
 import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
@@ -356,9 +357,10 @@ class MainActivity : Activity() {
         var load = loadThemePack(guard.pack, themeVocab(), readPackAsset, { themeSettings(all, it) }, themeLocale())
         // The user's settings made the pack unreadable: try its start values before Classic stands in.
         if (load.pack != guard.pack && themeSettings(all, guard.pack).isNotEmpty()) {
-            val start = loadThemePack(guard.pack, themeVocab(), readPackAsset)
+            val start = loadThemePack(guard.pack, themeVocab(), readPackAsset, { emptyMap() }, themeLocale())
             if (start.reason == null) {
                 android.util.Log.e("PlumeTheme", "Settings of \"${guard.pack}\" ignored: ${load.reason}")
+                prefs.edit().apply { for (key in themeSettingKeys(all, guard.pack)) remove(key) }.apply()
                 load = start
             }
         }

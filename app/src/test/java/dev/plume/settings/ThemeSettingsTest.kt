@@ -74,4 +74,34 @@ class ThemeSettingsTest {
         val inLabel = Part(label = Template(listOf(Piece.Live("clock.date"))))
         assertTrue(stack(Node(type = NodeType.LIST, item = leaf(inLabel))).uses().formats())
     }
+
+    @Test fun customAppsItemThatDrawsTheNameHidesTheNameRow() {
+        val own = stack(Node(component = Component.APPS, item = stack(leaf(text("item.name"))))).uses()
+        assertTrue(own.apps)
+        assertTrue(own.appsName)
+        val plain = stack(Node(component = Component.APPS)).uses()
+        assertTrue(plain.apps)
+        assertFalse(plain.appsName)
+    }
+
+    @Test fun appRowOptionsNeedTheAppsComponent() {
+        assertTrue(stack(Node(component = Component.APPS)).uses().apps)
+        val without = stack(Node(component = Component.CLOCK), Node(type = NodeType.LIST, item = leaf(text("item.name")))).uses()
+        assertFalse(without.apps)
+        assertFalse(without.appsName)
+    }
+
+    @Test fun rejectedPackSettingsListIsOnlyItsOwn() {
+        val all = mapOf("theme_set.sample.size" to "small", "theme_set.sample.look" to "dark",
+            "theme_set.rail.size" to "tiny", "theme_set.sample2.size" to "big", "theme" to "dark")
+        assertEquals(setOf("theme_set.sample.size", "theme_set.sample.look"), themeSettingKeys(all, "sample").toSet())
+        assertTrue(themeSettingKeys(all, "wall").isEmpty())
+    }
+
+    @Test fun settingChangeStartsFromTheStoredChoices() {
+        assertTrue(settingsFor(states, emptyMap<String, String>(), "sample", "size", "big").isEmpty())
+        val all = mapOf("theme_set.sample.size" to "small", "theme_set.sample.tab" to "b")
+        assertEquals(mapOf("size" to "tiny", "tab" to "b"), settingsFor(states, all, "sample", "size", "tiny"))
+        assertEquals(mapOf("size" to "small"), settingsFor(states, all, "sample", "tab", "a"))
+    }
 }

@@ -416,6 +416,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 }
             }
             lastApp = lastTag?.let { viewFor(it) }
+            if (custom) lastApp?.let { parts?.itemFocus(it, it.isFocused, true) }
             showNames()
             alignRow()
             if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()

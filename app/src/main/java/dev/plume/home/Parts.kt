@@ -3,6 +3,7 @@ package dev.plume.home
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
@@ -20,6 +21,8 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.R
+import dev.plume.settings.readSettings
+import dev.plume.settings.settingsFor
 import dev.plume.theme.Change
 import dev.plume.theme.Fill
 import dev.plume.theme.Node
@@ -39,8 +42,8 @@ import kotlin.math.abs
 /** What one list item shows and does. */
 internal class ItemValues(val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null)
 
-/** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set. */
-internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null)
+/** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set; else [filter] is its own (a mono style's greyscale). */
+internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null, val filter: ColorFilter? = null)
 
 /** The biggest picture file a theme may bring, in px. */
 private const val MAX_PICTURE_W = 1920
@@ -213,6 +216,12 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val state = pack.states.firstOrNull { it.name == name } ?: return
         if (value !in state.values || states[name] == value) return
         if (state.title != null) {
+            val next = settingsFor(pack.states, a.prefs.all, pack.id, name, value)
+            val read = a.readSettings(pack.id, next)
+            if (read.isFailure) {
+                android.util.Log.w("PlumeTheme", "Setting not stored for \"${pack.id}\": ${read.exceptionOrNull()?.message}")
+                return a.toast(a.getString(R.string.theme_setting_failed))
+            }
             // The start value is not stored, as Plume settings does it.
             val key = themeSettingKey(pack.id, name)
             a.prefs.edit().apply { if (value == state.values.first()) remove(key) else putString(key, value) }.apply()
@@ -373,7 +382,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         for (b in all()) if (b.inked && b.now != null) {
             val own = b.group.view ?: b.view
             val card = if (b.onCard && cards.isNotEmpty()) generateSequence(own.parent) { it.parent }.firstOrNull { it in cards } else null
-            val base = card as? View ?: own
+            val base = card as? View ?: if (b.group.view == null) (b.view.parent as? View ?: b.view) else own
             seen.getOrPut(base) { if (base.isShown && base.width > 0) a.inkBehind(listOf(base)) else null }?.let { b.ink = it }
             if (b.group.item != null) itemInk = b.ink
             if (b.view is TextView) b.paint = null // the shadow can change alone
@@ -408,8 +417,14 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             is ImageView -> {
                 val mark = b.mark
                 val own = (if (mark == null) c.color else tone).takeIf { it !== Tone.None }?.let { color(it, b) } // a picture keeps its colours unless the theme gives one
-                b.set(listOf(if (mark == null) own else if (mark.mono) mark.tint ?: own else null)) { (color) ->
-                    if (color == null) v.clearColorFilter() else v.setColorFilter(color)
+                val filter: Any? = when {
+                    mark == null -> own
+                    mark.mono -> mark.tint ?: own
+                    else -> mark.filter
+                }
+                b.set(listOf(filter)) { target ->
+                    val f = target[0]
+                    if (f is ColorFilter) v.setColorFilter(f) else if (f is Int) v.setColorFilter(f) else v.clearColorFilter()
                 }
             }
             else -> if (b.node.type == NodeType.SHAPE) face(b, c.fill ?: Fill.Glass)

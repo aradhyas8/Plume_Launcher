@@ -60,6 +60,14 @@ class HomeDataTest {
     }
 
     @Test
+    fun listCountsStopAtTheRenderedCap() {
+        assertEquals(0, listItemCount(0))
+        assertEquals(5, listItemCount(5))
+        assertEquals(MAX_LIST_ITEMS, listItemCount(MAX_LIST_ITEMS))
+        assertEquals(MAX_LIST_ITEMS, listItemCount(25))
+    }
+
+    @Test
     fun theTimerIsReadInEveryState() {
         val prefs = FakePrefs()
         assertNull(CueTimers.timer(prefs, 1000))

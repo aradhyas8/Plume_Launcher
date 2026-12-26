@@ -49,6 +49,9 @@ internal fun nextTick(now: Long, clock: Boolean, seconds: Boolean, left: Long?):
     left?.takeIf { it > 0 }?.let { (it - 1) % 1000 + 1 },
 ).minOrNull()
 
+/** How many items a list shows from [total]: the same cap as [ItemList] renders. */
+internal fun listItemCount(total: Int) = minOf(total, MAX_LIST_ITEMS)
+
 /** Live values for theme parts. [used]: the live names in the pack, conditions too. */
 internal class HomeData(val a: MainActivity, val used: Set<String>) {
     private val last = HashMap<String, String?>()
@@ -114,7 +117,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
 
     private fun count(group: String): Int = when (group) {
         "apps" -> a.homeApps.appTileCount()
-        "inputs" -> a.sources.size
+        "inputs" -> listItemCount(a.sources.size)
         // ponytail: one number for all; the first controls list counts when a theme has two.
         else -> a.parts?.lists?.firstOrNull { it.node.part?.source == Source.CONTROLS }?.node?.part?.controls.orEmpty().count { a.actionUsable(it) }
     }

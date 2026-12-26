@@ -74,7 +74,7 @@ A node is a container, a spacer or a part (`"type"`), a component (`"component"`
 
 | Property | Values | Default | Notes |
 |---|---|---|---|
-| `id` | `[a-z][a-zA-Z0-9-]{0,31}` | the component type | Unique in the file. Names the node in focus restore and test traces. |
+| `id` | `[a-z][a-zA-Z0-9-]{0,31}` | the node's type name | Names the node in focus restore and test traces. Only explicit ids and component ids (default or resolved) are unique-checked; unnamed containers and parts may share their default type name. |
 | `width`, `height` | `"wrap"`, `"fill"`, dp 0–960 | `wrap` | See the parent rules |
 | `weight` | 1–100 | none | Parent `row` or `column` only |
 | `margin` | dp 0–960, or `[top, start, bottom, end]` | 0 | |
@@ -346,7 +346,9 @@ used as `{ "use": "control", "icon": "timer", "label": "@timer", "action": "open
 - A use may also give `id`, `width`, `height`, `weight`, `margin`, `gravity`; they replace the definition's own.
   A definition does not carry an `id` (it would repeat).
 - A definition may use others. A cycle is refused and the message shows it: `components: a > b > a`.
-  A definition nobody uses is still checked at its root.
+  Every definition, used or not, is structurally checked: unknown keys, unknown type/component/use names, missing referenced
+  components, unknown or missing use parameters and cycles. This does not expand the definition or count its nodes against
+  layout limits; parameter-dependent values and node-specific rules are checked at each concrete use.
 - An error inside an expanded definition names both places:
   `layout.children[2] (component "control").children[0].size ...`.
 - The nodes of a definition count at every use.
@@ -369,9 +371,10 @@ is Plume's.
 - `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
   free of a layout pass.
 - A `list` shows at most its first 12 items.
-- Every text with `color: ink` outside a control or an item measures the wallpaper behind itself. On a busy wallpaper two
-  texts next to each other, such as `clock.hour2` and `clock.minute1` or a time and its date, can get different colours.
-  Use one text (`clock.time`), or put the texts on a shape filled with `ink` and give them `onInk`: then they share one.
+- Every text with `color: ink` outside a control or an item shares one wallpaper measurement with its siblings in the same
+  parent container, so on a busy wallpaper clock, date and weather texts in one row, column or stack get the same white
+  or near-black colour. Separate parent containers can still measure differently. For one colour across them, use one
+  text (`clock.time`), or put the texts on a shape filled with `ink` and give them `onInk`.
 
 ### 13.1 Keys of every part, and of row, column and stack
 
@@ -380,14 +383,16 @@ is Plume's.
 Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gravity`, `weight`).
 
 - `action` makes the node a control: it takes focus and OK runs it (§16). There is no control inside a control, and none
-  inside an `item`: the item itself is the control and OK opens it.
+  inside an `item`: the item itself is the control and OK opens it. A control cannot contain a component or a `list`,
+  and an `item` cannot contain a component or a `list`.
 - `label` is the spoken name. Without it the first `text` inside the control gives it. An action with neither is refused.
 - A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile.
 
 ### 13.2 Pictures
 
 `src` is `"icon:<name>"` (a name of the table below), a file in the theme's own folder
-(`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080), or one live picture (`"{item.icon}"`, `"{weather.icon}"`).
+(`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080), or one live picture (`"{weather.icon}"`, `"{network.icon}"`, and
+inside an `item` `"{item.icon}"` and `"{item.banner}"`).
 An icon takes the node's colour. A picture keeps its own colours. Icon names:
 `apps, history, hdmi, inputs, timer, wifi, ethernet, settings, tune, moon, sun, home, play, pause, movie, tv, check, left,
 right, palette, cloud, globe, music, volume`.
@@ -401,8 +406,9 @@ setting, and is a solid card when that is off), or an array of 2–3 hex colours
 
 ### 13.4 The apps item
 
-`apps` takes `item`, the author's look of one app: one node, usually a `use`. Inside it the live values `item.name`,
-`item.icon` and `item.banner` (missing when the app has none) are available. Without `item` the component is as before.
+`apps` takes `item`, the author's look of one app: one node, usually a `use`. `item` is refused with `iconSize`. Inside
+it the live values `item.name`, `item.icon` and `item.banner` (missing when the app has none) are available. Without
+`item` the component is as before.
 
 An item without a `width` is as wide as a tile of the apps row, grid or column, and without a `height` as high as what is
 in it. The row or list owns the place of an item's outermost node: it lifts that node with focus. So a fixed `scale`, `x` or `y`
@@ -450,7 +456,8 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | item (inside an `item` only) | `item.name`, `item.icon`, and for apps `item.banner` |
 
 A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and
-`label`; a number only in `value`. A tick or an update changes the text of the view that shows it; it does not lay Home out again.
+`label`; a number only in `value`. A tick or an update changes the text of the view that shows it without a layout pass
+when the new text keeps the same measured width, as tnum clock and timer digits do; width-changing updates still lay out.
 
 ## 15. Conditions
 
@@ -486,10 +493,10 @@ A `set` or `next` on a setting saves it and builds Home again; on a plain state 
 
 Two themes in `app/src/debug/assets/themes/`, in debug builds only. They are examples: JSON and one picture.
 
-- **`board`** has `apps` and a column of controls, no cards. The apps are a grid with the author's own item (an icon in a
-  glass square, its name under it, the banner when the setting asks for it and the app has one). The controls are five
-  uses of one component (`control`). The settings are tile size, controls side, app names and app pictures; the clock is
-  a text, the network icon a control.
+- **`board`** has `apps`, `cue` and a column of controls, no cards. The apps are a grid with the author's own item (an icon
+  in a glass square, its name under it, the banner when the setting asks for it and the app has one). The controls are
+  five uses of one component (`control`). The settings are tile size, controls side, app names and app pictures; the
+  clock is a text, the network icon a control.
 - **`desk`** has no `apps`, `cards`, `topBar` or `cue`. A large clock, a timer card with a progress ring that shows
   the time left while it runs, a `list` of inputs (with a text when there are none), a `list` of controls, and a note
   card that `next:note` switches between the weather and the network. The settings are clock size and alignment.
@@ -504,7 +511,12 @@ One small component, as in `board`:
   "children": [
     { "type": "shape", "width": "fill", "height": "fill", "radius": 14, "fill": "glass",
       "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },
-    { "type": "image", "src": "icon:{param.icon}", "width": 24, "height": 24, "gravity": "center", "color": "onGlass" } ]
+    { "type": "row", "width": "fill", "height": "fill", "gap": 12, "padding": [0, 14, 0, 14], "children": [
+      { "type": "image", "src": "icon:{param.icon}", "width": 24, "height": 24, "gravity": "center_vertical",
+        "color": "onGlass", "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] },
+      { "type": "text", "text": "{param.label}", "size": 16, "face": "medium", "weight": 1, "gravity": "center_vertical",
+        "color": "onGlass", "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] } ] }
+  ]
 }
 ```
 

@@ -97,6 +97,9 @@ internal object ThemeFile {
     /** Keys a `when` set may not change while the file is read. */
     private val NOT_SETTABLE = setOf("id", "use", "type", "component", "children", "item", "lock", "when", "params")
 
+    /** The look keys any part may change while the theme runs. */
+    private val LIVE_LOOK = setOf("visible", "alpha", "scale", "x", "y")
+
     private val LIVE_TEXT = setOf(
         "clock.time", "clock.date", "clock.hour1", "clock.hour2", "clock.minute1", "clock.minute2",
         "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "network.connected",
@@ -200,6 +203,7 @@ internal object ThemeFile {
             // Only a setting takes a saved value; an unknown name or value is ignored (the start value stays).
             values = states.associate { s -> s.name to (settings[s.name]?.takeIf { s.title != null && it in s.values } ?: s.values[0]) }
             defs = readDefs(root)
+            validateDefs()
             val layout = required(root, "layout", "layout") as? JSONObject ?: fail("layout must be an object")
             val tree = node(layout, "layout.", null, root = true, depth = 1) ?: fail("layout cannot be hidden")
             var down = 0
@@ -289,7 +293,6 @@ internal object ThemeFile {
                 val path = "components.$name"
                 if (!ID.matches(name)) fail("$path: the name must match ${ID.pattern}")
                 val json = objectAt(required(all, name, path), path)
-                keys(json, "$path.", ALL_KEYS + setOf("use", "params"))
                 val array = given(json, "params", "$path.params")?.let { it as? JSONArray ?: fail("$path.params must be an array") }
                 if ((array?.length() ?: 0) > MAX_PARAMS) fail("$path.params has more than $MAX_PARAMS names")
                 val params = (0 until (array?.length() ?: 0)).map { i ->
@@ -318,6 +321,94 @@ internal object ThemeFile {
             }
         }
 
+        /** Validates every definition, used or not, without expanding it or counting its nodes. */
+        private fun validateDefs() {
+            val done = HashSet<String>()
+            for (name in defs.keys.sorted()) validateDef(name, done)
+        }
+
+        private fun validateDef(name: String, done: MutableSet<String>) {
+            if (name in done) return
+            checkCycle(name)
+            expanding.add(name)
+            try {
+                // Values that depend on parameters are checked when the definition is used; here only keys, kinds and the use graph are checked.
+                validateNode(defs.getValue(name).body, "components.$name", done)
+            } finally {
+                expanding.removeAt(expanding.size - 1)
+            }
+            done.add(name)
+        }
+
+        private fun validateNode(json: JSONObject, path: String, done: MutableSet<String>) {
+            val key = "$path."
+            if (json.has("use")) {
+                val name = string(required(json, "use", "${key}use"), "${key}use")
+                val def = defs[name] ?: fail("${key}use: no component \"$name\"")
+                checkCycle(name)
+                useArgs(json, key, name, def)
+                validateDef(name, done)
+                return
+            }
+            keys(json, key, ALL_KEYS)
+            val hasType = present(json, "type")
+            val hasComponent = present(json, "component")
+            if (hasType == hasComponent) fail("$path needs exactly one of type or component")
+            if (hasType) {
+                val value = string(required(json, "type", "${key}type"), "${key}type")
+                NodeType.ofStoredName(value) ?: fail("${key}type is unknown")
+            } else {
+                val value = string(required(json, "component", "${key}component"), "${key}component")
+                Component.ofStoredName(value) ?: fail("${key}component is unknown")
+            }
+            given(json, "when", "${key}when")?.let { raw ->
+                val array = raw as? JSONArray ?: fail("${key}when must be an array")
+                for (i in 0 until array.length()) {
+                    val at = "${key}when[$i]"
+                    val entry = array.opt(i) as? JSONObject ?: fail("$at must be an object")
+                    keys(entry, "$at.", setOf("if", "set"))
+                    val tests = required(entry, "if", "$at.if") as? JSONObject ?: fail("$at.if must be an object")
+                    if (tests.length() !in 1..4) fail("$at.if needs 1-4 tests")
+                    val set = required(entry, "set", "$at.set") as? JSONObject ?: fail("$at.set must be an object")
+                    if (set.length() == 0) fail("$at.set is empty")
+                    for (k in set.keys()) {
+                        if (k !in ALL_KEYS) fail("Unknown key $at.set.$k")
+                        if (k in NOT_SETTABLE) fail("$at.set.$k cannot be set")
+                    }
+                }
+            }
+            given(json, "children", "${key}children")?.let { raw ->
+                val array = raw as? JSONArray ?: fail("${key}children must be an array")
+                for (i in 0 until array.length()) {
+                    val child = array.opt(i)
+                    if (child !is JSONObject) fail("${key}children[$i] must be an object")
+                    validateNode(child, "${key}children[$i]", done)
+                }
+            }
+            given(json, "item", "${key}item")?.let { raw ->
+                val child = raw as? JSONObject ?: fail("${key}item must be an object")
+                validateNode(child, "${key}item", done)
+            }
+        }
+
+        private fun checkCycle(name: String) {
+            if (name in expanding) fail("components: ${(expanding.dropWhile { it != name } + name).joinToString(" > ")}")
+        }
+
+        /** The arguments of a `use`, refusing unknown, missing or badly typed parameters. */
+        private fun useArgs(json: JSONObject, key: String, name: String, def: Def): Map<String, Any> {
+            val args = HashMap<String, Any>()
+            for (other in json.keys()) {
+                if (other == "use" || other in USE_KEYS) continue
+                if (other !in def.params) fail("$key$other is not a parameter of component \"$name\"")
+                val value = required(json, other, "$key$other")
+                if (value !is String && value !is Number && value !is Boolean) fail("$key$other must be a string, number or boolean")
+                args[other] = value
+            }
+            for (param in def.params) if (param !in args) fail("${key}use: parameter \"$param\" of component \"$name\" is missing")
+            return args
+        }
+
         /** Replaces a `use` by a copy of its definition with the parameters filled in; returns it and its error path. */
         private fun expand(start: JSONObject, at: String): Pair<JSONObject, String> {
             var json = start
@@ -325,17 +416,9 @@ internal object ThemeFile {
             while (json.has("use")) {
                 val name = string(required(json, "use", "${key}use"), "${key}use")
                 val def = defs[name] ?: fail("${key}use: no component \"$name\"")
-                if (name in expanding) fail("components: ${(expanding.dropWhile { it != name } + name).joinToString(" > ")}")
+                checkCycle(name)
+                val args = useArgs(json, key, name, def)
                 expanding.add(name)
-                val args = HashMap<String, Any>()
-                for (other in json.keys()) {
-                    if (other == "use" || other in USE_KEYS) continue
-                    if (other !in def.params) fail("$key$other is not a parameter of component \"$name\"")
-                    val value = required(json, other, "$key$other")
-                    if (value !is String && value !is Number && value !is Boolean) fail("$key$other must be a string, number or boolean")
-                    args[other] = value
-                }
-                for (param in def.params) if (param !in args) fail("${key}use: parameter \"$param\" of component \"$name\" is missing")
                 val copy = substitute(def.body, args, key) as JSONObject
                 for (own in USE_KEYS) if (json.has(own)) copy.put(own, json.get(own))
                 json = copy
@@ -577,10 +660,8 @@ internal object ThemeFile {
 
             if (present(json, "children")) fail("${key}children: a component has none")
             if (padding != null) fail("${key}padding: a component is not a container")
-            if (component in FOCUS_TAKERS) {
-                if (inControl) fail("$path: a control inside a control")
-                focusable = true
-            }
+            if (inControl) fail("$path: a control inside a control")
+            if (component in FOCUS_TAKERS) focusable = true
             val built = Node(
                 component = component, name = name, width = width, height = height, weight = weight,
                 margin = margin, gravity = gravity, parent = parent, fixedId = fixedId,
@@ -740,6 +821,7 @@ internal object ThemeFile {
             val isSetting = { name: String -> states.any { it.name == name && it.title != null } }
             var out = json
             val lives = ArrayList<When>()
+            var liveSetsVisible = false
             for (i in 0 until array.length()) {
                 val at = "${key}when[$i]"
                 val entry = array.opt(i) as? JSONObject ?: fail("$at must be an object")
@@ -759,8 +841,18 @@ internal object ThemeFile {
                         if (k in NOT_SETTABLE) fail("$at.set.$k cannot be set")
                         out.put(k, set.get(k))
                     }
+                    if (type != null && type != NodeType.SPACER) {
+                        val own = liveKeys(type)
+                        val live = JSONObject()
+                        for (k in set.keys()) {
+                            if (k in own || (k in LIVE_LOOK && (k != "visible" || liveSetsVisible))) live.put(k, set.get(k))
+                        }
+                        if (live.length() > 0) lives.add(When(emptyMap(), change(live, "$at.set", type)))
+                    }
                 } else {
-                    lives.add(When(rest, change(set, "$at.set", type)))
+                    val live = change(set, "$at.set", type)
+                    if (live.visible != null) liveSetsVisible = true
+                    lives.add(When(rest, live))
                 }
             }
             return out to lives
@@ -789,16 +881,18 @@ internal object ThemeFile {
             return wanted
         }
 
+        private fun liveKeys(type: NodeType?) = when (type) {
+            NodeType.TEXT -> setOf("text", "color")
+            NodeType.IMAGE -> setOf("src", "color")
+            NodeType.SHAPE -> setOf("fill")
+            NodeType.PROGRESS -> setOf("value", "color")
+            else -> emptySet()
+        }
+
         /** What a live entry sets; only what the node's type has. */
         private fun change(set: JSONObject, path: String, type: NodeType?): Change {
-            val own = when (type) {
-                NodeType.TEXT -> setOf("text", "color")
-                NodeType.IMAGE -> setOf("src", "color")
-                NodeType.SHAPE -> setOf("fill")
-                NodeType.PROGRESS -> setOf("value", "color")
-                else -> emptySet()
-            }
-            for (k in set.keys()) if (k !in own && k !in setOf("visible", "alpha", "scale", "x", "y")) fail("$path.$k cannot change while the theme runs")
+            val own = liveKeys(type)
+            for (k in set.keys()) if (k !in own && k !in LIVE_LOOK) fail("$path.$k cannot change while the theme runs")
             fun at(k: String) = given(set, k, "$path.$k")
             return Change(
                 text = at("text")?.let { template(plain(it, "$path.text"), "$path.text") },

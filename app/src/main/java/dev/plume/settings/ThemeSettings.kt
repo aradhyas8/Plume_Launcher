@@ -4,6 +4,7 @@ import android.util.Log
 import dev.plume.MainActivity
 import dev.plume.MainActivity.RowStyle
 import dev.plume.R
+import dev.plume.home.showsName
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.State
@@ -20,6 +21,10 @@ internal fun themeSettings(all: Map<String, *>, id: String): Map<String, String>
     return all.mapNotNull { (k, v) -> if (k.startsWith(head) && v is String) k.removePrefix(head) to v else null }.toMap()
 }
 
+/** The keys of pack [id]'s stored settings in [all], which a rejected fallback clears. */
+internal fun themeSettingKeys(all: Map<String, *>, id: String): List<String> =
+    all.keys.filter { it.startsWith(themeSettingKey(id, "")) }
+
 /** The language tag themes are translated for. */
 internal fun MainActivity.themeLocale(): String = resources.configuration.locales[0].toLanguageTag()
 
@@ -28,6 +33,10 @@ internal fun settingsAfter(states: List<State>, chosen: Map<String, String>, nam
     val state = states.first { it.name == name }
     return chosen - name + (if (value == state.values.first()) emptyMap() else mapOf(name to value))
 }
+
+/** The stored settings of pack [id] after [name] becomes [value]. */
+internal fun settingsFor(states: List<State>, all: Map<String, *>, id: String, name: String, value: String): Map<String, String> =
+    settingsAfter(states, themeSettings(all, id), name, value)
 
 /** The value [dir] steps from [current], round. */
 internal fun State.stepped(current: String, dir: Int): String =
@@ -45,13 +54,19 @@ internal fun State.choices(): List<Pair<String, Int?>>? =
     labels.takeIf { it.size in 2..4 && it.all { l -> l.length <= 12 } }?.map { it to null }
 
 /** What the home layout uses, so Plume's rows that do nothing in it are left out. */
-internal class Uses(val clock: Boolean, val clockValues: Boolean, val weather: Boolean)
+internal class Uses(val clock: Boolean, val clockValues: Boolean, val weather: Boolean, val apps: Boolean, val appsName: Boolean)
 
 internal fun Node.uses(): Uses {
     val names = mutableSetOf<String>()
     var clock = false
+    var apps = false
+    var appsName = false
     fun walk(n: Node) {
         if (n.component == Component.CLOCK) clock = true
+        if (n.component == Component.APPS) {
+            apps = true
+            if (n.item?.showsName() == true) appsName = true
+        }
         n.part?.let { p ->
             fun add(t: Template?) = t?.let { names += it.live }
             for (c in listOf(p.base) + p.whens.map { it.set }) { add(c.text); add(c.src); add(c.value) }
@@ -62,7 +77,7 @@ internal fun Node.uses(): Uses {
         n.children.forEach(::walk)
     }
     walk(this)
-    return Uses(clock, names.any { it.startsWith("clock.") }, names.any { it.startsWith("weather.") })
+    return Uses(clock, names.any { it.startsWith("clock.") }, names.any { it.startsWith("weather.") }, apps, appsName)
 }
 
 /** Date and time formats matter when the clock is there or a part shows them. */
@@ -98,15 +113,18 @@ internal fun MainActivity.showThemeSettings(at: Int) {
 
 private fun MainActivity.chosenSettings() = themeSettings(prefs.all, homePack.id)
 
+/** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
+internal fun MainActivity.readSettings(id: String, settings: Map<String, String>) = runCatching {
+    ThemeFile.parse(assets.open("themes/$id/theme.json").use { it.readBytes() }, id, themeVocab(), settings, themeLocale())
+}
+
 /**
  * Stores [next] as this pack's settings and starts again on the same page. A change that makes the file fail to
  * read is not stored: the user would be left with a theme that falls back to Classic.
  */
 private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int) {
     val id = homePack.id
-    val read = runCatching {
-        ThemeFile.parse(assets.open("themes/$id/theme.json").use { it.readBytes() }, id, themeVocab(), next, themeLocale())
-    }
+    val read = readSettings(id, next)
     if (read.isFailure) {
         Log.w("PlumeTheme", "Setting not stored for \"$id\": ${read.exceptionOrNull()?.message}")
         return toast(getString(R.string.theme_setting_failed))

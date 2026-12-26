@@ -560,6 +560,14 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"cards","width":"fill","title":1}]}""", "title")
     }
 
+    @Test fun twoShowDownComponentsAreRefused() {
+        // Only cards has show, and a second cards is refused as a duplicate before the down count runs.
+        rejectedLayout(
+            """{"type":"column","children":[{"component":"cards","width":"fill","show":"down"},{"component":"cards","id":"c2","width":"fill","show":"down"}]}""",
+            "appears more than once",
+        )
+    }
+
     @Test fun cardsDropNeedsARowOrColumn() {
         column("""{"type":"row","children":[{"component":"cards","width":700,"drop":true}]}""")
         column("""{"component":"cards","width":"fill","drop":false}""")
@@ -609,6 +617,58 @@ class ThemeFileTest {
     // the last value and accepts the document, so on device a duplicate key resolves last-wins. The parser
     // cannot tell the two apart once org.json has collapsed the object; theme authors must not rely on
     // duplicates, and this stricter JVM refusal is the behaviour tests enforce.
+    @Test fun aControlHoldsNoComponent() {
+        rejectedLayout(
+            """{"type":"row","action":"openTimer","children":[{"type":"stack","children":[{"component":"cue"}]}]}""",
+            "layout.children[0].children[0]", "a control inside a control",
+        )
+    }
+
+    @Test fun unusedDefinitionsAreValidated() {
+        fun withDefs(text: String) = classic().put("components", JSONObject(text))
+        rejected(withDefs("""{"u":{"type":"grid"}}"""), "components.u.type")
+        rejected(withDefs("""{"u":{"component":"banner"}}"""), "components.u.component")
+        rejected(withDefs("""{"u":{"type":"column","children":[{"use":"ghost"}]}}"""), "components.u.children[0].use", "ghost")
+        rejected(
+            withDefs("""{"inner":{"params":["label"],"type":"text","text":"{param.label}"},"u":{"type":"column","children":[{"use":"inner"}]}}"""),
+            "components.u.children[0].use", "label", "missing",
+        )
+        rejected(
+            withDefs("""{"inner":{"params":["label"],"type":"text","text":"{param.label}"},"u":{"type":"column","children":[{"use":"inner","label":"x","bogus":1}]}}"""),
+            "components.u.children[0].bogus", "not a parameter",
+        )
+        rejected(withDefs("""{"u":{"type":"text","text":"a","bogus":1}}"""), "Unknown key components.u.bogus")
+        rejected(
+            withDefs("""{"u":{"type":"column","children":[{"type":"text","text":"a","bogus":1}]}}"""),
+            "Unknown key components.u.children[0].bogus",
+        )
+    }
+
+    @Test fun unusedDefinitionCyclesAreRefused() {
+        rejected(
+            classic().put("components", JSONObject("""{"a":{"use":"b"},"b":{"use":"a"}}""")),
+            "components: a > b > a",
+        )
+        rejected(
+            classic().put("components", JSONObject("""{"a":{"type":"column","children":[{"use":"a"}]}}""")),
+            "components: a > a",
+        )
+    }
+
+    @Test fun validUnusedDefinitionsAreAccepted() {
+        val defs = JSONObject(
+            """{"inner":{"params":["label"],"type":"text","text":"{param.label}"},
+               "wrapper":{"params":["label"],"use":"inner","label":"{param.label}"},
+               "unused":{"type":"column","children":[
+                 {"use":"inner","label":"hi"},
+                 {"component":"clock","visible":false},
+                 {"type":"shape"},
+                 {"type":"image","src":"a.png","width":"fill","height":"fill"}]}}""",
+        )
+        val pack = parse(classic().put("components", defs))
+        assertEquals("classic", pack.id)
+    }
+
     @Test fun duplicateJsonKeysAreRefusedOnTheJvm() {
         val text = """{"schema":1,"schema":1,"id":"classic","name":"Plume Classic",""" +
             """"layout":{"type":"column","children":[{"component":"cards","width":"fill"}]}}"""

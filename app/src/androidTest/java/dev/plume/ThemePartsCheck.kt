@@ -4,6 +4,7 @@ import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.ParcelFileDescriptor
@@ -12,19 +13,26 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.ImageView
 import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
+import dev.plume.home.AppPictures
 import dev.plume.theme.themeSettingKey
+import dev.plume.ui.CLEAR
+import dev.plume.ui.FROSTED
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The two sample themes (board, desk: debug builds only) on a real Home, light and dark: they build, the D-pad reaches
  * every control within six presses with no dead end, and holding OK opens a menu with Plume settings. Once per theme:
  * a setting changes the layout, survives a recreate, leaves the other theme alone and resets; a plain state updates
- * text; ticks change text without a layout pass; zero, one and 25 apps; edit mode moves a custom app item; font scale
- * 1.3 and a right-to-left layout keep every control on screen; controls are labelled for TalkBack. The four shipped
- * themes have no parts. Needs an emulator, no TV. -e class dev.plume.ThemePartsCheck.
+ * text and resets on a rebuild; ticks change text without a layout pass; zero, one and 25 apps; edit mode moves a
+ * custom app item; mono icon style keeps Board's own item grey; long French and Arabic labels stay in their boxes;
+ * font scale 1.3 and a right-to-left layout keep every control on screen; off, frosted and clear glass keep controls,
+ * labels and onGlass/onInk colours; controls are labelled for TalkBack. The four shipped themes have no parts. Needs an
+ * emulator, no TV. -e class dev.plume.ThemePartsCheck.
  */
 class ThemePartsCheck(private val runner: Instrumentation) {
     private val context = runner.targetContext
@@ -33,16 +41,19 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     private lateinit var home: MainActivity
 
     private val packs = listOf("board", "desk")
+    private val bannerPkg = "dev.plume.test.parts0"
+    private val longFrench = "Réglages Plume et applications favorites pour le téléviseur du salon"
+    private val longArabic = "المؤقت والإدخالات والشبكة وإعدادات التلفزيون"
 
     /** One setting: its theme, state and second value, and a number that must differ once it is set. */
     private class Setting(val pack: String, val state: String, val value: String, val probe: ThemePartsCheck.() -> Float, val differs: (Float, Float) -> Boolean)
 
     private val settings = listOf(
-        // Board: tiles get narrower, the controls move to the end side, the names go and the banners are asked for.
+        // Board: tiles get narrower, the controls move to the end side, the names go and the banner picture shows.
         Setting("board", "tile", "compact", { appTile()?.width?.toFloat() ?: -1f }) { a, b -> b < a },
         Setting("board", "side", "end", { controlsLeftOfApps() }) { a, b -> a == 1f && b == 0f },
         Setting("board", "names", "off", { appTile()?.height?.toFloat() ?: -1f }) { a, b -> b < a },
-        Setting("board", "art", "banners", { 0f }) { a, b -> a == b },
+        Setting("board", "art", "banners", { appItemPictures() }) { a, b -> b > a },
         // Desk: a smaller clock, and the clock text at the centre instead of the start.
         Setting("desk", "size", "medium", { clockText()?.textSize ?: -1f }) { a, b -> b < a },
         Setting("desk", "place", "center", { clockLeft() }) { a, b -> b > a },
@@ -52,7 +63,10 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val saved = HashMap(prefs.all)
         val savedCache = appCache.get(null)
         val savedScale = shell("settings get system font_scale").trim()
+        val bannerFile = AppPictures.file(context, bannerPkg, true)
+        val savedBanner = bannerFile.takeIf { it.isFile }?.readBytes()
         try {
+            writeBanner(bannerFile)
             runner.runOnMainSync { appCache.set(null, fixture(12)) }
             for (mode in listOf("light", "dark")) for (pack in packs) {
                 open(pack, mode)
@@ -68,10 +82,13 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                     } else {
                         test("board/zero one and 25 apps") { appCounts() }
                         test("board/edit mode moves an item") { editMode() }
+                        test("board/mono icon style") { mono() }
                     }
                     test("$pack/labels") { labels() }
+                    test("$pack/long text") { longText(pack) }
                     test("$pack/font scale 1.3") { fontScale(pack) }
                     test("$pack/right to left") { rightToLeft(pack) }
+                    test("$pack/glass styles") { glassStyles(pack) }
                 }
                 finish()
             }
@@ -89,6 +106,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             if (::home.isInitialized) finish()
             shell(if (savedScale == "null" || savedScale.isEmpty()) "settings delete system font_scale" else "settings put system font_scale $savedScale")
             runner.runOnMainSync { appCache.set(null, savedCache) }
+            if (savedBanner == null) bannerFile.delete() else bannerFile.writeBytes(savedBanner)
             prefs.edit().clear().apply {
                 saved.forEach { (k, v) ->
                     @Suppress("UNCHECKED_CAST")
@@ -107,7 +125,19 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     // --- Start and stop ---------------------------------------------------------------------------------------
 
-    private fun fixture(n: Int) = List(n) { App("dev.plume.test.parts$it", "Parts fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
+    private fun fixture(n: Int, label: (Int) -> String = { "Parts fixture $it" }) =
+        List(n) { App("dev.plume.test.parts$it", label(it), Intent(), ColorDrawable(Color.WHITE)) }
+
+    /** An uploaded banner for the first fixture app, wide enough for the row's size check. */
+    private fun writeBanner(file: File) {
+        file.parentFile?.mkdirs()
+        val bmp = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(200, 52, 92)) }
+        try {
+            check(AppPictures.save(file, bmp) { true }) { "Could not write the banner fixture" }
+        } finally {
+            bmp.recycle()
+        }
+    }
 
     /** A fresh Home on [pack]; settings of the sample themes are cleared first, so each run starts from the start values. */
     private fun open(pack: String, mode: String) {
@@ -235,6 +265,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         check(main { home.parts!!.state(s.state) } == s.value) { "${s.state} was not kept for ${s.pack} while $other ran" }
         recreated { home.parts!!.setState(s.state, start!!) }
         check(s.probe(this) == before) { "${s.state}: back at $start the layout is ${s.probe(this)}, not $before" }
+        check(!prefs.contains(key)) { "${s.state}: back at $start still stores ${prefs.getString(key, null)}" }
     }
 
     /** Desk's note: OK on it shows the next state's text, with no new Home. */
@@ -247,6 +278,11 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         check(home === same) { "A plain state made a new Home" }
         main { home.parts!!.setState("note", "day") }
         await("The note did not come back") { texts(card) == before }
+        main { home.parts!!.setState("note", "net") }
+        await("The note did not change again") { texts(card) != before && home.parts!!.state("note") == "net" }
+        recreated { home.recreate() }
+        check(main { home.parts!!.state("note") } == "day") { "A plain state did not reset on a rebuild: ${main { home.parts!!.state("note") }}" }
+        check(texts(card("noteCard")) == before) { "The note did not return to its first text after a rebuild" }
     }
 
     /** A running timer's second changes text in the timer card with no layout pass; so does a refresh that changes nothing. */
@@ -337,6 +373,138 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         await("Back did not end the edit") { !home.homeApps.editing }
     }
 
+    /** Mono icon style on Board's own app item: the mark keeps its greyscale filter at rest and when focused. */
+    private fun mono() {
+        val saved = prefs.getString("icon_style", null)
+        try {
+            prefs.edit().putString("icon_style", "mono").commit()
+            runner.runOnMainSync { home.homeApps.renderApps() }
+            await("Board's apps did not render in mono") {
+                val host = home.homeApps.host
+                host != null && host.childCount == 12 && host.getChildAt(0).isLaidOut && home.homeApps.iconStyle() == "mono"
+            }
+            val rest = checkNotNull(appItemPicture()) { "Board's custom app item has no picture" }
+            check(rest.colorFilter != null) { "Mono style lost its greyscale filter on Board's custom app item" }
+            focus(main { home.homeApps.host!!.getChildAt(0) })
+            val focused = checkNotNull(appItemPicture()) { "Board's custom app item has no picture while focused" }
+            check(focused.colorFilter != null) { "Mono style lost its greyscale filter when Board's item was focused" }
+        } finally {
+            prefs.edit().apply { if (saved == null) remove("icon_style") else putString("icon_style", saved) }.commit()
+            if (::home.isInitialized && !home.isDestroyed) runner.runOnMainSync { home.homeApps.renderApps() }
+        }
+    }
+
+    /** Long French and Arabic labels in Board's custom app item and Desk's input list stay in their boxes. */
+    private fun longText(pack: String) {
+        if (pack == "board") {
+            val apps = fixture(12) { i ->
+                when (i) {
+                    0 -> longFrench
+                    1 -> longArabic
+                    else -> "Parts fixture $i"
+                }
+            }
+            runner.runOnMainSync { home.apps = apps; home.homeApps.renderApps() }
+            await("Long app names did not show") {
+                val h = home.homeApps.host
+                h != null && h.childCount == 12 && h.getChildAt(0).isLaidOut
+            }
+            runner.waitForIdleSync()
+            focus(main { home.parts!!.controls.first { it.isShown } }) // an unfocused tile is unscaled, so its layout box is its box
+            runner.waitForIdleSync()
+            main {
+                val host = home.homeApps.host!!
+                for (i in 0..1) {
+                    val tile = host.getChildAt(i)
+                    val name = apps[i].label
+                    check(tile.contentDescription?.toString() == name) { "App $i lost its long name" }
+                    val label = collect(tile) { it is TextView && it.isShown && (it as TextView).text.toString() == name }
+                        .firstOrNull() as? TextView
+                    checkNotNull(label) { "App $i did not render its ${name.length}-character name" }
+                    check(label.ellipsize != null || label.maxLines > 1) { "App $i long name would clip instead of ellipsize" }
+                    checkInside(label, tile, "App $i long name")
+                }
+                val off = home.parts!!.controls.filter { it.isShown && !insideScreen(it) }.map { name(it) }
+                check(off.isEmpty()) { "Long app names pushed controls off the screen: $off" }
+            }
+            labels()
+        } else {
+            val long = App("input.parts0", longFrench, Intent(android.provider.Settings.ACTION_SETTINGS), ColorDrawable(Color.WHITE))
+            val arabic = App("input.parts1", longArabic, Intent(android.provider.Settings.ACTION_SETTINGS), ColorDrawable(Color.WHITE))
+            runner.runOnMainSync {
+                home.sources = listOf(long, arabic)
+                home.parts!!.lists.forEach { it.render() }
+                home.parts!!.changed("inputs")
+            }
+            val list = main { home.parts!!.lists.first { it.key == "inputList" } }
+            await("Long input names did not show") { list.count == 2 && list.view.isShown && list.first()!!.width > 0 }
+            runner.waitForIdleSync()
+            main {
+                for (app in listOf(long, arabic)) {
+                    val item = checkNotNull(list.viewFor(app.pkg)) { "No input item for ${app.pkg}" }
+                    val name = app.label
+                    check(item.contentDescription?.toString() == name) { "${app.pkg} lost its long name" }
+                    val label = collect(item) { it is TextView && it.isShown && (it as TextView).text.toString() == name }
+                        .firstOrNull() as? TextView
+                    checkNotNull(label) { "${app.pkg} did not render its ${name.length}-character name" }
+                    check(label.ellipsize != null || label.maxLines > 1) { "${app.pkg} long name would clip instead of ellipsize" }
+                    checkInside(label, item, "${app.pkg} long name")
+                }
+                val off = home.parts!!.controls.filter { it.isShown && !insideScreen(it) }.map { name(it) }
+                check(off.isEmpty()) { "Long input names pushed controls off the screen: $off" }
+            }
+            runner.runOnMainSync {
+                home.sources = emptyList()
+                home.parts!!.lists.forEach { it.render() }
+                home.parts!!.changed("inputs")
+            }
+        }
+    }
+
+    /**
+     * Off, frosted and clear glass on a picture backdrop: Home builds, controls and labels stay on screen, the stored
+     * value is the active glass, and a control's onGlass text turns to onInk while it is focused.
+     */
+    private fun glassStyles(pack: String) {
+        val savedGlass = prefs.getString("glass_style", null)
+        val savedLight = prefs.getString("wp_light", null)
+        val savedDark = prefs.getString("wp_dark", null)
+        try {
+            prefs.edit().putString("wp_light", "bing").putString("wp_dark", "bing").commit()
+            for (style in listOf("off", "frosted", "clear")) {
+                prefs.edit().putString("glass_style", style).commit()
+                recreated { home.recreate() }
+                val expected = when (style) {
+                    "off" -> null
+                    "frosted" -> FROSTED
+                    else -> CLEAR
+                }
+                val id = main { home.homePack.id }
+                check(id == pack) { "$pack/$style: Home shows $id" }
+                val active = main { home.look.glass.active }
+                check(active == expected) { "$pack/$style: the active glass is $active, not $expected" }
+                check(main { home.parts!!.controls.any { it.isShown } && home.currentFocus != null }) { "$pack/$style: Home has no control or focus" }
+                check(onScreen()) { "$pack/$style: a control or item leaves the screen" }
+                labels()
+                val (control, text) = checkNotNull(controlText()) { "$pack/$style: no unfocused control shows text" }
+                val rest = main { text.currentTextColor }
+                val fg = main { home.fg }
+                check(rest == fg) { "$pack/$style: onGlass text is ${Integer.toHexString(rest)}, not ${Integer.toHexString(fg)}" }
+                focus(control)
+                runner.waitForIdleSync()
+                val lit = main { text.currentTextColor }
+                // onInk can equal the light theme's fg when the measured ink is white.
+                check(lit == Color.WHITE || lit == 0xFF111214.toInt()) { "$pack/$style: focused text is ${Integer.toHexString(lit)}, not onInk" }
+            }
+        } finally {
+            prefs.edit().apply {
+                if (savedGlass == null) remove("glass_style") else putString("glass_style", savedGlass)
+                if (savedLight == null) remove("wp_light") else putString("wp_light", savedLight)
+                if (savedDark == null) remove("wp_dark") else putString("wp_dark", savedDark)
+            }.commit()
+        }
+    }
+
     /** Every control and list item has a spoken name, and no control holds another focusable view. */
     private fun labels() {
         main {
@@ -380,6 +548,44 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     // --- Probes -----------------------------------------------------------------------------------------------
 
     private fun appTile(): View? = main { home.homeApps.host?.takeIf { it.childCount > 0 }?.getChildAt(0) }
+
+    /** Pictures shown in Board's first app item: its icon alone, or with the banner picture over it. */
+    private fun appItemPictures(): Float = main {
+        val tile = home.homeApps.host?.takeIf { it.childCount > 0 }?.getChildAt(0) ?: return@main 0f
+        collect(tile) { it is ImageView && it.isShown && it.drawable != null }.size.toFloat()
+    }
+
+    private fun appItemPicture(): ImageView? = main {
+        val tile = home.homeApps.host?.takeIf { it.childCount > 0 }?.getChildAt(0) ?: return@main null
+        collect(tile) { it is ImageView && it.isShown && it.drawable != null }.firstOrNull() as? ImageView
+    }
+
+    /** The first shown, unfocused control that contains shown text, with that text. Main thread. */
+    private fun controlText(): Pair<View, TextView>? = main {
+        home.parts!!.controls.filter { it.isShown && !it.isFocused }.firstNotNullOfOrNull { c ->
+            collect(c) { it is TextView && it.isShown && (it as TextView).text.isNotBlank() }
+                .map { it as TextView }.firstOrNull()?.let { c to it }
+        }
+    }
+
+    /** Every shown control and list item lies inside the screen. */
+    private fun onScreen(): Boolean = main {
+        val parts = home.parts!!
+        val items = parts.lists.flatMap { list -> collect(list.view) { it.getTag(R.id.themePart) is String } }
+        (parts.controls + items).filter { it.isShown }.all { insideScreen(it) }
+    }
+
+    /** [v]'s box lies inside [parent]'s box (one pixel of rounding) and inside the screen. Main thread. */
+    private fun checkInside(v: View, parent: View, what: String) {
+        val a = IntArray(2)
+        val b = IntArray(2)
+        v.getLocationInWindow(a)
+        parent.getLocationInWindow(b)
+        check(a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[0] + v.width <= b[0] + parent.width + 1 && a[1] + v.height <= b[1] + parent.height + 1) {
+            "$what leaves its box (${a[0]},${a[1]} ${v.width}x${v.height} outside ${b[0]},${b[1]} ${parent.width}x${parent.height})"
+        }
+        check(insideScreen(v)) { "$what leaves the screen" }
+    }
 
     /** 1 when Board's control column lies before the apps in the reading direction (Left in LTR), else 0. */
     private fun controlsLeftOfApps(): Float = main {

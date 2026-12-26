@@ -507,9 +507,11 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // In the order things sit on the home screen, top to bottom, then the TV itself.
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
-            listOfNotNull(R.string.theme, R.string.theme_pack, R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.glass, R.string.app_animations)),
+            listOfNotNull(R.string.theme, R.string.theme_pack, R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.glass,
+                R.string.app_animations.takeIf { uses.apps })),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
-            listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
+            listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
+                R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { homeCards.rowShow() != "always" },
             R.string.row_name, R.string.show_icons, R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)),

@@ -145,17 +145,17 @@ private fun MainActivity.appPicture(a: App, labeled: Boolean, bannerRow: Boolean
         // A person's uploaded icon keeps precedence over a globally selected pack.
         if (labeled || bannerRow || AppPictures.read(this, a.pkg, banner = false) == null) {
             val drawable = homeApps.customIcon(a.pkg) ?: packed
-            if (!homeApps.colourIcons()) drawable.colorFilter = GREYSCALE
-            return AppPicture(Mark(drawable, false))
+            val colour = homeApps.colourIcons()
+            if (!colour) drawable.colorFilter = GREYSCALE
+            return AppPicture(Mark(drawable, false, filter = if (colour) null else GREYSCALE))
         }
     }
     val logo = LOGOS[a.pkg]
-    val custom = (if (!labeled && !a.pkg.startsWith(HDMI) && !isBannerStyle(homeApps.iconStyle())) AppPictures.read(this, a.pkg, banner = false) else null)
-        ?.apply { if (!homeApps.colourIcons()) colorFilter = GREYSCALE }
-        ?: homeApps.customIcon(a.pkg)
     // Colour mode keeps the same marks, tinted with the brand colour (or the colour the app's icon is mostly).
     val colour = homeApps.colourIcons()
-    if (custom != null) return AppPicture(Mark(custom, false))
+    val uploaded = if (!labeled && !a.pkg.startsWith(HDMI) && !isBannerStyle(homeApps.iconStyle())) AppPictures.read(this, a.pkg, banner = false) else null
+    val custom = uploaded?.apply { if (!colour) colorFilter = GREYSCALE } ?: homeApps.customIcon(a.pkg)
+    if (custom != null) return AppPicture(Mark(custom, false, filter = if (uploaded != null && !colour) GREYSCALE else null))
     if (a.pkg.startsWith(HDMI)) return AppPicture(Mark(a.icon, true, BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }))
     if (logo != null) return AppPicture(Mark(getDrawable(logo.first)!!, true, BRAND_COLOURS[a.pkg]?.takeIf { colour }), logo = logo)
     cachedGlyph(a)?.let { g ->
@@ -164,7 +164,9 @@ private fun MainActivity.appPicture(a: App, labeled: Boolean, bannerRow: Boolean
     }
     // A copy: greying the shared icon itself would keep it grey after switching to colour.
     val copy = a.icon.constantState?.newDrawable(resources) ?: a.icon
-    return AppPicture(Mark(if (colour || onColour) copy else copy.mutate().apply { colorFilter = GREYSCALE }, false))
+    val ownColour = colour || onColour
+    return AppPicture(Mark(if (ownColour) copy else copy.mutate().apply { colorFilter = GREYSCALE }, false,
+        filter = if (ownColour) null else GREYSCALE))
 }
 
 /** The picture of [a] for a theme's own tile: the home row's rules, without the banner and the name. */

@@ -142,7 +142,7 @@ Bundled pack reference geometry at 960×540 dp:
 | `grid` | Vertical `ScrollView` + `GridLayout` | fixed 1–8 or `"auto"` | 76 dp | Per-tile when `names != never` |
 
 `apps` also takes `item` (§7.1): the author's look of one app. Without it nothing changes; with it the tile is the
-theme's own tree, one control, and OK opens the app.
+theme's own tree, one control, and OK opens the app. `item` is refused with `iconSize`.
 
 Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
 (`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
@@ -431,25 +431,31 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 | Part | Shows | Takes focus |
 |---|---|---|
 | `text` | Text with live values; sp 8–240; `fit: scroll` moves a long text while its control has focus | No |
-| `image` | An icon (`icon:<name>`), a file of the theme's folder, or one live picture; icons take the node's colour | No |
+| `image` | An icon (`icon:<name>`), a file of the theme's folder, or one live picture (`weather.icon`, `network.icon`, and inside an item `item.icon`/`item.banner`); icons take the node's colour | No |
 | `shape` | A fill (`glass`, `ink`, a colour or 2–3 colour gradient), radius, shadow | No |
 | `progress` | A bar or a ring from one live number 0–1 | No |
 | `list` | Inputs or a set of Plume's controls as items of the author's look (row, column or grid) | Each item |
 
-- **Controls.** A node with `action` (row, column, stack or any part) is a control: it takes focus, OK runs the action,
-  hold OK opens the menu with Plume settings, and it gets Plume's focus lift. No control inside a control. Its spoken
-  name is `label`, else the first text inside.
-- **Items.** `apps.item` and `list.item` are one node each, at most 12 nodes. The item itself is the control; OK opens
-  the app or runs the input or control. Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
-- **Live values.** Clock, weather, timer, network and list counts; a node whose value is missing is gone. A tick
-  changes the text of the view; it does not lay Home out again.
+- **Controls.** A node with `action` (row, column, stack or any part except `list`) is a control: it takes focus, OK
+  runs the action, hold OK opens the menu with Plume settings, and it gets Plume's focus lift. No control inside a
+  control; a control holds no component or `list`. Its spoken name is `label`, else the first text inside.
+- **Items.** `apps.item` and `list.item` are one node each, at most 12 nodes; `apps.item` is refused with `iconSize`.
+  The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
+  Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
+- **Live values.** Clock, weather, timer, network and list counts; a node whose value is missing is gone. Sibling
+  unowned `ink` texts in one parent container share one wallpaper measurement; separate parents can still differ. A
+  tick changes the text of the view without laying Home out again when the new text keeps the same width (tnum
+  clock/timer digits); width-changing updates still lay out.
 - **Conditions (`when`).** A setting is decided while the file is read and may change any size or leave a node out
   (so a setting swaps whole parts, components too). Focus, selection, `empty`, dark, glass, a plain state or a live
   value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y` of the built view.
 - **States and settings.** A state with `setting` is a user setting: saved per theme, one row in Plume settings, building
-  Home again. A plain state changes through the actions `set:<state>=<value>` and `next:<state>`.
+  Home again; a change that would leave the file unreadable is not stored. Settings hides rows that do nothing in the
+  theme (App animations without `apps`; App names when the custom apps item draws `item.name`). A plain state changes
+  through the actions `set:<state>=<value>` and `next:<state>`.
 - **Components and `use`.** A definition with `params` is used with values; the file is expanded before it is read, a
-  cycle is refused, and an error names both the use and the definition.
+  cycle is refused, and an error names both the use and the definition. Every definition is structurally checked, used
+  or not, without expanding it or counting its nodes against layout limits.
 - **Strings.** `@name` texts in `en` and any other language; the lookup is language tag, language, `en`.
 - **Limits.** At most 6 `fill: glass` outside items and 1 in one item; 2 images that fill width and height with a file;
   a picture file is at most 1920 x 1080.
@@ -457,7 +463,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   `theme/Node.kt` (`Part`).
 - **Limitations.** No fonts, no motion between states other than the normal focus lift, no layer list, no blur, mask
   or clip, no theme panels, no custom show cards. A theme that has `apps.item` is as safe as the item's own contrast:
-  the item must read on any wallpaper by `ink`, `onGlass` or a solid fill.
+  the item must read on any wallpaper by `ink`, `onGlass` on a `glass` shape, or a solid fill.
 - **Samples.** `board` and `desk` in `app/src/debug/assets/themes/` (debug builds only) use every part;
   `ThemePartsCheck` walks them on an emulator.
 

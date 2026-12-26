@@ -42,6 +42,7 @@ class ValuesTest {
 
     @Test fun everyRefusalNamesItsPath() {
         val text = """{"type":"text","text":"a"""
+        val manyControls = List(13) { "\"openTimer\"" }.joinToString(",")
         val cases = listOf(
             // text, image, shape, progress
             """{"type":"text"}""" to listOf("Missing layout.children[0].text"),
@@ -69,10 +70,15 @@ class ValuesTest {
             "$text {item.name}\"}" to listOf("only for inside an item"),
             // list
             """{"type":"list","source":"inputs"}""" to listOf("Missing layout.children[0].item"),
+            """{"type":"list","item":{"type":"stack","children":[$text"}]}}""" to listOf("Missing layout.children[0].source"),
             """{"type":"list","source":"inputs","controls":["openTimer"],"item":{"type":"stack","children":[$text"}]}}""" to listOf("controls is only allowed"),
             """{"type":"list","source":"controls","item":{"type":"stack","children":[$text"}]}}""" to listOf("Missing layout.children[0].controls"),
             """{"type":"list","source":"controls","controls":["set"],"item":{"type":"stack","children":[$text"}]}}""" to listOf("controls[0]"),
+            """{"type":"list","source":"controls","controls":["next"],"item":{"type":"stack","children":[$text"}]}}""" to listOf("controls[0]"),
+            """{"type":"list","source":"controls","controls":[$manyControls],"item":{"type":"stack","children":[$text"}]}}""" to listOf("needs 1-12 actions"),
+            """{"type":"list","source":"controls","controls":["openTimer","openTimer"],"item":{"type":"stack","children":[$text"}]}}""" to listOf("repeats an action"),
             """{"type":"list","source":"inputs","items":"grid","item":{"type":"stack","children":[$text"}]}}""" to listOf("columns is required"),
+            """{"type":"list","source":"inputs","items":"column","columns":2,"item":{"type":"stack","children":[$text"}]}}""" to listOf("columns is only allowed"),
             """{"type":"list","source":"inputs","action":"openTimer","item":{"type":"stack","children":[$text"}]}}""" to listOf("not a property of a list"),
             // actions and controls
             "$text\",\"action\":\"boom\"}" to listOf("layout.children[0].action is not an action"),
@@ -87,6 +93,7 @@ class ValuesTest {
             "$text\",\"when\":[{\"if\":{\"dark\":true},\"set\":{\"size\":9}}]}" to listOf("when[0].set.size cannot change"),
             "$text\",\"when\":[{\"if\":{\"dark\":\"maybe\"},\"set\":{\"alpha\":0.5}}]}" to listOf("true or false"),
             "$text\",\"when\":[{\"if\":{},\"set\":{\"alpha\":0.5}}]}" to listOf("needs 1-4 tests"),
+            "$text\",\"when\":[{\"if\":{\"dark\":true,\"glass\":\"off\",\"timer.left\":\"x\",\"apps.count\":\"1\",\"network.connected\":\"true\"},\"set\":{\"alpha\":0.5}}]}" to listOf("when[0].if needs 1-4 tests"),
             """{"type":"spacer","weight":1,"when":[{"if":{"dark":true},"set":{"alpha":0.5}}]}""" to listOf("only settings can be tested"),
             "$text\",\"when\":[" + List(17) { """{"if":{"dark":true},"set":{"alpha":0.5}}""" }.joinToString(",") + "]}" to listOf("more than 16 entries"),
             // use
@@ -100,11 +107,17 @@ class ValuesTest {
         refused(col(text), "", "no string \"nope\"")
         refused(col("""{"type":"text","text":"a"}"""), """"strings":{"fr":{"a":"b"}},""", "strings needs \"en\"")
         refused(col("""{"type":"text","text":"a"}"""), """"strings":{"en":{"a":"b"},"fr":{"c":"d"}},""", "strings.fr.c is not in \"en\"")
+        refused(col(text.replace("@nope", "a")), """"strings":{"en":{"a":"b"},"fr_FR":{"a":"c"}},""", "strings.fr_FR is not a language tag")
+        refused(col(text.replace("@nope", "a")), """"strings":{"en":{"Bad":"b"}},""", "strings.en.Bad: the name must match")
+        refused(col(text.replace("@nope", "a")), """"strings":{"en":{"a":""}},""", "strings.en.a must be 1-200 characters")
         for ((states, anchor) in listOf(
             """"states":{"focused":{"values":["a","b"]}},""" to "belongs to the engine",
             """"states":{"s":{"values":["a"]}},""" to "needs 2-12 values",
+            """"states":{"s":{"values":["a","Bad"]}},""" to "states.s.values[1]",
             """"states":{"s":{"values":["a","a"]}},""" to "repeats a value",
             """"states":{"s":{"values":["a","b"],"setting":{"title":"T","labels":["x"]}}},""" to "one label per value",
+            """"states":{"s":{"values":["a","b"],"setting":{"labels":["A","B"]}}},""" to "Missing states.s.setting.title",
+            """"states":{"s":{"values":["a","b"],"setting":{"title":"T"}}},""" to "Missing states.s.setting.labels",
         )) refused(col(text.replace("@nope", "a")), states, anchor)
         // Definitions: ids, params, a root with none of type, component or use, a node count that only expansion reaches.
         refused(col("""{"use":"d"}"""), """"components":{"d":{"type":"column","id":"x","children":[{"type":"spacer","weight":1}]}},""", "components.d.id")
@@ -114,6 +127,20 @@ class ValuesTest {
         refused("""{"type":"column","children":[{"type":"text","text":"a"}]}""", "", "action or a list")
         refused(col("""{"type":"text","text":"a","action":"nextShowList"}""").replace("""{"component":"cards","width":"fill"}""", """{"component":"clock"},{"component":"apps","width":"fill"}"""),
             "", "needs the cards component")
+    }
+
+    @Test fun stateAndDefinitionLimitsAreRefused() {
+        val ok = """{"type":"text","text":"a"}"""
+        val manyStates = List(25) { "\"s$it\":{\"values\":[\"a\",\"b\"]}" }.joinToString(",")
+        refused(col(ok), """"states":{$manyStates},""", "more than 24 entries")
+        val manySettings = List(13) { "\"s$it\":{\"values\":[\"a\",\"b\"],\"setting\":{\"title\":\"T\",\"labels\":[\"A\",\"B\"]}}" }.joinToString(",")
+        refused(col(ok), """"states":{$manySettings},""", "More than 12 states are settings")
+        val manyValues = List(13) { "\"v$it\"" }.joinToString(",")
+        refused(col(ok), """"states":{"s":{"values":[$manyValues]}},""", "needs 2-12 values")
+        val manyDefs = List(65) { "\"d$it\":{\"type\":\"text\",\"text\":\"a\"}" }.joinToString(",")
+        refused(col(ok), """"components":{$manyDefs},""", "more than 64 definitions")
+        val manyParams = List(17) { "\"p$it\"" }.joinToString(",")
+        refused(col(ok), """"components":{"d":{"params":[$manyParams],"type":"text","text":"a"}},""", "more than 16 names")
     }
 
     @Test fun parametersTakeRawValuesTextOrAreRefused() {
@@ -195,6 +222,65 @@ class ValuesTest {
         assertEquals("d", text(mapOf("dark" to "false", "glass" to "clear")))
         assertEquals(0.5f, part.whens.applyTo(part.base, live(mapOf("dark" to "true"))).alpha)
         assertNull(part.whens.applyTo(part.base, live(emptyMap())).alpha)
+    }
+
+    @Test fun settingsStayInOrderAroundLiveEntries() {
+        val layout = col(listOf(
+            """{"type":"text","text":"A","when":[
+                {"if":{"dark":true},"set":{"color":"#ff0000"}},
+                {"if":{"size":"small"},"set":{"color":"#00ff00"}}]}""",
+            """{"type":"text","text":"E","when":[
+                {"if":{"size":"small"},"set":{"color":"#0000ff"}},
+                {"if":{"dark":true},"set":{"color":"#ff0000"}}]}""",
+            """{"type":"text","text":"B","when":[
+                {"if":{"size":"small"},"set":{"text":"small"}},
+                {"if":{"dark":true},"set":{"text":"dark"}}]}""",
+            """{"type":"text","text":"C","when":[
+                {"if":{"dark":true},"set":{"text":"dark"}},
+                {"if":{"size":"small"},"set":{"text":"small"}}]}""",
+            """{"type":"shape","when":[
+                {"if":{"size":"small"},"set":{"fill":"#111111"}},
+                {"if":{"dark":true},"set":{"fill":"#222222"}}]}""",
+            """{"type":"shape","when":[
+                {"if":{"dark":true},"set":{"fill":"#222222"}},
+                {"if":{"size":"small"},"set":{"fill":"#111111"}}]}""",
+        ).joinToString(","))
+        val small = parse(layout, strings + sizeState, mapOf("size" to "small"))
+        val dark = live(mapOf("dark" to "true"))
+        fun look(index: Int) = part(small, index).let { it.whens.applyTo(it.base, dark) }
+        fun text(index: Int) = look(index).text!!.render { null }
+        assertEquals(Tone.Fixed(0xFF00ff00.toInt()), look(0).color) // the later setting wins over the live entry
+        assertEquals(Tone.Fixed(0xFFff0000.toInt()), look(1).color)
+        assertEquals("dark", text(2))
+        assertEquals("small", text(3))
+        assertEquals(Fill.Plain(Tone.Fixed(0xFF222222.toInt())), look(4).fill)
+        assertEquals(Fill.Plain(Tone.Fixed(0xFF111111.toInt())), look(5).fill)
+    }
+
+    @Test fun aHiddenNodeIsStillDroppedWhenSettingsHideIt() {
+        val layout = col(listOf(
+            """{"type":"text","text":"A","visible":false,"when":[{"if":{"size":"small"},"set":{"visible":false,"color":"#ff0000"}}]}""",
+            """{"type":"text","text":"B","when":[{"if":{"size":"small"},"set":{"visible":false}}]}""",
+        ).joinToString(","))
+        val small = parse(layout, strings + sizeState, mapOf("size" to "small"))
+        assertEquals(listOf("cards"), small.layout.children.map { it.name })
+        val big = parse(layout, strings + sizeState)
+        assertEquals(listOf("text", "cards"), big.layout.children.map { it.name })
+    }
+
+    @Test fun settingVisibleStaysInOrderWithALiveVisibleEntry() {
+        val layout = col(listOf(
+            """{"type":"text","text":"A","when":[
+                {"if":{"dark":true},"set":{"visible":true}},
+                {"if":{"size":"small"},"set":{"visible":false}}]}""",
+        ).joinToString(","))
+        val small = parse(layout, strings + sizeState, mapOf("size" to "small"))
+        val smallPart = part(small)
+        assertFalse(smallPart.whens.applyTo(smallPart.base, live(mapOf("dark" to "true"))).visible!!)
+        val big = parse(layout, strings + sizeState)
+        val bigPart = part(big)
+        assertNull(bigPart.whens.applyTo(bigPart.base, live(emptyMap())).visible)
+        assertTrue(bigPart.whens.applyTo(bigPart.base, live(mapOf("dark" to "true"))).visible!!)
     }
 
     @Test fun settingsDecideSizesAndSwapWholeParts() {

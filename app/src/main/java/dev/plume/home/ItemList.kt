@@ -48,7 +48,7 @@ internal fun MainActivity.itemView(parts: Parts, node: Node, values: ItemValues,
     }
     root.clipToOutline = false // the item draws its own corners; Plume's would cut its shadow and lift
     (root as? ViewGroup)?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-    root.contentDescription = values.name
+    root.contentDescription = root.contentDescription?.takeIf { it.isNotBlank() } ?: values.name
     root.setOnClickListener { onClick() }
     return root
 }
@@ -108,10 +108,10 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     }
 
     /** How many items there are. */
-    val count: Int get() = host.childCount
+    val count: Int get() = visibleChildren().size
 
     /** The place of the item focus entered last, counted from 1; null before the first focus. */
-    val selected: Int? get() = selectedKey?.let { k -> viewFor(k)?.let { host.indexOfChild(it) + 1 } }
+    val selected: Int? get() = selectedKey?.let { k -> visibleChildren().indexOfFirst { keyOf(it) == k }.takeIf { it >= 0 }?.plus(1) }
 
     private fun entries(): List<Entry> = when (source) {
         Source.INPUTS -> a.sources.sortedBy { it.label.lowercase() }.map { src ->
@@ -123,6 +123,8 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     }.take(MAX_LIST_ITEMS)
 
     private fun keyOf(v: View) = (v.getTag(R.id.themePart) as? String)?.substringAfter('|')
+
+    private fun visibleChildren(): List<View> = (0 until host.childCount).map { host.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
 
     /** Builds the items again when the source changed; keeps focus and the selected item. */
     fun render() {
@@ -148,9 +150,13 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
                 if (a.showsFocus(view)) select(values.key)
             }
             host.addView(v, params(i, gap))
+            if (values.key == selectedKey) parts.itemFocus(v, v.isFocused, true)
         }
         if (selectedKey !in next.map { it.values.key }) selectedKey = null
-        if (focus != null) (focusKey?.let(::viewFor) ?: host.getChildAt(minOf(at, host.childCount - 1)) ?: near(box) ?: a.homeFallback(null))?.requestFocus()
+        if (focus != null) {
+            val fallback = visibleChildren().minByOrNull { abs(host.indexOfChild(it) - at) }
+            (focusKey?.let(::viewFor) ?: fallback ?: near(box) ?: a.homeFallback(null))?.requestFocus()
+        }
         parts.changed(group)
     }
 
@@ -191,9 +197,9 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         parts.changed(group)
     }
 
-    fun viewFor(itemKey: String): View? = (0 until host.childCount).map { host.getChildAt(it) }.firstOrNull { keyOf(it) == itemKey }
+    fun viewFor(itemKey: String): View? = visibleChildren().firstOrNull { keyOf(it) == itemKey }
 
-    fun first(): View? = host.getChildAt(0)
+    fun first(): View? = visibleChildren().firstOrNull()
 
     /** The item focus enters the list on: the last one it was on, else the first. */
     private fun entry(): View? = selectedKey?.let { viewFor(it) } ?: first()
@@ -216,8 +222,9 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         entry = { _, _ -> entry() },
         owns = { v -> v.parent === host },
         step = { v, k ->
-            val at = appStep(host.indexOfChild(v), k, host.childCount, items, columns)
-            if (at >= 0) host.getChildAt(at) else null // past its end: what lies that way, else [edge]
+            val kids = visibleChildren()
+            val at = appStep(kids.indexOf(v), k, kids.size, items, columns)
+            if (at >= 0) kids[at] else null // past its end: what lies that way, else [edge]
         },
         edge = { v, k -> if (k in back || k in forward) v else null },
     )
