@@ -452,7 +452,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
 | network | `network.connected` true / false, `network.icon` |
-| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus) |
+| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`) |
 | item (inside an `item` only) | `item.name`, `item.icon`, and for apps `item.banner` |
 
 A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and

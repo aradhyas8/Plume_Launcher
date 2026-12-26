@@ -386,7 +386,7 @@ class ActivityTest : Instrumentation() {
             sendStatus(0, result)
         } catch (e: Throwable) {
             failures++
-            result.putString("stack", e.stackTraceToString())
+            result.putString("stack", e.stackTraceToString().take(6000)) // a StackOverflowError's own trace is too big for the status
             sendStatus(-2, result)
         }
     }

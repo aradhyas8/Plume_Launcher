@@ -21,6 +21,9 @@ t_instrument=${ADB_INSTRUMENT_TIMEOUT:-240}
 t_instrument_small=${ADB_INSTRUMENT_SMALL_TIMEOUT:-60}
 # LayoutFitCheck: 18 pack x icon x display combinations plus restores, ~80 s locally.
 t_instrument_layout=${ADB_INSTRUMENT_LAYOUT_TIMEOUT:-600}
+# ThemePartsCheck: light and dark on Board and Desk, 38 tests: 142-171 s in six passing runs on an API 30 emulator,
+# 224 s in one slowed by a second emulator (the 60 s small limit killed it after 16 tests). The limit is 2.7x the slowest.
+t_instrument_parts=${ADB_INSTRUMENT_PARTS_TIMEOUT:-600}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
 
@@ -80,6 +83,13 @@ run_check() {
     if ! grep -qE "[0-9]+ tests, 0 failures" "$log" || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" "$log"; then
         failed="$failed $name"
         echo "$name" >> failed-checks.txt
+        # A killed or crashed run never reaches its finally: drop the state it may have left (the theme pack and the
+        # settings it wrote in home.xml, the ThemeParts banner fixture, font scale) so the next check starts like the first
+        # one did. Only those keys go: the rest of home.xml (What's new seen, setup shown) is still wanted by the next check.
+        run_adb "$t_shell" "$adb" shell am force-stop dev.plume || true
+        run_adb "$t_shell" "$adb" shell "run-as dev.plume sed -i -E '/name=\"(theme_pack|theme|sort|order|theme_fails|theme_crash|lock_pin)\"|name=\"theme_set\./d' shared_prefs/home.xml" || true
+        run_adb "$t_shell" "$adb" shell run-as dev.plume rm -f shared_prefs/home.xml.bak files/app-pictures/dev.plume.test.parts0-banner.png || true
+        run_adb "$t_shell" "$adb" shell settings delete system font_scale || true
     fi
 }
 
@@ -104,7 +114,7 @@ run_check ListEnds dev.plume.ListEndsCheck
 run_check Back dev.plume.BackCheck
 run_check HoldSettings dev.plume.HoldSettingsCheck
 # The two sample themes of the debug build (board, desk): parts, settings, states, lists.
-run_check ThemeParts dev.plume.ThemePartsCheck
+run_check ThemeParts dev.plume.ThemePartsCheck "$t_instrument_parts"
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
@@ -142,4 +152,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"
+echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings ThemeParts AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"

@@ -43,7 +43,7 @@ internal fun Node.showsName(): Boolean {
 internal fun MainActivity.itemView(parts: Parts, node: Node, values: ItemValues, top: Int, selected: (View) -> Boolean, onClick: () -> Unit): View {
     val root = parts.item(node, values)
     val lifts = !node.testsFocus()
-    style(root, dp(look.shape.tileRadius), card = false, lift = if (lifts) look.focus.lift else 1f, rise = lifts, top = top, sheen = false, shadow = false) { focused ->
+    style(root, dp(look.shape.tileRadius), card = false, lift = if (lifts) look.focus.lift else 1f, rise = lifts, top = top, sheen = false, shadow = false, own = true) { focused ->
         parts.itemFocus(root, focused, focused || selected(root))
     }
     root.clipToOutline = false // the item draws its own corners; Plume's would cut its shadow and lift
@@ -111,7 +111,10 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     val count: Int get() = visibleChildren().size
 
     /** The place of the item focus entered last, counted from 1; null before the first focus. */
-    val selected: Int? get() = selectedKey?.let { k -> visibleChildren().indexOfFirst { keyOf(it) == k }.takeIf { it >= 0 }?.plus(1) }
+    val selected: Int? get() = selectedKey?.let(::placeOf)
+
+    /** The place of the item with [itemKey] among those shown, from 1; null when it is hidden or gone. */
+    fun placeOf(itemKey: String): Int? = visibleChildren().indexOfFirst { keyOf(it) == itemKey }.takeIf { it >= 0 }?.plus(1)
 
     private fun entries(): List<Entry> = when (source) {
         Source.INPUTS -> a.sources.sortedBy { it.label.lowercase() }.map { src ->
@@ -124,7 +127,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
 
     private fun keyOf(v: View) = (v.getTag(R.id.themePart) as? String)?.substringAfter('|')
 
-    private fun visibleChildren(): List<View> = (0 until host.childCount).map { host.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+    private fun visibleChildren(): List<View> = host.shownChildren()
 
     /** Builds the items again when the source changed; keeps focus and the selected item. */
     fun render() {

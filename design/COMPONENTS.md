@@ -360,8 +360,8 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   wraps height; opens by hanging over rows via negative bottom margin so rows
   below do not move; long text ellipsizes; if Cue empties while focused, focus
   moves to first shown top-bar icon.
-- **Focus and navigation:** not a geometric target; reached only by Left from
-  first shown top-bar icon (returns to first icon with Right from last cell).
+- **Focus and navigation:** not a geometric target while the layout has a top bar: reached only by Left from
+  first shown top-bar icon; with no top bar it is a stop like the others and the box that lies that way (Up from the apps) reaches it (returns to first icon with Right from last cell).
   While focused, Up/Down moves rows (marks, seek bar, actions); Down from last
   row leaves to the apps/cards box under the Cue (`navFlow` rules 3–4, never
   the bar), else apps entry → cards → hidden overlay reveal; Left/Right moves

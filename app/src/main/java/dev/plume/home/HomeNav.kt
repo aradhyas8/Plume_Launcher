@@ -113,8 +113,9 @@ internal fun liesToward(key: Int, from: Box, to: Box): Boolean = focusDir(key).l
  */
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     val top = homeTop.stop()
-    val stops = homeStops(top)
     val cue = isl.cue
+    val stops = homeStops(top)
+    val cueStop = stops.firstOrNull { it.id == CUE_ID }
     val cards = stops[1].takeIf { homeCards.overlay && homeCards.rowShow() == "down" && homeCards.watchList.isNotEmpty() }
     val hidden = cards?.takeUnless { homeCards.rowOut }
     fun reveal(stop: Stop<View>, from: String?): View? {
@@ -126,12 +127,16 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     }
     // Cue owns its keys until Down leaves its bottom control. Down goes to the box under the Cue (apps, cards, or a
     // revealed overlay), never back up to the bar; apps-first is only the fallback when no box lies below.
-    if (v === cue) return isl.key(key) {
-        when (val move = navFlow(stops.filter { it !== top }, null, key, viewBox(cue), hidden = hidden)) {
+    if (v === cue) {
+        fun out(k: Int) = when (val move = navFlow(stops.filter { it !== top && it !== cueStop }, null, k, viewBox(cue), hidden = hidden)) {
             is Nav.Focus -> move.view
             is Nav.Reveal -> reveal(move.stop, null)
             else -> null
-        } ?: homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
+        }
+        // Without a top bar Cue is a stop of its own, so its edges leave by the box that lies that way, like any component.
+        return isl.key(key, beyond = { k -> if (cueStop != null) out(k) else null }) {
+            out(key) ?: homeApps.entry() ?: homeCards.first() ?: hidden?.let { reveal(it, null) }
+        }
     }
     val owner = stops.firstOrNull { it.owns(v) }
     // The focused view's own box, clipped to its component's viewport: a tile in a scrolled row lies partly outside it.
@@ -148,12 +153,32 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     }
 }
 
-/** The stops in the order the flow reads them: apps, cards, the top bar, then the theme's own parts (none in the shipped themes). */
+/**
+ * The stops in the order the flow reads them: apps, cards, the top bar, then the theme's own parts (none in the shipped
+ * themes), then Cue when the layout has no top bar to reach it from (see [cueStop]).
+ */
 private fun MainActivity.homeStops(top: Stop<View>): List<Stop<View>> {
     val base = listOf(homeApps.stop(), homeCards.stop(), top)
-    val own = parts ?: return base
-    return base + own.controls.map { controlStop(it) } + own.lists.map { it.stop() }
+    val own = parts
+    val all = if (own == null) base else base + own.controls.map { controlStop(it) } + own.lists.map { it.stop() }
+    return if (top.box() == null) all + cueStop(isl.cue) else all
 }
+
+/** Cue's stop id; the one only a layout without a top bar has. */
+private const val CUE_ID = "cue"
+
+/**
+ * Cue as a stop, for a layout without a top bar: the bar's end icon is the only way in otherwise ([TopRow]'s cueBeside).
+ * Focus enters on the pill while it is on screen; its own keys are handled by [homeNav]'s Cue branch, not here.
+ */
+private fun cueStop(v: View) = Stop<View>(
+    id = CUE_ID,
+    box = { viewBox(v) },
+    entry = { _, _ -> v.takeIf { it.isFocusable && it.isShown } },
+    owns = { it === v },
+    step = { _, _ -> null },
+    edge = { _, _ -> null },
+)
 
 /** A theme's own control: its box is the view's own, focus enters on it and stays on it at its edges. */
 private fun controlStop(v: View) = Stop<View>(

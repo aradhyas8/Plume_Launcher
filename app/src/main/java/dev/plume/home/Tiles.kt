@@ -431,7 +431,7 @@ internal fun MainActivity.repaintFocus() {
  * top sheen; dark mode brightens the glass gradient instead (a white sheen would haze it grey).
  * Only transform/alpha/colour change, so it stays on the GPU and costs no re-layout.
  */
-internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, top: Int = BLEED_TOP, sheen: Boolean = true, shadow: Boolean = true, onFocus: ((Boolean) -> Unit)? = null) {
+internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float = look.focus.lift, frost: Boolean = true, rise: Boolean = true, top: Int = BLEED_TOP, sheen: Boolean = true, shadow: Boolean = true, own: Boolean = false, onFocus: ((Boolean) -> Unit)? = null) {
     fun gradient(top: Int, bottom: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
         cornerRadius = radius.toFloat()
         setDither(true)
@@ -441,10 +441,11 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
     val lit = if (card) Baked(baked, cardBakeKey(look, lookRev, radius, lit = true), gradient(look.cardLitTop, look.cardLitBottom)) else null
     val frosted = frost && card && glassActive()
     if (frosted) glass.add(v, radius.toFloat(), sheen)
-    v.background = if (dark && card) rimCard(radius, false, frosted = frosted) else rest ?: GradientDrawable().apply { cornerRadius = radius.toFloat() }
+    // [own]: the view's background, elevation and translationZ belong to a theme part, which paints them itself.
+    if (!own) v.background = if (dark && card) rimCard(radius, false, frosted = frosted) else rest ?: GradientDrawable().apply { cornerRadius = radius.toFloat() }
     if (!dark && sheen) v.foreground = sheenLayer
     v.clipToOutline = true
-    v.elevation = if (card) dp(2).toFloat() else 0f
+    if (!own) v.elevation = if (card) dp(2).toFloat() else 0f
     v.isFocusable = true
     v.isClickable = true
     v.setOnLongClickListener { if (!holdFired) fireHold(v); true }
@@ -476,11 +477,11 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
         val h = v.height.toFloat()
         val risen = if (focused && rise) focusRise(h, grow, dp(CLASSIC_RISE).toFloat(), look.focus.rise, dp(top).toFloat()) else 0f
         val held = if (focused && v === homeApps.grabbed) grabRise(h, grow, risen, dp(GRAB_RISE).toFloat(), dp(top).toFloat()) else 0f
-        v.animate()
+        val move = v.animate()
             .scaleX(grow).scaleY(grow)
             .translationY(-risen - held)
-            .translationZ(if (focused && shadow) dp(14).toFloat() else 0f)
-            .setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
+        if (!own) move.translationZ(if (focused && shadow) dp(14).toFloat() else 0f)
+        move.setDuration(look.focus.duration).setInterpolator(DECELERATE).start()
     }
     // A tile built before the box width is known is laid out once at the fallback size before the row resizes it:
     // finish the lift against the size it finally has, not that transient one.

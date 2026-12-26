@@ -344,7 +344,8 @@ internal class CueView(private val a: MainActivity) {
         cueList = cueAll(now)
         ui.removeCallbacks(cueTick)
         if (cueList.isEmpty()) {
-            if (cue.isFocused) findViewById<View?>(homeTop.shownTop().first())?.requestFocus()
+            // No top bar in the theme: the first view Home has instead, so focus is never left on a hidden Cue.
+            if (cue.isFocused) (findViewById<View?>(homeTop.shownTop().first()) ?: homeFallback(null))?.requestFocus()
             if (homeTop.last === cue) homeTop.last = null
             cueWant = null
             // Back to the rest size and margins: an open width or hang must not outlive the tile. Only when open, so
@@ -642,8 +643,11 @@ internal class CueView(private val a: MainActivity) {
         ui.postDelayed(seekSend, 450)
     }
 
-    /** The remote's arrows while Cue is selected: rows with Up and Down, cells with Left and Right. */
-    fun MainActivity.cueKey(key: Int, below: () -> View?): View? {
+    /**
+     * The remote's arrows while Cue is selected: rows with Up and Down, cells with Left and Right. [beyond] names the view
+     * a key leaves to when Cue is at its own edge that way (null: focus stays); only a layout without a top bar gives one.
+     */
+    fun MainActivity.cueKey(key: Int, below: () -> View?, beyond: (Int) -> View? = { null }): View? {
         val item = cueItem ?: return null
         val rows = cueRows(item)
         val row = cueAt?.row
@@ -654,18 +658,19 @@ internal class CueView(private val a: MainActivity) {
             else -> 0 to 0
         }
         when (key) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (rowAt > 0) toCueRow(rows[rowAt - 1])
+            KeyEvent.KEYCODE_DPAD_UP -> if (rowAt > 0) toCueRow(rows[rowAt - 1]) else beyond(key)?.let { return it }
             KeyEvent.KEYCODE_DPAD_DOWN -> if (rowAt < rows.size - 1) toCueRow(rows[rowAt + 1]) else return below() ?: cue
             KeyEvent.KEYCODE_DPAD_LEFT -> when {
                 row == CueRow.BAR -> seekBy(-1)
                 at < 0 -> toCueRow(CueRow.ACTIONS) // no button selected: this key selects one
                 at > 0 -> toCueCell(at - 1)
+                else -> beyond(key)?.let { return it }
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> when {
                 row == CueRow.BAR -> seekBy(1)
                 at < 0 -> toCueRow(CueRow.ACTIONS)
                 at < cells - 1 -> toCueCell(at + 1)
-                else -> return findViewById<View>(homeTop.shownTop().first())
+                else -> return findViewById<View?>(homeTop.shownTop().first()) ?: beyond(key)
             }
             else -> return null
         }
@@ -832,7 +837,7 @@ internal class CueView(private val a: MainActivity) {
     fun setUp() = a.setUpCue()
     fun start() = a.cueStart()
     fun stop() = a.cueStop()
-    fun key(key: Int, below: () -> View?) = a.cueKey(key, below)
+    fun key(key: Int, beyond: (Int) -> View? = { null }, below: () -> View?) = a.cueKey(key, below, beyond)
     fun menu(anchor: View) = a.timerMenu(anchor)
     fun hold() = a.cueHoldMenu()
     fun back() = a.cueBack()

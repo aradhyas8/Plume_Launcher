@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.net.NetworkCapabilities
 import android.text.format.DateFormat
+import android.view.View
+import android.view.ViewGroup
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.cue.CueTimers
@@ -14,7 +16,6 @@ import dev.plume.cue.cueClock
 import dev.plume.cue.islFraction
 import dev.plume.theme.Node
 import dev.plume.theme.Part
-import dev.plume.theme.Source
 
 /** Everything the part's look depends on: live values, states and engine states. */
 internal fun Part.names(): Set<String> {
@@ -52,11 +53,14 @@ internal fun nextTick(now: Long, clock: Boolean, seconds: Boolean, left: Long?):
 /** How many items a list shows from [total]: the same cap as [ItemList] renders. */
 internal fun listItemCount(total: Int) = minOf(total, MAX_LIST_ITEMS)
 
+/** The children a theme left showing: the only ones a count or a place in "2 of 5" may include. */
+internal fun ViewGroup.shownChildren(): List<View> = (0 until childCount).map(::getChildAt).filter { it.visibility == View.VISIBLE }
+
 /** Live values for theme parts. [used]: the live names in the pack, conditions too. */
 internal class HomeData(val a: MainActivity, val used: Set<String>) {
     private val last = HashMap<String, String?>()
-    /** By group ("apps", "inputs", "controls"): the place of the item that had focus last, from 1. */
-    val selected = HashMap<String, Int>()
+    /** By group ("apps", "inputs", "controls"): the tag of the item that had focus last. Its place is found when read: items may hide or move. */
+    val selected = HashMap<String, String>()
     private val clock = used.any { it.startsWith("clock.") }
     private val timer = "timer.left" in used || "timer.progress" in used
     private var on = false
@@ -110,17 +114,25 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "inputs.count" -> count("inputs").toString()
         "controls.count" -> count("controls").toString()
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
-            selected[group]?.coerceAtMost(count(group))?.takeIf { it > 0 }?.toString()
+            selected[group]?.let { place(group, it) }?.toString()
         }
         else -> null
     }
 
+    /** Items a theme hides are not counted. */
     private fun count(group: String): Int = when (group) {
-        "apps" -> a.homeApps.appTileCount()
-        "inputs" -> listItemCount(a.sources.size)
+        "apps" -> a.homeApps.host?.shownChildren()?.size ?: 0
+        "inputs" -> list(group)?.count ?: listItemCount(a.sources.size)
         // ponytail: one number for all; the first controls list counts when a theme has two.
-        else -> a.parts?.lists?.firstOrNull { it.node.part?.source == Source.CONTROLS }?.node?.part?.controls.orEmpty().count { a.actionUsable(it) }
+        else -> list(group)?.count ?: 0
     }
+
+    private fun list(group: String) = a.parts?.lists?.firstOrNull { it.node.part?.source?.storedName == group }
+
+    /** The place from 1 among the items shown, of the item with [tag]; null when it is hidden or gone. */
+    private fun place(group: String, tag: String): Int? =
+        if (group == "apps") a.homeApps.host?.shownChildren()?.indexOfFirst { it.tag == tag }?.takeIf { it >= 0 }?.plus(1)
+        else a.parts?.lists?.firstOrNull { it.key == tag.substringBefore('|') }?.placeOf(tag.substringAfter('|'))
 
     private fun pattern() = a.timePattern(DateFormat.is24HourFormat(a))
 

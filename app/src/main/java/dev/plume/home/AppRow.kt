@@ -712,6 +712,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 if (j !in 0 until appTileCount()) return true
                 if (grabbed === v) {
                     swapChildren(row, i, j)
+                    parts?.changed("apps") // the place of a tile in "2 of 5" moved
                     showNames()
                     v.requestFocus()
                     return true

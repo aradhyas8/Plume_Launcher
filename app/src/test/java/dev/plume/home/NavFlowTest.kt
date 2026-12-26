@@ -310,4 +310,24 @@ class NavFlowTest {
         assertTrue(nav is Nav.Focus<*>)
         assertEquals("#0", nav.view)
     }
+
+    // No top bar: Cue is a stop of its own, a pill above the apps (Board's layout).
+    private val pill = Box(800, 40, 1100, 76)
+
+    @Test fun upFromTheAppsReachesCueWhenItHasItsOwnStop() {
+        val nav = navFlow(listOf(apps, cards, stop("cue", box = pill)), "apps.1", KeyEvent.KEYCODE_DPAD_UP, srcBox = Box(850, 397, 1070, 549))
+        assertEquals("cue.entry", nav.view)
+    }
+
+    @Test fun cueNeverTakesTheKeyWithoutItsStop() {
+        assertTrue(navFlow(listOf(apps, cards), "apps.1", KeyEvent.KEYCODE_DPAD_UP, srcBox = Box(850, 397, 1070, 549)) is Nav.None)
+    }
+
+    @Test fun cueLeavesDownToTheAppsAndUpToAControlWhenTheOtherStopsAreAsked() {
+        val control = control("#0", Box(1500, 20, 1560, 80))
+        val others = listOf(apps, cards, control)
+        assertEquals("apps.entry", navFlow(others, null, KeyEvent.KEYCODE_DPAD_DOWN, srcBox = pill).view)
+        assertEquals("#0", navFlow(others, null, KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = pill).view)
+        assertNull(navFlow(others, null, KeyEvent.KEYCODE_DPAD_UP, srcBox = pill).view)
+    }
 }

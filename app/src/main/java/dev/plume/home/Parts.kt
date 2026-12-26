@@ -12,7 +12,6 @@ import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
@@ -28,7 +27,6 @@ import dev.plume.theme.Fill
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
 import dev.plume.theme.Pack
-import dev.plume.theme.Source
 import dev.plume.theme.Template
 import dev.plume.theme.Tone
 import dev.plume.theme.applyTo
@@ -235,7 +233,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
-        if (styled && names.isNotEmpty()) update(all().filter { b -> b.names.any { it in names } })
+        // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
+        if (styled) update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups })
     }
 
     /** Look, ink or glass changed: everything again. */
@@ -264,12 +263,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     /** Which app, input or control has focus, for "2 of 5". */
     private val picked = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
-        val row = now?.parent as? ViewGroup ?: return@OnGlobalFocusChangeListener
-        val key = (now.getTag(R.id.themePart) as? String)?.substringBefore('|')
-        val group = if (row === a.homeApps.host) "apps"
-            else lists.firstOrNull { it.key == key && now !in controls }?.node?.part?.source?.storedName ?: return@OnGlobalFocusChangeListener
-        data.selected[group] = row.indexOfChild(now) + 1
+        val group = now?.let(::groupOf) ?: return@OnGlobalFocusChangeListener
+        data.selected[group] = (if (group == "apps") now.tag else now.getTag(R.id.themePart)) as? String ?: return@OnGlobalFocusChangeListener
         changed(group)
+    }
+
+    /** "apps", "inputs" or "controls" for an app or list item; null for anything else. */
+    private fun groupOf(v: View): String? {
+        val row = v.parent ?: return null
+        if (row === a.homeApps.host) return "apps"
+        val key = (v.getTag(R.id.themePart) as? String)?.substringBefore('|')
+        return lists.firstOrNull { it.key == key && v !in controls }?.node?.part?.source?.storedName
     }
 
     private fun focus(group: Group, focused: Boolean, selected: Boolean) {
@@ -283,7 +287,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private fun value(b: Bound, name: String): String? = when (name) {
         "focused" -> b.group.focused.toString()
         "selected" -> b.group.selected.toString()
-        "empty" -> (if (b.part.source == Source.INPUTS) data.text("inputs.count") == "0" else b.part.controls.none { a.actionUsable(it) }).toString()
+        "empty" -> ((lists.firstOrNull { it.view === b.view }?.count ?: 0) == 0).toString() // items a theme hides do not count
         "dark" -> a.dark.toString()
         "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
         "item.name" -> b.group.item?.name
@@ -292,7 +296,21 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     private fun Template.text(b: Bound) = render { value(b, it) }
 
+    private var republishing = false
+
+    /** An item a theme hides or shows changes the counts and places of its group: they are read again, once, so no condition can loop. */
     private fun update(nodes: List<Bound>, animate: Boolean = false) {
+        val roots = nodes.map { it.view }.filter { groups[it]?.item != null }
+        val seen = roots.map { it.visibility }
+        refresh(nodes, animate)
+        if (republishing) return
+        val moved = roots.filterIndexed { i, v -> v.visibility != seen[i] }.mapNotNull(::groupOf).toSet()
+        if (moved.isEmpty()) return
+        republishing = true
+        try { changed(*moved.toTypedArray()) } finally { republishing = false }
+    }
+
+    private fun refresh(nodes: List<Bound>, animate: Boolean) {
         val gone = nodes.filter { !update(it, animate) && it.view.visibility != View.GONE }.map { it.view }
         if (gone.isEmpty()) return
         // Focus leaves before its view does, or Android puts it on whatever comes first: to the nearest control still there.

@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -18,6 +19,15 @@ import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppPictures
+import dev.plume.home.HomeBuilder
+import dev.plume.home.ItemList
+import dev.plume.home.ItemValues
+import dev.plume.home.Mark
+import dev.plume.home.Parts
+import dev.plume.home.findComponent
+import dev.plume.home.itemView
+import dev.plume.theme.Component
+import dev.plume.theme.ThemeFile
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FROSTED
@@ -37,6 +47,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class ThemePartsCheck(private val runner: Instrumentation) {
     private val context = runner.targetContext
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+    private val partsField = MainActivity::class.java.getDeclaredField("parts").apply { isAccessible = true }
     private val appCache = MainActivity::class.java.getDeclaredField("APPS").apply { isAccessible = true }
     private lateinit var home: MainActivity
 
@@ -79,10 +90,13 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                         test("desk/plain state updates text") { plainState() }
                         test("desk/ticks make no layout pass") { ticks() }
                         test("desk/inputs open, return and go") { inputs() }
+                        test("desk/hidden items leave the counts and places") { hiddenItems() }
                     } else {
                         test("board/zero one and 25 apps") { appCounts() }
                         test("board/edit mode moves an item") { editMode() }
+                        test("board/keys reach and leave Cue") { cueReach() }
                         test("board/mono icon style") { mono() }
+                        test("board/custom item keeps its own fill and shadow") { ownItemFill() }
                     }
                     test("$pack/labels") { labels() }
                     test("$pack/long text") { longText(pack) }
@@ -102,24 +116,32 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 }
             }
         } finally {
-            CueTimers.cancelTimer(context)
-            if (::home.isInitialized) finish()
-            shell(if (savedScale == "null" || savedScale.isEmpty()) "settings delete system font_scale" else "settings put system font_scale $savedScale")
-            runner.runOnMainSync { appCache.set(null, savedCache) }
-            if (savedBanner == null) bannerFile.delete() else bannerFile.writeBytes(savedBanner)
-            prefs.edit().clear().apply {
-                saved.forEach { (k, v) ->
-                    @Suppress("UNCHECKED_CAST")
-                    when (v) {
-                        is Boolean -> putBoolean(k, v)
-                        is Int -> putInt(k, v)
-                        is Long -> putLong(k, v)
-                        is Float -> putFloat(k, v)
-                        is String -> putString(k, v)
-                        is Set<*> -> putStringSet(k, v as Set<String>)
+            // Every step runs even when an earlier one throws (a Home that will not close must not leave the pack, font
+            // scale or banner behind); the first failure is rethrown at the end.
+            var failure: Throwable? = null
+            fun step(body: () -> Unit) { try { body() } catch (e: Throwable) { if (failure == null) failure = e } }
+            step { CueTimers.cancelTimer(context) }
+            step { if (::home.isInitialized) finish() }
+            step { shell(if (savedScale == "null" || savedScale.isEmpty()) "settings delete system font_scale" else "settings put system font_scale $savedScale") }
+            step { runner.runOnMainSync { appCache.set(null, savedCache) } }
+            step { if (savedBanner == null) bannerFile.delete() else bannerFile.writeBytes(savedBanner) }
+            // Last, so a Home that is still closing cannot write over the restored values.
+            step {
+                prefs.edit().clear().apply {
+                    saved.forEach { (k, v) ->
+                        @Suppress("UNCHECKED_CAST")
+                        when (v) {
+                            is Boolean -> putBoolean(k, v)
+                            is Int -> putInt(k, v)
+                            is Long -> putLong(k, v)
+                            is Float -> putFloat(k, v)
+                            is String -> putString(k, v)
+                            is Set<*> -> putStringSet(k, v as Set<String>)
+                        }
                     }
-                }
-            }.commit()
+                }.commit()
+            }
+            failure?.let { throw it }
         }
     }
 
@@ -331,6 +353,72 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         await("Focus was lost with the last input") { !list.view.isShown && home.currentFocus in home.parts!!.controls }
     }
 
+    private fun setParts(p: Parts?) = partsField.set(home, p) // the setter is private; the check puts its own tree in for a while
+
+    /**
+     * Two lists of one source, built from a small theme of the test's own and set as Home's parts for the check, with items
+     * hidden by a state (the engine's own path): the first list's label reads "place/count" of what shows. Hiding the others
+     * puts the selected item first; hiding the selected one (while focus is elsewhere) leaves two items; showing again restores them. The second list
+     * hides itself while it is empty (`empty`), at start and when all its items hide, and must come back each time.
+     */
+    private fun hiddenItems() {
+        fun item(vararg rules: String) = """{"type":"stack","width":112,"height":72,"label":"{item.name}","when":[${rules.joinToString(",")}],
+            "children":[{"type":"text","text":"{item.name}","size":14}]}"""
+        fun hide(vararg tests: String) = """{"if":{${tests.joinToString(",")}},"set":{"visible":false}}"""
+        fun list(id: String, label: String, item: String) = """{"type":"list","id":"$id","source":"inputs","items":"row","gap":12,"width":"fill","height":84,$label
+            "when":[{"if":{"empty":true},"set":{"visible":false}}],"item":$item}"""
+        val json = """{"schema":1,"id":"hid","name":"Hid","states":{"hide":{"values":["none","others","selected","second"]}},
+            "layout":{"type":"column","children":[
+            ${list("a", """"label":"{inputs.selected}/{inputs.count}",""", item(hide(""""hide":"others"""", """"selected":false"""), hide(""""hide":"selected"""", """"selected":true""", """"focused":false""")))},
+            ${list("b", "", item(hide(""""hide":"second"""")))}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "hid", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val realSources = main { home.sources }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                home.sources = List(3) { App("input.parts$it", "HDMI ${it + 1}", Intent(android.provider.Settings.ACTION_SETTINGS), ColorDrawable(Color.WHITE)) }
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID // Home's own tree has this id
+                    content.addView(it, ViewGroup.LayoutParams(1200, 500))
+                }
+                parts.start()
+            }
+            val (a, b) = main { parts.lists.toList() }
+            fun label() = a.view.contentDescription?.toString() // reads only: on the main thread inside await
+            fun shown(l: ItemList) = l.view.visibility == View.VISIBLE
+            await("The lists did not show: ${a.count}, ${b.count}, ${shown(a)}, ${shown(b)}") { a.count == 3 && b.count == 3 && a.view.visibility == View.VISIBLE && b.view.visibility == View.VISIBLE && a.first()!!.width > 0 }
+            focus(main { a.viewFor("input.parts2")!! })
+            await("The third input was not 3/3: ${label()}") { label() == "3/3" }
+            main { parts.setState("hide", "others") }
+            await("The hidden inputs were counted: ${label()}") { a.count == 1 && a.selected == 1 && label() == "1/1" }
+            main { parts.setState("hide", "none") }
+            await("The inputs did not come back: ${label()}") { a.count == 3 && a.selected == 3 && label() == "3/3" }
+            // Focus leaves for a control, so the selected input stays selected and hides (a rule that hid it while focused would loop).
+            focus(main { realParts!!.controls.first { it.isShown } })
+            main { parts.setState("hide", "selected") }
+            await("The hidden selected input still had a place: ${label()}") { a.count == 2 && a.selected == null && label() == null }
+            main { parts.setState("hide", "none") }
+            await("The selected input did not come back: ${label()}") { a.count == 3 && a.selected == 3 && label() == "3/3" }
+            // The second list shares the first one's numbers, which do not change when only its own items hide or show.
+            main { parts.setState("hide", "second") }
+            await("The emptied second list stayed: ${b.count}, ${shown(b)}") { b.count == 0 && b.view.visibility == View.GONE }
+            main { parts.setState("hide", "none") }
+            await("The second list did not come back: ${b.count}, ${shown(b)}") { b.count == 3 && b.view.visibility == View.VISIBLE }
+        } finally {
+            main {
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
+                home.sources = realSources
+            }
+            main { home.homeApps.first()?.requestFocus() }
+        }
+    }
+
     /** Zero, one and 25 apps: the controls stay reachable, the last app takes focus and ends on screen. */
     private fun appCounts() {
         for (n in listOf(0, 1, 25)) {
@@ -347,6 +435,23 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 focus(last)
                 check(main { insideScreen(last) }) { "$n apps: the last app is off screen" }
             }
+        }
+    }
+
+    /** Board has no top bar: Up from an app reaches the Cue pill, and Down leaves it for another home view. */
+    private fun cueReach() {
+        runner.runOnMainSync { val apps = fixture(12); appCache.set(null, apps); home.apps = apps; home.homeApps.renderApps() }
+        await("12 apps did not show") { home.homeApps.host?.childCount == 12 }
+        try {
+            CueTimers.startTimer(context, 90_000)
+            await("The timer did not show on Cue") { home.isl.cue.isShown }
+            focus(main { home.homeApps.host!!.getChildAt(2) })
+            for (i in 0 until 3) if (!main { home.isl.cue.isFocused }) key(KeyEvent.KEYCODE_DPAD_UP)
+            await("Up from an app did not reach Cue") { home.isl.cue.isFocused }
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            await("Down did not leave Cue") { home.currentFocus.let { it != null && it !== home.isl.cue } }
+        } finally {
+            CueTimers.cancelTimer(context)
         }
     }
 
@@ -391,6 +496,39 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         } finally {
             prefs.edit().apply { if (saved == null) remove("icon_style") else putString("icon_style", saved) }.commit()
             if (::home.isInitialized && !home.isDestroyed) runner.runOnMainSync { home.homeApps.renderApps() }
+        }
+    }
+
+    /** An item whose root is a shape with a fixed fill and a shadow: focus styling must leave its fill and elevation alone. */
+    private fun ownItemFill() {
+        val fill = 0xFF336699.toInt()
+        val json = """{"schema":1,"id":"t","name":"T","layout":{"type":"column","children":[
+            {"component":"apps","items":"grid","columns":3,"width":320,"height":200,
+             "item":{"type":"shape","width":100,"height":100,"fill":"#336699","shadow":8}}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "t", main { home.themeVocab() })
+        val node = checkNotNull(pack.layout.findComponent(Component.APPS)?.item) { "Test item missing" }
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val item = main {
+            val values = ItemValues("k", "Name", Mark(ColorDrawable(Color.WHITE), false))
+            home.itemView(Parts(home, pack), node, values, 0, { false }) {}.also { content.addView(it, ViewGroup.LayoutParams(200, 200)) }
+        }
+        try {
+            val shadow = main { item.elevation }
+            check(shadow > 0f) { "The item's own shadow was lost: $shadow" }
+            fun intact(when_: String) = main {
+                val bg = item.background as? GradientDrawable
+                check(bg?.color?.defaultColor == fill) { "The item's fill was replaced $when_: ${item.background}" }
+                check(item.elevation == shadow) { "The item's shadow changed $when_: ${item.elevation}" }
+            }
+            intact("by itemView")
+            focus(item)
+            intact("by focus")
+            main { item.clearFocus(); content.requestFocus() }
+            await("The item kept focus") { !item.isFocused }
+            SystemClock.sleep(300)
+            intact("by unfocus")
+        } finally {
+            main { content.removeView(item) }
         }
     }
 
