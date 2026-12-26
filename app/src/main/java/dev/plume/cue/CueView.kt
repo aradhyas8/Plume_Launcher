@@ -24,6 +24,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -87,7 +88,18 @@ internal class CueView(private val a: MainActivity) {
     // and the others as small marks beside it. Selected, the tile opens down into rows: the marks (Left and Right
     // pick which thing shows), the music's progress bar (Left and Right seek) and the shown thing's buttons. An alert
     // opens it for a few seconds by itself, without taking focus. Only on the home screen: Plume draws over no app.
-    val cue by lazy { a.findViewById<LinearLayout>(R.id.cue) }
+    /** False in a theme that places no Cue: nothing below then styles, shows or polls it. */
+    val hasCue by lazy { a.findViewById<View>(R.id.cue) != null }
+    /** The pill; without one in the theme, the same views held by a parent that is never attached, so every lookup still works. */
+    val cue: LinearLayout by lazy {
+        if (hasCue) a.findViewById(R.id.cue) else FrameLayout(a).let { parent ->
+            LinearLayout(a).also {
+                it.orientation = LinearLayout.VERTICAL
+                LayoutInflater.from(a).inflate(R.layout.cue_body, it, true)
+                parent.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+        }
+    }
     val cueTop by lazy { a.findViewById<View>(R.id.cueTop) }
     val cueMore by lazy { a.findViewById<View>(R.id.cueMore) }
     val cueChips by lazy { a.findViewById<LinearLayout>(R.id.cueChips) }
@@ -161,12 +173,14 @@ internal class CueView(private val a: MainActivity) {
     fun on(key: String, default: Boolean = true) = a.prefs.getBoolean(key, default)
 
     fun MainActivity.setUpCue() {
+        if (!hasCue) return
         styleCue()
         cue.setOnClickListener { cueOk() }
     }
 
     /** A glass tile like the app row's, open or not: the same Glass style, theme, tint and focus light. */
     fun MainActivity.styleCue() {
+        if (!hasCue) return
         style(cue, dp(CUE_ROUND), card = true, lift = 1f, rise = false, sheen = false) { _ ->
             // A dialog over Home changes only the look (see showsFocus): the item, the button and a held alert stay as they are.
             val focused = cue.isFocused
@@ -187,6 +201,8 @@ internal class CueView(private val a: MainActivity) {
 
     /** Sources start with the home screen and stop with it: Cue only shows there, so nothing runs for nothing. */
     fun MainActivity.cueStart() {
+        // No pill to feed: no listener (a started timer then toasts), no polling. The alerts over apps and the timers still work.
+        if (!hasCue) return CueTimers.init(this)
         Cue.listener = { showCue() }
         CueTimers.init(this)
         CueWeather.start(this)
@@ -323,7 +339,7 @@ internal class CueView(private val a: MainActivity) {
 
     /** Builds everything again from the sources: the items, which one shows, open or not, and when to look again. */
     fun MainActivity.showCue() {
-        if (isDestroyed || !glassReady()) return // a delayed refresh after a theme change rebuilt the screen
+        if (isDestroyed || !hasCue || !glassReady()) return // a delayed refresh after a theme change rebuilt the screen
         val now = System.currentTimeMillis()
         cueList = cueAll(now)
         ui.removeCallbacks(cueTick)
@@ -504,11 +520,11 @@ internal class CueView(private val a: MainActivity) {
         // The music's mark as the Shows row shows it: a plain mark in the ink, or its brand colour with Colour on.
         val pkg = media?.packageName
         val logo = pkg?.let { LOGOS[it] }?.takeIf { !it.second }
-        findViewById<ImageView>(R.id.cueApp).apply {
+        cue.findViewById<ImageView>(R.id.cueApp).apply {
             visibility = if (open && music) View.VISIBLE else View.GONE
             setImageDrawable(if (!music || pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply { setTint(BRAND_COLOURS[pkg]?.takeIf { homeCards.cwColour() } ?: ink) } else homeCards.sourceIcon(pkg))
         }
-        findViewById<EqBars>(R.id.cueEq).apply {
+        cue.findViewById<EqBars>(R.id.cueEq).apply {
             visibility = if (!open && music) View.VISIBLE else View.GONE
             color = accent
             playing = item.kind == CueKind.MEDIA
@@ -517,9 +533,9 @@ internal class CueView(private val a: MainActivity) {
         val bar = if (music) (media?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L else item.progress != null
         // Open: the bar with its times and the buttons. The pill at rest has none of them.
         if (open && bar) cueMore.visibility = View.VISIBLE
-        findViewById<View>(R.id.cueTimes).visibility = if (bar) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.cueElapsed).visibility = if (music && open) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.cueLeft).visibility = if (music && open) View.VISIBLE else View.GONE
+        cue.findViewById<View>(R.id.cueTimes).visibility = if (bar) View.VISIBLE else View.GONE
+        cue.findViewById<View>(R.id.cueElapsed).visibility = if (music && open) View.VISIBLE else View.GONE
+        cue.findViewById<View>(R.id.cueLeft).visibility = if (music && open) View.VISIBLE else View.GONE
         cueBar.layoutParams = (cueBar.layoutParams as LinearLayout.LayoutParams).apply {
             height = dp(if (!open) 2 else if (selRow == CueRow.BAR) 8 else 4)
             marginStart = if (open) dp(10) else 0
@@ -604,8 +620,8 @@ internal class CueView(private val a: MainActivity) {
             else cuePosition(s.position, s.lastPositionUpdateTime, android.os.SystemClock.elapsedRealtime(), s.playbackSpeed, mediaPlaying(c), length)
         cueBar.color = accent
         cueBar.fraction = at.toFloat() / length
-        findViewById<TextView>(R.id.cueElapsed).apply { text = cueTime(at); if (glassActive()) ink(this, fg) else setTextColor(fg) }
-        findViewById<TextView>(R.id.cueLeft).apply { text = "-" + cueTime(length - at); if (glassActive()) ink(this, fg) else setTextColor(fg) }
+        cue.findViewById<TextView>(R.id.cueElapsed).apply { text = cueTime(at); if (glassActive()) ink(this, fg) else setTextColor(fg) }
+        cue.findViewById<TextView>(R.id.cueLeft).apply { text = "-" + cueTime(length - at); if (glassActive()) ink(this, fg) else setTextColor(fg) }
     }
 
     /**
@@ -803,6 +819,7 @@ internal class CueView(private val a: MainActivity) {
         cueHidden -= key
         if (!on("isl_on")) prefs.edit().putBoolean("isl_on", true).apply()
         showCue()
+        if (!hasCue) return
         cue.requestFocus()
         cuePick = key
         cueAt = null

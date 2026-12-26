@@ -77,6 +77,7 @@ internal fun MainActivity.fitInk(fade: Boolean = true) {
         is ProgressBar -> v.progressDrawable = homeCards.progressBarDrawable(watchInk)
         is TextView -> if (v.tag == INK_MARK) v.compoundDrawablesRelative[0]?.setTint(watchInk)
     }
+    parts?.fitInk(fade)
 }
 
 /**

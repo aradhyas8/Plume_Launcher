@@ -2,6 +2,7 @@ package dev.plume.home
 
 import dev.plume.theme.AUTO_COLUMNS
 import dev.plume.theme.Component
+import dev.plume.theme.Node
 import dev.plume.theme.Prop
 import dev.plume.theme.ThemeFile
 import dev.plume.MainActivity.Companion.ROW_SIZES
@@ -167,6 +168,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         private set
     /** A column with an icon size: each app is one line as wide as the box, a square tile and its name (dp). */
     private val iconSize = appsNode?.iconSize
+    /** The theme draws each app itself (`apps.item`): its size, lift and name rules replace the tiles' own. */
+    private val itemNode = appsNode?.item
+    private val custom = itemNode != null
     internal var lastApp: View? = null
     internal var editing = false
     internal var grabbed: View? = null
@@ -188,7 +192,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     // base width rebuilds; leftover pixels alone resize in place, keeping focus and the scroll as they are.
                     val wraps = view.layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT
                     if (wraps || host.childCount == 0) return@addOnLayoutChangeListener
-                    if (rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
+                    // A custom item bakes no row scale into itself, so it is only resized.
+                    if (!custom && rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
                     else for (i in 0 until host.childCount) {
                         val tile = host.getChildAt(i)
                         val w = rowWidth(i)
@@ -201,7 +206,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     renderApps()
                     return@addOnLayoutChangeListener
                 }
-                val bannerH = if (isBannerStyle(iconStyle())) itemWidth(columns - 1) * 9 / 16 else 0
+                val bannerH = if (!custom && isBannerStyle(iconStyle())) itemWidth(columns - 1) * 9 / 16 else 0
                 for (index in 0 until host.childCount) {
                     val tile = host.getChildAt(index)
                     val params = tile.layoutParams
@@ -246,7 +251,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** How far a tile of [width] x [height] px comes out above its place while it is moved, as [style] lifts it. */
     private fun reach(width: Int, height: Float): Float {
         val look = a.look
-        val lift = if (isBannerStyle(iconStyle())) partLift(look.focus.lift, BANNER_LIFT) else look.focus.lift
+        val lift = when {
+            itemNode != null -> if (itemNode.testsFocus()) 1f else look.focus.lift
+            isBannerStyle(iconStyle()) -> partLift(look.focus.lift, BANNER_LIFT)
+            else -> look.focus.lift
+        }
         val grow = focusGrow(lift, a.dp(look.space.gridGap).toFloat(), width.toFloat(), a.dp(BLEED_SIDE).toFloat())
         val top = a.dp(BLEED_TOP).toFloat()
         val risen = focusRise(height, grow, a.dp(CLASSIC_RISE).toFloat(), look.focus.rise, top)
@@ -347,29 +356,36 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val width = if (items == Items.ROW) rowTileWidth() else itemWidth(columns - 1)
             val lines = iconRows()
             val tileH = when {
+                custom -> fixedHeight() ?: ViewGroup.LayoutParams.WRAP_CONTENT // as high as what is in it
                 isBannerStyle(iconStyle()) -> width * 9 / 16 // 16:9 like a banner
                 lines -> dp(iconSize!! + 2 * ICON_ROW_PAD)
                 else -> (dp(76) * rowScale()).toInt()
             }
-            cardHeight = if (items == Items.ROW && !isBannerStyle(iconStyle())) tileH else 0
+            cardHeight = if (items == Items.ROW && !custom && !isBannerStyle(iconStyle())) tileH else 0
             // The row sits on the bottom of its space. A banner row is shorter, so lift it by half the difference: its
             // centre stays where the card row's is, between the clock and Continue Watching. A taller row (Large,
             // Largest) grows upward only, or it would cover Continue Watching's title.
             if (items == Items.ROW) layout.appScroll?.apply {
-                (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(-24) + maxOf(0, dp(76) - tileH) / 2
+                (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(-24) + if (tileH > 0) maxOf(0, dp(76) - tileH) / 2 else 0
                 requestLayout()
             }
             val lastTag = lastApp?.tag as? String // the rebuilt row remembers the same app, even when focus is elsewhere
+            if (custom) for (i in 0 until appRow.childCount) parts?.release(appRow.getChildAt(i))
             appRow.removeAllViews()
             (appRow as? GridLayout)?.columnCount = columns // after removeAllViews: GridLayout rejects a count below its children's
             val hidden = rowHiddenSet()
             val nameMode = rowNames()
             val tiles = sortedApps().filter { inRow(it.pkg, hidden, it.extra) }.map {
+                if (itemNode != null) return@map customTile(it, itemNode)
                 // A banner in an icon-size column fills the line, as its picture carries the name.
                 val label = items != Items.ROW && nameMode != "never" && iconSize == null
                 if (lines) iconRow(it, iconSize!!, named = nameMode != "never") else appTile(it, labeled = label, forceName = label)
             }
-            if (tiles.isEmpty()) return showNames()
+            if (tiles.isEmpty()) {
+                showNames()
+                parts?.changed("apps")
+                return
+            }
             tiles.forEachIndexed { i, t ->
                 t.id = View.generateViewId()
                 val params = if (items == Items.ROW) {
@@ -383,14 +399,19 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     }
                 }
                 appRow.addView(t, params)
-                val focusName = if (items != Items.ROW && nameMode == "focus") (t as? LinearLayout)?.getChildAt(1) else null
+                val focusName = if (!custom && items != Items.ROW && nameMode == "focus") (t as? LinearLayout)?.getChildAt(1) else null
                 focusName?.visibility = View.INVISIBLE
                 val own = t.onFocusChangeListener
                 t.setOnFocusChangeListener { v, _ ->
                     val focused = showsFocus(v)
                     own.onFocusChange(v, focused)
                     focusName?.visibility = if (focused) View.VISIBLE else View.INVISIBLE
-                    if (focused) lastApp = v
+                    if (focused) {
+                        val before = lastApp
+                        lastApp = v
+                        // The item that was selected stops looking so.
+                        if (custom && before !== v && before?.parent === appRow) parts?.itemFocus(before, false, false)
+                    }
                     showRowLabel(v, focused)
                 }
             }
@@ -399,6 +420,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             alignRow()
             if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
             restoreAppScroll() // a recreate's saved apps scroll lands once the tiles exist, focus ref or not
+            parts?.changed("apps")
             if (!prefs.getBoolean("tip_move", false)) {
                 prefs.edit().putBoolean("tip_move", true).apply()
                 toast(getString(R.string.tip_move), long = true)
@@ -451,7 +473,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     }
 
     /** Row tile [index]'s width: [rowTileWidth] plus its leftover pixel, so a run of tiles fills the row exactly. */
-    private fun rowWidth(index: Int) = shareWidth(gridWidth(), rowTiles(), a.dp(a.look.space.gridGap), index)
+    private fun rowWidth(index: Int) = fixedWidth() ?: shareWidth(gridWidth(), rowTiles(), a.dp(a.look.space.gridGap), index)
 
     /**
      * Columns of the grid or column now. Auto: as many as fit the box at the home row's tile size, so the grid's
@@ -459,7 +481,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
      */
     private fun fitColumns(): Int {
         if (!autoColumns) return appsNode?.columns ?: 1
-        return fitAcross(gridWidth(), refTile(rowTiles()), a.dp(a.look.space.gridGap), ThemeFile.MAX_COLUMNS)
+        return fitAcross(gridWidth(), fixedWidth() ?: refTile(rowTiles()), a.dp(a.look.space.gridGap), ThemeFile.MAX_COLUMNS)
     }
 
     /** A tile of the standard [REF_ROW_DP] row with [across] of them: Standard, Large or Largest size. */
@@ -470,15 +492,26 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
      * An icon-size column's lines fill the box; its banners follow Size, capped to the box.
      */
     internal fun itemWidth(column: Int) =
-        if (iconSize != null) {
+        fixedWidth() ?: if (iconSize != null) {
             if (isBannerStyle(iconStyle())) minOf(gridWidth(), refTile(rowTiles())) else gridWidth()
         } else itemWidth(gridWidth(), columns, a.dp(a.look.space.gridGap), maxItem(), column)
+
+    /** A custom item's own width and height in px, when the theme gave them in dp. */
+    private fun fixedWidth() = itemNode?.width?.dp?.let { a.dp(it) }
+    private fun fixedHeight() = itemNode?.height?.dp?.let { a.dp(it) }
+
+    /** One app drawn by the theme's own item: the same picture as a tile, its banner baked at the item's width. */
+    private fun customTile(app: App, item: Node): View = with(a) {
+        val width = fixedWidth() ?: if (items == Items.ROW) rowTileWidth() else itemWidth(0)
+        val values = ItemValues(app.pkg, app.label, appMark(app), banner = { appBannerDrawable(app, width) })
+        itemView(parts!!, item, values, BLEED_TOP, { it === lastApp }) { launch(app) }.apply { tag = app.pkg }
+    }
 
     /** The gap between a vertical list's rows: an icon-size column's lines and banners sit [ICON_ROW_GAP] apart. */
     internal fun itemGap() = a.dp(if (iconSize != null) ICON_ROW_GAP else a.look.space.gridGap)
 
     /** Apps as lines (square tile, name beside): an icon-size column in an icon style. Banner styles keep their 16:9 tiles. */
-    internal fun iconRows() = iconSize != null && !isBannerStyle(iconStyle())
+    internal fun iconRows() = iconSize != null && !custom && !isBannerStyle(iconStyle())
 
     /** An app line's name and mono mark follow the row's adaptive ink; focus lifts the line and brightens its tile. */
     internal fun paintRow(line: ViewGroup) {
@@ -530,9 +563,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val row = layout.nameRow
             if (row != null) {
                 val names = rowNames()
-                val always = names == "always"
+                val own = itemNode?.showsName() == true // the item names the app itself
+                val always = names == "always" && !own
                 row.visibility = if (always) View.VISIBLE else View.GONE
-                layout.rowLabel?.visibility = if (names == "focus") View.VISIBLE else View.GONE
+                layout.rowLabel?.visibility = if (names == "focus" && !own) View.VISIBLE else View.GONE
                 row.removeAllViews()
                 if (always) {
                     val appRow = host

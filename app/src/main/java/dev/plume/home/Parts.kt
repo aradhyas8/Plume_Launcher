@@ -1,0 +1,518 @@
+package dev.plume.home
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewOutlineProvider
+import android.view.ViewTreeObserver
+import android.widget.ImageView
+import android.widget.TextView
+import dev.plume.MainActivity
+import dev.plume.MainActivity.Companion.DECELERATE
+import dev.plume.R
+import dev.plume.theme.Change
+import dev.plume.theme.Fill
+import dev.plume.theme.Node
+import dev.plume.theme.NodeType
+import dev.plume.theme.Pack
+import dev.plume.theme.Source
+import dev.plume.theme.Template
+import dev.plume.theme.Tone
+import dev.plume.theme.applyTo
+import dev.plume.theme.themeSettingKey
+import dev.plume.ui.CLEAR
+import dev.plume.ui.FittingLabel
+import dev.plume.ui.dp
+import dev.plume.wallpaper.glassActive
+import kotlin.math.abs
+
+/** What one list item shows and does. */
+internal class ItemValues(val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null)
+
+/** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set. */
+internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null)
+
+/** The biggest picture file a theme may bring, in px. */
+private const val MAX_PICTURE_W = 1920
+private const val MAX_PICTURE_H = 1080
+
+/** The opposite of [ink]: text on a shape that is filled with it. */
+internal fun onInk(ink: Int) = if ((ink shr 8 and 0xFF) > 0x80) 0xFF111214.toInt() else Color.WHITE
+
+/** How far a [w] x [h] picture can be halved and still cover [toW] x [toH]; 0 is a side that takes the picture's own size. */
+internal fun pictureSample(w: Int, h: Int, toW: Int, toH: Int): Int {
+    var sample = 1
+    while ((toW > 0 || toH > 0) && w / (sample * 2) >= maxOf(toW, 1) && h / (sample * 2) >= maxOf(toH, 1)) sample *= 2
+    return sample
+}
+
+/** The theme's own parts on screen. Only a theme that has some gets one. */
+internal class Parts(val a: MainActivity, val pack: Pack) {
+    val data: HomeData = HomeData(a, liveNames(pack.layout))
+    /** Nodes with an action, in tree order; tag R.id.themePart holds the String key. */
+    val controls: MutableList<View> = mutableListOf()
+    /** In tree order. */
+    val lists: MutableList<ItemList> = mutableListOf()
+
+    /** The nodes of one control or one item, [view]; or all the others, with no view. */
+    private class Group(val view: View?, val item: ItemValues?) {
+        val nodes = ArrayList<Bound>() // in tree order, the control itself first
+        var control: Bound? = null
+        var focused = false
+        var selected = false
+        val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
+    }
+
+    private data class Place(val alpha: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f, val z: Float = 0f)
+
+    /** One node with its view, and what the view shows now, so only what changed is set. */
+    private class Bound(val view: View, val node: Node, val group: Group, val lifts: Boolean) {
+        val part = node.part!!
+        val names = part.names()
+        var now: Change? = null
+        var text: String? = null
+        var src: String? = null
+        var mark: Mark? = null
+        var asset: String? = null // the picture file wanted
+        var picture: String? = null // the same, with the size it was asked in
+        var radius = 0
+        var paint: Any? = null
+        var frosted = false
+        var ink: Int? = null
+        var place = Place()
+        /** An item that moves itself with focus: its list's style() puts it back at rest, so it is placed each time. */
+        val replaced = view === group.view && group.item != null && node.testsFocus()
+
+        private val tones = (part.whens.map { it.set } + part.base).flatMap { listOf(it.color, (it.fill as? Fill.Plain)?.tone) } + part.track
+        /** A shape that can be filled with ink. */
+        val inkCard = node.type == NodeType.SHAPE && (Tone.Ink in tones || Tone.OnInk in tones)
+        /** It has to match the ink card it is on, so both measure the same place. */
+        val onCard = inkCard || Tone.OnInk in tones
+        /** Its colour is measured on the wallpaper; ink is what a part has without a colour. */
+        val inked = onCard || Tone.Ink in tones ||
+            part.base.color == null && (node.type == NodeType.TEXT || node.type == NodeType.IMAGE || node.type == NodeType.PROGRESS)
+    }
+
+    private val groups = LinkedHashMap<View?, Group>()
+    private val states = HashMap(pack.values)
+    private var styled = false // the first look is known: before it nothing can be drawn
+    private var inkQueued = false
+    private var itemInk: Int? = null // a rebuilt item starts in the last one's colour, not in a flash of the theme's
+    private val pictures = HashMap<String, Bitmap?>() // by file and size; null: it failed
+    private val asked = HashSet<String>()
+
+    private fun all() = groups.values.flatMap { it.nodes }
+
+    // ---------- building ----------
+
+    /** TEXT, IMAGE, SHAPE, PROGRESS and LIST nodes. */
+    fun leaf(node: Node): View {
+        val part = node.part!!
+        return when (node.type) {
+            NodeType.TEXT -> {
+                // A long name can scroll; a time that ticks never does, so it stays the view that ticks without a layout.
+                val ticks = part.names().any { it.startsWith("clock.") || it.startsWith("timer.") }
+                (if (part.fit == "scroll" && !ticks) FittingLabel(a) else PartText(a)).apply {
+                    typeface = when (part.face) {
+                        "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+                        "medium" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        "bold" -> Typeface.create("sans-serif", Typeface.BOLD)
+                        else -> Typeface.create("sans-serif", Typeface.NORMAL)
+                    }
+                    textSize = part.size.toFloat()
+                    maxLines = part.lines
+                    ellipsize = TextUtils.TruncateAt.END
+                    includeFontPadding = false
+                    if (ticks) fontFeatureSettings = "tnum" // every digit as wide as the next
+                    gravity = Gravity.CENTER_VERTICAL or when (part.align) {
+                        "center" -> Gravity.CENTER_HORIZONTAL
+                        "end" -> Gravity.END
+                        else -> Gravity.START
+                    }
+                }
+            }
+            NodeType.IMAGE -> ImageView(a).apply { adjustViewBounds = true }
+            NodeType.PROGRESS -> PartBar(a, part.shape == "ring", a.dp(part.thickness).toFloat())
+            NodeType.LIST -> ItemList(a, this, node, if (node.fixedId) node.name else "#${lists.size}").also { lists += it }.view
+            else -> Bare(a).apply { elevation = a.dp(part.shadow).toFloat() }
+        }
+    }
+
+    /** Called from HomeBuilder for each node with a part. [owner]: the control or item it belongs to, itself included. */
+    fun bind(view: View, node: Node, owner: View?, item: ItemValues?) {
+        val group = groups.getOrPut(owner) { Group(owner, item) }
+        val action = node.part!!.action
+        // The normal lift, unless the control changes with focus itself.
+        val b = Bound(view, node, group, lifts = action != null && !node.testsFocus())
+        group.nodes += b
+        if (item != null) b.ink = itemInk
+        if (node.type == NodeType.IMAGE) {
+            view.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) {
+                    o.setRoundRect(0, 0, v.width, v.height, b.radius.toFloat())
+                    o.alpha = 0f // it only cuts the corners
+                }
+            }
+        }
+        if (node.type == NodeType.IMAGE || b.lifts || b.replaced) view.addOnLayoutChangeListener { _, l, t, r, bottom, ol, ot, or, ob ->
+            if (r - l == or - ol && bottom - t == ob - ot) return@addOnLayoutChangeListener
+            if (b.asset != null) view.post { load(b) }
+            if (b.replaced && group.focused) view.post { b.now?.let { move(b, it, animate = false) } } // after style()'s own listener
+            if (b.lifts && group.focused) b.now?.let { move(b, it, animate = true) } // focus can land before the first layout
+        }
+        if (action == null) return
+        group.control = b
+        view.setTag(R.id.themePart, if (node.fixedId) node.name else "#${controls.size}")
+        controls += view
+        view.isFocusable = true
+        view.setOnClickListener { a.runAction(action, view) }
+        view.setOnLongClickListener { if (!a.holdFired) a.fireHold(view); true }
+        view.setOnFocusChangeListener { _, _ -> focus(group, a.showsFocus(view), group.selected) }
+    }
+
+    /** Builds an item's tree, not focusable; the caller styles it and adds focus. */
+    fun item(node: Node, item: ItemValues): View {
+        val root = HomeBuilder.buildItem(a, node, pack.style.space, this, item)
+        groups[root]?.let { update(it.nodes) }
+        queueInk()
+        return root
+    }
+
+    /** Re-reads the item's conditions. */
+    fun itemFocus(root: View, focused: Boolean, selected: Boolean) {
+        groups[root]?.let { focus(it, focused, selected) }
+    }
+
+    /** Forget the views under [root] (a list is built again). */
+    fun release(root: View) {
+        val gone = groups[root]?.let { listOf(it) } ?: groups.values.filter { it.view?.inside(root) == true }
+        for (g in gone) {
+            groups.remove(g.view)
+            for (b in g.nodes) if (b.frosted) a.glass.remove(b.view)
+        }
+    }
+
+    private fun View.inside(root: View): Boolean = this === root || (parent as? View)?.inside(root) == true
+
+    // ---------- changes ----------
+
+    fun state(name: String): String? = states[name]
+
+    /** A plain state: update the views. A setting: save it, then recreate(). */
+    fun setState(name: String, value: String) {
+        val state = pack.states.firstOrNull { it.name == name } ?: return
+        if (value !in state.values || states[name] == value) return
+        if (state.title != null) {
+            // The start value is not stored, as Plume settings does it.
+            val key = themeSettingKey(pack.id, name)
+            a.prefs.edit().apply { if (value == state.values.first()) remove(key) else putString(key, value) }.apply()
+            return a.recreate()
+        }
+        states[name] = value
+        update(all().filter { name in it.names })
+        queueInk() // what moved stands on another part of the wallpaper
+    }
+
+    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls". */
+    fun changed(vararg groups: String) {
+        val names = data.changed(groups)
+        if (styled && names.isNotEmpty()) update(all().filter { b -> b.names.any { it in names } })
+    }
+
+    /** Look, ink or glass changed: everything again. */
+    fun restyle() {
+        styled = true
+        val all = all()
+        for (b in all) b.paint = null
+        update(all)
+        queueInk()
+    }
+
+    /** Home shown. */
+    fun start() {
+        if (!styled) restyle()
+        for (list in lists) list.render()
+        if (data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
+        data.start()
+        changed("clock", "weather", "timer", "network", "inputs", "controls")
+    }
+
+    /** Home hidden. */
+    fun stop() {
+        a.window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(picked)
+        data.stop()
+    }
+
+    /** Which app, input or control has focus, for "2 of 5". */
+    private val picked = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+        val row = now?.parent as? ViewGroup ?: return@OnGlobalFocusChangeListener
+        val key = (now.getTag(R.id.themePart) as? String)?.substringBefore('|')
+        val group = if (row === a.homeApps.host) "apps"
+            else lists.firstOrNull { it.key == key && now !in controls }?.node?.part?.source?.storedName ?: return@OnGlobalFocusChangeListener
+        data.selected[group] = row.indexOfChild(now) + 1
+        changed(group)
+    }
+
+    private fun focus(group: Group, focused: Boolean, selected: Boolean) {
+        if (group.focused == focused && group.selected == selected) return
+        group.focused = focused
+        group.selected = selected
+        update(group.nodes, animate = true)
+        if (group.nodes.any { it.frosted }) kickGlass() // the lift moves it, also when the list does the lift
+    }
+
+    private fun value(b: Bound, name: String): String? = when (name) {
+        "focused" -> b.group.focused.toString()
+        "selected" -> b.group.selected.toString()
+        "empty" -> (if (b.part.source == Source.INPUTS) data.text("inputs.count") == "0" else b.part.controls.none { a.actionUsable(it) }).toString()
+        "dark" -> a.dark.toString()
+        "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
+        "item.name" -> b.group.item?.name
+        else -> states[name] ?: data.text(name)
+    }
+
+    private fun Template.text(b: Bound) = render { value(b, it) }
+
+    private fun update(nodes: List<Bound>, animate: Boolean = false) {
+        val gone = nodes.filter { !update(it, animate) && it.view.visibility != View.GONE }.map { it.view }
+        if (gone.isEmpty()) return
+        // Focus leaves before its view does, or Android puts it on whatever comes first: to the nearest control still there.
+        val focus = a.currentFocus?.takeIf { f -> gone.any { f.inside(it) } }
+        val at = controls.indexOfFirst { focus?.inside(it) == true }
+        val moved = at >= 0 && controls.filter { c -> c.isShown && gone.none { c.inside(it) } }
+            .minByOrNull { abs(controls.indexOf(it) - at) }?.requestFocus() == true
+        for (v in gone) v.visibility = View.GONE
+        if (focus != null && !moved) a.homeFallback(null)?.requestFocus()
+    }
+
+    /** Sets what changed on [b]; false when it must not show. */
+    private fun update(b: Bound, animate: Boolean): Boolean {
+        val c = b.part.whens.applyTo(b.part.base) { value(b, it) }
+        b.now = c
+        val there = when (b.node.type) {
+            NodeType.TEXT -> text(b, c.text?.text(b))
+            NodeType.IMAGE -> image(b, c.src)
+            NodeType.PROGRESS -> c.value?.text(b)?.toFloatOrNull()?.also { (b.view as PartBar).share = it.coerceIn(0f, 1f) } != null
+            else -> true
+        }
+        paint(b)
+        move(b, c, animate)
+        (b.view as? FittingLabel)?.setActive(b.group.focused)
+        val control = b.group.control
+        if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
+        else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
+            control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
+        if (!there || c.visible == false) return false
+        if (b.view.visibility != View.VISIBLE) {
+            b.view.visibility = View.VISIBLE
+            queueInk()
+        }
+        return true
+    }
+
+    private fun text(b: Bound, next: String?): Boolean {
+        if (next != null && next != b.text) (b.view as? PartText)?.show(next) ?: run { (b.view as TextView).text = next }
+        b.text = next
+        return next != null
+    }
+
+    /** Size, place and strength. The focus lift takes its time, everything else is at once. */
+    private fun move(b: Bound, c: Change, animate: Boolean) {
+        val v = b.view
+        val lift = b.lifts && b.group.focused && v.width > 0
+        val grow = if (!lift) 1f else focusGrow(a.look.focus.lift, a.dp(a.look.space.gridGap).toFloat(), v.width.toFloat(), a.dp(BLEED_SIDE).toFloat())
+        val risen = if (!lift) 0f else focusRise(v.height.toFloat(), grow, a.dp(CLASSIC_RISE).toFloat(), a.look.focus.rise, a.dp(BLEED_TOP).toFloat())
+        val to = Place(c.alpha ?: 1f, (c.scale ?: 1f) * grow, a.dp(c.x ?: 0).toFloat(), a.dp(c.y ?: 0) - risen, if (lift) a.dp(14).toFloat() else 0f)
+        if (to == b.place && !b.replaced) return
+        b.place = to
+        if (animate && b.lifts) {
+            v.animate().alpha(to.alpha).scaleX(to.scale).scaleY(to.scale).translationX(to.x).translationY(to.y).translationZ(to.z)
+                .setDuration(a.look.focus.duration).setInterpolator(DECELERATE).start()
+        } else {
+            v.animate().cancel()
+            v.alpha = to.alpha
+            v.scaleX = to.scale
+            v.scaleY = to.scale
+            v.translationX = to.x
+            v.translationY = to.y
+            v.translationZ = to.z
+        }
+        kickGlass()
+    }
+
+    /** Glass is drawn behind Home, not by the shapes: it has to follow what moves. */
+    private fun kickGlass() {
+        if (a.look.glass.active != null) a.glass.kick(a.look.focus.duration + 100)
+    }
+
+    // ---------- colours ----------
+
+    private fun queueInk() {
+        if (inkQueued) return
+        inkQueued = true
+        a.layout.root?.post { // after the layout
+            inkQueued = false
+            fitInk(fade = false)
+        }
+    }
+
+    /** Measures the wallpaper behind each node that needs it; the nodes of one control or item, or on one ink card, share one colour. */
+    fun fitInk(fade: Boolean) {
+        val cards = groups[null]?.nodes.orEmpty().filter { it.inkCard }.map { it.view.parent }
+        val seen = HashMap<View, Int?>()
+        for (b in all()) if (b.inked && b.now != null) {
+            val own = b.group.view ?: b.view
+            val card = if (b.onCard && cards.isNotEmpty()) generateSequence(own.parent) { it.parent }.firstOrNull { it in cards } else null
+            val base = card as? View ?: own
+            seen.getOrPut(base) { if (base.isShown && base.width > 0) a.inkBehind(listOf(base)) else null }?.let { b.ink = it }
+            if (b.group.item != null) itemInk = b.ink
+            if (b.view is TextView) b.paint = null // the shadow can change alone
+            // A colour that a condition can change meanwhile must not still be fading.
+            paint(b, fade && b.group.view == null && b.part.whens.isEmpty())
+        }
+    }
+
+    private fun color(tone: Tone, b: Bound): Int = when (tone) {
+        Tone.Ink -> b.ink ?: a.fg
+        Tone.OnInk -> onInk(b.ink ?: a.fg)
+        Tone.OnGlass -> a.fg
+        Tone.None -> Color.TRANSPARENT
+        is Tone.Fixed -> tone.argb
+    }
+
+    private fun paint(b: Bound, fade: Boolean = false) {
+        val c = b.now ?: return
+        val tone = c.color ?: Tone.Ink
+        when (val v = b.view) {
+            is PartBar -> {
+                val color = color(tone, b)
+                b.set(color to (b.part.track?.let { color(it, b) } ?: ((color and 0xFFFFFF) or ((color ushr 24) / 4 shl 24)))) { v.colors(it.first, it.second) }
+            }
+            is TextView -> b.set(tone to color(tone, b)) { (_, color) ->
+                if (tone === Tone.Ink) a.ink(v, color, fade) // only ink stands on the wallpaper and needs the shadow
+                else {
+                    v.setShadowLayer(0f, 0f, 0f, 0)
+                    v.setTextColor(color)
+                }
+            }
+            is ImageView -> {
+                val mark = b.mark
+                val own = (if (mark == null) c.color else tone).takeIf { it !== Tone.None }?.let { color(it, b) } // a picture keeps its colours unless the theme gives one
+                b.set(listOf(if (mark == null) own else if (mark.mono) mark.tint ?: own else null)) { (color) ->
+                    if (color == null) v.clearColorFilter() else v.setColorFilter(color)
+                }
+            }
+            else -> if (b.node.type == NodeType.SHAPE) face(b, c.fill ?: Fill.Glass)
+        }
+    }
+
+    /** Runs [apply] when [next] is not what the view shows already. */
+    private inline fun <T : Any> Bound.set(next: T, apply: (T) -> Unit) {
+        if (next == paint) return
+        paint = next
+        apply(next)
+    }
+
+    private fun radius(b: Bound, own: Int = pack.style.shape.tileRadius) = a.dp(b.part.radius ?: own)
+
+    /** A shape's fill. Glass is an app tile's surface: lit while its control has focus, a solid card with glass off. */
+    private fun face(b: Bound, fill: Fill) {
+        val v = b.view
+        val lit = fill === Fill.Glass && b.group.focused
+        val color = (fill as? Fill.Plain)?.let { color(it.tone, b) }
+        val next = Triple(fill, color, lit)
+        if (next == b.paint) return
+        b.paint = next
+        val r = radius(b)
+        val frosted = fill === Fill.Glass && a.glassActive()
+        fun gradient(vararg colors: Int) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+            cornerRadius = r.toFloat()
+            setDither(true)
+        }
+        val look = a.look
+        v.background = when (fill) {
+            is Fill.Plain -> GradientDrawable().apply { cornerRadius = r.toFloat(); setColor(color!!) }
+            is Fill.Gradient -> gradient(*fill.colors.toIntArray())
+            Fill.Glass -> if (look.dark) a.rimCard(r, lit, frosted = frosted) else Baked(a.baked, cardBakeKey(look, a.lookRev, r, lit),
+                if (lit) gradient(look.cardLitTop, look.cardLitBottom) else gradient(look.cardRestTop, look.cardRestBottom))
+        }
+        if (frosted) a.glass.add(v, r.toFloat()) else if (b.frosted) a.glass.remove(v)
+        b.frosted = frosted
+        v.isActivated = lit && frosted // the glass layer gives it a focused tile's light
+    }
+
+    // ---------- pictures ----------
+
+    /** Shows [src]; false when its live picture is missing. */
+    private fun image(b: Bound, src: Template?): Boolean {
+        val live = src?.live?.firstOrNull()
+        val name = live ?: src?.render { null } ?: return false
+        val banner = if (live == "item.banner") b.group.banner ?: return false else null
+        val key = if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)
+        if (key == b.src) return true
+        b.src = key
+        b.mark = if (live == "item.icon") b.group.item?.icon else if (live != null || name.startsWith("icon:")) data.picture(name) else null
+        b.asset = name.takeIf { live == null && b.mark == null }
+        b.picture = null
+        val v = b.view as ImageView
+        v.scaleType = if (b.mark == null && b.part.crop == "fill") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
+        b.radius = if (b.mark == null) radius(b) else radius(b, own = 0)
+        v.clipToOutline = b.radius > 0
+        v.invalidateOutline()
+        if (b.asset != null) load(b)
+        else (banner ?: b.mark?.drawable)?.let { d ->
+            // One drawable cannot be in two views: the second node with the same picture gets a copy.
+            v.setImageDrawable(if (d.callback == null || d.callback === v) d else d.constantState?.newDrawable(a.resources) ?: d)
+        }
+        return true
+    }
+
+    /** Shows [b]'s file at the size it has on screen: from memory, or read on the io thread while the view stays as it is. */
+    private fun load(b: Bound) {
+        val file = b.asset ?: return
+        val v = b.view as ImageView
+        fun side(given: Int, now: Int) = if (given == WRAP_CONTENT) 0 else if (given > 0) given else now.takeIf { it > 0 }
+        val w = side(v.layoutParams.width, v.width) ?: return // not laid out yet: its layout listener asks again
+        val h = side(v.layoutParams.height, v.height) ?: return
+        val key = "$file $w $h"
+        if (key == b.picture) return
+        b.picture = key
+        if (key in pictures) return v.setImageDrawable(pictures[key]?.let { BitmapDrawable(a.resources, it) })
+        if (a.isDestroyed || !asked.add(key)) return
+        a.io.execute {
+            val bmp = decode(file, w, h)
+            a.ui.post {
+                if (a.isDestroyed) return@post
+                pictures[key] = bmp
+                for (x in all()) if (x.picture == key) (x.view as ImageView).setImageDrawable(bmp?.let { BitmapDrawable(a.resources, it) })
+            }
+        }
+    }
+
+    private fun decode(file: String, w: Int, h: Int): Bitmap? {
+        val path = "themes/${pack.id}/$file"
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        try {
+            a.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
+            require(o.outWidth in 1..MAX_PICTURE_W && o.outHeight in 1..MAX_PICTURE_H) { "${o.outWidth}x${o.outHeight} px, the most is ${MAX_PICTURE_W}x$MAX_PICTURE_H" }
+            o.inJustDecodeBounds = false
+            o.inSampleSize = pictureSample(o.outWidth, o.outHeight, w, h)
+            return a.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
+        } catch (e: Exception) {
+            android.util.Log.w("PlumeTheme", "Picture $path is left out", e)
+        } catch (e: OutOfMemoryError) {
+            android.util.Log.w("PlumeTheme", "Picture $path is left out: no memory")
+        }
+        return null
+    }
+}

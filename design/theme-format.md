@@ -10,6 +10,8 @@ is the bug.
 - One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. Only bundled packs are read.
 - The file is UTF-8 JSON, one object, at most 64 KB.
 - The `id` inside the file must equal the folder name.
+- Pictures a theme uses sit in the same folder (§13). Debug builds also carry two sample themes, `board` and `desk`,
+  in `app/src/debug/assets/themes/` (§17).
 - The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
 
@@ -17,6 +19,7 @@ is the bug.
 
 ```json
 { "schema": 1, "id": "rail", "name": "Rail", "style": { ... }, "layout": { ... } }
+{ "schema": 1, "id": "desk", "name": "Desk", "strings": { ... }, "states": { ... }, "components": { ... }, "layout": { ... } }
 ```
 
 | Key | Required | Rule |
@@ -26,6 +29,9 @@ is the bug.
 | `name` | yes | 1–64 characters. Shown in Settings. |
 | `layout` | yes | The root node. It must be a container (§3). |
 | `style` | no | Look values (§6). Every key is optional. |
+| `strings` | no | Texts by language (§10). |
+| `states` | no | Values a theme switches between, and the user settings among them (§11). |
+| `components` | no | Definitions a layout reuses with `use` (§12). |
 
 Any other key is refused. **Unknown keys are refused everywhere, never dropped**, so a property cannot
 silently do nothing. Every refusal names the JSON path, for example `layout.children[2].width`.
@@ -34,16 +40,27 @@ Whole-file limits:
 
 | Limit | Value |
 |---|---|
-| Layout nodes | ≤ 64 |
-| Object nesting depth | ≤ 8 |
+| File | 64 KB |
+| Object nesting depth | ≤ 24 |
+| Nodes outside items, after components are expanded | ≤ 200, counted while reading |
+| Nodes in one item | ≤ 12 |
+| Nested Views after expansion | ≤ 16 |
 | Children per container | 1–16 |
-| Components | at least one of `apps`, `cards`, `topBar`; at most one instance of each type |
+| Something that takes focus | at least one of `apps`, `cards`, `topBar`, an `action`, a `list` |
+| Components | at most one instance of each type; a node left out by a setting does not count as placed |
+| Component definitions, params of one | 64, 16 |
+| States, settings, values of a state | 24, 12, 2–12 |
+| `when` entries on a node, tests in one | 16, 1–4 |
+| `fill: glass` outside items, inside one item | 6, 1 |
+| Images that fill the width and the height with a file | 2 |
+| One picture file | 1920 x 1080, checked when it is loaded |
 | `show: "down"` | at most one component per theme |
 | Duplicate JSON keys | do not use them. Android keeps the last value; the unit tests refuse them. |
 
 ## 3. Layout nodes
 
-A node is either a container or spacer (`"type"`) or a component (`"component"`), never both.
+A node is a container, a spacer or a part (`"type"`), a component (`"component"`) or the use of a definition
+(`"use"`, §12); one of the three.
 
 | `type` | Android view | Children |
 |---|---|---|
@@ -51,6 +68,7 @@ A node is either a container or spacer (`"type"`) or a component (`"component"`)
 | `column` | vertical `LinearLayout` | 1–16 |
 | `stack` | `FrameLayout`; children overlap | 1–16 |
 | `spacer` | `View` | none |
+| `text`, `image`, `shape`, `progress`, `list` | the theme's own parts (§13) | none |
 
 ### 3.1 Properties on every node
 
@@ -98,7 +116,7 @@ refused.
 | | `view` | `row` (default), `carousel` | none (theme-only: no pref, not lockable) | always |
 | `cue` | none | | | parent must be a `stack` |
 
-Components take no `padding` and no `children`.
+Components take no `padding` and no `children`. `apps` also takes `item` (§13).
 
 **Size rules for scrolling components:**
 - `apps` with `items: "row"`, and `cards`: `width` must be `fill` or dp. A `wrap` scroller never scrolls.
@@ -189,7 +207,7 @@ packs without a `topBar`.
 
 ## 9. The bundled packs
 
-These are the shipped files. They are the working examples of everything above.
+These are the shipped files. They are the working examples of §1 to §8. The two samples that use parts are in §17.
 
 ### `classic`
 
@@ -277,9 +295,231 @@ at `top|start`, not `bottom|end` over the cards.
 The cards overlay the grid and appear on Down. `show` is locked because the overlay needs it. The drop switch is
 hidden because the cards' parent is a `stack`.
 
-## 10. Checking a pack
+## 10. Strings
+
+```json
+"strings": { "en": { "timer": "Timer" }, "fr": { "timer": "Minuteur" } }
+```
+
+- Keys match `id` (§3.1). A text is 1–200 characters. `en` is required when `strings` is given; a key in another
+  language must exist in `en`.
+- A text property that starts with `@` names a string: `"text": "@timer"`, `"label": "@timer"`, a state's `title` and
+  `labels`. An unknown name is refused.
+- Lookup: the exact language tag (`fr-CA`), then the language alone (`fr`), then `en`.
+- A text without `@` is shown as written, in every language.
+
+## 11. States and settings
+
+```json
+"states": {
+  "size": { "values": ["big", "small"], "setting": { "title": "@size", "labels": ["@big", "@small"] } },
+  "note": { "values": ["day", "net"] }
+}
+```
+
+- A state holds one of its 2–12 `values` (each matches `id`, no repeats). The first is the start value.
+- The names `focused`, `selected`, `empty`, `dark` and `glass` belong to the engine and are refused.
+- With `setting`, the state is a user setting: it is saved per theme (`theme_set.<theme>.<state>`) and has a row in Plume
+  settings with one label per value. Without `setting`, the state starts
+  at its first value each time Home is built (a new start of Plume, a theme or a setting change) and changes only
+  through the actions `set:` and `next:` (§16). So a plain state does not last; a choice the user must keep is a setting.
+- Settings belong to one theme. Two themes with a state of the same name do not share its value.
+- A setting is decided while the file is read, so it can change any size or swap whole parts (§15). A plain state
+  changes the built views.
+- An unknown stored value falls back to the start value.
+
+## 12. Components and `use`
+
+```json
+"components": {
+  "control": { "params": ["icon", "label", "action"], "type": "stack", "width": 200, "height": 48,
+    "action": "{param.action}", "label": "{param.label}",
+    "children": [ { "type": "image", "src": "icon:{param.icon}", "width": 24, "height": 24, "gravity": "center" } ] }
+}
+```
+used as `{ "use": "control", "icon": "timer", "label": "@timer", "action": "openTimer" }`.
+
+- `params` is a list of names (match `id`; not `id`, `width`, `height`, `weight`, `margin`, `gravity`, `use`). A use gives
+  every one of them, no more and no fewer.
+- `"{param.icon}"` is replaced in the JSON before a node is read. A string that is only this takes the raw value
+  (number, boolean or string); inside a longer string it is inserted as text.
+- A use may also give `id`, `width`, `height`, `weight`, `margin`, `gravity`; they replace the definition's own.
+  A definition does not carry an `id` (it would repeat).
+- A definition may use others. A cycle is refused and the message shows it: `components: a > b > a`.
+  A definition nobody uses is still checked at its root.
+- An error inside an expanded definition names both places:
+  `layout.children[2] (component "control").children[0].size ...`.
+- The nodes of a definition count at every use.
+
+## 13. Parts
+
+Parts are the `type` values `text`, `image`, `shape`, `progress` and `list`. They have no children.
+
+| `type` | Keys (default) |
+|---|---|
+| `text` | `text` (required), `size` sp 8–240 (15), `face` light / normal / medium / bold (normal), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
+| `image` | `src` (required), `crop` fill / fit (fill; an icon is always fit), `color`, `radius` dp 0–480 |
+| `shape` | `fill` (glass), `radius` dp 0–480 (style `tileRadius`), `shadow` dp 0–24 (0). Without a `width` or `height` it has none: give it dp, or `fill` for a card behind its siblings |
+| `progress` | `value` (required), `shape` bar / ring (bar), `thickness` dp 1–32 (4), `color` (ink), `track` (color at 25%) |
+| `list` | `source` inputs / controls (required), `controls` (1–12 action names, no repeats, no `set`, no `next`; required with `controls`, refused with `inputs`), `items` row / column / grid (row), `columns` 1–8 (required with `grid`, refused otherwise), `gap` dp 0–64 (0), `item` (required: one node, usually a `use`) |
+
+A text's `face` is how thick its letters are; `weight` is always the layout weight of §3.1. There are no fonts: the text
+is Plume's.
+
+- `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
+  free of a layout pass.
+- A `list` shows at most its first 12 items.
+- Every text with `color: ink` outside a control or an item measures the wallpaper behind itself. On a busy wallpaper two
+  texts next to each other, such as `clock.hour2` and `clock.minute1` or a time and its date, can get different colours.
+  Use one text (`clock.time`), or put the texts on a shape filled with `ink` and give them `onInk`: then they share one.
+
+### 13.1 Keys of every part, and of row, column and stack
+
+`visible` (true), `alpha` 0–1 (1), `scale` 0.5–2 (1), `x` and `y` dp −960..960 (0), `action`, `label`, `when` (§15).
+`visible` and `when` are also allowed on a spacer and on the five components; there `when` may test settings only.
+Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gravity`, `weight`).
+
+- `action` makes the node a control: it takes focus and OK runs it (§16). There is no control inside a control, and none
+  inside an `item`: the item itself is the control and OK opens it.
+- `label` is the spoken name. Without it the first `text` inside the control gives it. An action with neither is refused.
+- A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile.
+
+### 13.2 Pictures
+
+`src` is `"icon:<name>"` (a name of the table below), a file in the theme's own folder
+(`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080), or one live picture (`"{item.icon}"`, `"{weather.icon}"`).
+An icon takes the node's colour. A picture keeps its own colours. Icon names:
+`apps, history, hdmi, inputs, timer, wifi, ethernet, settings, tune, moon, sun, home, play, pause, movie, tv, check, left,
+right, palette, cloud, globe, music, volume`.
+
+### 13.3 Colours
+
+`color` and `track`: `ink` (white or near-black, whichever reads on the wallpaper behind it), `onInk` (its opposite, for
+text on an ink shape), `onGlass` (Plume's text colour on its tiles), `none` (an image only: the picture's own colours),
+`#RRGGBB`, `#AARRGGBB`. `fill`: any of these except `none`, `glass` (Plume's tile surface: it follows the user's Glass
+setting, and is a solid card when that is off), or an array of 2–3 hex colours from top to bottom.
+
+### 13.4 The apps item
+
+`apps` takes `item`, the author's look of one app: one node, usually a `use`. Inside it the live values `item.name`,
+`item.icon` and `item.banner` (missing when the app has none) are available. Without `item` the component is as before.
+
+An item without a `width` is as wide as a tile of the apps row, grid or column, and without a `height` as high as what is
+in it. The row or list owns the place of an item's outermost node: it lifts that node with focus. So a fixed `scale`, `x` or `y`
+there is lost, unless a `when` of the item tests `focused`. Put it on a child instead.
+
+### 13.5 Defaults
+
+| Key | Default |
+|---|---|
+| `text.size` | 15 |
+| `text.face` | normal |
+| `text.color` | ink |
+| `text.lines` | 1 |
+| `text.align` | start |
+| `text.fit` | ellipsis |
+| `image.crop` | fill |
+| `image.color` | ink for icons, none for pictures |
+| `image.radius` | style `tileRadius` for pictures, 0 for icons |
+| `shape.fill` | glass |
+| `shape.radius` | style `tileRadius` |
+| `shape.shadow` | 0 |
+| `progress.shape` | bar |
+| `progress.thickness` | 4 |
+| `progress.color` | ink |
+| `progress.track` | color at 25% |
+| `list.items` | row |
+| `list.gap` | 0 |
+| `visible` | true |
+| `alpha`, `scale` | 1 |
+| `x`, `y` | 0 |
+
+These are the values of `Defaults` in `theme/Values.kt`.
+
+## 14. Live values
+
+In `text`, `label`, `src` and `value`, as `{name}`:
+
+| Group | Names |
+|---|---|
+| clock | `clock.time`, `clock.date` (the user's formats), `clock.hour1`, `clock.hour2`, `clock.minute1`, `clock.minute2` (one digit each; `hour1` is missing at 9:41 in 12-hour) |
+| weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
+| timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
+| network | `network.connected` true / false, `network.icon` |
+| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus) |
+| item (inside an `item` only) | `item.name`, `item.icon`, and for apps `item.banner` |
+
+A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and
+`label`; a number only in `value`. A tick or an update changes the text of the view that shows it; it does not lay Home out again.
+
+## 15. Conditions
+
+```json
+"when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ]
+```
+
+- At most 16 entries per node; `if` has 1–4 tests, all must hold; later entries win.
+- A test name is a state, an engine state, or a live text value (`timer.running`, `inputs.count`). A value is a string or
+  a boolean; a state's value must be one of its values.
+- Engine states: `focused` (this node's control has focus: the node itself or the nearest control or item above it),
+  `selected` (this item is the one its list enters on), `empty` (on a `list`: its source has no items), `dark`, `glass`
+  (`off`, `frosted`, `clear`).
+
+| The tests in `if` are | When it is decided | `set` may hold |
+|---|---|---|
+| only settings | while the file is read | any key of the node, sizes too, except `id`, `use`, `type`, `component`, `children`, `item`, `lock`, `when`, `params` |
+| settings and other tests | the settings while reading (a false one drops the entry), the rest on the built view | the live keys below |
+| anything else (plain state, engine state, live value) | on the built view | `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y`, each only where the node type has it |
+
+A node that is `visible: false` after reading, with no live entry that sets `visible`, is left out of the tree
+completely. So a setting can swap whole parts, components too; a left-out component does not count as placed.
+A node that has a live entry that sets `visible` is built and shown or hidden.
+
+## 16. Actions
+
+`openAllApps`, `openRecentApps`, `openInputs`, `openTimer`, `openNetwork`, `openPlumeSettings`, `openTvSettings`,
+`startScreensaver`, `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
+round to the first). `openInputs` is usable only with inputs and `nextShowList` only with the `cards` component.
+A `set` or `next` on a setting saves it and builds Home again; on a plain state it updates the views.
+
+## 17. The samples
+
+Two themes in `app/src/debug/assets/themes/`, in debug builds only. They are examples: JSON and one picture.
+
+- **`board`** has `apps` and a column of controls, no cards. The apps are a grid with the author's own item (an icon in a
+  glass square, its name under it, the banner when the setting asks for it and the app has one). The controls are five
+  uses of one component (`control`). The settings are tile size, controls side, app names and app pictures; the clock is
+  a text, the network icon a control.
+- **`desk`** has no `apps`, `cards`, `topBar` or `cue`. A large clock, a timer card with a progress ring that shows
+  the time left while it runs, a `list` of inputs (with a text when there are none), a `list` of controls, and a note
+  card that `next:note` switches between the weather and the network. The settings are clock size and alignment.
+  Strings in English, French and Arabic. `felt.webp` is a texture used inside the note card.
+
+One small component, as in `board`:
+
+```json
+"control": {
+  "params": ["icon", "label", "action"],
+  "type": "stack", "width": 200, "height": 48, "action": "{param.action}", "label": "{param.label}",
+  "children": [
+    { "type": "shape", "width": "fill", "height": "fill", "radius": 14, "fill": "glass",
+      "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },
+    { "type": "image", "src": "icon:{param.icon}", "width": 24, "height": 24, "gravity": "center", "color": "onGlass" } ]
+}
+```
+
+What there is not: no fonts, no motion between states other than the normal focus lift, no layer list, no blur, mask
+or clip, no theme panels. Do not use a gradient or a dark layer over the wallpaper; text and glass adapt to it.
+
+## 18. Checking a pack
 
 - `BundledPacksTest` parses every bundled pack; add the new pack's expectations there.
+- `SamplePacksTest` runs `ThemeFile.check` on the two samples: the file is read once with the start values and once
+  for each other value of each setting, and the first fault stops it. A theme with settings should pass the same call.
+- `ThemePartsCheck` (emulator) builds both samples on a real Home, light and dark: the D-pad reaches every control in six
+  presses with no dead end, hold OK opens the Plume settings menu on a control, a list item and an app, each setting
+  changes the layout and survives a recreate, text changes on a tick without a layout pass, font scale 1.3 and a mirrored
+  layout keep every control on screen.
 - `EmulatorUiCheck.checkPackNav` checks geometry, reachability within 6 keys, no dead key and the hold-menu
   Settings entry for each bundled non-Classic pack.
 - Bundled assets stay under 8 KB in total.

@@ -267,11 +267,13 @@ class WatchRow(private val a: MainActivity, internal val host: LinearLayout?, in
     private fun titleVisibility(rowVisibility: Int) =
         if (cardsNode?.title == false && !canCycle()) View.GONE else rowVisibility
 
-    /** By title: Left or Right on the title shows the next or the previous source. */
-    internal fun cycleSource(d: Int) {
+    /** By title: Left or Right on the title shows the next or the previous source. [round]: the first follows the last. */
+    internal fun cycleSource(d: Int, round: Boolean = false) {
         with(a) {
             switchX = d; switchY = 0
-            switchTo(ShowRows.beside(cardSources.map { it.key }, cardCurrent?.key, d) ?: return) // stops at the ends, as the arrows show
+            val keys = cardSources.map { it.key }
+            // The title stops at the ends, as its arrows show.
+            switchTo((if (round) ShowRows.around(keys, cardCurrent?.key, d) else ShowRows.beside(keys, cardCurrent?.key, d)) ?: return)
         }
     }
 

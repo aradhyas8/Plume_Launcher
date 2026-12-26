@@ -1,7 +1,36 @@
 package dev.plume.home
 
 import android.content.SharedPreferences
+import dev.plume.MainActivity
+import dev.plume.R
+import dev.plume.cue.weatherIcon
 import org.json.JSONObject
+
+/** The last weather in the chosen unit: "21°", its word ("" for an unknown code) and its icon. */
+internal class WeatherNow(val temp: String, val word: String, val icon: Int)
+
+/** Null when weather is off or not read yet. */
+internal fun MainActivity.weatherNow(): WeatherNow? {
+    val unit = prefs.getString("weather", "off")
+    if (unit == "off" || !prefs.contains("wx_temp")) return null
+    val c = prefs.getFloat("wx_temp", 0f)
+    val code = prefs.getInt("wx_code", 0)
+    return WeatherNow("${Math.round(if (unit == "f") c * 9 / 5 + 32 else c)}°", weatherWord(code), weatherIcon(code, prefs.getBoolean("wx_day", true)))
+}
+
+/** The same WMO codes as icons. Clear and partly cloudy have a night version. */
+/** WMO weather codes, as Open-Meteo reports them. */
+private fun MainActivity.weatherWord(code: Int) = when (code) {
+    0 -> getString(R.string.wx_clear)
+    1, 2 -> getString(R.string.wx_partly_cloudy)
+    3 -> getString(R.string.wx_cloudy)
+    45, 48 -> getString(R.string.wx_fog)
+    in 51..57 -> getString(R.string.wx_drizzle)
+    in 61..67, in 80..82 -> getString(R.string.wx_rain)
+    in 71..77, 85, 86 -> getString(R.string.wx_snow)
+    in 95..99 -> getString(R.string.wx_thunderstorm)
+    else -> ""
+}
 
 internal fun manualCity(prefs: SharedPreferences) = prefs.getBoolean("geo_manual", false)
 

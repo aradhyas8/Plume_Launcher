@@ -2,7 +2,7 @@ package dev.plume.theme
 
 /** The four layout primitives. A spacer takes space in its parent; the other three hold children. */
 internal enum class NodeType {
-    ROW, COLUMN, STACK, SPACER,
+    ROW, COLUMN, STACK, SPACER, TEXT, IMAGE, SHAPE, PROGRESS, LIST,
     ;
 
     /** The JSON value, since an enum constant is `TOP_BAR` but its component is `topBar`. */
@@ -12,6 +12,11 @@ internal enum class NodeType {
             COLUMN -> "column"
             STACK -> "stack"
             SPACER -> "spacer"
+            TEXT -> "text"
+            IMAGE -> "image"
+            SHAPE -> "shape"
+            PROGRESS -> "progress"
+            LIST -> "list"
         }
 
     companion object {
@@ -121,6 +126,25 @@ internal data class Node(
     val view: String? = null,
     val parent: NodeType? = null,
     val locks: Set<Prop> = emptySet(),
+    /** Set on a node that uses theme parts; null on the shipped themes' nodes. */
+    val part: Part? = null,
+    /** `apps` and `list`: the author's look of one item. */
+    val item: Node? = null,
+    /** The theme gave this node's id (else [name] is a default). */
+    val fixedId: Boolean = false,
+) {
+    /** This node or one below it uses a part or an item. */
+    val custom: Boolean get() = part != null || item != null || children.any { it.custom }
+}
+
+/** What a node has beyond layout. Null on a node that uses none of it, so the shipped themes' trees are as before. */
+internal data class Part(
+    val base: Change = Change(), val whens: List<When> = emptyList(), val action: Action? = null, val label: Template? = null,
+    val size: Int = Defaults.TEXT_SIZE, val face: String = Defaults.TEXT_FACE, val lines: Int = Defaults.TEXT_LINES,
+    val align: String = Defaults.TEXT_ALIGN, val fit: String = Defaults.TEXT_FIT,
+    val crop: String = Defaults.IMAGE_CROP, val radius: Int? = null, val shadow: Int = Defaults.SHAPE_SHADOW,
+    val shape: String = Defaults.PROGRESS_SHAPE, val thickness: Int = Defaults.PROGRESS_THICKNESS, val track: Tone? = null,
+    val source: Source? = null, val controls: List<Act> = emptyList(),
 )
 
 /** The component properties that also have global user preferences. */

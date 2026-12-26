@@ -54,10 +54,14 @@ internal fun MainActivity.clockSize() = value(Prop.CLOCK_SIZE).toIntOrNull()?.ta
 
 internal fun MainActivity.clockPattern(format: ClockFormat) = prefs.getString(format.key, null)?.takeIf(format::accepts)
 
+/** The time as the person set it, else the TV's 12 or 24 hours. */
+internal fun MainActivity.timePattern(h24: Boolean) = clockPattern(ClockFormat.TIME) ?: if (h24) "HH:mm" else "h:mm"
+
+internal fun MainActivity.datePattern() = clockPattern(ClockFormat.DATE) ?: "EEE d MMM"
+
 internal fun MainActivity.applyClockFormats() {
-    val time = clockPattern(ClockFormat.TIME)
-    val date = clockPattern(ClockFormat.DATE) ?: "EEE d MMM"
-    layout.clock.applyFormats(time ?: "h:mm", time ?: "HH:mm", date)
+    layout.clock.applyFormats(timePattern(false), timePattern(true), datePattern())
+    parts?.changed("clock")
 }
 
 /** The one assignment of [look]: the mode and the glass on screen give every colour, and the theme its type and shape. */

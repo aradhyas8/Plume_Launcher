@@ -567,41 +567,27 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"stack","children":[{"component":"cards","width":"fill","drop":false}]}""", "drop")
     }
 
-    @Test fun moreThanSixtyFourNodesIsRejected() {
-        val root = JSONObject().put("type", "column")
-        val columns = org.json.JSONArray()
-        repeat(8) {
-            val column = JSONObject().put("type", "column")
-            val leaves = org.json.JSONArray()
-            repeat(7) { leaves.put(JSONObject().put("component", "clock").put("id", "c$it")) }
-            column.put("children", leaves)
-            columns.put(column)
-        }
-        root.put("children", columns)
-        rejectedLayout(root.toString(), "64")
+    /** A root column of [columns] columns with [leaves] column spacers each, plus [extra] children of the last one. */
+    private fun bigTheme(columns: Int, leaves: Int, last: String = ""): String {
+        val spacer = """{"type":"spacer","weight":1}"""
+        val column = """{"type":"column","children":[${List(leaves) { spacer }.joinToString(",")}]}"""
+        val all = List(columns) { column } + listOfNotNull(last.takeIf { it.isNotEmpty() })
+        return """{"schema":1,"id":"classic","name":"Plume Classic","layout":{"type":"column","children":[${all.joinToString(",")}]}}"""
     }
 
-    @Test fun sixtyFourNodesPassTheCount() {
-        // 1 root + 1 topBar + 4 columns + 50 column spacers + 8 root spacers = 64 nodes, and every
-        // container stays within the 16-child limit.
-        val root = JSONObject().put("type", "column")
-        val children = org.json.JSONArray()
-        children.put(JSONObject().put("component", "topBar"))
-        repeat(4) { c ->
-            val column = JSONObject().put("type", "column")
-            val leaves = org.json.JSONArray()
-            repeat(if (c < 2) 13 else 12) { leaves.put(JSONObject().put("type", "spacer").put("weight", 1)) }
-            column.put("children", leaves)
-            children.put(column)
-        }
-        repeat(8) { children.put(JSONObject().put("type", "spacer").put("weight", 1)) }
-        root.put("children", children)
-        read("""{"schema":1,"id":"classic","name":"Plume Classic","layout":$root}""")
+    @Test fun moreThanTwoHundredNodesIsRejected() {
+        // 1 root + 15 x 13 + a last column (1 + cards + 2 spacers) = 200 passes; one more spacer is 201.
+        val last = """{"type":"column","children":[{"component":"cards","width":"fill"},{"type":"spacer","weight":1},{"type":"spacer","weight":1}%s]}"""
+        read(bigTheme(15, 12, last.format("")))
+        val text = assertThrows(ThemeException::class.java) { read(bigTheme(15, 12, last.format(",{\"type\":\"spacer\",\"weight\":1}"))) }
+        assertTrue(text.message.orEmpty().contains("200"))
     }
 
-    @Test fun aDocumentNestedDeeperThanEightIsRejectedBeforeParsing() {
-        assertThrows(ThemeException::class.java) { read("{".repeat(9) + "\"a\":1" + "}".repeat(9)) }
-        assertThrows(ThemeException::class.java) { read("{".repeat(8) + "\"a\":1" + "}".repeat(8)) }
+    @Test fun aDocumentNestedDeeperThanTwentyFourIsRejectedBeforeParsing() {
+        val deep = "{\"a\":".repeat(24) + "1" + "}".repeat(24)
+        // Within the limit the walk runs (and refuses the unknown key); beyond it the scan refuses first.
+        assertTrue(assertThrows(ThemeException::class.java) { read(deep) }.message.orEmpty().contains("Unknown key"))
+        assertTrue(assertThrows(ThemeException::class.java) { read("{\"a\":$deep}") }.message.orEmpty().contains("nested deeper than 24"))
     }
 
     @Test fun aFileOverSixtyFourKilobytesIsRejected() {

@@ -201,8 +201,9 @@ internal fun MainActivity.closeLauncherSettings() {
     settingsList.removeAllViews()
     settingsScrim.visibility = View.GONE
     homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
-    val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById(R.id.launcherSettings)
-    (if (allApps.visibility == View.VISIBLE) back else homeFallback(back, homeApps, homeCards, homeTop))?.requestFocus() // over All apps: never pull focus into Home
+    // A theme may have no top bar: then there is no settings button, and Home picks what takes focus.
+    val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById<View?>(R.id.launcherSettings)
+    (if (allApps.visibility == View.VISIBLE) back else homeFallback(back))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
     pendingSettingsFocus = null
     if (updateTheme) recreate()
@@ -214,6 +215,8 @@ internal fun MainActivity.closeLauncherSettings() {
  * main list. Rows are found by name, so adding one never moves the others.
  */
 internal fun MainActivity.renderSettings(at: Int = 0) {
+    // A negative `at` is a row of the theme's own settings page (see showThemeSettings).
+    if (at < 0 && homePack.states.settings().isNotEmpty()) return showThemeSettings(at)
     val theme = prefs.getString("theme", "light")!!
     // The bundled packs the Themes page lists; only a valid pack can be chosen, so a
     // rejected pack never reaches the pref. The name shown is the pack actually loaded.
@@ -313,6 +316,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             steps[R.string.theme]!!(1)
         },
         R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes(packs) },
+        R.string.theme_settings to Triple(getString(R.string.theme_settings), "$packName  ›") { renderSettings(-1) },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
             steps[R.string.glass]!!(1)
@@ -497,20 +501,21 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         }
     }
     val on = { b: Boolean -> getString(if (b) R.string.on else R.string.off) }
+    val uses = homePack.layout.uses()
     // The wallpaper has its own page of pictures; the photo timer and the shows sources live there too.
     if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
     // In the order things sit on the home screen, top to bottom, then the TV itself.
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
-            listOf(R.string.theme, R.string.theme_pack, R.string.glass, R.string.app_animations)),
+            listOfNotNull(R.string.theme, R.string.theme_pack, R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.glass, R.string.app_animations)),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size, R.string.app_names, R.string.row_position)),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { homeCards.rowShow() != "always" },
             R.string.row_name, R.string.show_icons, R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
-            listOf(R.string.clock_style, R.string.clock_size, R.string.date_format, R.string.time_format,
-                R.string.weather, R.string.weather_units, R.string.weather_location)),
+            listOfNotNull(R.string.clock_style, R.string.clock_size, R.string.date_format.takeIf { uses.formats() }, R.string.time_format.takeIf { uses.formats() }) +
+                (if (uses.weatherRows()) listOf(R.string.weather, R.string.weather_units, R.string.weather_location) else emptyList())),
         Triple(R.string.isl_section, on(isl.on("isl_on")), if (!isl.on("isl_on")) listOf(R.string.isl_on, R.string.isl_timers)
             else listOfNotNull(R.string.isl_access, R.string.isl_overlay_access, R.string.isl_on, R.string.isl_timers,
                 R.string.isl_music, R.string.isl_idle.takeIf { isl.on("isl_music") },
@@ -595,7 +600,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             R.string.section_style,
             R.string.section_app_row.takeIf { component(Component.APPS) != null },
             R.string.bottom_row.takeIf { component(Component.CARDS) != null },
-            R.string.section_clock_weather.takeIf { component(Component.CLOCK) != null },
+            R.string.section_clock_weather.takeIf { uses.clockSection() },
             R.string.isl_section, R.string.section_screensaver,
         ).map(sectionRow) +
         group(R.string.group_tv) +

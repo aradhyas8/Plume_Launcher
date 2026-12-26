@@ -1,0 +1,118 @@
+package dev.plume.settings
+
+import android.util.Log
+import dev.plume.MainActivity
+import dev.plume.MainActivity.RowStyle
+import dev.plume.R
+import dev.plume.theme.Component
+import dev.plume.theme.Node
+import dev.plume.theme.State
+import dev.plume.theme.ThemeFile
+import dev.plume.theme.Template
+import dev.plume.theme.themeSettingKey
+
+// The settings a theme file declares (states with a `setting`): reading them, the page that sets them, and
+// which of Plume's own rows the theme makes useless.
+
+/** What the user chose for pack [id], from all preferences: state name to value. The parser ignores a wrong one. */
+internal fun themeSettings(all: Map<String, *>, id: String): Map<String, String> {
+    val head = themeSettingKey(id, "")
+    return all.mapNotNull { (k, v) -> if (k.startsWith(head) && v is String) k.removePrefix(head) to v else null }.toMap()
+}
+
+/** The language tag themes are translated for. */
+internal fun MainActivity.themeLocale(): String = resources.configuration.locales[0].toLanguageTag()
+
+/** The chosen values after [name] becomes [value]; the start value is not stored. */
+internal fun settingsAfter(states: List<State>, chosen: Map<String, String>, name: String, value: String): Map<String, String> {
+    val state = states.first { it.name == name }
+    return chosen - name + (if (value == state.values.first()) emptyMap() else mapOf(name to value))
+}
+
+/** The value [dir] steps from [current], round. */
+internal fun State.stepped(current: String, dir: Int): String =
+    values[((values.indexOf(current) + dir) % values.size + values.size) % values.size]
+
+/** The settings of a pack in file order. */
+internal fun List<State>.settings() = filter { it.title != null }
+
+/** Reset has something to do when a setting is not at its start value. */
+internal fun canReset(states: List<State>, values: Map<String, String>) =
+    states.settings().any { values[it.name]?.let { v -> v != it.values.first() } == true }
+
+/** 2-4 short values show side by side like other rows' choices; else the row just names the value. */
+internal fun State.choices(): List<Pair<String, Int?>>? =
+    labels.takeIf { it.size in 2..4 && it.all { l -> l.length <= 12 } }?.map { it to null }
+
+/** What the home layout uses, so Plume's rows that do nothing in it are left out. */
+internal class Uses(val clock: Boolean, val clockValues: Boolean, val weather: Boolean)
+
+internal fun Node.uses(): Uses {
+    val names = mutableSetOf<String>()
+    var clock = false
+    fun walk(n: Node) {
+        if (n.component == Component.CLOCK) clock = true
+        n.part?.let { p ->
+            fun add(t: Template?) = t?.let { names += it.live }
+            for (c in listOf(p.base) + p.whens.map { it.set }) { add(c.text); add(c.src); add(c.value) }
+            add(p.label)
+            p.whens.forEach { names += it.tests.keys }
+        }
+        n.item?.let(::walk)
+        n.children.forEach(::walk)
+    }
+    walk(this)
+    return Uses(clock, names.any { it.startsWith("clock.") }, names.any { it.startsWith("weather.") })
+}
+
+/** Date and time formats matter when the clock is there or a part shows them. */
+internal fun Uses.formats() = clock || clockValues
+
+/** Weather has its own switch and place: with the clock, or when a part shows it. */
+internal fun Uses.weatherRows() = clock || weather
+
+/** The section is worth showing when any of its rows is. */
+internal fun Uses.clockSection() = formats() || weatherRows()
+
+/** The page of the theme's own settings. [at] is -1 for the first row, -2 for the second..., the last is Reset. */
+internal fun MainActivity.showThemeSettings(at: Int) {
+    val states = homePack.states.settings()
+    lastSettings = R.string.section_style
+    // Left and Right step a setting either way, OK forward; the page reopens on the row that changed.
+    val step = { i: Int, d: Int ->
+        val s = states[i]
+        val value = homePack.values[s.name] ?: s.values.first()
+        changeSetting(settingsAfter(homePack.states, chosenSettings(), s.name, s.stepped(value, d)), -1 - i)
+    }
+    val rows = states.mapIndexed { i, s ->
+        val value = homePack.values[s.name] ?: s.values.first()
+        Triple(s.title!!, s.labels.getOrNull(s.values.indexOf(value)) ?: value) { step(i, 1) }
+    } + Triple(getString(R.string.theme_reset), "") { changeSetting(emptyMap(), -1) }
+    val steps = states.indices.map { i -> { d: Int -> step(i, d) } }
+    val styles = states.map { RowStyle(choices = it.choices()) } +
+        RowStyle(enabled = canReset(homePack.states, homePack.values))
+    showPage(getString(R.string.theme_settings), rows, -at - 1, steps = steps, styles = styles, crumb = getString(R.string.section_style)) {
+        renderSettings(R.string.theme_settings)
+    }
+}
+
+private fun MainActivity.chosenSettings() = themeSettings(prefs.all, homePack.id)
+
+/**
+ * Stores [next] as this pack's settings and starts again on the same page. A change that makes the file fail to
+ * read is not stored: the user would be left with a theme that falls back to Classic.
+ */
+private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int) {
+    val id = homePack.id
+    val read = runCatching {
+        ThemeFile.parse(assets.open("themes/$id/theme.json").use { it.readBytes() }, id, themeVocab(), next, themeLocale())
+    }
+    if (read.isFailure) {
+        Log.w("PlumeTheme", "Setting not stored for \"$id\": ${read.exceptionOrNull()?.message}")
+        return toast(getString(R.string.theme_setting_failed))
+    }
+    val edit = prefs.edit()
+    for (s in homePack.states.settings()) next[s.name]?.let { edit.putString(themeSettingKey(id, s.name), it) } ?: edit.remove(themeSettingKey(id, s.name))
+    edit.putBoolean("reopen_settings", true).putInt("reopen_settings_at", reopenAt)
+    if (edit.commit()) recreate() else toast(getString(R.string.theme_setting_failed))
+}

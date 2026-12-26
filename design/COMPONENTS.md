@@ -18,13 +18,13 @@ not a parser key and not usable in themes yet.
 | Item | Existing capability | Key limits / source |
 |---|---|---|
 | Components | `clock`, `topBar`, `apps`, `cards`, `cue`; at most one of each | `ThemeFile.kt:58,207` |
-| Required | At least one of `apps`, `cards`, `topBar` | `ThemeFile.kt:58,123` |
-| Layout primitives | `row`, `column`, `stack`, `spacer` | `HomeBuilder.kt:77-145` |
+| Required | At least one thing that takes focus: `apps`, `cards`, `topBar`, an `action` or a `list` | `ThemeFile.kt` |
+| Layout primitives | `row`, `column`, `stack`, `spacer`; parts `text`, `image`, `shape`, `progress`, `list` (§7.1) | `HomeBuilder.kt:77-145`, `home/Parts.kt` |
 | `show:"down"` | At most one component per theme | `ThemeFile.kt:120-122` |
-| Theme file | UTF-8 JSON object ≤64 KB; depth ≤8; ≤64 nodes; 1–16 children | `ThemeFile.kt:40-49,61-125,367-377` |
+| Theme file | UTF-8 JSON object ≤64 KB; depth ≤24; ≤200 nodes outside items after components are expanded, ≤12 in one item, ≤16 nested Views; 1–16 children | `ThemeFile.kt:40-49,61-125,367-377` |
 | Node sizing | `wrap`, `fill`, 0–960 dp; `weight` 1–100; `gap` 0–64 dp on row/column | `ThemeFile.kt:48,216-244,411-429` |
 | Unknown keys / duplicates | Refused with JSON path; duplicate keys refused in tests | `ThemeFile.kt:30-37,397-401` |
-| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys | `Look.kt:74-103`, `Appearance.kt:64-82` |
+| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); there are no fonts | `Look.kt:74-103`, `Appearance.kt:64-82` |
 
 Live style tokens (all optional; out-of-range numbers clamp):
 
@@ -140,6 +140,9 @@ Bundled pack reference geometry at 960×540 dp:
 | `row` (default) | Horizontal `SnapScrollView` | 8 / 6 / 4 for standard / large / largest | `76 dp × rowScale`; banner 16:9 | `focus` (shared label), `always`, `never` |
 | `column` | Vertical `ScrollView` + 1-col `GridLayout` | 1 | 76 dp; with `iconSize`, `iconSize + 8` dp per line | Per-tile when `names != never`; with `iconSize`, see below |
 | `grid` | Vertical `ScrollView` + `GridLayout` | fixed 1–8 or `"auto"` | 76 dp | Per-tile when `names != never` |
+
+`apps` also takes `item` (§7.1): the author's look of one app. Without it nothing changes; with it the tile is the
+theme's own tree, one control, and OK opens the app.
 
 Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
 (`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
@@ -419,6 +422,44 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   component per theme.
 - **Proposals (not built):** min/max bounds on weighted children; multiple
   component instances if performance/navigation support them.
+
+### 7.1 Parts, `use`, states and settings
+
+A theme file can define its own components from five parts and reuse them. The Home of Classic, Rail, Reel and Wall
+builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/theme-format.md` §10–§16.
+
+| Part | Shows | Takes focus |
+|---|---|---|
+| `text` | Text with live values; sp 8–240; `fit: scroll` moves a long text while its control has focus | No |
+| `image` | An icon (`icon:<name>`), a file of the theme's folder, or one live picture; icons take the node's colour | No |
+| `shape` | A fill (`glass`, `ink`, a colour or 2–3 colour gradient), radius, shadow | No |
+| `progress` | A bar or a ring from one live number 0–1 | No |
+| `list` | Inputs or a set of Plume's controls as items of the author's look (row, column or grid) | Each item |
+
+- **Controls.** A node with `action` (row, column, stack or any part) is a control: it takes focus, OK runs the action,
+  hold OK opens the menu with Plume settings, and it gets Plume's focus lift. No control inside a control. Its spoken
+  name is `label`, else the first text inside.
+- **Items.** `apps.item` and `list.item` are one node each, at most 12 nodes. The item itself is the control; OK opens
+  the app or runs the input or control. Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
+- **Live values.** Clock, weather, timer, network and list counts; a node whose value is missing is gone. A tick
+  changes the text of the view; it does not lay Home out again.
+- **Conditions (`when`).** A setting is decided while the file is read and may change any size or leave a node out
+  (so a setting swaps whole parts, components too). Focus, selection, `empty`, dark, glass, a plain state or a live
+  value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y` of the built view.
+- **States and settings.** A state with `setting` is a user setting: saved per theme, one row in Plume settings, building
+  Home again. A plain state changes through the actions `set:<state>=<value>` and `next:<state>`.
+- **Components and `use`.** A definition with `params` is used with values; the file is expanded before it is read, a
+  cycle is refused, and an error names both the use and the definition.
+- **Strings.** `@name` texts in `en` and any other language; the lookup is language tag, language, `en`.
+- **Limits.** At most 6 `fill: glass` outside items and 1 in one item; 2 images that fill width and height with a file;
+  a picture file is at most 1920 x 1080.
+- **Source.** `home/Parts.kt`, `home/HomeData.kt`, `home/HomeActions.kt`, `home/ItemList.kt`, `theme/Values.kt`,
+  `theme/Node.kt` (`Part`).
+- **Limitations.** No fonts, no motion between states other than the normal focus lift, no layer list, no blur, mask
+  or clip, no theme panels, no custom show cards. A theme that has `apps.item` is as safe as the item's own contrast:
+  the item must read on any wallpaper by `ink`, `onGlass` or a solid fill.
+- **Samples.** `board` and `desk` in `app/src/debug/assets/themes/` (debug builds only) use every part;
+  `ThemePartsCheck` walks them on an emulator.
 
 ## 8. Shared non-theme surfaces
 
