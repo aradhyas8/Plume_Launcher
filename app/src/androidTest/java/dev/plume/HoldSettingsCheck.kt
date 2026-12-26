@@ -9,7 +9,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import dev.plume.home.CardSource
+import dev.plume.home.Cards
+import dev.plume.home.Prog
 import dev.plume.settings.hashPin
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import dev.plume.settings.openLauncherSettings
 
 /**
@@ -40,6 +45,7 @@ class HoldSettingsCheck(private val runner: Instrumentation) {
             test("holdOnPlainViewAsksForThePin") { pinFirst { p } }
             test("holdOnAppTileIsAsBefore") { appTile() }
             test("holdInOpenSettingsIsAsBefore") { inSettings() }
+            test("holdOnShowsTitleOpensTheMenuWithoutCycling") { title() }
         } finally {
             plain?.let { v -> runner.runOnMainSync { (v.parent as? ViewGroup)?.removeView(v) } }
             if (::home.isInitialized) {
@@ -101,6 +107,31 @@ class HoldSettingsCheck(private val runner: Instrumentation) {
             prefs.edit().remove("lock_pin").commit()
             main { home.unlockedUntil = 0L }
         }
+    }
+
+    /** By title: a held OK opens the menu and leaves the source; a short OK shows the next source (saved as cards_src). */
+    private fun title() {
+        prefs.edit().putString("cards_rows", "title").remove("cards_src").commit()
+        val sources = listOf(CardSource("hold-a", "Hold A"), CardSource("hold-b", "Hold B"))
+        fun fixture() {
+            main { home.homeCards.showWatchNext(Cards(sources, sources[0], List(4) { Prog("Show $it", "", 20, null, null, null) })) }
+            await("The shows title is not selectable") { home.homeCards.title?.let { it.isFocusable && it.isShown } == true }
+            focus { home.homeCards.title!! }
+        }
+        // Wait for Home's launch refresh to land before seeding, or its empty result would replace the fixture.
+        await("The initial cards refresh did not settle") { home.homeCards.watchKey != null }
+        val drained = CountDownLatch(1)
+        home.io.execute { drained.countDown() }
+        check(drained.await(5, TimeUnit.SECONDS)) { "The initial cards refresh did not drain" }
+        fixture()
+        hold()
+        awaitMenu(1)
+        check(prefs.getString("cards_src", null) == null) { "Holding OK changed the source" }
+        key(KeyEvent.KEYCODE_BACK)
+        await("The menu did not close") { home.activeMenu == null }
+        focus { home.homeCards.title!! }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("A short OK did not show the next source") { prefs.getString("cards_src", null) == "hold-b" }
     }
 
     /** An app tile keeps its own menu: more than the one row. */
