@@ -266,7 +266,7 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
         if (!walk.moving) walk.read()
         walk.aim(to)
         // Glass is drawn behind Home, not by the views: it has to follow what moves. Only a container or a shape can have some.
-        if (a.look.glass.active != null && (v is ViewGroup || v is Bare)) a.glass.kick(time + a.look.focus.duration + 100)
+        if (a.look.glass.active != null && (v is ViewGroup || v is Bare)) a.glass.kick(if (time > 0) time + 100 else 0)
         if (time > 0 && !walk.there()) {
             walks[v] = walk
             return start(walk, rule!!, end)

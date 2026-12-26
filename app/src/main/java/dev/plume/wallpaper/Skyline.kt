@@ -142,6 +142,7 @@ private var known: Pair<WeakReference<IntArray>, FloatArray?>? = null
 @SuppressLint("ViewConstructor")
 internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
     private var line: FloatArray? = null
+    private var reading: IntArray? = null // the wallpaper whose line is being looked for
     private var clipped = false
     private val path = Path()
     private val at = IntArray(2)
@@ -171,11 +172,13 @@ internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
         val last = known
         if (px == null || last?.first?.get() === px) return show(if (px == null) null else last?.second)
         show(null)
-        if (a.isDestroyed) return
+        if (a.isDestroyed || reading === px) return
+        reading = px
         a.io.execute {
             val found = skyline(px, GLASS_W, GLASS_H)
             a.ui.post {
                 known = WeakReference(px) to found
+                reading = null
                 if (a.behind === this && a.glassPixels === px) fit()
             }
         }

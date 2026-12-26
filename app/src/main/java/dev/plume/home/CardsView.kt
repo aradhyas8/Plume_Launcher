@@ -46,9 +46,6 @@ internal interface CardsView {
 
     /** A new list: true when the view put its own cards in place, focus too; false when the row does that. */
     fun renew(): Boolean = false
-
-    /** Pictures that never arrived are tried again: true when the view loads its own; false when the row does. */
-    fun retry(): Boolean = false
 }
 
 /**
@@ -158,11 +155,6 @@ internal class ThemeCards(
             if (focus) (host.getChildAt(old + at) as? ViewGroup)?.getChildAt(0)?.requestFocus()
             host.removeViews(0, old)
         }
-        return true
-    }
-
-    override fun retry(): Boolean {
-        parts.changed("shows") // it asks again for those that failed
         return true
     }
 }

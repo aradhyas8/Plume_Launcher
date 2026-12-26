@@ -164,6 +164,8 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         return root
     }
 
+    fun built(): List<View> = slots.mapNotNull { it.root }
+
     /** One more box with [root] in it that keeps the size of an item while there are none. */
     fun standIn(root: View): View = box().also { place(it, root) }
 

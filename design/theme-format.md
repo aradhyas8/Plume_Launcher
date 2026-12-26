@@ -504,7 +504,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
 | network | `network.connected` true / false, `network.icon` |
-| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`), `apps.row` (the row on show of `paged` apps, from 0) |
+| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (the row on show of `paged` apps, from 0) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
 | item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.progress`, `item.picture` |
 
@@ -597,7 +597,7 @@ used as `"motion": "soft"`, or written out on the node: `"motion": { "duration":
   (`color`, `fill`) and fades from one picture to the next. Text changes at once.
 - Without `motion`, a change of the first five by focus or a state takes the style's focus time.
 - The first build, a rebuild, a restyle and a change while Home is hidden are at once. With animations off in Android,
-  everything is.
+  or App animations off in Plume settings, everything is.
 - A change during a motion starts from where the node is; a spring keeps its speed.
 
 `enter` and `exit` are the look a node comes from and goes to:

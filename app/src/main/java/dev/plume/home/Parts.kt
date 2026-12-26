@@ -358,7 +358,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (styled) update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups }, Pace.OWN)
         val back = "network" in groups && !online && a.netCaps != null
         if ("network" in groups) online = a.netCaps != null
-        if (failed.isNotEmpty() && !republishing && (back || "shows" in groups)) retryPictures()
+        if (back && !republishing) retryPictures()
     }
 
     /** Look, ink or glass changed: everything again. */
@@ -708,14 +708,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         return uri !in failed
     }
 
-    /** Shows [b]'s picture at the size it has on screen: from memory, or read off the UI thread while the view stays as it is. */
-    private fun load(b: Bound) {
+    /**
+     * Shows [b]'s picture at the size it has on screen: from memory, or read off the UI thread while the view stays as it is.
+     * [unseen]: one that failed before its view had a size is read at its own; once it shows, its layout asks for the right one.
+     */
+    private fun load(b: Bound, unseen: Boolean = false) {
         val read = b.read ?: return
         if (b.group.far) return
         val v = b.view as ImageView
         fun side(given: Int, now: Int) = if (given == WRAP_CONTENT) 0 else if (given > 0) given else now.takeIf { it > 0 }
-        val w = side(v.layoutParams.width, v.width) ?: return // not laid out yet: its layout listener asks again
-        val h = side(v.layoutParams.height, v.height) ?: return
+        val w = side(v.layoutParams.width, v.width) ?: if (unseen) 0 else return // not laid out yet: its layout listener asks again
+        val h = side(v.layoutParams.height, v.height) ?: if (unseen) 0 else return
         val part = b.part
         val uri = b.uri
         val fill = part.crop == "fill"
@@ -798,11 +801,12 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     }
 
     /** Pictures that failed get one more try; they stay hidden until it works. */
-    private fun retryPictures() {
+    fun retryPictures() {
+        if (failed.isEmpty()) return
         val (images, others) = failed.partition { uri -> all().any { it.uri == uri } }
         for (b in all()) if (b.uri in images) {
             b.picture = null
-            load(b)
+            load(b, unseen = true)
         }
         failed -= others.toSet() // read for their colour alone: painting asks for it again
         for (b in all()) if (b.accent && accentUri(b) in others) paint(b, Pace.OWN)

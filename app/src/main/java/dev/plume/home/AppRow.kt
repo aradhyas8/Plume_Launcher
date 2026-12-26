@@ -330,7 +330,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         if (!moved && !building) return // there, or on the way there
         page = to
         turning.cancel()
-        if (moved && !building && rows.isLaidOut && ValueAnimator.areAnimatorsEnabled()) {
+        if (moved && !building && rows.isLaidOut && animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
             turnFrom = turned
             turning.start()
             a.glass.kick(TURN_MS + 50) // the frost is drawn behind the tiles: it follows them
