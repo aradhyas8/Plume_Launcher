@@ -501,12 +501,19 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             await("Themes row did not take focus") { rowTitle(live.currentFocus) == live.getString(R.string.themes) }
         }
+        fun awaitThemesClosed() {
+            await("Previous Themes page did not finish closing") { themesPage == null && live.hasWindowFocus() }
+        }
         fun openPage(inUse: String) {
+            awaitThemesClosed()
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
             await("Themes page did not open with focus on $inUse (focus is ${focusedTheme()})") { focusedTheme() == inUse }
         }
         fun awaitThemesRowFocus(why: String) {
-            await("$why: focus is not on the Themes row") { rowTitle(live.currentFocus) == live.getString(R.string.themes) }
+            await("$why: focus is not on the Themes row") {
+                themesPage == null && live.hasWindowFocus() &&
+                    rowTitle(live.currentFocus) == live.getString(R.string.themes)
+            }
         }
         // The real picker path: Settings -> Style -> Themes row -> OK -> move to a theme -> OK. The pref is read from
         // disk in the change listener, which runs inside the click before recreate(): commit() has written the file by
