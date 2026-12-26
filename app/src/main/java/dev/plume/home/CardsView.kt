@@ -162,8 +162,7 @@ internal class ThemeCards(
     }
 
     override fun retry(): Boolean {
-        if (layers != null) layers.retry()
-        else for (i in 0 until host.childCount) root(i)?.let { parts.showPictures(it, true) }
+        parts.changed("shows") // it asks again for those that failed
         return true
     }
 }

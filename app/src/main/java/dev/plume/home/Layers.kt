@@ -167,11 +167,6 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
     /** One more box with [root] in it that keeps the size of an item while there are none. */
     fun standIn(root: View): View = box().also { place(it, root) }
 
-    /** Asks again for the pictures that failed. */
-    fun retry() {
-        for (s in slots) s.root?.let { if (s.pictures) parts.showPictures(it, true) }
-    }
-
     private fun box() = FrameLayout(a).apply {
         clipChildren = false
         clipToPadding = false
