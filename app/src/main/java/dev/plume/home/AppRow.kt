@@ -12,6 +12,7 @@ import dev.plume.MainActivity.Companion.ROW_ALIGN
 import dev.plume.MainActivity.Companion.EDIT_KEYS
 import dev.plume.MainActivity.Companion.HDMI
 import dev.plume.MainActivity.Companion.INK_MARK
+import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.content.Intent
 import android.graphics.Color
@@ -49,6 +50,7 @@ import dev.plume.home.tile
 import dev.plume.remote.Remap
 import dev.plume.ui.fittingLabel
 import dev.plume.ui.FittingLabel
+import dev.plume.ui.TurnRow
 import dev.plume.ui.ancestor
 import dev.plume.ui.dp
 import java.io.IOException
@@ -60,8 +62,10 @@ import dev.plume.settings.renderSettings
  * does not move inside the apps (an edge, or an axis this layout does not use). A row steps Left/Right and a column
  * Up/Down, and both stop at their ends; a grid steps one cell sideways, keeps its column vertically,
  * and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
+ * A [paged] row runs on through its rows with Left/Right, and Up/Down go to the same place in the row before or after:
+ * to its last tile when that row is shorter.
  */
-internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1): Int {
+internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1, paged: Boolean = false): Int {
     if (at !in 0 until count) return -1
     val n = perRow.coerceAtLeast(1)
     return when (key) {
@@ -77,12 +81,13 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
         }
         KeyEvent.KEYCODE_DPAD_UP -> when {
             items == Items.COLUMN -> if (at == 0) -1 else at - 1
-            items == Items.GRID && at >= n -> at - n
+            (items == Items.GRID || paged) && at >= n -> at - n
             else -> -1
         }
         KeyEvent.KEYCODE_DPAD_DOWN -> when {
             items == Items.COLUMN -> if (at == count - 1) -1 else at + 1
             items == Items.GRID && at + n < count -> at + n
+            paged && at / n < (count - 1) / n -> minOf(at + n, count - 1)
             else -> -1
         }
         else -> -1
@@ -90,10 +95,10 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
 }
 
 /** The arrows of the keys that move an app among [count] laid out as [items], for the hint: what [appStep] lets them do. */
-internal fun moveArrows(count: Int, items: Items, perRow: Int): String {
+internal fun moveArrows(count: Int, items: Items, perRow: Int, paged: Boolean = false): String {
     val n = count.coerceAtLeast(2) // one app alone still names the way its row or column runs
     return listOf(KeyEvent.KEYCODE_DPAD_LEFT to "◀", KeyEvent.KEYCODE_DPAD_RIGHT to "▶", KeyEvent.KEYCODE_DPAD_UP to "▲", KeyEvent.KEYCODE_DPAD_DOWN to "▼")
-        .filter { (key, _) -> (0 until n).any { appStep(it, key, n, items, perRow) >= 0 } }.joinToString(" ") { it.second }
+        .filter { (key, _) -> (0 until n).any { appStep(it, key, n, items, perRow, paged) >= 0 } }.joinToString(" ") { it.second }
 }
 
 /** An app line's room above and below its tile, in dp. */
@@ -107,6 +112,9 @@ internal const val ICON_ROW_GAP = 6
 
 /** The standard home row's width in dp at 960 dp: the box the reference tile sizes come from. */
 internal const val REF_ROW_DP = 864
+
+/** How long a paged apps row takes to turn to another of its rows. */
+private const val TURN_MS = 250L
 
 /** Tiles across a Largest-size row (ROW_SIZES "largest"): the widest a tile may get in a vertical presentation. */
 internal const val LARGEST_TILES = 4
@@ -164,8 +172,25 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     private val appsNode = a.component(Component.APPS)
     private val items = appsNode?.items ?: Items.ROW
     private val autoColumns = appsNode?.columns == AUTO_COLUMNS
-    internal var columns = if (autoColumns) 1 else appsNode?.columns ?: 1 // auto: renderApps sets the real count
+    internal var columns = if (autoColumns) 1 else appsNode?.columns ?: 1 // auto and paged: renderApps sets the real count
         private set
+    /** `apps.paged`: the tiles in rows as wide as the box, one row on show, and their names the same way; null else. */
+    private val rows = host as? TurnRow
+    private val nameRows = a.layout.nameRow as? TurnRow
+    private val paged = rows != null
+    /** The row on show, from 0; stays 0 when the apps are not paged. */
+    internal var page = 0
+        private set
+    private var turned = 0f // where the rows stand now, counted in rows
+    private var turnFrom = 0f
+    private var building = false
+    private val turning by lazy {
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = TURN_MS
+            interpolator = DECELERATE
+            addUpdateListener { placeRows(turnFrom + (page - turnFrom) * it.animatedFraction) }
+        }
+    }
     /** A column with an icon size: each app is one line as wide as the box, a square tile and its name (dp). */
     private val iconSize = appsNode?.iconSize
     /** The theme draws each app itself (`apps.item`): its size, lift and name rules replace the tiles' own. */
@@ -192,6 +217,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     // base width rebuilds; leftover pixels alone resize in place, keeping focus and the scroll as they are.
                     val wraps = view.layoutParams.width == ViewGroup.LayoutParams.WRAP_CONTENT
                     if (wraps || host.childCount == 0) return@addOnLayoutChangeListener
+                    if (paged && pageSize() != columns) {
+                        renderApps()
+                        return@addOnLayoutChangeListener
+                    }
                     // A custom item bakes no row scale into itself, so it is only resized.
                     if (!custom && rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
                     else for (i in 0 until host.childCount) {
@@ -277,12 +306,39 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** Rule 1 inside the row: Left and Right step it, and focus stays on the row's first and last tile. */
     internal fun step(v: View, key: Int): View? {
         val appRow = host ?: return null
-        val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, items, columns)
+        val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, items, columns, paged)
         // Right on the last tile stays, and that is settled here. Left to the row's edge instead, a box would claim the
         // key first: the geometry leaves this row out of its candidates, so from a last tile that lies under the top
         // bar's right end focus would jump up to the bar.
         if (items == Items.ROW && key == KeyEvent.KEYCODE_DPAD_RIGHT && at < 0) return v
         return if (at < 0) null else appRow.getChildAt(at)
+    }
+
+    /** How many tiles one row of a paged apps row holds: a full box, or as many of the theme's own fixed ones as fit. */
+    private fun pageSize() = fixedWidth()?.let { fitAcross(gridWidth(), it, a.dp(a.look.space.gridGap), Int.MAX_VALUE) } ?: rowTiles()
+
+    private fun placeRows(at: Float) {
+        turned = at
+        rows?.turn(at)
+        nameRows?.turn(at)
+    }
+
+    /** Shows row [to]: one motion from wherever the rows stand, so a held key keeps it running; a rebuild is at once. */
+    private fun turnTo(to: Int) {
+        val rows = rows ?: return
+        val moved = to != page
+        if (!moved && !building) return // there, or on the way there
+        page = to
+        turning.cancel()
+        if (moved && !building && rows.isLaidOut && ValueAnimator.areAnimatorsEnabled()) {
+            turnFrom = turned
+            turning.start()
+            a.glass.kick(TURN_MS + 50) // the frost is drawn behind the tiles: it follows them
+        } else {
+            placeRows(to.toFloat())
+            a.glass.kick(0)
+        }
+        if (moved && !building) a.parts?.changed("apps")
     }
 
     /** §4.5's apps row: its scroller's content (less the focus-lift bleed) is the box, and its own edges stay on Left and Down. */
@@ -335,7 +391,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         with(a) {
             val content = host?.parent as? View ?: return
             (content.layoutParams as FrameLayout.LayoutParams).gravity =
-                if (appTileCount() > rowTiles()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
+                if (!paged && appTileCount() > rowTiles()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
             content.requestLayout()
         }
     }
@@ -348,8 +404,16 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             // First fill after a cold start takes focus even when Android gave the default focus to the top bar:
             // the top bar sits inside content, so a hasFocus guard there would always block the first tile.
             val firstFill = appRow.childCount == 0
-            val takeFocus = currentFocus == null || currentFocus?.parent === appRow || firstFill
+            // Not when focus stands where the theme's `start` or a key put it, and never over a theme's open panel.
+            val takeFocus = (currentFocus == null || currentFocus?.parent === appRow || firstFill && (homePack.start == null || startWaits)) &&
+                parts?.panel == null
             if (items != Items.ROW) columns = fitColumns()
+            if (paged) {
+                building = true
+                columns = pageSize()
+                rows?.across = columns
+                nameRows?.across = columns
+            }
             val gap = dp(look.space.gridGap)
             if (items == Items.ROW) rowBase = rowTileWidth()
             // Heights come from the base width (the last of a run, which takes no leftover pixel): one row, one height.
@@ -382,6 +446,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 if (lines) iconRow(it, iconSize!!, named = nameMode != "never") else appTile(it, labeled = label, forceName = label)
             }
             if (tiles.isEmpty()) {
+                turnTo(0)
+                building = false
                 showNames()
                 parts?.changed("apps")
                 return
@@ -389,7 +455,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             tiles.forEachIndexed { i, t ->
                 t.id = View.generateViewId()
                 val params = if (items == Items.ROW) {
-                    LinearLayout.LayoutParams(rowWidth(i), tileH).apply { if (i > 0) marginStart = gap }
+                    LinearLayout.LayoutParams(rowWidth(i), tileH).apply { if (if (paged) i % columns > 0 else i > 0) marginStart = gap }
                 } else {
                     GridLayout.LayoutParams(GridLayout.spec(i / columns), GridLayout.spec(i % columns)).apply {
                         this.width = itemWidth(i % columns)
@@ -407,6 +473,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     own.onFocusChange(v, focused)
                     focusName?.visibility = if (focused) View.VISIBLE else View.INVISIBLE
                     if (focused) {
+                        turnTo(appRow.indexOfChild(v) / columns)
                         val before = lastApp
                         lastApp = v
                         // The item that was selected stops looking so.
@@ -419,7 +486,14 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             if (custom) lastApp?.let { parts?.itemFocus(it, it.isFocused, true) }
             showNames()
             alignRow()
-            if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: tiles[0]).requestFocus()
+            // Paged, it stays on the row of the last app, or goes at once to the one a recreate brings focus back to.
+            val back = if (!paged) tiles[0] else lastApp
+                ?: pendingHomeRef?.takeIf { it.group == Component.APPS.storedName }?.let { viewFor(it.key) }
+                ?: tiles[minOf(page, tiles.lastIndex / columns) * columns]
+            turnTo(appRow.indexOfChild(back) / columns)
+            if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: back).requestFocus()
+            building = false
+            startFocus()
             restoreAppScroll() // a recreate's saved apps scroll lands once the tiles exist, focus ref or not
             parts?.changed("apps")
             if (!prefs.getBoolean("tip_move", false)) {
@@ -504,7 +578,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** One app drawn by the theme's own item: the same picture as a tile, its banner baked at the item's width. */
     private fun customTile(app: App, item: Node): View = with(a) {
         val width = fixedWidth() ?: if (items == Items.ROW) rowTileWidth() else itemWidth(0)
-        val values = ItemValues(app.pkg, app.label, appMark(app), banner = { appBannerDrawable(app, width) })
+        val values = ItemValues(app.pkg, app.label, appMark(app), banner = { appBannerDrawable(app, width) },
+            accent = if (parts!!.accented) cachedAccent(app) else null)
         itemView(parts!!, item, values, BLEED_TOP, { it === lastApp }) { launch(app) }.apply { tag = app.pkg }
     }
 
@@ -664,9 +739,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
 
     internal fun startEdit(grab: View?, once: Boolean = false) {
         with(a) {
+            wide?.finish() // the hint is placed by what is on the screen
             editing = true
             moveOnce = once
-            showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint, moveArrows(appTileCount(), items, columns)))
+            showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint, moveArrows(appTileCount(), items, columns, paged)))
             (grab ?: host?.getChildAt(0))?.requestFocus()
             setGrabbed(grab)
         }
@@ -708,7 +784,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             }
             if (e.action != KeyEvent.ACTION_DOWN) return e.keyCode in EDIT_KEYS
             if (e.keyCode in EDIT_KEYS) {
-                val j = appStep(i, e.keyCode, appTileCount(), items, columns)
+                val j = appStep(i, e.keyCode, appTileCount(), items, columns, paged)
                 if (j !in 0 until appTileCount()) return true
                 if (grabbed === v) {
                     swapChildren(row, i, j)

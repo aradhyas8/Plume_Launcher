@@ -131,5 +131,6 @@ internal object Defaults {
         "progress.shape" to PROGRESS_SHAPE, "progress.thickness" to "$PROGRESS_THICKNESS", "progress.color" to "ink", "progress.track" to "color at 25%",
         "list.items" to LIST_ITEMS, "list.gap" to "$LIST_GAP",
         "visible" to "$VISIBLE", "alpha" to "$ALPHA", "scale" to "$SCALE", "x" to "$OFFSET", "y" to "$OFFSET",
+        "motion.duration" to "style focus.duration", "motion.ease" to "out", "motion.delay" to "${Motion().delay}", "exit" to "enter",
     )
 }

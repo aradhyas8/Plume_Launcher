@@ -37,6 +37,14 @@ internal class VideoWallpaper(
     private var preparing = false
     private var generation = 0
 
+    /** Something stands in front of the video: it does not play, whoever asks, until nothing does. */
+    var held = false
+        set(v) {
+            if (field == v) return
+            field = v
+            if (v) release() else if (active && ready) start()
+        }
+
     init { surface.holder.addCallback(this) }
 
     fun show(file: File, play: Boolean) {
@@ -131,7 +139,7 @@ internal class VideoWallpaper(
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
     private fun start() {
-        if (player != null || preparing) return
+        if (held || player != null || preparing) return
         if (shuffle) {
             val target = current?.takeIf { it.isFile && it in shuffleFiles } ?: nextScene()
             if (target == null) { failPlaylist(); return }

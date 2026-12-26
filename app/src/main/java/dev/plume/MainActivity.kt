@@ -34,7 +34,9 @@ import dev.plume.home.cardKey
 import dev.plume.home.homeFallback
 import dev.plume.home.homeFocusable
 import dev.plume.home.homeNav
+import dev.plume.home.focusKey
 import dev.plume.home.focusRef
+import dev.plume.home.startView
 import dev.plume.home.homeViewFor
 import dev.plume.home.restoreAppScroll
 import dev.plume.home.restoreCardScroll
@@ -134,6 +136,9 @@ import dev.plume.wallpaper.VIDEO_SHUFFLE
 import dev.plume.wallpaper.VideoColorMeta
 import dev.plume.wallpaper.VideoWallpaper
 import dev.plume.wallpaper.prepareVideoScene
+import dev.plume.wallpaper.BehindStack
+import dev.plume.wallpaper.Cover
+import dev.plume.wallpaper.Frost
 import dev.plume.wallpaper.shuffleCatalogFiles
 import dev.plume.wallpaper.videoScenes
 import dev.plume.wallpaper.wallpaperDir
@@ -188,6 +193,7 @@ import dev.plume.wallpaper.refreshShows
 import dev.plume.wallpaper.nextPhoto
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
+import dev.plume.settings.WideHome
 import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
 import dev.plume.settings.themeSettingKeys
@@ -213,6 +219,11 @@ class MainActivity : Activity() {
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
     internal var parts: Parts? = null
         private set
+    /** The small Home beside the settings; null unless the theme's settings are wide. */
+    internal var wide: WideHome? = null
+        private set
+    /** The theme's `start` still has to get the first focus: until it does, or a key is pressed. */
+    internal var startWaits = false
     internal val io = Executors.newSingleThreadExecutor()
     /** Small wallpaper pictures for the settings grids, by choice and size; 8 MB holds every built-in twice over. */
     internal val thumbCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
@@ -430,6 +441,8 @@ class MainActivity : Activity() {
         homeApps = AppRow(this, layout.appRow, layout.appScroll)
         homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
         homeTop = TopRow(this, layout.topBar, layout.topIcons)
+        if (homePack.wideSettings) wide = WideHome(this)
+        startWaits = homePack.start != null && pendingHomeRef == null
         allApps = layout.allApps ?: findViewById(R.id.allApps)
         // A new install starts with the light theme and Frosted glass.
         val info = packageManager.getPackageInfo(packageName, 0)
@@ -668,6 +681,8 @@ class MainActivity : Activity() {
         if (ready) {
             if (upload != null) closeLauncherSettings()
             hidden = true
+            // An app opened from a theme's panel: Home comes back without it, on what the panel was opened from.
+            if (parts?.closePanel() == true && returnKey != null) returnKey = focusKey(currentFocus)
             unlockedUntil = 0L // leaving the home screen locks it again (onPause would also fire for permission dialogs)
             Remap.learn = null // never keep swallowing keys for a page that's no longer on screen
             if (homeTest != 0) leftDuringTest = true
@@ -678,6 +693,7 @@ class MainActivity : Activity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         posters.evictAll()
+        parts?.trimPictures()
     }
 
     override fun onDestroy() {
@@ -755,10 +771,11 @@ class MainActivity : Activity() {
         homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
         if (allApps.visibility == View.VISIBLE) closeAllApps()
+        parts?.closePanel()
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
-        // or the tile or card is gone, Home starts again at the first tile.
+        // or the tile or card is gone, Home starts again at the first tile, or at the theme's `start`.
         val target = back?.let { homeViewFor(it) }
-        val focus = homeFallback(target ?: homeApps.first())
+        val focus = homeFallback(target ?: startView() ?: homeApps.first())
         if (focus == null || focus !== target) homeCards.scroll?.scrollTo(0, 0) // not back on the card: cards start at the left
         focus?.requestFocus()
     }
@@ -772,6 +789,7 @@ class MainActivity : Activity() {
             allApps.visibility == View.VISIBLE && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
                 recentWindows.leave { if (recents.isOpen) leaveRecentApps() }
             allApps.visibility == View.VISIBLE -> if (recents.isOpen) leaveRecentApps() else closeAllApps()
+            parts?.closePanel() == true -> Unit
             isl.cue.isFocused -> isl.back()
         }
     }
@@ -814,7 +832,7 @@ class MainActivity : Activity() {
         if (!ready || !::homeApps.isInitialized) return
         // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
         val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
-        focusRef(from)?.let { ref ->
+        (parts?.panelFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
             outState.putString("home_ref_group", ref.group)
             outState.putString("home_ref_key", ref.key)
         }
@@ -831,9 +849,17 @@ class MainActivity : Activity() {
     // kept, and the clock block and the Continue watching text each take white or near-black, whichever stands out
     // more from the pixels right behind them. Plain wallpapers keep the theme's colour.
 
+    // While a cover stands in for the wallpaper these give the cover's; what is set stays the wallpaper's own, for after it.
     internal var wpThumb: Bitmap? = null
+        get() = cover?.now?.thumb ?: field
     internal var wpMeta: VideoColorMeta? = null // shuffle video samples, cached; no frames held in memory
+        get() = if (cover?.now == null) field else null
     internal var wpFrames: List<Bitmap> = emptyList() // what the text is measured on: the still's thumb, or a video's frames
+        get() = cover?.now?.let { listOf(it.thumb) } ?: field
+    /** The layer of [coverWallpaper]; null until a theme covers the wallpaper. */
+    internal var cover: Cover? = null
+    /** The theme's stack behind the wallpaper's foreground, while it is on screen. */
+    internal var behind: BehindStack? = null
     internal var videoSceneLoad = 0
     internal var watchInk = Color.BLACK
     internal var iconInk = Color.BLACK
@@ -846,9 +872,14 @@ class MainActivity : Activity() {
 
     /** The shown picture, sharp, for Clear's lens ([glassSharp]); null unless Clear was the style when it loaded. */
     internal var sharpPixels: Bitmap? = null
+        get() = cover?.now.let { if (it == null) field else it.sharp }
 
     /** The shown picture (a video's first frame) as [glassScreen] pixels, not blurred; null for a plain background. */
     internal var glassPixels: IntArray? = null
+        get() = cover?.now?.screen ?: field
+
+    /** The wallpaper's own blurs, kept while a cover stands in for it. */
+    internal var wpFrost: Frost? = null
 
     /** A card that is Frosted whatever the Glass setting is (see [homePopup]). */
     internal var frostedCard: java.lang.ref.WeakReference<GlassDrawable>? = null
@@ -927,12 +958,19 @@ class MainActivity : Activity() {
     internal var refreshPackPage: (() -> Unit)? = null
 
     internal var wallPreview: String? = null
+        set(v) {
+            val turns = (v == null) != (field == null)
+            field = v
+            if (turns) cover?.previewed() // a preview shows the wallpaper itself
+            wide?.fit() // and the whole Home
+        }
     internal var hidden = false // stopped since settings opened another screen (a trampoline only pauses us)
 
     /** A picked wallpaper, shown whole: the panel and the dimming step aside until any button. */
     internal var previewBack: (() -> Unit)? = null
 
     internal var photoPreview: PhotoPreview? = null
+        set(v) { field = v; wide?.fit() }
 
     internal val bingChanged: () -> Unit = { if (currentWallpaper() == Bing.CHOICE) loadWallpaper() }
 
@@ -1238,6 +1276,7 @@ class MainActivity : Activity() {
      */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.action == KeyEvent.ACTION_DOWN) {
+            startWaits = false
             recents.homePress.interruptedBy(e.keyCode)
             // The user is moving the settings focus themselves: stop any pending pull-back.
             if (pendingSettingsFocus != null && settingsScrim.visibility == View.VISIBLE &&
@@ -1390,6 +1429,7 @@ class MainActivity : Activity() {
      * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
      */
     internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false) {
+        parts?.closePanel() // focus is back on what the panel was opened from: closing goes back there too
         // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
         if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)

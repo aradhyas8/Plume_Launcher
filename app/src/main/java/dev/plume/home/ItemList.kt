@@ -16,6 +16,7 @@ import dev.plume.R
 import dev.plume.theme.Act
 import dev.plume.theme.Action
 import dev.plume.theme.Items
+import dev.plume.theme.Layers
 import dev.plume.theme.Node
 import dev.plume.theme.Size
 import dev.plume.theme.SizeMode
@@ -26,6 +27,18 @@ import kotlin.math.abs
 
 /** At most this many items exist as Views; a source with more shows the first of them. */
 internal const val MAX_LIST_ITEMS = 12
+
+/**
+ * The shows a list holds when they are more than it can: [MAX_LIST_ITEMS] of [count] round the selected one, [at]. [now], those it
+ * holds, stay while the selected one still has a neighbour on each side in it, so a step seldom builds the items again.
+ */
+internal fun showWindow(at: Int, count: Int, now: IntRange): IntRange {
+    val size = listItemCount(count)
+    val fits = now.count() == size && now.last < count && at in now && (at > now.first || at == 0) && (at < now.last || at == count - 1)
+    if (fits) return now
+    val from = (at - size / 2).coerceIn(0, count - size)
+    return from until from + size
+}
 
 /** Whether the item's own look changes with focus: then Plume adds no lift of its own, or the two would stack. */
 internal fun Node.testsFocus(): Boolean = part?.whens?.any { "focused" in it.tests } == true || children.any { it.testsFocus() }
@@ -55,14 +68,22 @@ internal fun MainActivity.itemView(parts: Parts, node: Node, values: ItemValues,
 
 /** A `list` node: the scroller and its items. Item root tag R.id.themePart holds "<list key>|<item key>". */
 internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, val key: String) {
-    private class Entry(val values: ItemValues, val run: (View) -> Unit)
+    /** [stamp]: another one is another look, so the items are built again; [make] runs only then. */
+    private class Entry(val key: String, val stamp: String, make: () -> ItemValues, val run: (View) -> Unit = {}) {
+        val values by lazy(LazyThreadSafetyMode.NONE, make)
+    }
 
     private val item = node.item!!
     private val items = node.items ?: Items.ROW
     private val columns = node.columns ?: 1
     private val source = node.part?.source
-    private val group = if (source == Source.INPUTS) "inputs" else "controls"
-    private val host: ViewGroup = when (items) {
+    /** The shows of the cards, or their lists: it follows them. Shows take no focus either. */
+    val ofCards = source == Source.SHOWS || source == Source.LISTS
+    private val group = (source ?: Source.CONTROLS).storedName
+    private var entries = emptyList<Entry>()
+    private var window = IntRange.EMPTY
+    private val layers = if (items == Items.LAYERS) LayerBox(a, parts, node.layers ?: Layers(emptyMap())) { build(entries[it]) } else null
+    private val host: ViewGroup = layers ?: when (items) {
         Items.GRID -> GridLayout(a).apply { columnCount = columns }
         else -> LinearLayout(a).apply { orientation = if (items == Items.ROW) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
     }.apply {
@@ -74,10 +95,11 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     private var shown: List<Pair<String, String>>? = null // what the items were built from: key and name
     private var selectedKey: String? = null // the item focus entered last: where it comes back to
 
-    /** The scroller, in a wrapper that takes the bleed back off its size. */
+    /** The scroller, in a wrapper that takes the bleed back off its size. Layers need none. */
     val view: View = FrameLayout(a).apply {
         clipChildren = false
         clipToPadding = false
+        if (layers != null) return@apply addView(layers, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Room for the focus lift, as HomeBuilder's scrollers have it: across the scroll all of it, along it no more than
         // the gap holds, or scrolled items would show over what lies beside the list. Negative margins give the room back.
         val gap = node.gap ?: 0
@@ -117,50 +139,100 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     fun placeOf(itemKey: String): Int? = visibleChildren().indexOfFirst { keyOf(it) == itemKey }.takeIf { it >= 0 }?.plus(1)
 
     private fun entries(): List<Entry> = when (source) {
+        Source.SHOWS -> a.homeCards.run {
+            window = showWindow(selected, watchList.size, window)
+            watchList.slice(window).map { Entry(a.cardKey(it), "${it.title}/${it.sub}/${it.progress}/${it.picture}/${cwColour()}", { values(it) }) }
+        }
+        Source.LISTS -> a.homeCards.run {
+            cardSources.map { list ->
+                Entry(list.key, "${list.title}/${cwColour()}", {
+                    ItemValues(list.key, list.title, sourceMark(list.key.substringBefore('/')) ?: Mark(a.getDrawable(R.drawable.ic_history)!!, mono = true))
+                }) { pickSource(list.key) }
+            }
+        }
         Source.INPUTS -> a.sources.sortedBy { it.label.lowercase() }.map { src ->
-            Entry(ItemValues(src.pkg, src.label, a.appMark(src))) { a.launch(src) }
+            Entry(src.pkg, src.label, { ItemValues(src.pkg, src.label, a.appMark(src)) }) { a.launch(src) }
         }
         else -> (node.part?.controls ?: emptyList<Act>()).filter { a.actionUsable(it) }.map { act ->
-            Entry(ItemValues(act.storedName, a.actionName(act), Mark(a.getDrawable(a.actionIcon(act))!!, mono = true))) { a.runAction(Action(act), it) }
+            Entry(act.storedName, a.actionName(act), { ItemValues(act.storedName, a.actionName(act), Mark(a.getDrawable(a.actionIcon(act))!!, mono = true)) }) {
+                a.runAction(Action(act), it)
+            }
         }
     }.take(MAX_LIST_ITEMS)
 
     private fun keyOf(v: View) = (v.getTag(R.id.themePart) as? String)?.substringAfter('|')
 
-    private fun visibleChildren(): List<View> = host.shownChildren()
+    /** Every item, those a theme hides too. */
+    private fun roots(): List<View> = if (layers != null) (0 until layers.count).mapNotNull(layers::root) else (0 until host.childCount).map(host::getChildAt)
+
+    private fun visibleChildren(): List<View> = roots().filter { it.visibility == View.VISIBLE }
+
+    /** Of the cards: the key of the show they are on, or of the list on show. */
+    private fun cardsKey(): String? = a.homeCards.run { if (source == Source.SHOWS) show?.let { a.cardKey(it) } else cardCurrent?.key }
+
+    private fun placeIn(itemKey: String?) = entries.indexOfFirst { it.key == itemKey }
 
     /** Builds the items again when the source changed; keeps focus and the selected item. */
     fun render() {
         val next = entries()
-        val names = next.map { it.values.key to it.values.name }
-        if (names == shown) return
+        val names = next.map { it.key to it.stamp }
+        if (names == shown) return follow()
         shown = names
-        val focus = host.focusedChild
+        val focus = roots().firstOrNull { it.isFocused }
         val focusKey = focus?.let(::keyOf)
-        val at = focus?.let { host.indexOfChild(it) } ?: -1
+        val at = placeIn(focusKey)
         val box = focus?.let { viewBox(it) }
-        for (i in 0 until host.childCount) parts.release(host.getChildAt(i))
-        host.removeAllViews()
-        val gap = a.dp(node.gap ?: 0)
-        val top = if (items == Items.ROW) BLEED_TOP else minOf(BLEED_TOP, node.gap ?: 0) // the room the item's rise has
-        next.forEachIndexed { i, entry ->
-            val values = entry.values
-            val v = a.itemView(parts, item, values, top, { values.key == selectedKey }) { entry.run(host.getChildAt(i)) }
-            v.setTag(R.id.themePart, "$key|${values.key}")
-            val own = v.onFocusChangeListener
-            v.setOnFocusChangeListener { view, focused ->
-                own.onFocusChange(view, focused)
-                if (a.showsFocus(view)) select(values.key)
-            }
-            host.addView(v, params(i, gap))
-            if (values.key == selectedKey) parts.itemFocus(v, v.isFocused, true)
+        entries = next
+        if (layers != null) {
+            val to = placeIn(focusKey ?: selectedKey).takeIf { it >= 0 } ?: placeIn(cardsKey().takeIf { ofCards }).takeIf { it >= 0 } ?: at.coerceIn(0, maxOf(0, next.size - 1))
+            layers.reset(next.size, to)
+        } else {
+            for (i in 0 until host.childCount) parts.release(host.getChildAt(i))
+            host.removeAllViews()
+            val gap = a.dp(node.gap ?: 0)
+            next.forEachIndexed { i, entry -> host.addView(build(entry), params(i, gap)) }
         }
-        if (selectedKey !in next.map { it.values.key }) selectedKey = null
-        if (focus != null) {
-            val fallback = visibleChildren().minByOrNull { abs(host.indexOfChild(it) - at) }
+        if (placeIn(selectedKey) < 0) selectedKey = null
+        follow()
+        if (focus != null && host.focusedChild == null) {
+            val fallback = visibleChildren().minByOrNull { abs(roots().indexOf(it) - at) }
             (focusKey?.let(::viewFor) ?: fallback ?: near(box) ?: a.homeFallback(null))?.requestFocus()
         }
         parts.changed(group)
+    }
+
+    private fun build(entry: Entry): View {
+        val values = entry.values
+        if (source == Source.SHOWS) return parts.item(item, values).apply {
+            setTag(R.id.themePart, "$key|${values.key}")
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS // the cards say it
+            if (values.key == selectedKey) parts.itemFocus(this, false, true)
+        }
+        val top = if (items == Items.ROW || items == Items.LAYERS) BLEED_TOP else minOf(BLEED_TOP, node.gap ?: 0) // the room the item's rise has
+        lateinit var v: View
+        v = a.itemView(parts, item, values, top, { values.key == selectedKey }) { entry.run(v) }
+        v.setTag(R.id.themePart, "$key|${values.key}")
+        val own = v.onFocusChangeListener
+        v.setOnFocusChangeListener { view, focused ->
+            own.onFocusChange(view, focused)
+            if (!a.showsFocus(view)) return@setOnFocusChangeListener
+            layers?.select(placeIn(values.key))
+            if (!ofCards) select(values.key) // else it is the list on show
+        }
+        if (values.key == selectedKey) parts.itemFocus(v, v.isFocused, true)
+        return v
+    }
+
+    /** What the cards are on is the selected item. */
+    private fun follow() {
+        if (!ofCards) return
+        val now = cardsKey()
+        if (now == selectedKey) return
+        now?.let(::select)
+        // Not while the user is on the lists: there the layers are where focus is.
+        if (layers != null && !layers.hasFocus()) layers.select(placeIn(now))
+        // Without focus nothing else scrolls the shows.
+        else if (source == Source.SHOWS) now?.let(::viewFor)?.let { v -> v.post { v.requestRectangleOnScreen(Rect(0, 0, v.width, v.height)) } }
     }
 
     /** The shown control nearest to [box], for focus when the list has no items left. */
@@ -197,16 +269,19 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         val before = selectedKey
         selectedKey = itemKey
         // Also when it is hidden: a rule on `selected` may have hidden it, and it shows again now.
-        (0 until host.childCount).map(host::getChildAt).firstOrNull { keyOf(it) == before }?.let { parts.itemFocus(it, false, false) }
+        for (v in roots()) if (keyOf(v) == before) parts.itemFocus(v, a.showsFocus(v), false) else if (keyOf(v) == itemKey) parts.itemFocus(v, a.showsFocus(v), true)
         parts.changed(group)
     }
 
-    fun viewFor(itemKey: String): View? = visibleChildren().firstOrNull { keyOf(it) == itemKey }
+    /** The item, ready to take focus: in layers only the selected one does. */
+    fun viewFor(itemKey: String): View? = visibleChildren().firstOrNull { keyOf(it) == itemKey }?.also { layers?.select(placeIn(itemKey)) }
 
-    fun first(): View? = visibleChildren().firstOrNull()
+    fun first(): View? = if (layers != null) entry() else visibleChildren().firstOrNull()
 
     /** The item focus enters the list on: the last one it was on, else the first. */
-    private fun entry(): View? = selectedKey?.let { viewFor(it) } ?: first()
+    private fun entry(): View? =
+        if (layers != null) layers.root(layers.selected)?.takeIf { it.visibility == View.VISIBLE } ?: visibleChildren().firstOrNull()?.let { viewFor(keyOf(it)!!) }
+        else selectedKey?.let { viewFor(it) } ?: first()
 
     private val forward = when (items) {
         Items.ROW, Items.LAYERS -> setOf(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -219,13 +294,21 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         Items.GRID -> setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP)
     }
 
+    private fun layerStep(v: View, k: Int): View? {
+        val dir = if (k in forward) 1 else if (k in back) -1 else 0
+        val to = nextItem(roots().indexOf(v), dir, layers!!.count, node.layers?.loop == true) { layers.root(it)?.visibility == View.VISIBLE }
+        if (to >= 0) layers.select(to, dir)
+        return layers.root(to)
+    }
+
     /** One navigation stop like the apps row's: its items step by [appStep], and focus stays on its first and last item. */
     fun stop() = Stop<View>(
         id = key,
-        box = { viewBox(view)?.takeIf { count > 0 } },
+        box = { viewBox(view)?.takeIf { source != Source.SHOWS && count > 0 } },
         entry = { _, _ -> entry() },
-        owns = { v -> v.parent === host },
+        owns = { v -> if (layers != null) v.parent?.parent === host else v.parent === host },
         step = { v, k ->
+            if (layers != null) return@Stop layerStep(v, k)
             val kids = visibleChildren()
             val at = appStep(kids.indexOf(v), k, kids.size, items, columns)
             if (at >= 0) kids[at] else null // past its end: what lies that way, else [edge]
