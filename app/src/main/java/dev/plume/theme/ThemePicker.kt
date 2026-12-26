@@ -19,13 +19,3 @@ internal fun themePacks(ids: List<String>, vocab: Vocab, read: (String) -> ByteA
             ThemePack(id, id, e.message ?: "Invalid")
         }
     }
-
-/** The valid pack [dir] steps from [current], wrapping; an invalid pack is never offered. */
-internal fun nextThemePack(packs: List<ThemePack>, current: String, dir: Int): ThemePack? {
-    val valid = packs.filter { it.valid }
-    if (valid.isEmpty()) return null
-    val step = if (dir < 0) -1 else 1
-    val at = valid.indexOfFirst { it.id == current }
-    if (at < 0) return valid.first().takeIf { step > 0 } ?: valid.last()
-    return valid[(at + step).mod(valid.size)]
-}

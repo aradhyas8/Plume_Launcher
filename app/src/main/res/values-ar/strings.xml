@@ -260,4 +260,6 @@
     <string name="cards_rows_one">الآن مصدر واحد فقط فيه عروض، لذلك يبقى الصف كما هو.</string>
     <string name="watch_next_tab">Watch Next</string>
     <string name="act_all_apps">كل تطبيقات Plume</string>
+    <string name="themes">السمات</string>
+    <string name="help_themes">شاهد كل السمات واختر واحدة.</string>
 </resources>

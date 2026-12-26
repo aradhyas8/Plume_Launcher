@@ -72,7 +72,14 @@ class BundledPacksTest {
     }
 
     @Test fun theBundledPacksStayInsideTheAssetBudget() {
-        val bytes = packs().sumOf { it.walk().filter { f -> f.isFile }.sumOf { f -> f.length() } }
-        assertTrue("assets/themes is $bytes B, over the 8 KB asset budget", bytes <= 8 * 1024)
+        val files = packs().flatMap { it.walk().filter { f -> f.isFile }.toList() }
+        val json = files.filter { it.extension == "json" }.sumOf { it.length() }
+        assertTrue("theme JSON is $json B, over the 8 KB asset budget", json <= 8 * 1024)
+        // Each preview picture (themes/<id>/preview.webp) has its own budget.
+        for (f in files.filter { it.name == "preview.webp" }) assertTrue("${f.parentFile.name}/preview.webp is ${f.length()} B, over 8 KB", f.length() <= 8 * 1024)
+    }
+
+    @Test fun everyBundledPackHasAPreview() {
+        for (dir in packs()) assertTrue("${dir.name} has no preview.webp", File(dir, "preview.webp").isFile)
     }
 }

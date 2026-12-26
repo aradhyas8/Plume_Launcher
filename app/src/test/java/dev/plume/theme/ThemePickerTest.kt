@@ -2,7 +2,6 @@ package dev.plume.theme
 
 import java.io.IOException
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,21 +36,5 @@ class ThemePickerTest {
         assertEquals(1, packs.size)
         assertTrue(packs[0].valid.not())
         assertTrue(packs[0].reason.orEmpty(), "test read failure" in packs[0].reason.orEmpty())
-    }
-
-    @Test fun steppingWrapsAndSkipsInvalidPacks() {
-        val packs = packs()
-        assertEquals("rail", nextThemePack(packs, CLASSIC_PACK, 1)?.id)
-        assertEquals(CLASSIC_PACK, nextThemePack(packs, "rail", 1)?.id)
-        assertEquals("rail", nextThemePack(packs, CLASSIC_PACK, -1)?.id)
-        assertEquals(CLASSIC_PACK, nextThemePack(packs, "rail", -1)?.id)
-    }
-
-    @Test fun steppingFromUnknownPackAndWithNoValidPack() {
-        val packs = packs()
-        assertEquals(CLASSIC_PACK, nextThemePack(packs, "gone", 1)?.id)
-        assertEquals("rail", nextThemePack(packs, "gone", -1)?.id)
-        assertNull(nextThemePack(listOf(ThemePack("broken", "broken", "invalid")), CLASSIC_PACK, 1))
-        assertNull(nextThemePack(emptyList(), CLASSIC_PACK, 1))
     }
 }
