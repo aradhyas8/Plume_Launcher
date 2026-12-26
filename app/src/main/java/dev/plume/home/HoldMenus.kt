@@ -63,6 +63,10 @@ internal fun MainActivity.onHold(v: View) {
         v.parent === homeApps.host -> appMenu(v)
         v.getTag(R.id.watchRow) is Prog -> watchMenu(v, v.getTag(R.id.watchRow) as Prog)
         v === isl.cue -> isl.hold()
+        // Any other view on Home (a theme can bring its own): at least a way to Plume settings. Not over a panel, a menu or an edit.
+        settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && activeMenu == null && setupDialog == null &&
+            !homeApps.editing && !homeTop.editing && v.isShown ->
+            holdMenu(v, listOf(getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }))
     }
 }
 
@@ -214,13 +218,16 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
     // As wide as the longest item, never narrower than the tile or card it opens from.
     // A very long translation wraps onto two lines instead of stretching across the screen.
     list.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-    menu.width = list.measuredWidth.coerceIn(anchor.width, maxOf(anchor.width, dp(360)))
+    // A large anchor (a wide card) must not make a menu wider than the screen.
+    menu.width = list.measuredWidth.coerceIn(anchor.width, maxOf(anchor.width, dp(360))).coerceAtMost(anchor.rootView.width - dp(96))
     list.measure(View.MeasureSpec.makeMeasureSpec(menu.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
     val at = IntArray(2).also { anchor.getLocationInWindow(it) }
     menu.elevation = if (dark) 0f else dp(8).toFloat()
     // Over the anchor's left edge, but kept 48 dp inside the window's right edge.
-    val x = minOf(at[0], anchor.rootView.width - dp(48) - menu.width)
-    val y = if (below) at[1] + anchor.height + dp(8) else maxOf(dp(8), at[1] - list.measuredHeight - dp(8))
+    val x = minOf(at[0], anchor.rootView.width - dp(48) - menu.width).coerceAtLeast(0)
+    // Above the anchor, or under it when [below]; never off the top or the bottom of the window.
+    val y = (if (below) at[1] + anchor.height + dp(8) else at[1] - list.measuredHeight - dp(8))
+        .coerceAtMost(anchor.rootView.height - list.measuredHeight - dp(8)).coerceAtLeast(dp(8))
     menu.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
     list.getChildAt(0).requestFocus()
 }
