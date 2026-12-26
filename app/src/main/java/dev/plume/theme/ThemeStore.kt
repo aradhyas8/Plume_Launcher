@@ -46,33 +46,6 @@ internal fun themeCrash(record: String?, running: String, now: Long): ThemeCrash
 internal fun themeCrashFor(record: String?, selected: String?): String? =
     record?.takeIf { it.substringBefore('|') == (selected?.takeIf { s -> s.isNotBlank() } ?: CLASSIC_PACK) }
 
-/**
- * Counts uncaught crashes of the running pack (§4.8 covers only starts that die before the first
- * frame). Installed once per process; it keeps no Activity and always hands on to the previous handler.
- */
-internal object ThemeCrashGuard {
-    /** The pack on screen, set by each start. Classic when Classic stands in for a pack that failed to build. */
-    @Volatile var running: String = CLASSIC_PACK
-    private var installed = false
-
-    @Synchronized fun install(context: android.content.Context) {
-        if (installed) return
-        installed = true
-        val prefs = context.applicationContext.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                themeCrash(prefs.getString(THEME_CRASH, null), running, System.currentTimeMillis())?.let {
-                    prefs.edit().putString(THEME_CRASH, it.record)
-                        .apply { if (it.limit) putInt(THEME_FAILS, THEME_FAIL_LIMIT) }.commit()
-                }
-            } catch (_: Throwable) {
-            }
-            previous?.uncaughtException(thread, error)
-        }
-    }
-}
-
 /** The default pack and the fallback for a pack that will not load. */
 internal const val CLASSIC_PACK = "classic"
 

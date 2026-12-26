@@ -41,8 +41,6 @@ import dev.plume.theme.Prop
 import dev.plume.theme.CLASSIC_PACK
 import dev.plume.theme.THEME_CRASH
 import dev.plume.theme.THEME_FAILS
-import dev.plume.theme.THEME_FAIL_LIMIT
-import dev.plume.theme.ThemeCrashGuard
 import dev.plume.theme.themeCrashFor
 import dev.plume.theme.THEME_PACK
 import dev.plume.theme.Vocab
@@ -385,8 +383,8 @@ class MainActivity : Activity() {
                     // Removal is posted too: the captured observer is the dead pre-attach one, and
                     // mutating the listener list mid-dispatch is unsafe, so re-read the live observer.
                     decor.post {
-                        // Not over a limit the crash handler wrote meanwhile.
-                        if (prefs.getInt(THEME_FAILS, 0) < THEME_FAIL_LIMIT) prefs.edit().putInt(THEME_FAILS, 0).apply()
+                        // Not after a crash: the handler may have written a limit that must stay.
+                        if (!ThemeCrashGuard.crashed) prefs.edit().putInt(THEME_FAILS, 0).apply()
                         decor.viewTreeObserver.removeOnDrawListener(listener!!)
                     }
                 }
