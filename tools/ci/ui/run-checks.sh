@@ -24,8 +24,8 @@ t_instrument_layout=${ADB_INSTRUMENT_LAYOUT_TIMEOUT:-600}
 # ThemePartsCheck: light and dark on Board and Desk, 38 tests: 142-171 s in six passing runs on an API 30 emulator,
 # 224 s in one slowed by a second emulator (the 60 s small limit killed it after 16 tests). The limit is 2.7x the slowest.
 t_instrument_parts=${ADB_INSTRUMENT_PARTS_TIMEOUT:-600}
-# ThemeMotionCheck: Atlas, Desk and the shipped themes with motion, panels, pictures and five recreations; the limit is a first
-# guess (no run yet: the engine it checks was written after it), to be set from the first passing runs like the one above.
+# ThemeMotionCheck: Atlas, Desk and the shipped themes with motion, panels, pictures and five recreations; 141 s in one
+# passing run on an API 30 emulator, the limit is 4x that.
 t_instrument_motion=${ADB_INSTRUMENT_MOTION_TIMEOUT:-600}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
