@@ -26,6 +26,7 @@ import dev.plume.setup.homePopup
 import dev.plume.setup.previewHomeSetup
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
 import android.os.Build
@@ -154,14 +155,17 @@ internal fun MainActivity.openLauncherSettings(at: Int = lastSettings) {
 }
 
 internal fun MainActivity.showPanel() {
+    parts?.closePanel() // a theme's own panel: focus is back on Home before it is remembered
     panelFrom = currentFocus
     // Dark: true black, set apart from the home screen by a hairline on its left edge.
     showPanelGlass()
     findViewById<TextView>(R.id.settingsTitle).apply { setTextColor(look.focusInk()); panelShadow(look) }
     for (id in listOf(R.id.settingsCrumb, R.id.settingsHelp)) findViewById<TextView>(id).apply { setTextColor(look.valueInk()); panelShadow(look) }
-    settingsScrim.background = spotlight.apply { reset() }
+    // Beside a small Home there is nothing to dim or to light up: all of it shows.
+    settingsScrim.background = if (wide != null) ColorDrawable(Color.TRANSPARENT) else spotlight.apply { reset() }
     pages.clear()
     settingsScrim.visibility = View.VISIBLE
+    wide?.fit()
     homeFocusable(false)
 }
 
@@ -200,6 +204,7 @@ internal fun MainActivity.closeLauncherSettings() {
     // and keeping them made every theme switch report +88 Views. The next open rebuilds the page.
     settingsList.removeAllViews()
     settingsScrim.visibility = View.GONE
+    wide?.fit()
     homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
     // A theme may have no top bar: then there is no settings button, and Home picks what takes focus.
     val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById<View?>(R.id.launcherSettings)

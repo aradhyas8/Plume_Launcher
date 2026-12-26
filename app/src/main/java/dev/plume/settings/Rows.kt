@@ -153,7 +153,7 @@ internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: 
         if (focused) {
             showHelp(help)
             // Posted: when the panel first opens, the scrim has no size yet in this frame.
-            settingsScrim.post { if (v.hasFocus()) spotlight.show(areaBounds(area)) }
+            if (wide == null) settingsScrim.post { if (v.hasFocus()) spotlight.show(areaBounds(area)) }
         }
     }
 }

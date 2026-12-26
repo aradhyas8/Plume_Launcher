@@ -125,7 +125,7 @@ internal fun MainActivity.restoreHomeRef() {
     restoreAppScroll()
     restoreCardScroll()
     if (settingsScrim.visibility == View.VISIBLE) restoreSettingsFocus()
-    val ref = pendingHomeRef ?: return firstPartFocus()
+    val ref = pendingHomeRef ?: return if (startFocus()) Unit else firstPartFocus()
     if (ref.group == Component.CARDS.storedName && homeCards.watchKey == null) return
     pendingHomeRef = null
     // A revealed "down" cards row is hidden again in a fresh layout: show it before its card can take focus.
@@ -151,4 +151,44 @@ internal fun MainActivity.restoreHomeRef() {
 private fun MainActivity.firstPartFocus() {
     if (parts == null || currentFocus != null || settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return
     homeFallback(null)?.requestFocus()
+}
+
+/** What the first focus does about the `start` a theme names. */
+internal enum class StartStep {
+    /** Focus goes there. */
+    GO,
+    /** It is not there yet (shows and apps load late): the usual order for now, and it is asked again. */
+    WAIT,
+    /** No such wish, or the user already moved: the usual order. */
+    USUAL,
+}
+
+/** [there]: whether the start has a view to focus. [keyed]: whether a key was pressed since Home started. */
+internal fun startStep(start: String?, there: Boolean, keyed: Boolean): StartStep = when {
+    start == null || keyed -> StartStep.USUAL
+    there -> StartStep.GO
+    else -> StartStep.WAIT
+}
+
+/** The first view of what the theme's `start` names; null when it is missing, hidden or empty. */
+internal fun MainActivity.startView(): View? {
+    val id = homePack.start ?: return null
+    val v = when (id) {
+        component(Component.APPS)?.name -> homeApps.first()
+        // The row is asked first: it knows whether its shows are on Home at all.
+        component(Component.CARDS)?.name -> homeCards.first()?.let { homeCards.watchList.firstOrNull() }?.let { homeCards.viewFor(cardKey(it)) }
+        component(Component.TOP_BAR)?.name -> homeTop.first()
+        component(Component.CUE)?.name -> isl.cue
+        else -> parts?.let { own -> partView(own, id) ?: own.lists.firstOrNull { it.key == id }?.first() }
+    }
+    return v?.takeIf { it.isAttachedToWindow && it.isShown && it.isFocusable && parts?.takesFocus(it) != false }
+}
+
+/** Puts the first focus where the theme wants it, as soon as that is there; false when it did not. */
+internal fun MainActivity.startFocus(): Boolean {
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return false
+    val v = if (startWaits) startView() else null
+    if (startStep(homePack.start, v != null, keyed = !startWaits) != StartStep.GO || !v!!.requestFocus()) return false
+    startWaits = false
+    return true
 }

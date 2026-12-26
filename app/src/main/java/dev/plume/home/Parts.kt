@@ -148,6 +148,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** The theme's panel that is open; null: none. */
     var panel: String? = null
         private set
+    /** Where focus was when the panel opened, and goes back to when it closes. */
+    var panelFrom: HomeRef? = null
+        private set
+    /** What TalkBack must not read behind the open panel, with the importance each view had. */
+    private var hushed: List<Pair<View, Int>> = emptyList()
 
     private val groups = LinkedHashMap<View?, Group>()
     private val states = HashMap(pack.values)
@@ -301,18 +306,42 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         queueInk() // what moved stands on another part of the wallpaper
     }
 
-    /** Shows the panel [name], over Home. */
+    /** Shows the panel [name] over Home, in place of the one that is open, and puts focus in it. */
     fun openPanel(name: String) {
+        if (panel == name) return
+        val view = panelView(name) ?: return
+        if (panel == null) panelFrom = a.focusRef(a.currentFocus)
+        unhush()
         panel = name
         update(all().filter { it.part.panel != null || "panel" in it.names }, Pace.FOCUS)
+        hushed = hushAround(view, a.layout.content)
+        panelEntry()?.requestFocus()
     }
 
-    /** False when none was open. */
+    /** Hides the open panel and gives focus back; false when none was open. */
     fun closePanel(): Boolean {
-        if (panel == null) return false
+        val view = panel?.let(::panelView) ?: return false
+        val from = panelFrom
         panel = null
+        panelFrom = null
+        unhush()
+        fun back() = a.homeViewFor(from)?.takeIf(::takesFocus)?.requestFocus() == true
+        // Before the panel goes, or the rule for a view that hides would first put focus on what comes next in the theme.
+        val moved = back()
         update(all().filter { it.part.panel != null || "panel" in it.names }, Pace.FOCUS)
+        // What it was opened from can itself be hidden while a panel is open, or be gone.
+        if (!moved && !back() && a.currentFocus.let { it == null || !it.isShown || it.inside(view) }) a.homeFallback(null)?.requestFocus()
         return true
+    }
+
+    private fun panelView(name: String): View? = all().firstOrNull { it.part.panel == name }?.view
+
+    /** The first control or list item of the open panel. */
+    fun panelEntry(): View? = panel?.let(::panelView)?.let(::firstIn)
+
+    private fun unhush() {
+        for ((v, importance) in hushed) v.importantForAccessibility = importance
+        hushed = emptyList()
     }
 
     /** Whether [v] may have focus: it is not on its way out, and not under an open panel. */
