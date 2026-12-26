@@ -54,7 +54,7 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     for (four in shown.chunked(ACROSS)) list.addView(LinearLayout(this).apply {
         clipChildren = false
         for ((i, pack) in four.withIndex()) {
-            val cell = themeCell(pack, w, { dialog.isShowing }) {
+            val cell = themeCell(pack, w) {
                 dialog.dismiss()
                 // Commit before recreating so the new activity reads it, and clear the crash-guard count: picking a
                 // pack is a fresh start for it (§4.8). User prefs are untouched.
@@ -93,12 +93,19 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     }
     dialog.show()
     themesPage = dialog
+    // One thread of its own, so the pictures do not wait behind the apps and icons on io.
+    Thread {
+        for (cell in cells) {
+            val art = try { assets.open("themes/${cell.tag}/preview.webp").use(BitmapFactory::decodeStream) } catch (_: Exception) { null } // it is only its name then
+            if (art != null) ui.post { if (dialog.isShowing) (cell.getChildAt(0) as ImageView).setImageBitmap(art) } // not after the page closed
+        }
+    }.start()
     // Focus starts on the theme in use; the first one if that theme is not listed.
     (cells.firstOrNull { it.tag == homePack.id } ?: cells.firstOrNull())?.getChildAt(0)?.let { it.post { it.requestFocus() } } // after the window is laid out
 }
 
 /** A theme's picture, which takes focus, over its name; a check marks the one in use. Its tag is the pack id. */
-private fun MainActivity.themeCell(pack: ThemePack, w: Int, open: () -> Boolean, pick: () -> Unit) = LinearLayout(this).apply {
+private fun MainActivity.themeCell(pack: ThemePack, w: Int, pick: () -> Unit) = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.CENTER_HORIZONTAL
     clipChildren = false
@@ -127,10 +134,6 @@ private fun MainActivity.themeCell(pack: ThemePack, w: Int, open: () -> Boolean,
             name.animate().translationY(if (focused) dp(10).toFloat() else 0f).setDuration(200).setInterpolator(DECELERATE).start()
             name.setTextColor(if (focused) look.focusInk() else look.restInk())
         }
-    }
-    io.execute {
-        val art = try { assets.open("themes/${pack.id}/preview.webp").use(BitmapFactory::decodeStream) } catch (_: Exception) { null } // it is only its name then
-        if (art != null) ui.post { if (open()) picture.setImageBitmap(art) } // not after the page closed
     }
     addView(picture, LinearLayout.LayoutParams(w, w * 9 / 16))
     addView(name, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
