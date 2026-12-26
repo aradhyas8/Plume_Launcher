@@ -493,4 +493,6 @@
     <string name="cards_rows_one">Ahora solo una fuente tiene series, así que la fila se ve igual.</string>
     <string name="watch_next_tab">Watch Next</string>
     <string name="act_all_apps">Todas las aplicaciones de Plume</string>
+    <string name="themes">Temas</string>
+    <string name="help_themes">Mira todos los temas y elige uno.</string>
 </resources>

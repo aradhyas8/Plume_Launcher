@@ -244,4 +244,6 @@
     <string name="cards_rows_one">Şu anda yalnızca bir kaynakta dizi var, bu yüzden satır aynı görünür.</string>
     <string name="watch_next_tab">Watch Next</string>
     <string name="act_all_apps">Plume Tüm uygulamalar</string>
+    <string name="themes">Temalar</string>
+    <string name="help_themes">Tüm temaları gör ve birini seç.</string>
 </resources>

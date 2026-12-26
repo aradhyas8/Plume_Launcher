@@ -300,4 +300,6 @@
     <string name="section_clock_weather">Horloge et météo</string>
     <string name="watch_next_tab">À suivre</string>
     <string name="act_all_apps">Toutes les applications Plume</string>
+    <string name="themes">Thèmes</string>
+    <string name="help_themes">Voyez tous les thèmes et choisissez-en un.</string>
 </resources>

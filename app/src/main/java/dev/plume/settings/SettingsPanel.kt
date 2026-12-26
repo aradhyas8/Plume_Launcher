@@ -57,9 +57,6 @@ import dev.plume.home.clockStyle
 import dev.plume.home.setValue
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
-import dev.plume.theme.THEME_FAILS
-import dev.plume.theme.THEME_PACK
-import dev.plume.theme.nextThemePack
 import dev.plume.theme.themePacks
 import dev.plume.home.component
 import dev.plume.home.clockSize
@@ -190,6 +187,7 @@ internal fun MainActivity.showPanelGlass() {
 }
 
 internal fun MainActivity.closeLauncherSettings() {
+    themesPage?.dismiss() // Home closes the Themes page with the panel
     val updateTheme = wallpaperPickerOpen() && wantDark() != dark
     finishPhotoPreview(false, returnToPicker = false)
     wallPreview = null
@@ -217,7 +215,7 @@ internal fun MainActivity.closeLauncherSettings() {
  */
 internal fun MainActivity.renderSettings(at: Int = 0) {
     val theme = prefs.getString("theme", "light")!!
-    // The bundled packs the Theme pack row steps through; only a valid pack can be chosen, so a
+    // The bundled packs the Themes page lists; only a valid pack can be chosen, so a
     // rejected pack never reaches the pref. The name shown is the pack actually loaded.
     val packs = themePacks(assets.list("themes")?.toList().orEmpty(), themeVocab()) { id ->
         assets.open("themes/$id/theme.json").use { it.readBytes() }
@@ -255,16 +253,6 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             prefs.edit().putString("theme", THEMES.step(theme, d)).putBoolean("reopen_settings", true)
                 .remove("reopen_settings_at").apply()
             recreate() // colours are applied once per activity; reopen the panel after
-        },
-        R.string.theme_pack to { d ->
-            val next = nextThemePack(packs, homePack.id, d)
-            if (next != null && next.id != homePack.id) {
-                // Commit before recreating so the new activity reads it, and clear the crash-guard
-                // count: picking a pack is a fresh start for it (§4.8). User prefs are untouched.
-                val saved = prefs.edit().putString(THEME_PACK, next.id).putInt(THEME_FAILS, 0)
-                    .putBoolean("reopen_settings", true).putInt("reopen_settings_at", R.string.theme_pack).commit()
-                if (saved) recreate() else toast(getString(R.string.theme_pack_failed))
-            }
         },
         R.string.row_size to { d ->
             setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(homeApps.rowSize(), d))
@@ -324,9 +312,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
         },
-        R.string.theme_pack to Triple(getString(R.string.theme_pack), packName) {
-            steps[R.string.theme_pack]!!(1)
-        },
+        R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes(packs) },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
             steps[R.string.glass]!!(1)
@@ -549,6 +535,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         val help = { k: Int ->
             when {
                 k == R.string.theme && theme == "auto" -> autoNote()
+                k == R.string.theme_pack -> getString(R.string.help_themes)
                 k == R.string.theme && theme == "wallpaper" -> getString(R.string.help_theme_wallpaper)
                 k == R.string.glass && glassSpec() == CLEAR && currentWallpaper().startsWith("video:") -> getString(R.string.glass_clear_video)
                 // Fire OS never passes the Home key to Plume, so it can't see a double press there.
@@ -561,7 +548,6 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         val choices = mapOf(
             R.string.theme to listOf(R.string.theme_light to R.drawable.ms_light_mode, R.string.theme_dark to R.drawable.ms_dark_mode,
                 R.string.theme_wallpaper to R.drawable.ms_wallpaper, R.string.theme_auto to R.drawable.ms_routine).map { (s, i) -> getString(s) to i },
-            R.string.theme_pack to packs.filter { it.valid }.map { it.name to null },
             R.string.glass to listOf(R.string.off, R.string.glass_frosted, R.string.glass_clear).map { getString(it) to null },
             R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
             R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },
