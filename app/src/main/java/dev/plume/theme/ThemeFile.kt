@@ -19,6 +19,10 @@ internal data class Pack(
     val states: List<State> = emptyList(),
     /** Every state's value now: settings as chosen, the rest at their start value. */
     val values: Map<String, String> = emptyMap(),
+    /** The id of the component, control or list focus starts on; null: the usual order. */
+    val start: String? = null,
+    /** Plume settings beside a small live Home, not over its side. */
+    val wideSettings: Boolean = false,
 ) {
     /** Any node has a part or an item. */
     val custom: Boolean = layout.custom

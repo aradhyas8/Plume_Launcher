@@ -44,9 +44,9 @@ internal enum class Component {
     }
 }
 
-/** How the `apps` component lays out its tiles. */
+/** How `apps`, a `list` and `cards` lay out their items. [LAYERS]: a list or cards only, see [Layers]. */
 internal enum class Items(val storedName: String) {
-    ROW("row"), COLUMN("column"), GRID("grid"),
+    ROW("row"), COLUMN("column"), GRID("grid"), LAYERS("layers"),
     ;
 
     companion object {
@@ -128,8 +128,14 @@ internal data class Node(
     val locks: Set<Prop> = emptySet(),
     /** Set on a node that uses theme parts; null on the shipped themes' nodes. */
     val part: Part? = null,
-    /** `apps` and `list`: the author's look of one item. */
+    /** `apps`, `cards` and `list`: the author's look of one item. */
     val item: Node? = null,
+    /** `cards` and `list` with [Items.LAYERS]. */
+    val layers: Layers? = null,
+    /** Cards only: the selected show's picture stands in for the wallpaper: "picture", "blur" or null. */
+    val cover: String? = null,
+    /** Apps in a row only: one row as wide as the box shows, and Up and Down turn to the next. */
+    val paged: Boolean = false,
     /** The theme gave this node's id (else [name] is a default). */
     val fixedId: Boolean = false,
 ) {
@@ -145,6 +151,15 @@ internal data class Part(
     val crop: String = Defaults.IMAGE_CROP, val radius: Int? = null, val shadow: Int = Defaults.SHAPE_SHADOW,
     val shape: String = Defaults.PROGRESS_SHAPE, val thickness: Int = Defaults.PROGRESS_THICKNESS, val track: Tone? = null,
     val source: Source? = null, val controls: List<Act> = emptyList(),
+    val motion: Motion? = null,
+    /** The look a node comes from when it appears, and goes to when it leaves ([exit] null: [enter]). */
+    val enter: Change? = null, val exit: Change? = null,
+    /** Baked into an image's bitmap: blur strength, how far each side fades to nothing, a file whose alpha cuts it. */
+    val blur: Int? = null, val fade: Edges? = null, val mask: String? = null,
+    /** A stack drawn behind the wallpaper's foreground, when the wallpaper has a clear one. */
+    val behind: Boolean = false,
+    /** A container over Home that `open:<name>` shows. */
+    val panel: String? = null,
 )
 
 /** The component properties that also have global user preferences. */

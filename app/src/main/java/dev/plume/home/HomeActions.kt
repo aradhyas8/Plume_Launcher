@@ -28,6 +28,8 @@ internal fun MainActivity.runAction(action: Action, from: View) {
             val state = p.pack.states.firstOrNull { it.name == action.state } ?: return
             p.setState(state.name, state.values[(state.values.indexOf(p.state(state.name)) + 1) % state.values.size])
         }
+        Act.OPEN -> parts?.openPanel(action.state ?: return)
+        Act.CLOSE -> parts?.closePanel()
     }
 }
 
@@ -42,7 +44,7 @@ internal fun MainActivity.actionName(act: Act): String = when (act) {
     Act.TV_SETTINGS -> getString(R.string.settings)
     Act.SCREENSAVER -> getString(R.string.screensaver)
     Act.NEXT_SHOWS -> getString(R.string.next_show_list)
-    Act.SET, Act.NEXT -> "" // a theme's own state: its control names it
+    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> "" // a theme's own state: its control names it
 }
 
 internal fun MainActivity.actionIcon(act: Act): Int = when (act) {
@@ -55,7 +57,7 @@ internal fun MainActivity.actionIcon(act: Act): Int = when (act) {
     Act.TV_SETTINGS -> R.drawable.ic_settings
     Act.SCREENSAVER -> R.drawable.ms_bedtime
     Act.NEXT_SHOWS -> R.drawable.ms_chevron_right
-    Act.SET, Act.NEXT -> R.drawable.ms_check
+    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> R.drawable.ms_check
 }
 
 /** openInputs: only with inputs; nextShowList: only with cards. */

@@ -74,8 +74,6 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
     }
 
-    private data class Place(val alpha: Float = 1f, val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f, val z: Float = 0f)
-
     /** One node with its view, and what the view shows now, so only what changed is set. */
     private class Bound(val view: View, val node: Node, val group: Group, val lifts: Boolean) {
         val part = node.part!!
@@ -103,6 +101,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val inked = onCard || Tone.Ink in tones ||
             part.base.color == null && (node.type == NodeType.TEXT || node.type == NodeType.IMAGE || node.type == NodeType.PROGRESS)
     }
+
+    val mover = Mover(a)
+    /** The theme's panel that is open; null: none. */
+    var panel: String? = null
+        private set
 
     private val groups = LinkedHashMap<View?, Group>()
     private val states = HashMap(pack.values)
@@ -230,6 +233,23 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         queueInk() // what moved stands on another part of the wallpaper
     }
 
+    /** Shows the panel [name], over Home. */
+    fun openPanel(name: String) {
+        panel = name
+        update(all().filter { it.part.panel != null || "panel" in it.names })
+    }
+
+    /** False when none was open. */
+    fun closePanel(): Boolean {
+        if (panel == null) return false
+        panel = null
+        update(all().filter { it.part.panel != null || "panel" in it.names })
+        return true
+    }
+
+    /** Whether [v] may have focus: it is not on its way out, and not under an open panel. */
+    fun takesFocus(v: View): Boolean = v.isFocusable && v.isShown
+
     /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
@@ -290,6 +310,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         "empty" -> ((lists.firstOrNull { it.view === b.view }?.count ?: 0) == 0).toString() // items a theme hides do not count
         "dark" -> a.dark.toString()
         "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
+        "panel" -> panel ?: "none"
         "item.name" -> b.group.item?.name
         else -> states[name] ?: data.text(name)
     }
@@ -339,7 +360,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
         else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
             control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
-        if ((!there || c.visible == false) && !hiddenByFocus(b, c)) return false
+        if ((!there || c.visible == false || b.part.panel != panel && b.part.panel != null) && !hiddenByFocus(b, c)) return false
         if (b.view.visibility != View.VISIBLE) {
             b.view.visibility = View.VISIBLE
             queueInk()
@@ -424,6 +445,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         Tone.OnInk -> onInk(b.ink ?: a.fg)
         Tone.OnGlass -> a.fg
         Tone.None -> Color.TRANSPARENT
+        Tone.Accent -> b.ink ?: a.fg
         is Tone.Fixed -> tone.argb
     }
 

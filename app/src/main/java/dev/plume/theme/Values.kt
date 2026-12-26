@@ -27,6 +27,8 @@ internal sealed class Tone {
     object OnInk : Tone()
     object OnGlass : Tone()
     object None : Tone()
+    /** The strongest colour of the show's or app's picture, made to read on what is behind it. */
+    object Accent : Tone()
     data class Fixed(val argb: Int) : Tone()
 }
 
@@ -36,16 +38,44 @@ internal sealed class Fill {
     data class Gradient(val colors: List<Int>) : Fill()
 }
 
+/** Four sides as parts (0-1) of a node's own size; start and end follow the layout direction. */
+internal data class Edges(val top: Float, val start: Float, val bottom: Float, val end: Float)
+
+/** A cubic timing curve through (0,0), (x1,y1), (x2,y2) and (1,1). */
+internal data class Ease(val x1: Float, val y1: Float, val x2: Float, val y2: Float) {
+    companion object {
+        val LINEAR = Ease(0f, 0f, 1f, 1f)
+        val IN = Ease(.4f, 0f, 1f, 1f)
+        val OUT = Ease(0f, 0f, .2f, 1f)
+        val IN_OUT = Ease(.4f, 0f, .2f, 1f)
+    }
+}
+
+/**
+ * How a node goes from one look to the next, after [delay] ms: along [ease] in [duration] ms (null: the style's focus time),
+ * or as a spring that never swings past its end when [spring] is given (its rate, 1/s: it settles in about 6 / rate seconds).
+ */
+internal data class Motion(val duration: Int? = null, val ease: Ease = Ease.OUT, val delay: Int = 0, val spring: Float? = null)
+
+/**
+ * `items: "layers"`: where an item stands by its place, the steps from the selected one (0). An item outside [places] is not
+ * shown; one whose look has `visible: false` only passes through that place.
+ */
+internal data class Layers(val places: Map<Int, Layer>, val loop: Boolean = false, val motion: Motion? = null)
+
+/** One place: the item's look there, and its drawing order ([z] null: the nearer to the selected one, the higher). */
+internal data class Layer(val look: Change, val z: Int? = null)
+
 /** What may change on a built View; null = not given. */
 internal data class Change(
     val text: Template? = null, val src: Template? = null, val value: Template? = null, val color: Tone? = null,
     val fill: Fill? = null, val visible: Boolean? = null, val alpha: Float? = null, val scale: Float? = null,
-    val x: Int? = null, val y: Int? = null,
+    val x: Int? = null, val y: Int? = null, val clip: Edges? = null,
 ) {
     /** [over]'s given values win. */
     fun with(over: Change) = Change(
         over.text ?: text, over.src ?: src, over.value ?: value, over.color ?: color, over.fill ?: fill,
-        over.visible ?: visible, over.alpha ?: alpha, over.scale ?: scale, over.x ?: x, over.y ?: y,
+        over.visible ?: visible, over.alpha ?: alpha, over.scale ?: scale, over.x ?: x, over.y ?: y, over.clip ?: clip,
     )
 }
 
@@ -60,11 +90,17 @@ internal enum class Act(val storedName: String) {
     ALL_APPS("openAllApps"), RECENTS("openRecentApps"), INPUTS("openInputs"), TIMER("openTimer"),
     NETWORK("openNetwork"), PLUME_SETTINGS("openPlumeSettings"), TV_SETTINGS("openTvSettings"),
     SCREENSAVER("startScreensaver"), NEXT_SHOWS("nextShowList"), SET("set"), NEXT("next"),
+    OPEN("open"), CLOSE("close"),
 }
 
+/** [state]: the state of set and next, or the panel of open. */
 internal data class Action(val act: Act, val state: String? = null, val value: String? = null)
 
-internal enum class Source(val storedName: String) { INPUTS("inputs"), CONTROLS("controls") }
+internal enum class Source(val storedName: String) { INPUTS("inputs"), CONTROLS("controls"),
+    /** The shows of `cards`, for dots and the like: it follows their selection and takes no focus. */
+    SHOWS("shows"),
+    /** The show lists the user can switch between. */
+    LISTS("showLists") }
 
 /** One of the theme's states. With a [title] it is a user setting; [labels] name its values. Texts are already translated. */
 internal data class State(val name: String, val values: List<String>, val title: String? = null, val labels: List<String> = emptyList())

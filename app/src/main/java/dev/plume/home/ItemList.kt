@@ -209,12 +209,12 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     private fun entry(): View? = selectedKey?.let { viewFor(it) } ?: first()
 
     private val forward = when (items) {
-        Items.ROW -> setOf(KeyEvent.KEYCODE_DPAD_RIGHT)
+        Items.ROW, Items.LAYERS -> setOf(KeyEvent.KEYCODE_DPAD_RIGHT)
         Items.COLUMN -> setOf(KeyEvent.KEYCODE_DPAD_DOWN)
         Items.GRID -> setOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN)
     }
     private val back = when (items) {
-        Items.ROW -> setOf(KeyEvent.KEYCODE_DPAD_LEFT)
+        Items.ROW, Items.LAYERS -> setOf(KeyEvent.KEYCODE_DPAD_LEFT)
         Items.COLUMN -> setOf(KeyEvent.KEYCODE_DPAD_UP)
         Items.GRID -> setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP)
     }
