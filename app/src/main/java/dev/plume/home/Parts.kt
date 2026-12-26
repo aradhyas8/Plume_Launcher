@@ -76,7 +76,7 @@ internal fun pictureSample(w: Int, h: Int, toW: Int, toH: Int): Int {
     return sample
 }
 
-/** How much the show pictures in memory may take, on a TV that gives an app [memoryClass] MB. */
+/** Cache budget for all decoded theme pictures on a TV that gives an app [memoryClass] MB. */
 internal fun pictureCacheBytes(memoryClass: Int) = (memoryClass / 16).coerceIn(4, 12) * 1024 * 1024
 
 /** Every tone a part can take. */
@@ -159,14 +159,14 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private var styled = false // the first look is known: before it nothing can be drawn
     private var inkQueued = false
     private var itemInk: Int? = null // a rebuilt item starts in the last one's colour, not in a flash of the theme's
-    private val pictures = HashMap<String, Bitmap?>() // the theme's files, by Bound.picture; null: it failed
-    /** The show pictures and baked banners used last, by Bound.picture. */
-    private val showCache = lazy(LazyThreadSafetyMode.NONE) {
+    /** Theme files, show pictures and baked banners share one budget. Views own the pictures still on screen. */
+    private val pictureCache = lazy(LazyThreadSafetyMode.NONE) {
         object : LruCache<String, Bitmap>(pictureCacheBytes(a.getSystemService(ActivityManager::class.java).memoryClass)) {
-            override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+            override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
         }
     }
-    private val shows by showCache
+    private val pictures by pictureCache
+    val cachedPictureBytes: Int get() = if (pictureCache.isInitialized()) pictures.size() else 0
     private val asked = HashSet<String>() // on their way
     private val failed = HashSet<String>() // uris
     private val accents = HashMap<String, Accent?>() // by uri; null: it has no colour
@@ -733,8 +733,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (key == b.picture) return
         b.picture = key
         val file = uri == null && banner == 0
-        if (file && key in pictures) return put(b, pictures[key])
-        if (!file) shows.get(key)?.let { return put(b, it) }
+        pictures.get(key)?.let { return put(b, it) }
         if (a.isDestroyed || !asked.add(key)) return
         val ctx = a.applicationContext
         val theme = pack.id
@@ -751,13 +750,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                     if (cut) baked(pic, w, h, fill, bake) { mw, mh -> maskOf(ctx, theme, bake!!.mask!!, mw, mh) } else pic
                 }
             }
-            ui.post { me.get()?.takeIf { !it.a.isDestroyed }?.arrived(key, uri, file, bmp, accent, colour) }
+            ui.post { me.get()?.takeIf { !it.a.isDestroyed }?.arrived(key, uri, bmp, accent, colour) }
         }
     }
 
-    private fun arrived(key: String, uri: String?, file: Boolean, bmp: Bitmap?, accent: Accent?, colour: Boolean) {
+    private fun arrived(key: String, uri: String?, bmp: Bitmap?, accent: Accent?, colour: Boolean) {
         asked -= key
-        if (file) pictures[key] = bmp else if (bmp != null) shows.put(key, bmp)
+        if (bmp != null) pictures.put(key, bmp)
         // Only what still wants this picture: another one may be on its way to a view by now.
         if (bmp != null || uri == null) for (b in all()) if (b.picture == key) put(b, bmp)
         if (uri == null) return
@@ -814,7 +813,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     /** Low memory: pictures on screen stay, the others are read again when they are wanted. */
     fun trimPictures() {
-        if (showCache.isInitialized()) shows.evictAll()
+        if (pictureCache.isInitialized()) pictures.evictAll()
     }
 
     // ---------- the accent ----------

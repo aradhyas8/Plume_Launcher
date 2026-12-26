@@ -97,6 +97,8 @@ internal class Cover(private val a: MainActivity) {
 
     /** [next] stands in from now on; null: the wallpaper does. */
     private fun show(next: Covering?) {
+        // A failed load must not suppress the next request for the same picture.
+        if (next == null) wanted = null
         if (next == null && picture == null) return
         val old = view.drawable
         picture = next
@@ -160,7 +162,9 @@ private fun solid(pic: Bitmap, ground: Int): Bitmap {
 
 private fun covering(pic: Bitmap, ground: Int, glass: GlassLook): Covering {
     val screen = glassScreen(pic, ground)
-    val thumb = Bitmap.createScaledBitmap(pic, 64, maxOf(1, 64 * pic.height / pic.width), true)
+    // Scaling to the same size can return pic itself, which inGraphicsMemory can recycle.
+    val thumb = if (pic.width == 64) checkNotNull(pic.copy(Bitmap.Config.ARGB_8888, false))
+        else Bitmap.createScaledBitmap(pic, 64, maxOf(1, 64 * pic.height / pic.width), true)
     val sharp = if (glass.active == CLEAR) glassSharp(pic, ground) else null
     return Covering(inGraphicsMemory(pic), thumb, screen, sharp, if (glass.active != null) frostOf(screen, glass) else null) // it gives [pic] up
 }

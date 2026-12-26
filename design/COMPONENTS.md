@@ -466,7 +466,8 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
   `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp or blurred; text colours and frost follow.
 - **Pictures.** `blur`, `fade` and `mask` are drawn into the picture once, off the UI thread; `accent` is the strongest
-  colour of the show's picture or the app's icon, kept readable, else ink. Show pictures live in a cache of 4-12 MB.
+  colour of the show's picture or the app's icon, kept readable, else ink. Theme files, show pictures and baked
+  banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.
 - **Foreground.** Put a cut-out picture over a node in a `stack`, or set `behindWallpaper` on a stack: its content ends at
   the skyline of a still wallpaper. Plume finds a line only where dark land meets a calmer sky; else nothing is cut.
 - **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,

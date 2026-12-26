@@ -49,6 +49,8 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
     fun run(test: (String, () -> Unit) -> Unit) = parts.session {
         val scale = parts.shell("settings get global animator_duration_scale").trim()
         try {
+            // CI starts with animations disabled. The motion checks need normal speed until animationsOff().
+            enableAnimations()
             writePicture()
             test("atlas/builds with shows and keys reach everything") { builds() }
             test("atlas/focus and selected animations run and end right") { focusAndSelected() }
@@ -79,8 +81,8 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
     // --- Fixture ----------------------------------------------------------------------------------------------
 
     /** One flat colour, so a masked or blurred copy of it is easy to find in a screenshot. */
-    private fun writePicture() {
-        val bmp = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888).apply { eraseColor(orange) }
+    private fun writePicture(width: Int = 640) {
+        val bmp = Bitmap.createBitmap(width, width * 9 / 16, Bitmap.Config.ARGB_8888).apply { eraseColor(orange) }
         try {
             picture.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not write the show picture" } }
         } finally {
@@ -407,7 +409,13 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         val scene = main { parts.collect(home.window.decorView) { it is ImageView && it.isShown && it.width == (380 * density).roundToInt() && it.height == (190 * density).roundToInt() }.map { it as ImageView } }
         check(scene.size == 2) { "the scene has ${scene.size} pictures, not a background and a cut-out" }
         val (back, front) = scene
+        parts.await("The two theme pictures did not load") { back.drawable != null && front.drawable != null }
         main {
+            // Trim cached copies. The screenshot below must still show both visible images.
+            val engine = checkNotNull(home.parts)
+            check(engine.cachedPictureBytes > 0) { "Empty image cache before trim" }
+            home.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+            check(engine.cachedPictureBytes == 0) { "Trim left decoded pictures in the cache" }
             val group = clock.parent as ViewGroup
             check(group.indexOfChild(back) < group.indexOfChild(clock) && group.indexOfChild(clock) < group.indexOfChild(front)) { "the clock is not between the background and the cut-out" }
         }
@@ -450,7 +458,18 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         prefs.edit().putString("glass_style", "clear").putString("theme_set.atlas.back", "show").commit()
         parts.recreated { home.recreate() }
         check(main { home.look.glass.active } == dev.plume.ui.CLEAR) { "glass is not Clear" }
-        seed(3)
+        // First load fails. Restore the same URI at thumbnail size, then simulate network recovery.
+        check(picture.delete())
+        try {
+            seed(3)
+            parts.await("The cover was never requested") { home.cover != null }
+            writePicture(64)
+            main { home.homeCards.retryPosters() }
+            parts.await("The cover did not recover") { home.cover?.now != null }
+            main { check(!checkNotNull(home.cover?.now).thumb.isRecycled) { "Recycled cover thumbnail" } }
+        } finally {
+            writePicture()
+        }
         // The selection rests 300 ms, then the picture is read and fades in: how long that takes is the emulator's.
         var c = 0
         for (i in 1..16) {
@@ -459,6 +478,11 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             if (near(c, orange, 60)) break
         }
         check(near(c, orange, 60)) { "Clear glass: the top right shows #${Integer.toHexString(c)}, not the show's picture" }
+    }
+
+    private fun enableAnimations() {
+        parts.shell("settings put global animator_duration_scale 1")
+        parts.await("The system's animations did not turn on") { ValueAnimator.areAnimatorsEnabled() }
     }
 
     private fun animationsOff() {
@@ -481,8 +505,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         check(main { !root.isShown && button.isFocused }) { "the panel did not close at once" }
         } finally {
             // Also after a failure: the checks that follow need animations on.
-            parts.shell("settings put global animator_duration_scale 1")
-            parts.await("The system's animations did not come back") { ValueAnimator.areAnimatorsEnabled() }
+            enableAnimations()
         }
     }
 

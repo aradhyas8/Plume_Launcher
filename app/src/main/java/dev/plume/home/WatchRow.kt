@@ -479,7 +479,6 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
             val key = ShowRows.stamp(cards.sources.map { it.key to it.title }, cards.current?.key, list.map { "${it.title}/${it.sub}/${it.progress}/${it.image}" })
             if (key == watchKey) { // unchanged: keep views (and focus) as they are, just fill in missing posters
                 retryPosters()
-                restCover() // it may have been missed while Home was away
                 return
             }
             val was = show?.let { cardKey(it) }
@@ -901,6 +900,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
 
     /** Cards whose poster never arrived (offline, server timeout) try again; loaded ones are left alone. */
     internal fun retryPosters() {
+        restCover() // also on network recovery, even if the selected show did not change
         a.parts?.retryPictures()
         if (view is ThemeCards) return // it has no others
         val watchRow = host ?: return
