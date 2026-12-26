@@ -51,9 +51,7 @@ internal fun iconStyleOf(stored: String?, oldColour: Boolean) =
 
 /** [art] is a banner-shaped icon pack picture; it skips the size check, as packs ship small artwork. */
 internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
-    if (a.pkg.startsWith(HDMI)) return null
-    val banner = art ?: homeApps.appBanner(a) ?: return null
-    if (art == null && banner.intrinsicWidth in 1 until homeApps.rowTileWidth(ROW_TILES)) return null
+    val banner = bannerSource(a, art) ?: return null
     // Drawn once, centre-cropped, at the tile's exact size: a row of banners then costs ~80 KB each, not the
     // banner's own size, and the full-size banner isn't kept. An icon-size column's width isn't known until layout.
     val w = homeApps.bannerWidth()
@@ -101,6 +99,23 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
     return col
 }
 
+/** The banner to draw for [a]: [art] when given, else the app's own, unless that is too small to stay sharp. Null for an input. */
+private fun MainActivity.bannerSource(a: App, art: Drawable?): Drawable? {
+    if (a.pkg.startsWith(HDMI)) return null
+    val banner = art ?: homeApps.appBanner(a) ?: return null
+    if (art == null && banner.intrinsicWidth in 1 until homeApps.rowTileWidth(ROW_TILES)) return null
+    return banner
+}
+
+/** Banner-shaped art from the icon pack, unless the person uploaded a banner of their own. */
+private fun MainActivity.packBanner(a: App): Drawable? =
+    a.launch.component?.flattenToString()?.takeIf { !a.pkg.startsWith(HDMI) && AppPictures.read(this, a.pkg, banner = true) == null }
+        ?.let { iconPack?.banner(resources, it) }
+
+/** An item's banner for [a]: the same picture a banner tile shows, baked 16:9 at [w] px; null when the app has none. */
+internal fun MainActivity.appBannerDrawable(a: App, w: Int): Drawable? =
+    bannerSource(a, packBanner(a))?.let { bannerBitmap(it, w) }?.let { BitmapDrawable(resources, it) }
+
 /** The banner centre-cropped into a 16:9 [w]-wide bitmap, or null when that leaves nothing to draw. */
 private fun bannerBitmap(banner: Drawable, w: Int): Bitmap? {
     val h = w * 9 / 16
@@ -117,52 +132,70 @@ private fun bannerBitmap(banner: Drawable, w: Int): Bitmap? {
     return bmp
 }
 
-/** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */
-internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boolean = false, forceName: Boolean = false): View {
+/** What picture an app gets and which rule gave it: [appTile] sizes and backs the tile by the rule. */
+private class AppPicture(val mark: Mark, val logo: Pair<Int, Boolean>? = null, val accent: Int? = null)
+
+/**
+ * The picture of an app, by the row's rules in order: the icon pack's, the person's upload, an input's mark, a brand
+ * logo, the icon's own symbol, then its icon (grey unless Colour). [onColour]: the tile has the app's colour behind it.
+ */
+private fun MainActivity.appPicture(a: App, labeled: Boolean, bannerRow: Boolean, onColour: Boolean): AppPicture {
     val component = if (a.pkg.startsWith(HDMI)) null else a.launch.component?.flattenToString()
-    val bannerRow = !labeled && !window && isBannerStyle(homeApps.iconStyle())
-    if (bannerRow) {
-        // Order: the person's uploaded banner, then banner-shaped pack art, then the app's own banner. All go
-        // through bannerTile, so Banner and Monochrome banner treat them the same at every row size.
-        val art = component?.takeIf { AppPictures.read(this, a.pkg, banner = true) == null }
-            ?.let { iconPack?.banner(resources, it) }
-        bannerTile(a, art)?.let { it.contentDescription = a.label; return it }
-    }
     component?.let { iconPack?.icon(resources, it) }?.let { packed ->
         // A person's uploaded icon keeps precedence over a globally selected pack.
         if (labeled || bannerRow || AppPictures.read(this, a.pkg, banner = false) == null) {
             val drawable = homeApps.customIcon(a.pkg) ?: packed
-            if (!homeApps.colourIcons()) drawable.colorFilter = GREYSCALE
-            return tile(a.label.takeIf { labeled }, drawable, false, a.pkg) { launch(a) }
-                .apply { contentDescription = a.label }
+            val colour = homeApps.colourIcons()
+            if (!colour) drawable.colorFilter = GREYSCALE
+            return AppPicture(Mark(drawable, false, filter = if (colour) null else GREYSCALE))
         }
     }
     val logo = LOGOS[a.pkg]
-    val custom = (if (!labeled && !a.pkg.startsWith(HDMI) && !isBannerStyle(homeApps.iconStyle())) AppPictures.read(this, a.pkg, banner = false) else null)
-        ?.apply { if (!homeApps.colourIcons()) colorFilter = GREYSCALE }
-        ?: homeApps.customIcon(a.pkg)
-    val name = a.label.takeIf { labeled }
     // Colour mode keeps the same marks, tinted with the brand colour (or the colour the app's icon is mostly).
     val colour = homeApps.colourIcons()
+    val uploaded = if (!labeled && !a.pkg.startsWith(HDMI) && !isBannerStyle(homeApps.iconStyle())) AppPictures.read(this, a.pkg, banner = false) else null
+    val custom = uploaded?.apply { if (!colour) colorFilter = GREYSCALE } ?: homeApps.customIcon(a.pkg)
+    if (custom != null) return AppPicture(Mark(custom, false, filter = if (uploaded != null && !colour) GREYSCALE else null))
+    if (a.pkg.startsWith(HDMI)) return AppPicture(Mark(a.icon, true, BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }))
+    if (logo != null) return AppPicture(Mark(getDrawable(logo.first)!!, true, BRAND_COLOURS[a.pkg]?.takeIf { colour }), logo = logo)
+    cachedGlyph(a)?.let { g ->
+        val accent = cachedAccent(a)
+        return AppPicture(Mark(g, true, if (colour) accent else null), accent = accent)
+    }
+    // A copy: greying the shared icon itself would keep it grey after switching to colour.
+    val copy = a.icon.constantState?.newDrawable(resources) ?: a.icon
+    val ownColour = colour || onColour
+    return AppPicture(Mark(if (ownColour) copy else copy.mutate().apply { colorFilter = GREYSCALE }, false,
+        filter = if (ownColour) null else GREYSCALE))
+}
+
+/** The picture of [a] for a theme's own tile: the home row's rules, without the banner and the name. */
+internal fun MainActivity.appMark(a: App): Mark = appPicture(a, labeled = false, bannerRow = false, onColour = false).mark
+
+/** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */
+internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boolean = false, forceName: Boolean = false): View {
+    val bannerRow = !labeled && !window && isBannerStyle(homeApps.iconStyle())
+    if (bannerRow) {
+        // Order: the person's uploaded banner, then banner-shaped pack art, then the app's own banner. All go
+        // through bannerTile, so Banner and Monochrome banner treat them the same at every row size.
+        bannerTile(a, packBanner(a))?.let { it.contentDescription = a.label; return it }
+    }
     // A banner style, an app with no banner: its own colour behind its mark in white, so the row doesn't mix pictures
     // and grey squares. HDMI tiles keep the plain mark.
     val onColour = !labeled && isBannerStyle(homeApps.iconStyle()) && !a.pkg.startsWith(HDMI)
+    val pic = appPicture(a, labeled, bannerRow, onColour)
+    val mark = pic.mark
+    val name = a.label.takeIf { labeled }
+    val logo = pic.logo
     val t = when {
-        custom != null -> tile(name, custom, false, a.pkg) { launch(a) }
-        a.pkg.startsWith(HDMI) -> tile(name, a.icon, true, a.pkg,
-            tint = BRAND_COLOURS[hdmiIcon(a.label, true)]?.takeIf { colour }) { launch(a) }
-        logo != null -> tile(name.takeIf { forceName || !logo.second }, getDrawable(logo.first)!!, true, a.pkg,
+        !mark.mono -> tile(name, mark.drawable, false, a.pkg) { launch(a) }
+        a.pkg.startsWith(HDMI) -> tile(name, mark.drawable, true, a.pkg, tint = mark.tint) { launch(a) }
+        logo != null -> tile(name.takeIf { forceName || !logo.second }, mark.drawable, true, a.pkg,
             wordmarkInset = if (!logo.second) null else if (labeled) dp(28) else homeApps.wordmarkInset(),
-            tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else BRAND_COLOURS[a.pkg]?.takeIf { colour }) { launch(a) }
+            tint = if (onColour && BRAND_COLOURS[a.pkg] != null) Color.WHITE else mark.tint) { launch(a) }
             .also { if (onColour) BRAND_COLOURS[a.pkg]?.let { c -> it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(c)) } }
-        else -> cachedGlyph(a)?.let { g ->
-            val accent = cachedAccent(a)
-            tile(name, g, true, a.pkg, tint = if (onColour && accent != null) Color.WHITE else if (colour) accent else null) { launch(a) }
-                .also { if (onColour && accent != null) it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(accent)) }
-        }
-            ?: if (colour || onColour) tile(name, a.icon.constantState?.newDrawable(resources) ?: a.icon, false, a.pkg) { launch(a) }
-            // A copy: greying the shared icon itself would keep it grey after switching to colour.
-            else tile(name, (a.icon.constantState?.newDrawable(resources) ?: a.icon).mutate().apply { colorFilter = GREYSCALE }, false, a.pkg) { launch(a) }
+        else -> tile(name, mark.drawable, true, a.pkg, tint = if (onColour && pic.accent != null) Color.WHITE else mark.tint) { launch(a) }
+            .also { if (onColour && pic.accent != null) it.backgroundTintList = ColorStateList.valueOf(homeApps.deepen(pic.accent)) }
     }
     t.contentDescription = a.label
     return t

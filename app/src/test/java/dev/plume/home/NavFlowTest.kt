@@ -273,4 +273,41 @@ class NavFlowTest {
         assertTrue(nav is Nav.Focus<*>)
         assertEquals("apps.entry", nav.view)
     }
+
+    // A theme's own controls (HomeNav.controlStop): the view's own box, focus enters on it, and a direction key stays on it at the edge.
+    private fun control(id: String, box: Box) = stop(id, box = box, entry = { _, _ -> id }, owns = { it == id },
+        edge = { v, key -> if (focusDir(key) != 0) v else null })
+
+    @Test fun controlsReachEachOtherByTheirBoxes() {
+        val left = control("#0", Box(100, 900, 300, 980))
+        val right = control("#1", Box(400, 900, 600, 980))
+        val nav = navFlow(listOf(left, right), "#0", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = Box(100, 900, 300, 980))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("#1", nav.view)
+    }
+
+    @Test fun aControlKeepsFocusWhereNothingLiesThatWay() {
+        val only = control("#0", Box(100, 900, 300, 980))
+        val nav = navFlow(listOf(apps, only), "#0", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = Box(100, 900, 300, 980))
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("#0", nav.view)
+        assertTrue(navFlow(listOf(apps, only), "#0", KeyEvent.KEYCODE_BACK, srcBox = Box(100, 900, 300, 980)) is Nav.None)
+    }
+
+    /** A theme's column list at its last item (ItemList.stop): Down finds the control below, and stays without one. */
+    @Test fun aListLetsFocusOutAtItsEnd() {
+        val at = Box(100, 500, 300, 580)
+        val list = stop("list", box = Box(100, 300, 300, 580), entry = { _, _ -> "list.last" }, owns = { it == "list.last" },
+            edge = { v, key -> if (key == KeyEvent.KEYCODE_DPAD_DOWN) v else null })
+        val below = control("#0", Box(100, 700, 300, 780))
+        assertEquals("#0", navFlow(listOf(list, below), "list.last", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = at).view)
+        assertEquals("list.last", navFlow(listOf(list), "list.last", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = at).view)
+    }
+
+    @Test fun downFromTheAppsReachesAControlBelow() {
+        val below = control("#0", Box(600, 700, 900, 780))
+        val nav = navFlow(listOf(apps, below), "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = onFirstTile)
+        assertTrue(nav is Nav.Focus<*>)
+        assertEquals("#0", nav.view)
+    }
 }

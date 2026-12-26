@@ -1,0 +1,171 @@
+package dev.plume.home
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.net.NetworkCapabilities
+import android.text.format.DateFormat
+import dev.plume.MainActivity
+import dev.plume.R
+import dev.plume.cue.CueTimers
+import dev.plume.cue.cueClock
+import dev.plume.cue.islFraction
+import dev.plume.theme.Node
+import dev.plume.theme.Part
+import dev.plume.theme.Source
+
+/** Everything the part's look depends on: live values, states and engine states. */
+internal fun Part.names(): Set<String> {
+    val sets = whens.map { it.set } + base
+    val texts = sets.flatMap { listOfNotNull(it.text, it.src, it.value) } + listOfNotNull(label)
+    val tests = whens.flatMap { it.tests.keys }
+    val empty = if ("empty" in tests && source != null) listOf(source.storedName + ".count") else emptyList()
+    return (texts.flatMap { it.live } + tests + empty).toSet()
+}
+
+/** The live values of the whole tree. A name with a dot is one, but an item's own come from its list. */
+internal fun liveNames(node: Node): Set<String> =
+    node.part?.names().orEmpty().filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
+        node.children.flatMap { liveNames(it) } + node.item?.let { liveNames(it) }.orEmpty()
+
+/** A time pattern's letters, without its quoted text. */
+private fun letters(pattern: String) = pattern.replace(Regex("'[^']*'"), "")
+
+/** Whether the clock's [pattern] counts 24 hours. */
+internal fun hour24(pattern: String) = 'H' in letters(pattern)
+
+/** Digit [at] of [time] ("0941"); a 12 hour clock has no first one before 10. */
+internal fun clockDigit(time: String, at: Int, h24: Boolean): String? =
+    time.getOrNull(at)?.takeUnless { at == 0 && !h24 && Character.getNumericValue(it) == 0 }?.toString()
+
+/**
+ * How long until something shown changes: the minute for a [clock], the second when it shows [seconds], or the next
+ * whole second of a running timer with [left] ms to go. Null: nothing moves. [CueTimers] ends a timer itself.
+ */
+internal fun nextTick(now: Long, clock: Boolean, seconds: Boolean, left: Long?): Long? = listOfNotNull(
+    if (seconds) 1000 - now % 1000 else if (clock) 60_000 - now % 60_000 else null,
+    left?.takeIf { it > 0 }?.let { (it - 1) % 1000 + 1 },
+).minOrNull()
+
+/** How many items a list shows from [total]: the same cap as [ItemList] renders. */
+internal fun listItemCount(total: Int) = minOf(total, MAX_LIST_ITEMS)
+
+/** Live values for theme parts. [used]: the live names in the pack, conditions too. */
+internal class HomeData(val a: MainActivity, val used: Set<String>) {
+    private val last = HashMap<String, String?>()
+    /** By group ("apps", "inputs", "controls"): the place of the item that had focus last, from 1. */
+    val selected = HashMap<String, Int>()
+    private val clock = used.any { it.startsWith("clock.") }
+    private val timer = "timer.left" in used || "timer.progress" in used
+    private var on = false
+    private val tick = Runnable { a.parts?.changed("clock", "timer") }
+    private val timeSet = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) = tick.run()
+    }
+    /** The timer lives in the prefs: heard there, it works in a theme without Cue too. */
+    private val timerSet = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (CueTimers.isTimer(key)) a.parts?.changed("timer") }
+
+    /** Null = missing. An icon gives the number of its drawable: another number is another picture. */
+    fun text(name: String): String? {
+        if (name !in last) last[name] = read(name, System.currentTimeMillis())
+        return last[name]
+    }
+
+    /** Reads [groups] again and gives the names that changed. */
+    fun changed(groups: Array<out String>): Set<String> {
+        val now = System.currentTimeMillis() // one time for all, or the hour and the minute could be from two minutes
+        val names = used.filterTo(HashSet()) { name ->
+            if (name.substringBefore('.') !in groups) return@filterTo false
+            val next = read(name, now)
+            (name !in last || last[name] != next).also { last[name] = next }
+        }
+        schedule()
+        return names
+    }
+
+    /** weather.icon, network.icon, "icon:<name>". */
+    fun picture(name: String): Mark? {
+        val id = if (name.startsWith("icon:")) ICONS[name.removePrefix("icon:")] else text(name)?.toIntOrNull()
+        return id?.let { a.getDrawable(it) }?.let { Mark(it, mono = true) }
+    }
+
+    private fun read(name: String, now: Long): String? = when (name) {
+        "clock.time" -> DateFormat.format(pattern(), now).toString()
+        "clock.date" -> DateFormat.format(a.datePattern(), now).toString()
+        "clock.hour1" -> digit(0, now)
+        "clock.hour2" -> digit(1, now)
+        "clock.minute1" -> digit(2, now)
+        "clock.minute2" -> digit(3, now)
+        "weather.temp" -> a.weatherNow()?.temp
+        "weather.text" -> a.weatherNow()?.word?.ifEmpty { null }
+        "weather.icon" -> a.weatherNow()?.icon?.toString()
+        "timer.left" -> CueTimers.timer(a.prefs, now)?.let { cueClock(it.left) }
+        "timer.progress" -> CueTimers.timer(a.prefs, now)?.let { islFraction(it.left, it.total).toString() }
+        "timer.running" -> (CueTimers.timer(a.prefs, now)?.running == true).toString()
+        "network.connected" -> (a.netCaps != null).toString()
+        "network.icon" -> networkIcon(a.netCaps).toString()
+        "apps.count" -> count("apps").toString()
+        "inputs.count" -> count("inputs").toString()
+        "controls.count" -> count("controls").toString()
+        "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
+            selected[group]?.coerceAtMost(count(group))?.takeIf { it > 0 }?.toString()
+        }
+        else -> null
+    }
+
+    private fun count(group: String): Int = when (group) {
+        "apps" -> a.homeApps.appTileCount()
+        "inputs" -> listItemCount(a.sources.size)
+        // ponytail: one number for all; the first controls list counts when a theme has two.
+        else -> a.parts?.lists?.firstOrNull { it.node.part?.source == Source.CONTROLS }?.node?.part?.controls.orEmpty().count { a.actionUsable(it) }
+    }
+
+    private fun pattern() = a.timePattern(DateFormat.is24HourFormat(a))
+
+    private fun digit(at: Int, now: Long): String? {
+        val h24 = hour24(pattern())
+        return clockDigit(DateFormat.format(if (h24) "HHmm" else "hhmm", now).toString(), at, h24)
+    }
+
+    /** Between here and [stop] one Handler callback runs, and only when a clock or a running timer is shown. */
+    fun start() {
+        if (on) return
+        on = true
+        if (clock || timer) a.registerReceiver(timeSet, IntentFilter(Intent.ACTION_TIME_CHANGED).apply { addAction(Intent.ACTION_TIMEZONE_CHANGED) })
+        if (used.any { it.startsWith("timer.") }) a.prefs.registerOnSharedPreferenceChangeListener(timerSet)
+        schedule()
+    }
+
+    fun stop() {
+        if (!on) return
+        on = false
+        a.ui.removeCallbacks(tick)
+        if (clock || timer) a.unregisterReceiver(timeSet)
+        a.prefs.unregisterOnSharedPreferenceChangeListener(timerSet)
+    }
+
+    private fun schedule() {
+        a.ui.removeCallbacks(tick)
+        if (!on) return
+        val now = System.currentTimeMillis()
+        val left = if (timer) CueTimers.timer(a.prefs, now)?.takeIf { it.running }?.left else null
+        nextTick(now, clock, "clock.time" in used && 's' in letters(pattern()), left)?.let { a.ui.postDelayed(tick, it) }
+    }
+}
+
+internal fun networkIcon(caps: NetworkCapabilities?) =
+    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true) R.drawable.ic_ethernet else R.drawable.ic_wifi
+
+/** Icon names a theme may use, over existing drawables. */
+internal val ICONS: Map<String, Int> = mapOf(
+    "apps" to R.drawable.ic_apps, "history" to R.drawable.ic_history, "hdmi" to R.drawable.ic_hdmi,
+    "inputs" to R.drawable.ic_sources, "timer" to R.drawable.ms_timer, "wifi" to R.drawable.ic_wifi,
+    "ethernet" to R.drawable.ic_ethernet, "settings" to R.drawable.ic_settings, "tune" to R.drawable.ic_tune,
+    "moon" to R.drawable.ms_dark_mode, "sun" to R.drawable.ms_light_mode, "home" to R.drawable.ms_home,
+    "play" to R.drawable.ic_play, "pause" to R.drawable.ic_pause, "movie" to R.drawable.ms_movie,
+    "tv" to R.drawable.ic_settop, "check" to R.drawable.ms_check, "left" to R.drawable.ms_chevron_left,
+    "right" to R.drawable.ms_chevron_right, "palette" to R.drawable.ms_palette, "cloud" to R.drawable.ms_cloud_fill,
+    "globe" to R.drawable.ms_public, "music" to R.drawable.ic_music_note, "volume" to R.drawable.ms_volume_up,
+)

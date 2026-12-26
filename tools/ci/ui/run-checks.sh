@@ -103,6 +103,8 @@ run_check CardLinks dev.plume.CardLinksCheck
 run_check ListEnds dev.plume.ListEndsCheck
 run_check Back dev.plume.BackCheck
 run_check HoldSettings dev.plume.HoldSettingsCheck
+# The two sample themes of the debug build (board, desk): parts, settings, states, lists.
+run_check ThemeParts dev.plume.ThemePartsCheck
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the

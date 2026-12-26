@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.AtomicFile
 import dev.plume.home.ClockFormat
+import dev.plume.theme.ThemeFile
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -32,6 +33,10 @@ internal object SettingsTransfer {
     private val clockFormats = ClockFormat.entries.associateBy { it.key }
     private val keys = choices.keys + switches + clockFormats.keys + setOf("order", "row_hidden", "row_extras", "row_apps", "cw_off", "row_name", "top_bar",
         "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack")
+    // A theme's own settings: theme_set.<pack>.<state>, the value is a word of the theme file.
+    private val themeKey = Regex("theme_set\\.${ThemeFile.ID.pattern}\\.${ThemeFile.ID.pattern}")
+    private const val THEME_KEYS = 200
+    private fun known(key: String) = key in keys || themeKey.matches(key)
     private val pkg = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
 
     @Suppress("DEPRECATION")
@@ -39,7 +44,7 @@ internal object SettingsTransfer {
         ?: throw IOException("External media storage is unavailable"), "backup/plume-settings.json")
 
     fun portable(all: Map<String, *>): Map<String, Any> {
-        val values = all.filterKeys { it in keys }.toMutableMap()
+        val values = all.filterKeys(::known).toMutableMap()
         // HDMI identifiers and automatic location results belong to this TV.
         (values["order"] as? String)?.let { order -> values["order"] = order.split(',').filter { pkg.matches(it) }.joinToString(",") }
         (values["row_hidden"] as? Set<*>)?.let { hidden -> values["row_hidden"] = hidden.filterIsInstance<String>().filter { pkg.matches(it) }.toSet() }
@@ -50,13 +55,14 @@ internal object SettingsTransfer {
     /** Also used before any preference mutation; JSON numbers are converted to their declared preference types. */
     fun validate(values: Map<String, *>): Map<String, Any> = LinkedHashMap<String, Any>().apply {
         for ((key, value) in values) {
-            if (key !in SettingsTransfer.keys) continue
+            if (!known(key)) continue
             val checked: Any = when {
                 key in choices -> {
                     require(value is String && value in choices.getValue(key)) { "Unsupported $key" }
                     value
                 }
                 key in switches -> { require(value is Boolean) { "Invalid $key" }; value }
+                themeKey.matches(key) -> { require(value is String && ThemeFile.ID.matches(value)) { "Invalid $key" }; value }
                 key == "icon_pack" -> { require(value is String && value.length <= 255 && pkg.matches(value)) { "Invalid $key" }; value }
                 key in clockFormats -> {
                     require(value is String && clockFormats.getValue(key).accepts(value)) { "Invalid $key" }
@@ -86,6 +92,7 @@ internal object SettingsTransfer {
             }
             put(key, checked)
         }
+        require(keys.count { themeKey.matches(it) } <= THEME_KEYS) { "Too many theme settings" }
         if (get("geo_manual") == true) require(listOf("geo_city", "geo_lat", "geo_lon").all { containsKey(it) }) { "Incomplete weather location" }
         else for (key in listOf("geo_city", "geo_lat", "geo_lon")) remove(key)
     }
@@ -162,10 +169,10 @@ internal object SettingsTransfer {
                 off - extras + ((extras intersect sourceApps) - off)
             }
         valid["extras_moved"] = true
-        val before = prefs.all.filterKeys { it in keys || it == "geo_time" || it == "wx_time" }
+        val before = prefs.all.filterKeys { known(it) || it == "geo_time" || it == "wx_time" }
         fun write(values: Map<String, *>): Boolean {
             val edit = prefs.edit()
-            (keys + setOf("geo_time", "wx_time")).forEach { edit.remove(it) }
+            (keys + setOf("geo_time", "wx_time") + prefs.all.keys.filter(themeKey::matches)).forEach { edit.remove(it) }
             for ((key, value) in values) when (value) {
                 is String -> edit.putString(key, value)
                 is Boolean -> edit.putBoolean(key, value)
