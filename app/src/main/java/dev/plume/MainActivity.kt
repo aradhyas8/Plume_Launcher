@@ -23,6 +23,7 @@ import dev.plume.home.HomeBuilder
 import dev.plume.home.HomeLayout
 import dev.plume.home.ICONS
 import dev.plume.home.Parts
+import dev.plume.home.PictureCache
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
@@ -44,6 +45,7 @@ import dev.plume.home.restoreHomeRef
 import dev.plume.theme.Act
 import dev.plume.theme.Action
 import dev.plume.theme.Pack
+import dev.plume.theme.ThemeAssets
 import dev.plume.theme.Prop
 import dev.plume.theme.CLASSIC_PACK
 import dev.plume.theme.THEME_CRASH
@@ -215,6 +217,8 @@ class MainActivity : Activity() {
     internal val layout by lazy { HomeLayout(this) }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     internal val watchData by lazy { Watch(applicationContext, prefs) }
+    /** The single entry point for bundled theme files, pictures and previews. */
+    internal val themeAssets by lazy { ThemeAssets(applicationContext.assets) }
     internal lateinit var homePack: Pack
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
     internal var parts: Parts? = null
@@ -232,9 +236,8 @@ class MainActivity : Activity() {
     // Posters get their own threads: one slow image server must not hold up the rest (or the row data).
     internal val posterIo = Executors.newFixedThreadPool(3)
     internal val ui = Handler(Looper.getMainLooper())
-    internal val posters = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
+    /** One bounded cache for theme pictures, posters and Cue art; views still own what they show. */
+    internal val pictures by lazy { PictureCache(getSystemService(android.app.ActivityManager::class.java).memoryClass) }
 
     // Kept across activity rebuilds (theme switch), so the new home screen shows its apps at once.
     internal var apps = APPS ?: emptyList()
@@ -361,7 +364,7 @@ class MainActivity : Activity() {
         val crash = prefs.getString(THEME_CRASH, null)
         if (themeCrashFor(crash, prefs.getString(THEME_PACK, null)) != crash) prefs.edit().remove(THEME_CRASH).apply()
         ThemeCrashGuard.install(this)
-        val readPackAsset = { id: String -> assets.open("themes/$id/theme.json").use { it.readBytes() } }
+        val readPackAsset = { id: String -> themeAssets.json(id) }
         // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
         // is a release bug caught by tests, surfaced here instead of building a broken Home.
         val all = prefs.all
@@ -692,8 +695,7 @@ class MainActivity : Activity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        posters.evictAll()
-        parts?.trimPictures()
+        pictures.clearPictures()
     }
 
     override fun onDestroy() {

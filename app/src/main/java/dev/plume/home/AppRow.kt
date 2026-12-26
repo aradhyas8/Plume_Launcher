@@ -182,13 +182,12 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal var page = 0
         private set
     private var turned = 0f // where the rows stand now, counted in rows
-    private var turnFrom = 0f
     private var building = false
     private val turning by lazy {
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = TURN_MS
             interpolator = DECELERATE
-            addUpdateListener { placeRows(turnFrom + (page - turnFrom) * it.animatedFraction) }
+            addUpdateListener { placeRows(it.animatedValue as Float) }
         }
     }
     /** A column with an icon size: each app is one line as wide as the box, a square tile and its name (dp). */
@@ -197,6 +196,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     private val itemNode = appsNode?.item
     private val custom = itemNode != null
     internal var lastApp: View? = null
+        private set
     internal var editing = false
     internal var grabbed: View? = null
         private set
@@ -303,6 +303,14 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal fun entry(): View? =
         lastApp?.takeIf { it.isAttachedToWindow && it.parent === host } ?: first()
 
+    /** Keeps [v] as the last focused app; in a custom item, the one before stops looking selected. */
+    private fun remember(v: View) {
+        val before = lastApp
+        if (before === v) return
+        lastApp = v
+        if (custom && before != null && before.parent === host) a.parts?.itemFocus(before, false, false)
+    }
+
     /** Rule 1 inside the row: Left and Right step it, and focus stays on the row's first and last tile. */
     internal fun step(v: View, key: Int): View? {
         val appRow = host ?: return null
@@ -326,19 +334,20 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** Shows row [to]: one motion from wherever the rows stand, so a held key keeps it running; a rebuild is at once. */
     private fun turnTo(to: Int) {
         val rows = rows ?: return
+        val live = !building
         val moved = to != page
-        if (!moved && !building) return // there, or on the way there
+        if (!moved && live) return // there, or on the way there
         page = to
         turning.cancel()
-        if (moved && !building && rows.isLaidOut && animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
-            turnFrom = turned
+        if (live && moved && rows.isLaidOut && animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
+            turning.setFloatValues(turned, to.toFloat())
             turning.start()
             a.glass.kick(TURN_MS + 50) // the frost is drawn behind the tiles: it follows them
         } else {
             placeRows(to.toFloat())
             a.glass.kick(0)
         }
-        if (moved && !building) a.parts?.changed("apps")
+        if (live && moved) a.parts?.changed("apps")
     }
 
     /** §4.5's apps row: its scroller's content (less the focus-lift bleed) is the box, and its own edges stay on Left and Down. */
@@ -474,10 +483,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     focusName?.visibility = if (focused) View.VISIBLE else View.INVISIBLE
                     if (focused) {
                         turnTo(appRow.indexOfChild(v) / columns)
-                        val before = lastApp
-                        lastApp = v
-                        // The item that was selected stops looking so.
-                        if (custom && before !== v && before?.parent === appRow) parts?.itemFocus(before, false, false)
+                        remember(v)
                     }
                     showRowLabel(v, focused)
                 }

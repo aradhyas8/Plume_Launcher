@@ -536,7 +536,9 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             while (v != null && !v.isClickable) v = v.parent as? View
             checkNotNull(v) { "The Move row cannot be pressed" }.performClick()
         }
-        await("Move did not pick the item up") { home.activeMenu == null && home.homeApps.grabbed === tile }
+        await("Move did not pick the item up") {
+            home.activeMenu == null && home.homeApps.grabbed === tile && home.hasWindowFocus() && home.currentFocus === tile
+        }
         val at = main { home.homeApps.host!!.indexOfChild(tile) }
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         await("The item did not move one place") { home.homeApps.host!!.indexOfChild(tile) == at + 1 }

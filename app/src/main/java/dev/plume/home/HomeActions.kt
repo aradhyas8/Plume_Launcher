@@ -33,36 +33,26 @@ internal fun MainActivity.runAction(action: Action, from: View) {
     }
 }
 
-/** The existing translated name of the action. */
-internal fun MainActivity.actionName(act: Act): String = when (act) {
-    Act.ALL_APPS -> getString(R.string.all_apps)
-    Act.RECENTS -> getString(R.string.recent_apps)
-    Act.INPUTS -> getString(R.string.sources)
-    Act.TIMER -> getString(R.string.isl_timers)
-    Act.NETWORK -> getString(R.string.network_settings)
-    Act.PLUME_SETTINGS -> getString(R.string.plume_settings)
-    Act.TV_SETTINGS -> getString(R.string.settings)
-    Act.SCREENSAVER -> getString(R.string.screensaver)
-    Act.NEXT_SHOWS -> getString(R.string.next_show_list)
-    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> "" // a theme's own state: its control names it
+/** An action's translated name (null: a theme's own state, named by its control), icon and when it is usable. */
+private class ActionMeta(val label: Int?, val icon: Int, val usable: (MainActivity) -> Boolean = { true })
+
+private fun MainActivity.actionMeta(act: Act): ActionMeta = when (act) {
+    Act.ALL_APPS -> ActionMeta(R.string.all_apps, R.drawable.ic_apps)
+    Act.RECENTS -> ActionMeta(R.string.recent_apps, R.drawable.ic_history)
+    Act.INPUTS -> ActionMeta(R.string.sources, R.drawable.ic_sources) { it.homeTop.hasSources() }
+    Act.TIMER -> ActionMeta(R.string.isl_timers, R.drawable.ms_timer)
+    Act.NETWORK -> ActionMeta(R.string.network_settings, R.drawable.ic_wifi)
+    Act.PLUME_SETTINGS -> ActionMeta(R.string.plume_settings, R.drawable.ic_tune)
+    Act.TV_SETTINGS -> ActionMeta(R.string.settings, R.drawable.ic_settings)
+    Act.SCREENSAVER -> ActionMeta(R.string.screensaver, R.drawable.ms_bedtime)
+    Act.NEXT_SHOWS -> ActionMeta(R.string.next_show_list, R.drawable.ms_chevron_right) { it.component(Component.CARDS) != null }
+    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> ActionMeta(null, R.drawable.ms_check)
 }
 
-internal fun MainActivity.actionIcon(act: Act): Int = when (act) {
-    Act.ALL_APPS -> R.drawable.ic_apps
-    Act.RECENTS -> R.drawable.ic_history
-    Act.INPUTS -> R.drawable.ic_sources
-    Act.TIMER -> R.drawable.ms_timer
-    Act.NETWORK -> R.drawable.ic_wifi
-    Act.PLUME_SETTINGS -> R.drawable.ic_tune
-    Act.TV_SETTINGS -> R.drawable.ic_settings
-    Act.SCREENSAVER -> R.drawable.ms_bedtime
-    Act.NEXT_SHOWS -> R.drawable.ms_chevron_right
-    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> R.drawable.ms_check
-}
+/** The existing translated name of the action. */
+internal fun MainActivity.actionName(act: Act): String = actionMeta(act).label?.let { getString(it) }.orEmpty()
+
+internal fun MainActivity.actionIcon(act: Act): Int = actionMeta(act).icon
 
 /** openInputs: only with inputs; nextShowList: only with cards. */
-internal fun MainActivity.actionUsable(act: Act): Boolean = when (act) {
-    Act.INPUTS -> homeTop.hasSources()
-    Act.NEXT_SHOWS -> component(Component.CARDS) != null
-    else -> true
-}
+internal fun MainActivity.actionUsable(act: Act): Boolean = actionMeta(act).usable(this)

@@ -25,7 +25,6 @@ import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
@@ -69,13 +68,8 @@ import dev.plume.home.ink
 import dev.plume.home.style
 import dev.plume.ui.CrossfadeLabel
 import dev.plume.ui.SnapScrollView
-import dev.plume.ui.decode
 import dev.plume.ui.dp
-import java.io.IOException
-import java.io.InputStream
 import java.lang.ref.WeakReference
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Where Left and Right move the card at [at] in [count] cards on one channel row, or -1 at the row's ends or on a key
@@ -118,6 +112,8 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     internal var cardsPage = false
     /** Poster decode width in px; 0 is the card row's default. The carousel asks for art wide enough for its wide panel. */
     internal var posterWide = 0
+    /** The shared picture cache and decoder; the row's posters live in the activity's [PictureCache]. */
+    private val pictureStore by lazy { ThemePictures(a.applicationContext, a.themeAssets, a.pictures, a.io, a.posterIo, a.ui) }
 
     /** Where the new content of a source change comes from: +1 right or below, -1 left or above (the key's direction). */
     internal var switchX = 0
@@ -740,7 +736,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
             if (!slide || img.getTag(R.id.poster_loaded) == p.image) loadPoster(img, p.image)
             else swap(img, 1f, 0) {
                 // Out of sight now: put the new poster in at once (no crossfade from the old one), or the empty card to fade into.
-                val bmp = p.image?.let { posters.get(it) }
+                val bmp = p.image?.let { pictureStore.cached(it) }
                 if (bmp != null) { img.tag = p.image; img.setTag(R.id.poster_loaded, p.image); img.setImageDrawable(BitmapDrawable(resources, bmp)) }
                 else { img.setImageDrawable(ColorDrawable(Color.TRANSPARENT)); img.setTag(R.id.poster_loaded, null); loadPoster(img, p.image) }
             }
@@ -835,32 +831,29 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
                 return
             }
             if (v.getTag(R.id.poster_loaded) == uri) return
-            posters.get(uri)?.let { showPoster(v, uri, it); return }
+            pictureStore.cached(uri)?.let { showPoster(v, uri, it); return }
             prefetchPoster(uri, notify = true)
         }
     }
 
     /** Loads [uri] on a poster thread without holding the row or its screen; the main-thread result is picked up weakly. */
     private fun prefetchPoster(uri: String, notify: Boolean = false) {
-        if (a.posters.get(uri) != null || !loading.add(uri)) return
-        val ctx = a.applicationContext
+        if (pictureStore.cached(uri) != null || !loading.add(uri)) return
         val wide = posterWide
-        val cache = a.posters
+        val bitmaps = pictureStore
         val load = loading
-        val handler = Handler(Looper.getMainLooper())
         val rowRef = WeakReference(this)
-        a.posterIo.execute {
+        bitmaps.background(local = false) {
             val bmp = try {
-                if (wide > 0) ctx.decode(uri, wide, exact = true) else ctx.decode(uri)
-            } catch (e: Exception) {
-                android.util.Log.w("TvHome", "poster failed: $uri ($e)") // retried by retryPosters()
-                null
+                attempt("Poster $uri") { // retried by retryPosters()
+                    if (wide > 0) bitmaps.decodeUri(uri, wide, exact = true) else bitmaps.decodeUri(uri)
+                }
             } finally {
                 load.remove(uri)
-            } ?: return@execute
-            cache.put(uri, bmp)
-            if (notify) handler.post {
-                val row = rowRef.get() ?: return@post
+            } ?: return@background
+            bitmaps.retain(uri, bmp)
+            if (notify) bitmaps.onMain {
+                val row = rowRef.get() ?: return@onMain
                 if (!row.a.isDestroyed) row.posterArrived(uri)
             }
         }
@@ -871,7 +864,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
         val watchRow = host ?: return
         with(a) {
             if (isDestroyed) return
-            val bmp = posters.get(uri) ?: return
+            val bmp = pictureStore.cached(uri) ?: return
             for (i in 0 until watchRow.childCount) {
                 val img = ((watchRow.getChildAt(i) as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.getChildAt(0) as? ImageView ?: continue
                 if (img.tag == uri) showPoster(img, uri, bmp)

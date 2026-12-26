@@ -350,6 +350,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         }
         // Back closes it, focus is back where it was at once, and the panel takes no focus while it leaves.
         key(KeyEvent.KEYCODE_BACK)
+        parts.await("Back did not close the panel") { home.parts!!.panel == null }
         val leaving = traced({ home.currentFocus in inside }) { SystemClock.sleep(700) }
         check(leaving.isNotEmpty() && leaving.none { it }) { "focus was in the panel while it closed" }
         parts.await("The panel did not close") { home.parts!!.panel == null && !root.isShown }

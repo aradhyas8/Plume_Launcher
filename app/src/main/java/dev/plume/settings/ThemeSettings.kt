@@ -115,7 +115,10 @@ private fun MainActivity.chosenSettings() = themeSettings(prefs.all, homePack.id
 
 /** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
 internal fun MainActivity.readSettings(id: String, settings: Map<String, String>) = runCatching {
-    ThemeFile.parse(assets.open("themes/$id/theme.json").use { it.readBytes() }, id, themeVocab(), settings, themeLocale())
+    ThemeFile.parse(
+        themeAssets.json(id) ?: error("themes/$id/theme.json is missing"),
+        id, themeVocab(), settings, themeLocale(),
+    )
 }
 
 /**

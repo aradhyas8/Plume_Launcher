@@ -477,7 +477,7 @@ internal class CueView(private val a: MainActivity) {
      */
     fun MainActivity.picture(uri: String, px: Int, done: (Bitmap) -> Unit): Bitmap? {
         val key = "$uri@$px"
-        posters.get(key)?.let { return it }
+        pictures.get(key)?.let { return it }
         if (key in failed || !loading.add(key)) return null
         pendingPictures[key] = done
         val ctx = applicationContext
@@ -494,7 +494,7 @@ internal class CueView(private val a: MainActivity) {
                 if (b == null) {
                     fail += key
                 } else if (!view.a.isDestroyed) {
-                    view.a.posters.put(key, b)
+                    view.a.pictures.put(key, b)
                     view.pendingPictures.remove(key)?.invoke(b)
                 } else {
                     view.pendingPictures.clear()

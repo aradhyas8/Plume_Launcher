@@ -177,9 +177,10 @@ internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
         a.io.execute {
             val found = skyline(px, GLASS_W, GLASS_H)
             a.ui.post {
+                if (reading === px) reading = null
+                if (a.glassPixels !== px) return@post // a newer wallpaper started its own read
                 known = WeakReference(px) to found
-                reading = null
-                if (a.behind === this && a.glassPixels === px) fit()
+                if (a.behind === this) fit()
             }
         }
     }

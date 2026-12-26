@@ -87,13 +87,18 @@ internal class ThemeCards(
     private fun width(i: Int) = item.width.dp?.let { a.dp(it) } ?: row.cardWidth(i)
 
     override fun fit() {
-        if (layers == null) for (i in 0 until host.childCount) root(i)?.let {
+        if (layers != null) return
+        for (i in 0 until host.childCount) root(i)?.let {
             val w = width(i)
             if (it.layoutParams.width != w) it.layoutParams = it.layoutParams.apply { width = w }
         }
     }
 
     private fun root(i: Int): View? = if (layers != null) layers.root(i) else (host.getChildAt(i) as? ViewGroup)?.getChildAt(0)
+
+    private fun showSelected(i: Int, selected: Boolean) {
+        root(i)?.let { parts.itemFocus(it, a.showsFocus(it), selected) }
+    }
 
     /** In layers only the selected card takes focus, so it is selected first. */
     override fun at(i: Int, dir: Int): View? {
@@ -110,8 +115,8 @@ internal class ThemeCards(
         row.pick(i)
         layers?.select(i, dir)
         // The card that was selected stops looking so.
-        root(before)?.let { parts.itemFocus(it, a.showsFocus(it), false) }
-        root(i)?.let { parts.itemFocus(it, a.showsFocus(it), true) }
+        showSelected(before, false)
+        showSelected(i, true)
     }
 
     override fun card(p: Prog, index: Int): View {

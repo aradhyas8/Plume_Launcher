@@ -24,9 +24,13 @@ internal enum class NodeType {
     }
 }
 
-/** The five components a theme may place. [storedName] is also the default instance id. */
-internal enum class Component {
-    CLOCK, TOP_BAR, APPS, CARDS, CUE,
+/** The five components a theme may place. [keys] are its own properties beyond the common node keys. */
+internal enum class Component(val keys: Set<String>) {
+    CLOCK(setOf("size", "face")),
+    TOP_BAR(setOf("order")),
+    APPS(setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged")),
+    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover")),
+    CUE(emptySet()),
     ;
 
     /** The JSON value, which is also the default instance id. */

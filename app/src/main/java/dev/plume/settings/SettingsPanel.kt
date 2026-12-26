@@ -225,9 +225,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val theme = prefs.getString("theme", "light")!!
     // The bundled packs the Themes page lists; only a valid pack can be chosen, so a
     // rejected pack never reaches the pref. The name shown is the pack actually loaded.
-    val packs = themePacks(assets.list("themes")?.toList().orEmpty(), themeVocab()) { id ->
-        assets.open("themes/$id/theme.json").use { it.readBytes() }
-    }
+    val packs = themePacks(themeAssets.ids(), themeVocab()) { id -> themeAssets.json(id) }
     val packName = packs.firstOrNull { it.id == homePack.id }?.name ?: homePack.name
     val sort = prefs.getString("sort", "manual")!!
     val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size

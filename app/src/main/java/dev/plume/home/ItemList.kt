@@ -160,7 +160,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         }
     }.take(MAX_LIST_ITEMS)
 
-    private fun keyOf(v: View) = (v.getTag(R.id.themePart) as? String)?.substringAfter('|')
+    private fun keyOf(v: View) = (v.getTag(R.id.themePart) as? String)?.let(::itemKeyOf)
 
     /** Every item that is built, those a theme hides too. */
     private fun roots(): List<View> = layers?.built() ?: (0 until host.childCount).map(host::getChildAt)
@@ -204,14 +204,14 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     private fun build(entry: Entry): View {
         val values = entry.values
         if (source == Source.SHOWS) return parts.item(item, values).apply {
-            setTag(R.id.themePart, "$key|${values.key}")
+            setTag(R.id.themePart, itemTag(key, values.key))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS // the cards say it
             if (values.key == selectedKey) parts.itemFocus(this, false, true)
         }
         val top = if (items == Items.ROW || items == Items.LAYERS) BLEED_TOP else minOf(BLEED_TOP, node.gap ?: 0) // the room the item's rise has
         lateinit var v: View
         v = a.itemView(parts, item, values, top, { values.key == selectedKey }) { entry.run(v) }
-        v.setTag(R.id.themePart, "$key|${values.key}")
+        v.setTag(R.id.themePart, itemTag(key, values.key))
         val own = v.onFocusChangeListener
         v.setOnFocusChangeListener { view, focused ->
             own.onFocusChange(view, focused)

@@ -60,7 +60,11 @@ internal fun ViewGroup.shownChildren(): List<View> = (0 until childCount).map(::
 internal class HomeData(val a: MainActivity, val used: Set<String>) {
     private val last = HashMap<String, String?>()
     /** By group ("apps", "inputs", "controls"): the tag of the item that had focus last. Its place is found when read: items may hide or move. */
-    val selected = HashMap<String, String>()
+    private val selected = HashMap<String, String>()
+
+    fun select(group: String, tag: String) {
+        selected[group] = tag
+    }
     private val clock = used.any { it.startsWith("clock.") }
     private val timer = "timer.left" in used || "timer.progress" in used
     private var on = false
@@ -158,7 +162,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
     /** The place from 1 among the items shown, of the item with [tag]; null when it is hidden or gone. */
     private fun place(group: String, tag: String): Int? =
         if (group == "apps") a.homeApps.host?.shownChildren()?.indexOfFirst { it.tag == tag }?.takeIf { it >= 0 }?.plus(1)
-        else a.parts?.lists?.firstOrNull { it.key == tag.substringBefore('|') }?.placeOf(tag.substringAfter('|'))
+        else a.parts?.lists?.firstOrNull { it.key == listKeyOf(tag) }?.placeOf(itemKeyOf(tag))
 
     private fun pattern() = a.timePattern(DateFormat.is24HourFormat(a))
 

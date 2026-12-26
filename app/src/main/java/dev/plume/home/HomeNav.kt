@@ -257,8 +257,6 @@ internal fun MainActivity.homeFallback(preferred: View?): View? {
 }
 
 /** The control, or the list item ("<list key>|<item key>"), that [key] names in [own]; null when it is gone. */
-internal fun partView(own: Parts, key: String): View? {
-    val bar = key.indexOf('|')
-    return if (bar < 0) own.controls.firstOrNull { it.getTag(R.id.themePart) == key }
-    else own.lists.firstOrNull { it.key == key.substring(0, bar) }?.viewFor(key.substring(bar + 1))
-}
+internal fun partView(own: Parts, key: String): View? =
+    if ('|' !in key) own.controls.firstOrNull { it.getTag(R.id.themePart) == key }
+    else own.lists.firstOrNull { it.key == listKeyOf(key) }?.viewFor(itemKeyOf(key))
