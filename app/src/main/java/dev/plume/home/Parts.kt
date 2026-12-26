@@ -339,13 +339,23 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
         else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
             control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
-        if (!there || c.visible == false) return false
+        if ((!there || c.visible == false) && !hiddenByFocus(b, c)) return false
         if (b.view.visibility != View.VISIBLE) {
             b.view.visibility = View.VISIBLE
             queueInk()
         }
         return true
     }
+
+    /**
+     * Whether only focus, or the selection that comes with it, hides the control or item [b] that has focus. It stays then:
+     * hiding it would move focus to the next one, which hides too, without end.
+     */
+    private fun hiddenByFocus(b: Bound, c: Change): Boolean = b.view === b.group.view && b.view.isFocused &&
+        listOf("false", "true").any { selected ->
+            val rest = b.part.whens.applyTo(b.part.base) { if (it == "focused") "false" else if (it == "selected") selected else value(b, it) }
+            rest.visible != false && (c.visible == false || rest.text != c.text || rest.src != c.src || rest.value != c.value)
+        }
 
     private fun text(b: Bound, next: String?): Boolean {
         if (next != null && next != b.text) (b.view as? PartText)?.show(next) ?: run { (b.view as TextView).text = next }

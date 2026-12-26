@@ -470,7 +470,8 @@ when the new text keeps the same measured width, as tnum clock and timer digits 
   a boolean; a state's value must be one of its values.
 - Engine states: `focused` (this node's control has focus: the node itself or the nearest control or item above it),
   `selected` (this item is the one its list enters on), `empty` (on a `list`: its source has no items), `dark`, `glass`
-  (`off`, `frosted`, `clear`).
+  (`off`, `frosted`, `clear`). `focused` and `selected` never hide the control or item that has focus; they can hide
+  what is inside it.
 
 | The tests in `if` are | When it is decided | `set` may hold |
 |---|---|---|

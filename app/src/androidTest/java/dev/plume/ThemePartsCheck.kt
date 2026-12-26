@@ -91,6 +91,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                         test("desk/ticks make no layout pass") { ticks() }
                         test("desk/inputs open, return and go") { inputs() }
                         test("desk/hidden items leave the counts and places") { hiddenItems() }
+                        test("desk/focus never hides the item it is on") { focusHides() }
                     } else {
                         test("board/zero one and 25 apps") { appCounts() }
                         test("board/edit mode moves an item") { editMode() }
@@ -408,6 +409,59 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             await("The emptied second list stayed: ${b.count}, ${shown(b)}") { b.count == 0 && b.view.visibility == View.GONE }
             main { parts.setState("hide", "none") }
             await("The second list did not come back: ${b.count}, ${shown(b)}") { b.count == 3 && b.view.visibility == View.VISIBLE }
+        } finally {
+            main {
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
+                home.sources = realSources
+            }
+            main { home.homeApps.first()?.requestFocus() }
+        }
+    }
+
+    /**
+     * Items whose own rules hide them once focused, or once selected: hiding the focused one would move focus to the next,
+     * which hides too, without end. The focused item stays; its children still follow focus, and a state still hides it.
+     */
+    private fun focusHides() {
+        val json = """{"schema":1,"id":"loop","name":"Loop","states":{"rule":{"values":["focused","selected","all"]}},
+            "layout":{"type":"list","id":"a","source":"inputs","items":"row","gap":12,"item":{"type":"stack","width":112,"height":72,
+            "label":"{item.name}","when":[{"if":{"rule":"focused","focused":true},"set":{"visible":false}},
+            {"if":{"rule":"selected","selected":true},"set":{"visible":false}},{"if":{"rule":"all"},"set":{"visible":false}}],
+            "children":[{"type":"text","text":"{item.name}","visible":false,"when":[{"if":{"focused":true},"set":{"visible":true}}]}]}}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "loop", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val realSources = main { home.sources }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                home.sources = List(3) { App("input.parts$it", "HDMI ${it + 1}", Intent(android.provider.Settings.ACTION_SETTINGS), ColorDrawable(Color.WHITE)) }
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID // Home's own tree has this id
+                    content.addView(it, ViewGroup.LayoutParams(1200, 500))
+                }
+                parts.start()
+            }
+            val list = main { parts.lists.single() }
+            await("The inputs did not show") { list.count == 3 && list.first()!!.width > 0 }
+            val items = main { List(3) { list.viewFor("input.parts$it")!! } }
+            for (rule in listOf("focused", "selected")) {
+                main { parts.setState("rule", rule) }
+                for (v in items) {
+                    focus(v)
+                    main {
+                        check(v.isFocused && v.isShown) { "$rule: ${name(v)} hid itself under focus" }
+                        val lit = items.filter { texts(it).isNotEmpty() }
+                        check(lit == listOf(v)) { "$rule: the focused text shows on ${lit.map { name(it) }}, not on ${name(v)}" }
+                    }
+                }
+            }
+            main { parts.setState("rule", "all") }
+            await("A state did not hide the focused item") { list.count == 0 && home.currentFocus.let { it != null && it !in items } }
         } finally {
             main {
                 setParts(realParts)

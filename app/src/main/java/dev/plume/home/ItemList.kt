@@ -196,7 +196,8 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         if (selectedKey == itemKey) return
         val before = selectedKey
         selectedKey = itemKey
-        before?.let { viewFor(it) }?.let { parts.itemFocus(it, false, false) }
+        // Also when it is hidden: a rule on `selected` may have hidden it, and it shows again now.
+        (0 until host.childCount).map(host::getChildAt).firstOrNull { keyOf(it) == before }?.let { parts.itemFocus(it, false, false) }
         parts.changed(group)
     }
 
