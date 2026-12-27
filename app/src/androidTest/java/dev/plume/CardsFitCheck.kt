@@ -1,98 +1,41 @@
 package dev.plume
 
 import android.app.Instrumentation
-import android.content.Context
-import android.content.Intent
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import dev.plume.home.App
 import dev.plume.home.Cards
 import dev.plume.home.Prog
 import dev.plume.home.REF_ROW_DP
 import dev.plume.home.isBannerStyle
 import dev.plume.ui.dp
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
 /**
- * Emulator-only: how many watch-next cards fit across the cards scroller per pack, and that the cards and the app tiles
- * fill their box exactly (rounding leftovers spread, never into capped tiles), at rest and scrolled to the end. Logs tag
+ * The cards part of LayoutFitCheck: how many watch-next cards fit across the cards scroller per pack, and that the
+ * cards and the app tiles fill their box exactly (rounding leftovers spread, never into capped tiles), at rest and scrolled to the end. Logs tag
  * "CardsFit". Reads widths of the real laid-out views; Wall's cards are hidden until Down, so Wall is revealed with a
  * real Down from the last app tile, the same way EmulatorUiCheck does it.
  */
 class CardsFitCheck(private val runner: Instrumentation) {
     private class Snap(val inner: Int, val gap: Int, val widths: List<Int>)
 
-    fun run() = with(runner) {
-        val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
-        val saved = listOf("theme", "setup_shown", "top_bar", "order", "sort", "theme_pack", "theme_fails",
-            "reopen_settings", "reopen_settings_at").associateWith { prefs.all[it] }
-        val failures = ArrayList<String>()
-        try {
-            for (pack in listOf("classic", "rail", "wall")) {
-                prefs.edit().putString("theme", "light").putBoolean("setup_shown", true)
-                    .putString("theme_pack", pack).commit()
-                val activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
-                try {
-                    measure(activity, pack, if (pack == "rail") 3 else 4, failures)
-                } finally {
-                    runOnMainSync { if (!activity.isDestroyed) activity.finish() }
-                    waitForIdleSync()
-                }
-            }
-        } finally {
-            prefs.edit().apply {
-                saved.forEach { (key, value) ->
-                    when (value) {
-                        is Boolean -> putBoolean(key, value)
-                        is String -> putString(key, value)
-                        is Int -> putInt(key, value)
-                        is Long -> putLong(key, value)
-                        else -> remove(key)
-                    }
-                }
-            }.commit()
-        }
-        check(failures.isEmpty()) { failures.joinToString("; ") }
-    }
-
     /**
      * Checks the live Home's cards and app tiles; [label] labels every message (LayoutFitCheck passes
      * "[pack/style/display]"). [expectedAcross]: the cards a 960 dp wide screen fits in this pack, or null where none.
-     * [prepared]: the live Home already holds [appsCount] laid-out fixture apps (LayoutFitCheck seeded them).
+     * The live Home already holds [apps] laid-out fixture apps, enough to scroll.
      */
     internal fun measure(
         live: MainActivity,
         label: String,
         expectedAcross: Int?,
         failures: MutableList<String>,
-        prepared: Boolean = false,
-        appsCount: Int = 24,
+        apps: Int,
     ) {
         val density = live.resources.displayMetrics.density
-        if (!prepared) {
-            awaitValue("$label: apps did not load") { onMain { live.homeApps.host?.childCount?.takeIf { it > 0 } } }
-            // Wait for the onResume cards refresh to land before seeding, as EmulatorUiCheck does.
-            await("$label: initial cards refresh did not settle") { live.homeCards.watchKey != null }
-            val drained = CountDownLatch(1)
-            live.io.execute { drained.countDown() }
-            check(drained.await(5, TimeUnit.SECONDS)) { "$label: onResume cards refresh did not drain" }
-        }
-        var apps = appsCount
-        if (!prepared) seedApps(live, apps)
-        var appRange = onMain { scrollRange(live.layout.appScroll) }
-        if (appRange == 0 && apps < 48) {
-            apps = 48
-            seedApps(live, apps)
-            appRange = onMain { scrollRange(live.layout.appScroll) }
-        }
+        val appRange = onMain { scrollRange(live.layout.appScroll) }
         check(appRange > 0) { "$label: apps scroller has no scroll range with $apps apps" }
         runner.runOnMainSync { live.layout.appScroll?.scrollTo(0, 0) }
         runner.waitForIdleSync()
@@ -131,19 +74,6 @@ class CardsFitCheck(private val runner: Instrumentation) {
         for (what in listOf("cards", "apps")) {
             scrollToEnd(live, label, what, if (what == "cards") cards else apps)
             checkFill(live, label, "$what end", failures)
-        }
-    }
-
-    private fun seedApps(live: MainActivity, apps: Int) {
-        runner.runOnMainSync {
-            live.apps = List(apps) { App("dev.plume.test.fit$it", "Fit fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
-            live.homeApps.renderApps()
-            live.layout.appScroll?.scrollTo(0, 0)
-        }
-        runner.waitForIdleSync()
-        await("$apps fixture apps did not lay out") {
-            val h = live.homeApps.host
-            h != null && h.childCount == apps && !h.isLayoutRequested && h.getChildAt(0).width > 0
         }
     }
 

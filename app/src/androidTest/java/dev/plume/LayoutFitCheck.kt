@@ -143,7 +143,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
             }
             checkTiles(live, "rest")
             checkFocusEnds(live, apps)
-            CardsFitCheck(runner).measure(live, "[$label]", expectedCards(pack), failures, prepared = true, appsCount = apps)
+            CardsFitCheck(runner).measure(live, "[$label]", expectedCards(pack), failures, apps)
             checkComponents(live, "cards shown")
             checkCards(live)
             if (style == "mono") checkAllApps(live)

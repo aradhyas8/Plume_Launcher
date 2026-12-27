@@ -60,7 +60,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
         test("desk/note card enters and exits, focus stays on a shown node") { noteCard() }
         test("desk/focus and selected motion on the inputs") { deskInputs() }
-        test("board and desk still build and walk, and idle") { samples() }
+        test("board and desk still build, keep focus on fast keys, and idle") { samples() }
         test("a broken theme file falls back to Classic") { broken() }
         test("classic, rail, reel and wall build with no parts and idle") { shipped() }
     }
@@ -614,12 +614,21 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
 
     // --- Nothing else changed ---------------------------------------------------------------------------------
 
+    /**
+     * ThemePartsCheck walks both from every control, but in CI with animations off. Here keys come while the last move
+     * still runs.
+     */
     private fun samples() {
         for (pack in listOf("board", "desk")) {
             parts.close()
             parts.open(pack, "light")
             parts.builds(pack)
-            parts.walk(pack)
+            repeat(3) {
+                for (code in listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP)) {
+                    key(code)
+                    check(main { home.currentFocus?.isShown == true }) { "$pack: focus is on ${main { home.currentFocus }} after a fast key" }
+                }
+            }
             idle(pack)
         }
     }
@@ -646,6 +655,8 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             parts.close()
             parts.open(pack, "light")
             check(main { home.parts } == null) { "$pack has parts" }
+            // The glass layer lights an activated view as focused; only a theme's own shapes may be one.
+            check(main { parts.collect(home.window.decorView) { it.isActivated } }.isEmpty()) { "$pack has an activated view" }
             idle(pack)
         }
     }

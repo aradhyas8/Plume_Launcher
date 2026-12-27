@@ -51,7 +51,6 @@ class ActivityTest : Instrumentation() {
     private var cardLinksOnly = false
     private var uiOnly = false
     private var taskRetentionOnly = false
-    private var cardsFitOnly = false
     private var layoutFitOnly = false
     private var partsOnly = false
     private var motionOnly = false
@@ -80,7 +79,6 @@ class ActivityTest : Instrumentation() {
         cardLinksOnly = arguments?.getString("class") == CardLinksCheck::class.java.name
         uiOnly = arguments?.getString("class") == EmulatorUiCheck::class.java.name
         taskRetentionOnly = arguments?.getString("class") == BackgroundTaskRetentionCheck::class.java.name
-        cardsFitOnly = arguments?.getString("class") == CardsFitCheck::class.java.name
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         partsOnly = arguments?.getString("class") == ThemePartsCheck::class.java.name
         motionOnly = arguments?.getString("class") == ThemeMotionCheck::class.java.name
@@ -98,11 +96,6 @@ class ActivityTest : Instrumentation() {
         }
         if (taskRetentionOnly) {
             test("backgroundFetchDoesNotRetainRecreatedActivity") { BackgroundTaskRetentionCheck(this).run() }
-            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
-            return
-        }
-        if (cardsFitOnly) {
-            test("cardsFitPerPack") { CardsFitCheck(this).run() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
