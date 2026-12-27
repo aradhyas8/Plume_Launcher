@@ -171,18 +171,6 @@ class ValuesTest {
         refused(layout, top.replace("\"deep\"", "\"gone\""), "states.area.values[2]")
     }
 
-    @Test fun looksCoverEveryWayAStateLetsANodeShow() {
-        fun shows(base: Boolean?, vararg whens: Pair<Map<String, String>, Boolean>) = whens.map { (tests, visible) -> When(tests, Change(visible = visible)) }
-            .looks(Change(visible = base), setOf("area", "zone"), live(mapOf("dark" to "true", "area" to "a", "zone" to "y"))).any { it.visible != false }
-        assertTrue(shows(null, mapOf("area" to "a") to false)) // only the state hides it
-        assertTrue(shows(false, mapOf("area" to "b") to true))
-        assertTrue(shows(null, mapOf("area" to "a") to false, mapOf("zone" to "y") to false)) // two do
-        assertTrue(shows(false, mapOf("area" to "b", "dark" to "true") to true))
-        assertFalse(shows(false, mapOf("area" to "b", "dark" to "false") to true)) // it would be hidden wherever focus is
-        assertFalse(shows(null, mapOf("dark" to "true") to false))
-        assertFalse(shows(null, mapOf("area" to "a") to true, mapOf("dark" to "true") to false))
-    }
-
     @Test fun stateAndDefinitionLimitsAreRefused() {
         val ok = """{"type":"text","text":"a"}"""
         val manyStates = List(25) { "\"s$it\":{\"values\":[\"a\",\"b\"]}" }.joinToString(",")

@@ -34,7 +34,6 @@ import dev.plume.theme.Part
 import dev.plume.theme.Template
 import dev.plume.theme.Tone
 import dev.plume.theme.applyTo
-import dev.plume.theme.looks
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.Accent
 import dev.plume.ui.BLUR_W
@@ -103,7 +102,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val replaced = view === group.view && group.item != null && node.testsFocus()
         /** An item its list lifts: size and height are the list's. */
         val lifted = view === group.view && group.item != null && !node.testsFocus()
-        /** Shown against its conditions, as focus is in it (see [hiddenByFocus]). */
+        /** Shown against its conditions, as focus is in it. */
         var kept = false
         var place = if (lifted) Place(scale = Float.NaN, y = Float.NaN) else Place()
 
@@ -494,9 +493,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
         else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
             control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
-        val hide = !there || c.visible == false || b.part.panel != panel && b.part.panel != null
-        b.kept = hide && hiddenByFocus(b, c)
-        if (hide && !b.kept) return false
+        val closed = b.part.panel != panel && b.part.panel != null
+        val hide = !there || c.visible == false || closed
+        // A node that tests a state that follows focus waits until focus has left it: else two could hide each other without end.
+        b.kept = hide && !closed && b.view.hasFocus() && b.names.any { it in following }
+        if (hide && !b.kept && !hiddenByFocus(b, c)) return false
         val back = leaving.remove(b.view)
         if (hidden) {
             b.view.visibility = View.VISIBLE
@@ -517,17 +518,14 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     }
 
     /**
-     * Whether only focus hides [b] that has it: the selection that comes with it, on the control or item itself, or a state that
-     * follows it, on any node with focus inside. It stays then: hiding it would move focus to the next one, which hides too, without end.
+     * Whether only focus, or the selection that comes with it, hides the control or item [b] that has focus. It stays then:
+     * hiding it would move focus to the next one, which hides too, without end.
      */
-    private fun hiddenByFocus(b: Bound, c: Change): Boolean {
-        val own = b.view === b.group.view && b.view.isFocused
-        if (!own && (following.isEmpty() || !b.view.hasFocus())) return false
-        return listOf("false", "true").any { selected ->
-            b.part.whens.looks(b.part.base, following.keys) { if (own && it == "focused") "false" else if (own && it == "selected") selected else value(b, it) }
-                .any { rest -> rest.visible != false && (c.visible == false || rest.text != c.text || rest.src != c.src || rest.value != c.value) }
+    private fun hiddenByFocus(b: Bound, c: Change): Boolean = b.view === b.group.view && b.view.isFocused &&
+        listOf("false", "true").any { selected ->
+            val rest = b.part.whens.applyTo(b.part.base) { if (it == "focused") "false" else if (it == "selected") selected else value(b, it) }
+            rest.visible != false && (c.visible == false || rest.text != c.text || rest.src != c.src || rest.value != c.value)
         }
-    }
 
     private fun text(b: Bound, next: String?): Boolean {
         if (next != null && next != b.text) (b.view as? PartText)?.show(next) ?: run { (b.view as TextView).text = next }
