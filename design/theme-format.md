@@ -347,7 +347,7 @@ hidden because the cards' parent is a `stack`.
 - A setting is decided while the file is read, so it can change any size or swap whole parts (§15). A plain state
   changes the built views.
 - An unknown stored value falls back to the start value.
-- With `"focus": true` the state follows focus: `"area": { "values": ["content", "sidebar"], "focus": true }`. Each value is the id of a node outside items (a component name, a `list`, a control or a container). The state is the first value that has focus inside it, and keeps its last value when none has, so it holds while Settings or a hold menu is open. It starts at the first value. It is refused with `setting`, and `set:` and `next:` on it are refused (§16). A change it causes never hides a node that has focus in it, so two nodes that hide each other on focus do not loop.
+- With `"focus": true` the state follows focus: `"area": { "values": ["content", "sidebar"], "focus": true }`. Each value is the id of a node outside items (a component, a `list`, a control, a row, a column or a stack), also one that a setting leaves out. The state is the first value that has focus inside it, and keeps its last value when none has, so it holds while Settings or a hold menu is open. It starts at the first value. It is refused with `setting`, and `set:` and `next:` on it are refused (§16). A node that tests this state is never hidden while focus is inside it; it hides once focus has left. So two nodes that hide each other on focus do not loop.
 
 ## 12. Components and `use`
 
@@ -390,9 +390,10 @@ A text's `face` is how thick its letters are; `weight` is always the layout weig
 is Plume's.
 
 - `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
-- `size: [large, small]` gives two sizes: the text is set at `large` when it fits on one line, and at `small`, with up to `lines` lines, when it does not. It is refused with `fit: "scroll"`.
   free of a layout pass.
+- `size: [large, small]` gives two sizes: the text is set at `large` when the whole text fits on one line, and at `small`, with up to `lines` lines, when it does not; a line break in the text always gives `small`. It is refused with `fit: "scroll"`, and only a `when` whose tests are all settings may set it.
 - A `list` shows at most its first 12 items.
+- A `progress` bar with a `track` colour of its own needs a buffer to fade.
 - `source: shows` is the shows of `cards`, at most 12 around the selected one: it follows their selection and takes no
   focus and no OK, for dots and the like. `source: showLists` is the user's show lists: OK switches, and `selected` is the
   list on show. Both need the `cards` component.
@@ -436,11 +437,11 @@ A picture can be changed once, before it is shown, so it costs nothing while Hom
 | `mask` | a file of the theme: its alpha, stretched over the node, cuts the picture |
 
 They need a picture (a file, `item.picture`, `show.picture` or `item.banner`) in every `src` the node can have; an icon
-
-`item.icon` and `show.icon` take the node's colour like an icon. With `"color": "none"` the node draws the app's own icon in its own colours, also when the icon style is set to greyscale.
-
-Live pictures that are narrower than the screen are decoded as RGB_565 (16 bits a pixel).
 is refused.
+
+`item.icon` and `show.icon` take the node's colour like an icon. With `"color": "none"` on an apps, cards or show-list item the node draws the user's own picture for the app, then the icon pack's, then the app's icon, in its own colours, also when the icon style is set to greyscale. It does not apply to inputs and controls. Pictures with `blur`, `fade` or `mask` stay in full colour.
+
+Live pictures that are narrower than the screen are decoded as RGB_565 (16 bits a pixel), unless they are baked.
 
 ### 13.3 Colours
 
@@ -677,6 +678,6 @@ A row, column or stack with `panel: "<name>"` is hidden until the action `open:<
   changes the layout and survives a recreate, text changes on a tick without a layout pass, font scale 1.3 and a mirrored
   layout keep every control on screen.
 - `EmulatorUiCheck.checkPackNav` checks geometry, reachability within 6 keys, no dead key and the hold-menu
-- `ThemeFocusCheck` (emulator) builds Harbor: states that follow focus, two nodes that hide each other, the apps built again, rapid keys during a page slide, the two-size title (also at font scale 1.3), `openPower`, the app's own icon in greyscale style, an idle Home, five recreations, and every control reached with no overlap at 960 x 540 dp and 1280 x 720 dp.
   Settings entry for each bundled non-Classic pack.
+- `ThemeFocusCheck` (emulator) builds Harbor: states that follow focus, two nodes that hide each other, the apps built again, rapid keys during a page slide, the two-size title (also at font scale 1.3), `openPower`, the app's own icon in greyscale style, an idle Home, five recreations, and every control reached with no overlap at 960 x 540 dp and 1280 x 720 dp.
 - Bundled assets stay under 8 KB in total.
