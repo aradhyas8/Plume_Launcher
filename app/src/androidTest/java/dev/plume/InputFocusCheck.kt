@@ -30,10 +30,12 @@ import dev.plume.settings.setLock
 import dev.plume.settings.showPanel
 import dev.plume.settings.unlock
 import dev.plume.wallpaper.configureTmdb
+import java.io.File
 
 /**
  * What you type in: the PIN boxes and the settings' text fields. The one in use stands out at 3:1 or more, measured on
- * the screen in light and dark with every glass style, and the keys, the masking and the messages work.
+ * the screen in light and dark with every glass style, and the keys, the masking and the messages work. The wallpaper is
+ * a picture made here: the default one is a new photo each day, and the contrast through the glass follows it.
  * Isolated emulator check (Android 11 and later): -e class dev.plume.InputFocusCheck.
  */
 class InputFocusCheck(private val runner: Instrumentation) {
@@ -43,12 +45,15 @@ class InputFocusCheck(private val runner: Instrumentation) {
     private val list get() = home.findViewById<ViewGroup>(R.id.settingsList)
     private val boxes get() = (home.pinBox as ViewGroup).let { row -> List(row.childCount) { row.getChildAt(it) as TextView } }
 
-    /** Runs the checks by name through [test], with the preferences and the keyboard setting put back after. */
+    private val picture = File(context.getExternalFilesDir("wallpapers"), "input-focus-check.png")
+
+    /** Runs the checks by name through [test], with the preferences, the wallpaper and the keyboard setting put back after. */
     fun run(test: (String, () -> Unit) -> Unit) {
         val saved = HashMap(prefs.all)
         val keyboard = shell("settings get secure show_ime_with_hard_keyboard").trim()
         try {
             shell("settings put secure show_ime_with_hard_keyboard 1")
+            writePicture()
             for ((name, body) in listOf(
                 "inputPinBoxesStandOut" to { everyLook(::pinLook) },
                 "inputTextFieldStandsOut" to { everyLook(::fieldLook) },
@@ -63,6 +68,7 @@ class InputFocusCheck(private val runner: Instrumentation) {
         } finally {
             shell(if (keyboard == "null") "settings delete secure show_ime_with_hard_keyboard" else "settings put secure show_ime_with_hard_keyboard $keyboard")
             if (::home.isInitialized) runner.runOnMainSync { CueTimers.cancelTimer(context); home.finish() }
+            picture.delete()
             prefs.edit().clear().apply {
                 saved.forEach { (k, v) ->
                     @Suppress("UNCHECKED_CAST")
@@ -77,6 +83,13 @@ class InputFocusCheck(private val runner: Instrumentation) {
                 }
             }.commit()
         }
+    }
+
+    private fun writePicture() {
+        val image = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
+        image.eraseColor(0xFF4A5B72.toInt())
+        picture.outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not write the wallpaper" } }
+        image.recycle()
     }
 
     // ---------- how they look ----------
@@ -324,10 +337,12 @@ class InputFocusCheck(private val runner: Instrumentation) {
         val notes = context.packageManager.getPackageInfo(context.packageName, 0).versionName
         prefs.edit().putBoolean("setup_shown", true).putString("seen_notes", notes).putBoolean("isl_access_asked", true).putBoolean("isl_tip", true)
             .putBoolean("isl_on", true).putBoolean("isl_alerts", false).putBoolean("isl_sports", false)
+            .putBoolean("wp_shared", true).putString("wp_dark", "file:${picture.name}").putString("wp_light", "file:${picture.name}")
             .putString("theme", theme).putString("glass_style", glass).commit()
         home = runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         await("Home has no focus") { home.hasWindowFocus() && home.homeApps.first() != null }
-        SystemClock.sleep(SETTLE) // the wallpaper and its glass
+        await("The wallpaper did not load") { home.wpThumb != null && !home.wallpaperFadeRunning }
+        SystemClock.sleep(SETTLE) // its glass
     }
 
     private fun title() = home.findViewById<TextView>(R.id.settingsTitle).text.toString()

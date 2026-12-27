@@ -1,10 +1,15 @@
-# UI integration on a TV emulator: the framework checks that do not need real HDMI or tuner inputs.
-# Required for app changes: the changes job skips the emulator (as a green, non-pending check) when a
-# pull request touches nothing the emulator exercises. A red emulator run blocks the merge.
+# UI integration on a TV emulator: the framework checks that do not need real HDMI or tuner inputs. API 30 runs all of
+# them in two jobs side by side, API 31 a smoke test; release.yml runs all of them on both, nightly and before a release.
+# PR classification (tools/ci/ui/pr-mode.sh): drafts and documentation-only changes run no emulator leg; ready pull
+# requests touching only non-default translation strings run the API 31 smoke leg; everything else, including unknown
+# or shared files, runs the full matrix. A red emulator run blocks the merge; when no leg runs the required emulator
+# gate reports green and skipped, never pending.
 name: UI integration on a TV emulator
 
 on:
   pull_request:
+    # ready_for_review is not a default type; without it a draft would never reclassify when made ready.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -21,27 +26,29 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - id: diff
+      - id: mode
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
-          if git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD" -- app/src/main app/src/androidTest app/build.gradle.kts build.gradle.kts settings.gradle.kts "tools/ci/ui/**" "tools/ci/upgrade/**" | grep -q .; then
-            echo run=true >> "$GITHUB_OUTPUT"
-          else
-            echo run=false >> "$GITHUB_OUTPUT"
-          fi
+          output=$(sh tools/ci/ui/pr-mode.sh "$BASE" "$DRAFT")
+          printf '%s\n' "$output" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$output"
     outputs:
-      run: ${{ steps.diff.outputs.run }}
+      mode: ${{ steps.mode.outputs.mode }}
+      matrix: ${{ steps.mode.outputs.matrix }}
 
   emulator:
-    name: emulator (API ${{ matrix.api }})
+    name: emulator (API ${{ matrix.api }}, ${{ matrix.checks }})
     needs: changes
-    if: needs.changes.outputs.run == 'true'
+    if: needs.changes.outputs.mode != 'none'
     runs-on: ubuntu-latest # the runner has /dev/kvm
     timeout-minutes: 45
     strategy:
-      # Run both API legs to the end: one failing leg must not cancel the other's evidence.
+      # Run every leg to the end: one failing leg must not cancel the others' evidence.
       fail-fast: false
-      matrix:
-        api: [30, 31]
+      # The groups are in tools/ci/ui/run-checks.sh.
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
 
@@ -73,7 +80,7 @@ jobs:
           arch: x86
           # A TV's shape: the default AVD is 320x640 mdpi, where Rail's 300 dp apps column leaves the top bar 0 px.
           profile: tv_1080p
-          script: sh tools/ci/ui/run-checks.sh
+          script: sh tools/ci/ui/run-checks.sh ${{ matrix.checks }}
 
       # run-checks.sh collects diag/ while the emulator is still up; this only fills
       # it in when the run died before collecting (e.g. an install failure).
@@ -92,7 +99,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: diag-${{ matrix.api }}
+          name: diag-${{ matrix.api }}-${{ matrix.checks }}
           path: diag/
           if-no-files-found: ignore
 
@@ -103,14 +110,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check emulator result
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          EMULATOR_RESULT: ${{ needs.emulator.result }}
         run: |
-          changes_result="${{ needs.changes.result }}"
-          result="${{ needs.emulator.result }}"
-          echo "changes job result: $changes_result"
-          echo "emulator job result: $result"
-          if [ "$changes_result" != "success" ]; then
+          echo "changes job result: $CHANGES_RESULT"
+          echo "emulator job result: $EMULATOR_RESULT"
+          if [ "$CHANGES_RESULT" != "success" ]; then
             exit 1
           fi
-          if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
-            exit 1
-          fi
+          case "$EMULATOR_RESULT" in
+            success|skipped) ;;
+            *) exit 1 ;;
+          esac

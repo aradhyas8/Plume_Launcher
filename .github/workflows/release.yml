@@ -1,4 +1,5 @@
-# Release workflow: run tests, build release artifacts, and validate them
+# Release workflow: run tests, build release artifacts, and validate them. It is the only one that runs every UI check on
+# both API levels. Nightly on main; before a release, run it by hand on the release commit and tag only when it is green.
 name: Release
 
 on:
@@ -6,6 +7,9 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+  schedule:
+    # Nightly 07:00 UTC, on main
+    - cron: '0 7 * * *'
 
 permissions:
   contents: read
@@ -50,16 +54,17 @@ jobs:
           if-no-files-found: ignore
 
   ui-regression:
-    name: ui-regression (API ${{ matrix.api }})
+    name: ui-regression (API ${{ matrix.api }}, ${{ matrix.checks }})
     # The release gate refuses artifacts when the TV-emulator UI checks fail on this ref.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     needs: regression
     strategy:
-      # Run both API legs to the end: one failing leg must not cancel the other's evidence.
+      # Run every leg to the end: one failing leg must not cancel the others' evidence.
       fail-fast: false
       matrix:
         api: [30, 31]
+        checks: [home, themes] # together all of them, see tools/ci/ui/run-checks.sh
     steps:
       - uses: actions/checkout@v5
         with:
@@ -90,7 +95,7 @@ jobs:
           target: android-tv
           arch: x86
           profile: tv_1080p # same TV shape as the UI integration workflow
-          script: sh tools/ci/ui/run-checks.sh
+          script: sh tools/ci/ui/run-checks.sh ${{ matrix.checks }}
 
       # run-checks.sh collects diag/ while the emulator is still up; this only fills
       # it in when the run died before collecting (e.g. an install failure).
@@ -106,7 +111,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: diag-${{ matrix.api }}
+          name: diag-${{ matrix.api }}-${{ matrix.checks }}
           path: diag/
           if-no-files-found: ignore
 

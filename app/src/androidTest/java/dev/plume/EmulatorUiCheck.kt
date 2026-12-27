@@ -507,7 +507,10 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         fun openPage(inUse: String) {
             awaitThemesClosed()
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-            await("Themes page did not open with focus on $inUse (focus is ${focusedTheme()})") { focusedTheme() == inUse }
+            await("Themes page did not open with focus on $inUse (focus is ${focusedTheme()})") {
+                // A picture is focused before its window gets the keys: one sent in between goes to Home and is lost.
+                focusedTheme() == inUse && themesPage?.window?.decorView?.hasWindowFocus() == true
+            }
         }
         fun awaitThemesRowFocus(why: String) {
             await("$why: focus is not on the Themes row") {
