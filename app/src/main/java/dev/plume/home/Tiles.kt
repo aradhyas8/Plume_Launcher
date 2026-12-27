@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -171,6 +172,14 @@ private fun MainActivity.appPicture(a: App, labeled: Boolean, bannerRow: Boolean
 
 /** The picture of [a] for a theme's own tile: the home row's rules, without the banner and the name. */
 internal fun MainActivity.appMark(a: App): Mark = appPicture(a, labeled = false, bannerRow = false, onColour = false).mark
+
+/** The icon of [pkg] in its own colours, whatever the icon style: the person's picture, the icon pack's, then the app's. Null for what is no app. */
+internal fun MainActivity.ownIcon(pkg: String): Drawable? {
+    val app = apps.firstOrNull { it.pkg == pkg } ?: return try { packageManager.getApplicationIcon(pkg) } catch (_: PackageManager.NameNotFoundException) { null }
+    return AppPictures.read(this, pkg, banner = false)
+        ?: app.launch.component?.flattenToString()?.let { iconPack?.icon(resources, it) }
+        ?: app.icon.run { constantState?.newDrawable(resources) ?: this } // the app's icon is shared
+}
 
 /** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */
 internal fun MainActivity.appTile(a: App, labeled: Boolean = true, window: Boolean = false, forceName: Boolean = false): View {

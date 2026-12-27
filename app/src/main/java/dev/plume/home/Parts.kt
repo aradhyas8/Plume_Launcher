@@ -76,6 +76,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         var far = false // see showPictures
         var place: Int? = null // in layers: the steps from the selected item
         val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
+        val own by lazy(LazyThreadSafetyMode.NONE) { item?.own?.invoke()?.let { Mark(it, mono = false) } }
     }
 
     /** One node with its view, and what the view shows now, so only what changed is set. */
@@ -483,7 +484,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         b.now = c
         val there = when (b.node.type) {
             NodeType.TEXT -> text(b, c.text?.text(b))
-            NodeType.IMAGE -> image(b, c.src)
+            NodeType.IMAGE -> image(b, c.src, plain = c.color === Tone.None)
             NodeType.PROGRESS -> c.value?.text(b)?.toFloatOrNull()?.also { (b.view as PartBar).share = it.coerceIn(0f, 1f) } != null
             else -> true
         }
@@ -676,8 +677,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     // ---------- pictures ----------
 
-    /** Shows [src]; false when its live picture is missing or cannot be read. */
-    private fun image(b: Bound, src: Template?): Boolean {
+    /** Shows [src]; false when its live picture is missing or cannot be read. [plain]: an app's icon keeps its own colours. */
+    private fun image(b: Bound, src: Template?, plain: Boolean): Boolean {
         val live = src?.live?.firstOrNull()
         val name = live ?: src?.render { null } ?: return false
         val banner = if (live == "item.banner") b.group.banner ?: return false else null
@@ -686,11 +687,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             SHOW_PICTURE -> data.text(live) ?: return false
             else -> null
         }
-        val key = uri ?: if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)
+        val own = plain && (live == "item.icon" || live == "show.icon")
+        val key = uri ?: (if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)) + if (own) " own" else ""
         if (key == b.src) return uri !in failed
         b.src = key
         b.uri = uri
-        b.mark = if (live == "item.icon") b.group.item?.icon else if (uri == null && live != null || name.startsWith("icon:")) data.picture(name) else null
+        val icon = if (!own) null else if (live == "item.icon") b.group.own else a.homeCards.show?.pkg?.let(a::ownIcon)?.let { Mark(it, mono = false) }
+        b.mark = icon ?: if (live == "item.icon") b.group.item?.icon else if (uri == null && live != null || name.startsWith("icon:")) data.picture(name) else null
         val part = b.part
         val theme = pack.id
         val baked = part.blur != null || part.fade != null || part.mask != null

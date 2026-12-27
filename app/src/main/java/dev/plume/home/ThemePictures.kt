@@ -13,11 +13,18 @@ import dev.plume.ui.dp
 import java.io.FileNotFoundException
 import java.util.concurrent.Executor
 
-/** What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. */
+/**
+ * What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. [own]: the
+ * app's icon in its own colours. Of the two icons only the one an image shows is read.
+ */
 internal class ItemValues(
-    val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null, val picture: String? = null,
-    val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null,
-)
+    val key: String, val name: String, icon: Lazy<Mark>, val banner: (() -> Drawable?)? = null, val picture: String? = null,
+    val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null, val own: (() -> Drawable?)? = null,
+) {
+    constructor(key: String, name: String, icon: Mark) : this(key, name, lazyOf(icon))
+
+    val icon by icon
+}
 
 /** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set; else [filter] is its own (a mono style's greyscale). */
 internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null, val filter: ColorFilter? = null)
