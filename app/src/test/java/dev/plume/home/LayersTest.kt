@@ -58,9 +58,13 @@ class LayersTest {
         // Three in a loop, one passing place before the selected one: the selected one goes out there, then stands last.
         assertEquals(Turn(out = -1, from = 3, to = 2), layerTurn(was = 0, out = null, now = 2, step = 1, first = -1, last = 3))
         assertEquals(Turn(out = -1, from = 2, to = 2), layerTurn(0, null, 2, 1, -1, 2))
-        // The next press cuts its way out short; the opposite one turns it back from where it is.
-        assertEquals(Turn(from = 2, to = 1), layerTurn(2, -1, 1, 1, -1, 2))
+        // Two in a loop: the place before the selected one is in sight, so it goes on to the last one there is.
+        assertEquals(Turn(out = -2, from = 2, to = 1), layerTurn(0, null, 1, 1, -2, 2))
+        // It is still seen on the way out: the next press lets it go on out, the opposite one turns it back from where it is,
+        // and so does the one that makes it the selected one.
+        assertEquals(Turn(out = -1, from = 2, to = 1), layerTurn(2, -1, 1, 1, -1, 2))
         assertEquals(Turn(to = 0), layerTurn(2, -1, 0, -1, -1, 2))
+        assertEquals(Turn(to = 0), layerTurn(2, -1, 0, 1, -1, 2))
         // The one that is selected does not leave first.
         assertEquals(Turn(from = -1, to = 0), layerTurn(1, null, 0, -1, -1, 1))
     }
@@ -95,9 +99,10 @@ class LayersTest {
                     selected = to
                     for (k in 0 until count) {
                         val turn = layerTurn(rest[k], out[k], layerPlace(k, selected, count, t), step, first, last)
-                        // It moves from where it is one step at most, or leaves by the edge on the way of the step.
+                        // It moves from where it is one step at most, or leaves by the edge on the way of the step. Further only
+                        // out by the last place there is, or back from there when it is the selected one.
                         val goes = turn.out ?: turn.to
-                        if (goes != null && turn.from == null || turn.out != null) seen[k]?.let { assertTrue("$count $it > $goes", kotlin.math.abs(it - goes!!) <= 1) }
+                        if ((goes != null && turn.from == null || turn.out != null) && turn.out !in listOf(first, last) && !(out[k] != null && turn == Turn(to = 0))) seen[k]?.let { assertTrue("$count $it > $goes", kotlin.math.abs(it - goes!!) <= 1) }
                         rest[k] = turn.to
                         out[k] = turn.out
                         seen[k] = goes

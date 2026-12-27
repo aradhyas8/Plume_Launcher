@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import android.graphics.Rect
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -41,19 +42,20 @@ internal data class Turn(val out: Int? = null, val from: Int? = null, val to: In
 
 /**
  * The turn of an item that rested at [was] and rests at [now] (null: not shown) after the selection went [step] on, in a table
- * from [first] to [last]. [out]: the place it is still on its way out by. An item that changes sides never crosses the
- * screen: it leaves by the place at the edge and stands at its new one after that. The selected item does not wait for that.
+ * from [first] to [last]. [out]: the place it is still on its way out by, so it can still be seen and must not jump. An item that
+ * changes sides leaves by the place at the edge and stands at its new one once it is out of sight. The selected item does not
+ * wait for that: it comes back from where it is.
  */
 internal fun layerTurn(was: Int?, out: Int?, now: Int?, step: Int, first: Int, last: Int): Turn {
     val leave = was?.let { (it - step).coerceIn(first, last) }
     val enter = now?.let { (it + step).coerceIn(first, last) }
     return when {
         out != null && now == null -> Turn(out = out)
-        out != null -> if (enter == out) Turn(to = now) else Turn(from = enter, to = now) // it turned back, or its way out is cut short
+        out != null -> if (enter == out || now == 0) Turn(to = now) else Turn(out, enter, now) // it turns back, or goes on out
         now == null -> Turn(out = leave)
         was != null && now == was - step -> Turn(to = now)
         was == null || now == 0 -> Turn(from = enter, to = now)
-        else -> Turn(leave, enter, now)
+        else -> Turn(if (step > 0) first else last, enter, now) // the edge: the place next to it can be in sight
     }
 }
 
@@ -88,6 +90,7 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         var pictures = true
     }
 
+    private val room = Rect()
     private var slots = emptyList<Slot>()
     private var order = IntArray(0)
     private val rule = layers.motion ?: Motion()
@@ -193,12 +196,12 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         if (t.out != null) {
             if (t.out == s.out) return // still on its way
             s.out = t.out
-            go(k, t.out, rule) {
+            go(k, t.out, rule, until = { s.root?.let(::outOfSight) == true }, end = {
                 if (slots.getOrNull(k) !== s) return@go // built again meanwhile
                 s.out = null
                 arrive(k)
                 reorder()
-            }
+            })
         } else {
             s.out = null
             arrive(k)
@@ -212,7 +215,7 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         go(k, to, rule)
     }
 
-    private fun go(k: Int, place: Int, rule: Motion?, end: (() -> Unit)? = null) {
+    private fun go(k: Int, place: Int, rule: Motion?, end: (() -> Unit)? = null, until: (() -> Boolean)? = null) {
         val s = slots[k]
         val passing = layers.places.passing(place)
         val unseen = s.box.visibility != VISIBLE && passing // nothing to see on the way: no motion
@@ -222,7 +225,14 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         s.root?.let { parts.itemPlace(it, place, animate = by != null) }
         val look = layers.places[place]?.look ?: Change()
         parts.mover.move(s.box, Place(look.alpha ?: 1f, look.scale ?: 1f, a.dp(look.x ?: 0) * mirror.toFloat(), a.dp(look.y ?: 0).toFloat(), clip = look.clip), by,
-            end ?: if (passing && by != null) ({ s.box.visibility = INVISIBLE }) else null)
+            end ?: if (passing && by != null) ({ s.box.visibility = INVISIBLE }) else null, until)
+    }
+
+    /** Whether nothing of [root] is in the window, nor of the 24 dp its shadow can take round it. */
+    private fun outOfSight(root: View): Boolean {
+        val shadow = a.dp(24)
+        room.set(-shadow, -shadow, root.width + shadow, root.height + shadow)
+        return root.isAttachedToWindow && !root.parent.getChildVisibleRect(root, room, null)
     }
 
     private fun hide(k: Int) {

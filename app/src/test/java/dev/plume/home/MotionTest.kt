@@ -30,6 +30,20 @@ class MotionTest {
     }
 
     @Test
+    fun aMoveThatMayEndIsThereAtOnce() {
+        fun time(until: (One.() -> Boolean)?) = One(0f, 670f).let { run ->
+            until?.let { run.until = { run.it() } }
+            run.start(null, 0f, 16f, 0f)
+            run.play(1 / 60f).also {
+                assertEquals(670f, run.shown, 0f)
+                assertFalse(run.moving)
+            }
+        }
+        assertEquals(time(null), time { false }, 0f)
+        assertTrue(time { shown > 600f } < time(null) / 2) // the last bit of a spring takes the longest
+    }
+
+    @Test
     fun aSpringArrivesAndNeverSwingsPastItsEnd() {
         val run = One(0f, 600f)
         run.start(null, 0f, 12f, 0f)

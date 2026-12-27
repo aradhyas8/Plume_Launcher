@@ -67,6 +67,7 @@ internal abstract class Run(private val near: FloatArray) {
     var moving = false
         private set
     var end: (() -> Unit)? = null
+    var until: (() -> Boolean)? = null // asked before each frame: true ends it now, whatever is left of the way
 
     abstract fun show(values: FloatArray)
 
@@ -115,8 +116,8 @@ internal abstract class Run(private val near: FloatArray) {
             springStep(now, speed, to, i, rate, t)
             if (abs(now[i] - to[i]) > near[i] || abs(speed[i]) / 60 > near[i]) there = false
         }
-        if (there) arrive() else show(now)
-        return !there
+        if (there || until?.invoke() == true) arrive() else show(now)
+        return moving
     }
 
     /** True when there is no way to go. */
@@ -254,11 +255,12 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
 
     /**
      * Brings [v] to [to] by [rule]; null: at once. [end] runs once when it is there, and never when another move or [drop]
-     * comes first. A call with the end it is going to already changes only [end].
+     * comes first. A call with the end it is going to already changes only [end]. As soon as [until]
+     * is true it is there.
      */
-    fun move(v: View, to: Place, rule: Motion?, end: (() -> Unit)? = null) {
+    fun move(v: View, to: Place, rule: Motion?, end: (() -> Unit)? = null, until: (() -> Boolean)? = null) {
         val time = time(rule)
-        val walk = walks[v] ?: Walk(v)
+        val walk = (walks[v] ?: Walk(v)).also { it.until = until }
         if (time > 0 && walk.moving && walk.goal == to) {
             walk.end = end
             return
