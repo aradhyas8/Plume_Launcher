@@ -26,7 +26,11 @@ import dev.plume.remote.Remap
 import dev.plume.theme.ThemeFile
 import dev.plume.ui.dp
 
-/** Framework-only device tests: run connectedDebugAndroidTest on an awake TV with HDMI and tuner inputs. */
+/**
+ * Framework-only device tests: run connectedDebugAndroidTest on an awake TV with HDMI and tuner inputs.
+ * `-e only "<text>"` runs the tests whose name contains the text, and fails when none does. It is for local runs
+ * (tools/tv-check.sh); CI passes nothing.
+ */
 class ActivityTest : Instrumentation() {
     private var current = 0
     private var failures = 0
@@ -56,10 +60,13 @@ class ActivityTest : Instrumentation() {
     private var partsOnly = false
     private var motionOnly = false
     private var focusThemeOnly = false
-    private var onlyTests: String? = null
+    private var only: String? = null
+    private var stopOnFailure = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        only = arguments?.getString("only")
+        stopOnFailure = arguments?.getString("stop") == "true"
         previewOnly = arguments?.getString("class") == GalleryPreviewTest::class.java.name
         transferOnly = arguments?.getString("class") == SettingsTransferCheck::class.java.name
         muteOnly = arguments?.getString("class") == MuteCheck::class.java.name
@@ -85,7 +92,6 @@ class ActivityTest : Instrumentation() {
         partsOnly = arguments?.getString("class") == ThemePartsCheck::class.java.name
         motionOnly = arguments?.getString("class") == ThemeMotionCheck::class.java.name
         focusThemeOnly = arguments?.getString("class") == ThemeFocusCheck::class.java.name
-        onlyTests = arguments?.getString("only")
         start()
     }
 
@@ -172,7 +178,7 @@ class ActivityTest : Instrumentation() {
             return
         }
         if (focusThemeOnly) {
-            ThemeFocusCheck(this, onlyTests).run { name, body -> test(name) { body() } }
+            ThemeFocusCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -384,7 +390,13 @@ class ActivityTest : Instrumentation() {
         finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
     }
 
+    override fun finish(resultCode: Int, results: Bundle?) {
+        if (only != null && current == 0) results?.putString("stream", "\nNo test name contains \"$only\"\n0 tests, 1 failures\n")
+        super.finish(resultCode, results)
+    }
+
     private fun test(name: String, action: () -> Unit) {
+        if (only?.let { it !in name } == true || (stopOnFailure && failures > 0)) return
         val result = Bundle().apply {
             putString("class", this@ActivityTest.javaClass.name)
             putString("test", name)

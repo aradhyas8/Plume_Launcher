@@ -26,9 +26,9 @@ import kotlin.math.abs
  * format of pictures, on the debug sample Harbor (a sidebar that opens with focus, two pages that slide, large layered show
  * cards), at 960 x 540 dp and 1280 x 720 dp. The session, the shows and the frame readers are [ThemeMotionCheck]'s, the walk
  * over every control is [ThemePartsCheck]'s. Needs an emulator, no TV, an English device.
- * `-e class dev.plume.ThemeFocusCheck`; `-e only <part of a test name>` runs some tests.
+ * -e class dev.plume.ThemeFocusCheck.
  */
-class ThemeFocusCheck(private val runner: Instrumentation, private val only: String? = null) {
+class ThemeFocusCheck(private val runner: Instrumentation) {
     private val motion = ThemeMotionCheck(runner)
     private val parts = motion.parts
     private val context = runner.targetContext
@@ -37,17 +37,16 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
 
     fun run(test: (String, () -> Unit) -> Unit) = motion.session {
         motion.writePicture(format = Bitmap.CompressFormat.JPEG) // as posters are: a PNG with alpha always takes 4 bytes a pixel
-        fun t(name: String, body: () -> Unit) { if (only.isNullOrBlank() || name.contains(only)) test(name, body) }
-        t("harbor/states follow focus, and stay under a hold menu and Settings") { follow() }
-        t("flip/two nodes that hide each other do not loop") { noLoop() }
-        t("harbor/rebuilding the apps does not flip a state") { rebuild() }
-        t("harbor/a key in the middle of a slide ends where it ends at rest") { midSlide() }
-        t("harbor/title sizes at font scale 1 and 1.3, then no frame") { titles() }
-        t("harbor/openPower opens on the pressed control") { power() }
-        t("harbor/own icon colours and picture formats") { pictures() }
-        t("harbor/five recreations leave one Activity that follows focus") { recreate() }
-        t("harbor/960 x 540 dp") { usable(960) }
-        t("harbor/1280 x 720 dp") { at1280 { usable(1280) } }
+        test("harbor/states follow focus, and stay under a hold menu and Settings") { follow() }
+        test("flip/two nodes that hide each other do not loop") { noLoop() }
+        test("harbor/rebuilding the apps does not flip a state") { rebuild() }
+        test("harbor/a key in the middle of a slide ends where it ends at rest") { midSlide() }
+        test("harbor/title sizes at font scale 1 and 1.3, then no frame") { titles() }
+        test("harbor/openPower opens on the pressed control") { power() }
+        test("harbor/own icon colours and picture formats") { pictures() }
+        test("harbor/five recreations leave one Activity that follows focus") { recreate() }
+        test("harbor/960 x 540 dp") { usable(960) }
+        test("harbor/1280 x 720 dp") { at1280 { usable(1280) } }
     }
 
     private fun open(shows: Int = 0) {

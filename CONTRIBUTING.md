@@ -34,7 +34,7 @@ Not sure if an idea fits? Open a feature request first and ask. That's much chea
 
 ## Pull requests
 
-Every pull request runs the CI tiers described in [docs/TESTING-POLICY.md](docs/TESTING-POLICY.md); run `sh tools/gate.sh` locally before asking for review, and check the policy before scheduling physical TV testing.
+Every pull request runs the CI tiers described in [docs/TESTING-POLICY.md](docs/TESTING-POLICY.md); before a push, run `./gradlew testDebugUnitTest` and the device checks your change affects, and check the policy before scheduling physical TV testing.
 
 - **One change per pull request.** A translation, a bug fix and a new menu are three pull requests. Mixed pull requests are hard to review and will be asked to split.
 - **Keep the diff small.** Match the style of the code around your change. Don't reformat or reorganise code you aren't changing.
@@ -73,6 +73,7 @@ Use the [bug report form](../../issues/new/choose). The TV model, Android versio
 The `tools/` directory contains helper scripts for testing:
 
 - `tools/plume-install.sh`: sets Plume up over adb for the kind of TV it finds (Fire TV, Google TV, Android TV), asks before it changes anything, checks each change, and puts back what it changed with `--undo` (not the APK). See [Automated setup from a computer](https://plumelauncher.xyz/setup/#adb-script). `tools/plume-install-test/run.sh` tests it against a fake `adb`.
+- `tools/tv-check.sh`: builds, installs and runs one device check, or one test of it, on an Android TV emulator. See [Local emulator checks](docs/TESTING-POLICY.md#local-emulator-checks).
 - `tools/plume-firetv-probe.sh`: collects Home button events and logs on Fire TV without changing settings. See [#87](../../issues/87).
 - `tools/ci/test-adb-timeouts.sh`: manual regression check for the adb timeouts in the emulator CI scripts. Run `bash tools/ci/test-adb-timeouts.sh`; needs GNU userland (`bash`, GNU `timeout`, GNU `sed`), standard Unix tools, `git`, and pinned commit `23f7bf73b04fe19a92c0dfb49f1c56084df0d581` in local history (a shallow clone must fetch it). Uses a stub `adb`, so no device is needed. See [Manual regression checks](docs/TESTING-POLICY.md#manual-regression-checks).
 - `tools/ci/release/test-prev-tag.sh`: manual regression check for the baseline-tag, versionCode and permission logic in `tools/ci/release/validate-release.sh`. Run `bash tools/ci/release/test-prev-tag.sh`; needs `bash` (not `sh`), `git` and standard Unix tools, uses a throwaway repo, and needs no device, host tags or full history. See [Manual regression checks](docs/TESTING-POLICY.md#manual-regression-checks).
