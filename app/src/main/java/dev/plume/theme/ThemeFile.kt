@@ -880,13 +880,16 @@ internal object ThemeFile {
             fun pick(name: String, allowed: Set<String>, default: String) = opt(name) { choice(it, "$key$name", allowed) } ?: default
             fun radius() = opt("radius") { integer(it, "${key}radius").also { v -> if (v !in 0..480) fail("${key}radius must be 0-480") } }
             val base = part.base
+            val sizes = if (type == NodeType.TEXT) opt("size") { it as? JSONArray }?.let { twoSizes(it, "${key}size") } else null
+            if (sizes != null && opt("fit") { it } == "scroll") fail("${key}fit cannot be \"scroll\" with two sizes")
             return when (type) {
                 NodeType.TEXT -> part.copy(
                     base = base.copy(
                         text = template(plain(need("text"), "${key}text"), "${key}text"),
                         color = opt("color") { tone(it, "${key}color") } ?: Tone.Ink,
                     ),
-                    size = int("size", 8..240, Defaults.TEXT_SIZE),
+                    size = sizes?.first ?: int("size", 8..240, Defaults.TEXT_SIZE),
+                    small = sizes?.second,
                     face = pick("face", ThemeSchema.TEXT_FACES, Defaults.TEXT_FACE),
                     lines = int("lines", 1..6, Defaults.TEXT_LINES),
                     align = pick("align", ThemeSchema.TEXT_ALIGNS, Defaults.TEXT_ALIGN),
@@ -913,6 +916,13 @@ internal object ThemeFile {
                 ) to node
                 else -> list(json, key, part, node, depth)
             }
+        }
+
+        /** `[large, small]`, the two sizes of a text. */
+        private fun twoSizes(raw: JSONArray, path: String): Pair<Int, Int> {
+            if (raw.length() != 2) fail("$path needs [large, small]")
+            fun at(i: Int) = integer(raw.get(i), "$path[$i]").also { if (it !in 8..240) fail("$path[$i] must be 8-240") }
+            return (at(0) to at(1)).also { (large, small) -> if (large <= small) fail("$path: the first size must be the larger one") }
         }
 
         private fun list(json: JSONObject, key: String, part: Part, node: Node, depth: Int): Pair<Part, Node> {

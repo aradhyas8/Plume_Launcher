@@ -25,6 +25,13 @@ class PartsTest {
         assertEquals(1, pictureSample(8, 8, 100, 100))
     }
 
+    @Test fun aTextIsLargeWhileItStandsOnOneLine() {
+        assertEquals(true, onOneLine(400f, 400))
+        assertEquals(false, onOneLine(400.5f, 400))
+        assertEquals(true, onOneLine(4000f, null)) // as wide as it likes
+        assertEquals(false, onOneLine(Float.POSITIVE_INFINITY, 400)) // it has a line break
+    }
+
     @Test fun aSmallTvKeepsFewerPictures() {
         assertEquals(4 * 1024 * 1024, pictureCacheBytes(48))
         assertEquals(8 * 1024 * 1024, pictureCacheBytes(128))

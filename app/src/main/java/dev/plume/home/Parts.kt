@@ -158,6 +158,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                     }
                     textSize = part.size.toFloat()
                     maxLines = part.lines
+                    if (part.small != null) (this as? PartText)?.small(part.small.toFloat())
                     ellipsize = TextUtils.TruncateAt.END
                     includeFontPadding = false
                     if (ticks) fontFeatureSettings = "tnum" // every digit as wide as the next
