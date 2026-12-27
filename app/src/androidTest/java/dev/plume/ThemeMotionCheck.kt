@@ -12,10 +12,12 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import dev.plume.home.Cards
 import dev.plume.home.Prog
+import dev.plume.home.outOfSight
 import dev.plume.theme.loadThemePack
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -54,6 +56,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         test("atlas/panel opens, holds focus and Back closes it") { panel() }
         test("atlas/masked and blurred pictures are baked and drawn") { maskedPictures() }
         test("atlas/the cut-out is drawn over the clock") { layered() }
+        test("atlas/an item is out of sight once nothing in it shows") { sight() }
         test("atlas/cover with Clear glass shows the cover") { coverClear() }
         test("atlas/animations off are at once") { animationsOff() }
         test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
@@ -471,6 +474,32 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         val sx = r.left + (88 * r.width() / bg.width)
         val sy = r.top + (64 * r.height() / bg.height)
         check(near(shot.getPixel(sx, sy), bg.getPixel(88, 64), 45)) { "the background picture is not drawn at its sun" }
+    }
+
+    /** A box past the edge is out of sight only when no child reaches back in, or when its corners cut that child. */
+    private fun sight() {
+        atlas(shows)
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val child = main { View(home) }
+        val inner = main { FrameLayout(home).apply { clipChildren = false; addView(child, 100, 100) } }
+        val box = main { FrameLayout(home).apply { clipChildren = false; addView(inner, 100, 100) } }
+        val host = main { FrameLayout(home).apply { clipChildren = false; addView(box, 100, 100); content.addView(this) } }
+        try {
+            parts.await("The box was not laid out") { child.width == 100 }
+            main {
+                check(!outOfSight(box, 24)) { "a box in the window is out of sight" }
+                box.translationX = -110f
+                check(!outOfSight(box, 24)) { "the shadow of the box does not count" }
+                box.translationX = -1000f
+                check(outOfSight(box, 24)) { "a box past the edge is in sight" }
+                child.translationX = 1200f
+                check(!outOfSight(box, 24)) { "a child that reaches into the window does not count" }
+                box.clipToOutline = true
+                check(outOfSight(box, 24)) { "a child cut by the corners of the box counts" }
+            }
+        } finally {
+            main { content.removeView(host) }
+        }
     }
 
     /** The Background setting "Show picture" with Clear glass: the selected show's picture stands in for the wallpaper. */

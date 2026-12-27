@@ -41,6 +41,18 @@ internal fun layerStep(from: Int, to: Int, count: Int, loop: Boolean, dir: Int):
 internal data class Turn(val out: Int? = null, val from: Int? = null, val to: Int? = null)
 
 /**
+ * Whether nothing of [v] is in the window, nor of the [shadow] round it. Boxes do not clip, so a child can stand far outside
+ * its box: each counts, unless the corners of the box cut it.
+ */
+internal fun outOfSight(v: View, shadow: Int, room: Rect = Rect()): Boolean {
+    if (!v.isAttachedToWindow) return false
+    if (v.visibility != View.VISIBLE) return true
+    room.set(-shadow, -shadow, v.width + shadow, v.height + shadow)
+    if (v.parent.getChildVisibleRect(v, room, null)) return false
+    return v !is ViewGroup || v.clipToOutline || (0 until v.childCount).all { outOfSight(v.getChildAt(it), shadow, room) }
+}
+
+/**
  * The turn of an item that rested at [was] and rests at [now] (null: not shown) after the selection went [step] on, in a table
  * from [first] to [last]. [out]: the place it is still on its way out by, so it can still be seen and must not jump. An item that
  * changes sides leaves by the place at the edge and stands at its new one once it is out of sight. The selected item does not
@@ -196,7 +208,7 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         if (t.out != null) {
             if (t.out == s.out) return // still on its way
             s.out = t.out
-            go(k, t.out, rule, until = { s.root?.let(::outOfSight) == true }, end = {
+            go(k, t.out, rule, until = { s.root?.let { outOfSight(it, a.dp(24), room) } == true }, end = {
                 if (slots.getOrNull(k) !== s) return@go // built again meanwhile
                 s.out = null
                 arrive(k)
@@ -226,13 +238,6 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         val look = layers.places[place]?.look ?: Change()
         parts.mover.move(s.box, Place(look.alpha ?: 1f, look.scale ?: 1f, a.dp(look.x ?: 0) * mirror.toFloat(), a.dp(look.y ?: 0).toFloat(), clip = look.clip), by,
             end ?: if (passing && by != null) ({ s.box.visibility = INVISIBLE }) else null, until)
-    }
-
-    /** Whether nothing of [root] is in the window, nor of the 24 dp its shadow can take round it. */
-    private fun outOfSight(root: View): Boolean {
-        val shadow = a.dp(24)
-        room.set(-shadow, -shadow, root.width + shadow, root.height + shadow)
-        return root.isAttachedToWindow && !root.parent.getChildVisibleRect(root, room, null)
     }
 
     private fun hide(k: Int) {
