@@ -111,12 +111,13 @@ refused.
 | `topBar` | `order` | list of top-bar icon keys; must keep `"plume"`; no repeats | `top_bar` | always |
 | | `focus` | `glass` (default), `solid` | none | always |
 | `apps` | `items` | `row` (default), `column`, `grid` | none | always |
-| | `columns` | 1–8, or `"auto"` | none | required with `grid`, refused otherwise |
+| | `columns` | 1–10, or `"auto"` (at most 8) | none | required with `grid`, refused otherwise |
 | | `iconSize` | whole number 32–128 (dp); `column` only | none | `items` = `column` |
 | | `rowSize` | `standard`, `large`, `largest` | `row_size` | `items` = `row` or icon-size `column` |
 | | `align` | keys of `ROW_ALIGN` | `row_align` | `items` = `row` |
 | | `names` | values of App names | `names` | always |
 | | `paged` | `true`, `false` | none | `items` = `row` |
+| | `all` | `true`, `false` | none | always |
 | `cards` | `show` | `always`, `down`, `never` | `row_show` | always |
 | | `rows` | `mixed`, `title`, `stack` | `cards_rows` | always |
 | | `drop` | `true`, `false` | `row_drop` | parent is `row` or `column` |
@@ -133,7 +134,11 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
 - `focus`: how the selected icon looks. `glass` is Plume's own disc. `solid` is a plain disc in the bar's text colour
   (white or near-black, by the wallpaper) with the icon in the opposite one, without frost or a shadow, on every Glass style.
 - `paged`: the box shows one row of apps. Left and Right run on; Up and Down turn to the row before or after, in one
-  motion. The live value `apps.row` is the row on show, from 0.
+  motion. The live value `apps.row` is the row on show, from 0; with `items: "grid"` it is the row of the app that has
+  focus or had it last, and otherwise 0.
+- `all`: after the apps the user keeps on Home come the others that All apps lists, by name (mobile apps only while
+  All apps shows them). The user moves and takes out
+  only the first ones. With `false`, the default, Home shows only those.
 - `cover`: once the selection rests (300 ms) the selected show's picture, as it is or blurred, stands in for the wallpaper,
   and text colours and glass follow it. Without a show or a picture the wallpaper stays. `wallpaperBlur` is the wallpaper
   itself, blurred (a video's first frame). `when` on `cards` may change `cover`, and only that, while the theme runs, by
@@ -520,7 +525,7 @@ none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` li
 | `motion.delay` | 0 |
 | `exit` | the same as `enter` |
 | `cards.items` | row |
-| `loop`, `paged`, `behindWallpaper` | false |
+| `loop`, `paged`, `all`, `behindWallpaper` | false |
 
 The values of the parts are those of `Defaults` in `theme/Values.kt`.
 
@@ -534,7 +539,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
 | network | `network.connected` true / false, `network.icon` |
-| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (the row on show of `paged` apps, from 0) |
+| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
 | top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
 | Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |

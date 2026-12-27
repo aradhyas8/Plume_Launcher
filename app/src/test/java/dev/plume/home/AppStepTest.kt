@@ -49,7 +49,10 @@ class AppStepTest {
     @Test fun aGridKeepsItsColumnAndClampsAtTheLastRow() {
         assertEquals(4, appStep(1, KeyEvent.KEYCODE_DPAD_DOWN, 7, Items.GRID, perRow = 3))
         assertEquals(5, appStep(2, KeyEvent.KEYCODE_DPAD_DOWN, 7, Items.GRID, perRow = 3))
-        assertEquals(-1, appStep(4, KeyEvent.KEYCODE_DPAD_DOWN, 7, Items.GRID, perRow = 3))
+        assertEquals("a shorter last row: its last tile", 6, appStep(4, KeyEvent.KEYCODE_DPAD_DOWN, 7, Items.GRID, perRow = 3))
+        assertEquals("in the last row", -1, appStep(6, KeyEvent.KEYCODE_DPAD_DOWN, 7, Items.GRID, perRow = 3))
+        assertEquals("a held app among 8 kept of 12: the last kept one", 7, appStep(5, KeyEvent.KEYCODE_DPAD_DOWN, 8, Items.GRID, perRow = 6))
+        assertEquals("ten across", 11, appStep(9, KeyEvent.KEYCODE_DPAD_DOWN, 12, Items.GRID, perRow = 10))
         assertEquals(3, appStep(6, KeyEvent.KEYCODE_DPAD_UP, 7, Items.GRID, perRow = 3))
         assertEquals(1, appStep(4, KeyEvent.KEYCODE_DPAD_UP, 7, Items.GRID, perRow = 3))
         assertEquals(-1, appStep(1, KeyEvent.KEYCODE_DPAD_UP, 7, Items.GRID, perRow = 3))

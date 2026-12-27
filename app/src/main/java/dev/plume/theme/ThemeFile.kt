@@ -82,6 +82,8 @@ internal object ThemeFile {
     const val MAX_COLUMNS = 8
     /** How far a stack behind the wallpaper may move up. */
     const val MAX_RISE = 240
+    /** For a fixed grid of apps: "auto" and All apps stop at [MAX_COLUMNS]. */
+    const val MAX_APP_COLUMNS = 10
 
     val ID = Regex("[a-z][a-zA-Z0-9-]{0,31}")
 
@@ -1279,6 +1281,7 @@ internal object ThemeFile {
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
                 item = item,
                 paged = paged,
+                all = given(json, "all", "${key}all")?.let { bool(it, "${key}all") } ?: false,
             )
             if (items == Items.ROW) {
                 // A weight under a row bounds the rendered width (the engine sets 0 + weight), so it
@@ -1417,12 +1420,12 @@ internal object ThemeFile {
             return value
         }
 
-        /** A fixed column count 1-[MAX_COLUMNS], or the string "auto" ([AUTO_COLUMNS]). */
+        /** A fixed column count 1-[MAX_APP_COLUMNS], or the string "auto" ([AUTO_COLUMNS]). */
         private fun columnCount(raw: Any?, path: String): Int {
-            val message = "$path must be 1-$MAX_COLUMNS or \"auto\""
+            val message = "$path must be 1-$MAX_APP_COLUMNS or \"auto\""
             if (raw == "auto") return AUTO_COLUMNS
             if (raw is String) fail(message)
-            return integer(raw, path).also { if (it !in 1..MAX_COLUMNS) fail(message) }
+            return integer(raw, path).also { if (it !in 1..MAX_APP_COLUMNS) fail(message) }
         }
 
         private fun weight(raw: Any?, path: String): Int = integer(raw, path).also {

@@ -82,6 +82,12 @@ internal fun isAudioDevice(name: String) = name.lowercase().let { n -> AUDIO_WOR
  */
 internal fun inRow(pkg: String, hidden: Set<String>, extra: Boolean = false) = (pkg in hidden) == extra
 
+/** What Home shows of [sorted]: the apps [kept] on it, and with [all] after them the others that All apps [lists]. */
+internal fun <T> rowApps(sorted: List<T>, all: Boolean, kept: (T) -> Boolean, lists: (T) -> Boolean, label: (T) -> String): List<T> {
+    val (own, rest) = sorted.partition(kept)
+    return if (all) own + sortAllApps(rest.filter(lists), label) else own
+}
+
 /** Whether new installs join the home row; on by default. */
 internal fun autoAddApps(prefs: SharedPreferences) = prefs.getBoolean("auto_add_apps", true)
 

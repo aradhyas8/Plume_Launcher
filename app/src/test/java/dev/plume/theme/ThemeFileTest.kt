@@ -4,6 +4,7 @@ import java.io.File
 import kotlin.random.Random
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -502,10 +503,10 @@ class ThemeFileTest {
 
     @Test fun columnsAreRequiredForGridAndRefusedOtherwise() {
         column("""{"component":"apps","items":"grid","columns":1,"weight":1}""")
-        column("""{"component":"apps","items":"grid","columns":8,"weight":1}""")
+        column("""{"component":"apps","items":"grid","columns":10,"weight":1}""")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid"}]}""", "columns", "required")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":0}]}""", "columns")
-        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":9}]}""", "columns")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":11}]}""", "columns")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","columns":3,"width":"fill"}]}""", "columns")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","columns":3,"weight":1,"width":"fill"}]}""", "columns")
     }
@@ -519,11 +520,18 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":"0","weight":1}]}""", "columns", "auto")
     }
 
+    @Test fun appsMayShowEveryApp() {
+        assertFalse(column("""{"component":"apps","width":"fill"}""").layout.children[0].all)
+        assertTrue(column("""{"component":"apps","items":"grid","columns":10,"weight":1,"all":true}""").layout.children[0].all)
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","all":"yes"}]}""", "all", "must be a boolean")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill"},{"component":"cards","width":"fill","all":true}]}""", "all", "cards")
+    }
+
     @Test fun columnsZeroIsNotANumber() {
-        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":0,"weight":1}]}""", "columns", "1-8")
-        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":9,"weight":1}]}""", "columns", "1-8")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":0,"weight":1}]}""", "columns", "1-10")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"grid","columns":11,"weight":1}]}""", "columns", "1-10")
         column("""{"component":"apps","items":"grid","columns":1,"weight":1}""")
-        column("""{"component":"apps","items":"grid","columns":8,"weight":1}""")
+        column("""{"component":"apps","items":"grid","columns":10,"weight":1}""")
     }
 
     @Test fun iconSizeIsOnlyForAColumnAndReadsBack() {
