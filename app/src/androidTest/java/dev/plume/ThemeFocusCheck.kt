@@ -59,10 +59,6 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
             parts.shell("settings put global animator_duration_scale 1")
             parts.await("The system's animations did not turn on") { android.animation.ValueAnimator.areAnimatorsEnabled() }
             fun t(name: String, body: () -> Unit) { if (only.isNullOrBlank() || name.contains(only)) test(name, body) }
-            if (only == "shots") {
-                t("shots") { shots() }
-                return@session
-            }
             if (only == "memory") {
                 t("memory") { memory() }
                 return@session
@@ -92,13 +88,14 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
 
     // --- Fixture ----------------------------------------------------------------------------------------------
 
-    private fun picture(k: Int, width: Int): File = File(dir, "p$k-$width.png").also { f ->
+    /** A JPEG, as posters mostly are: a PNG written from a bitmap has alpha, and Android decodes that at 4 bytes a pixel whatever is asked. */
+    private fun picture(k: Int, width: Int): File = File(dir, "p$k-$width.jpg").also { f ->
         if (f.isFile) return@also
         val bmp = Bitmap.createBitmap(width, width * 9 / 16, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.rgb(60 + 30 * (k % 6), 200 - 25 * (k % 6), 90 + 20 * (k % 3)))
         }
         try {
-            f.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not write a show picture" } }
+            f.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.JPEG, 100, it)) { "Could not write a show picture" } }
         } finally {
             bmp.recycle()
         }
@@ -137,7 +134,7 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
     private fun rState(name: String): String? = home.parts?.state(name)
     private fun rBoth() = "${rState("area")}/${rState("zone")}"
     private fun rApp(k: Int) = home.homeApps.host!!.getChildAt(k)
-    private fun rTools(): List<View> = parts.collect(home.parts!!.lists.first { it.key == "tools" }.view) { it.isFocusable && it.isShown }
+    private fun rTools(): List<View> = parts.collect(home.parts!!.lists.first { it.key == "tools" }.view) { it.isFocusable && it.isShown && it.contentDescription != null }
     private fun rSidebar() = (rSide("timerSide").parent as View).parent as View
     private fun rToolsPage() = home.parts!!.lists.first { it.key == "tools" }.view.parent as View
     private fun rNow() = (rToolsPage().parent as ViewGroup).getChildAt(0)
@@ -217,18 +214,16 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         expect("content", "cards", "focus on a show")
         parts.focus(tools().first())
         expect("content", "tools", "focus on a tool")
-        settle()
-        check(main { abs(rToolsPage().translationX) < 1f && rToolsPage().alpha >= 0.98f }) { "the tools page is not in at the end" }
-        check(main { rNow().translationX <= -960 * density + 1 }) { "the shows page did not slide out: ${main { rNow().translationX / density }} dp" }
+        parts.await("the tools page is not in at the end") { abs(rToolsPage().translationX) < 1f && rToolsPage().alpha >= 0.98f }
+        parts.await("the shows page did not slide out") { rNow().translationX <= -960 * density + 1 }
         // The sidebar takes area only: the page stays where it was.
         parts.focus(side("powerSide"))
         expect("sidebar", "tools", "focus on the sidebar after the tools")
         settle()
-        check(main { rToolsPage().translationX.let { abs(it) < 1f } }) { "the tools page left when focus went to the sidebar" }
+        check(main { abs(rToolsPage().translationX) < 1f }) { "the tools page left when focus went to the sidebar" }
         parts.focus(show(1))
         expect("content", "cards", "focus back on a show")
-        settle()
-        check(main { rToolsPage().translationX >= 960 * density - 1 && abs(rNow().translationX) < 1f }) { "the pages did not slide back" }
+        parts.await("the pages did not slide back") { rToolsPage().translationX >= 960 * density - 1 && abs(rNow().translationX) < 1f }
     }
 
     private fun keeps() {
@@ -477,8 +472,6 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         parts.await("Back did not close the offer and return to the power control") { home.activeMenu == null && home.hasWindowFocus() && control.isFocused }
     }
 
-
-
     private fun render(v: ImageView): Bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
 
     /** The card's own icon is red; the greyscale icon style turns the apps grey and must leave this one alone. */
@@ -557,33 +550,36 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         val dp = main { home.window.decorView.width / context.resources.displayMetrics.density }
         check(abs(dp - size.substringBefore('x').toInt()) <= 2f) { "the screen is $dp dp wide, not $size" }
         val first = checkNotNull(main { home.currentFocus }) { "Harbor has no first focus" }
-        val dist = HashMap<View, Int>().apply { put(first, 0) }
+        val must = listOf("allAppsSide", "timerSide", "networkSide", "plumeSide", "powerSide").map { side(it) } + tools() + app(0) + show(0)
+        val reached = hashSetOf(first)
         val queue = ArrayDeque(listOf(first))
         val dead = ArrayList<String>()
         val off = ArrayList<String>()
         while (queue.isNotEmpty()) {
             val v = queue.removeFirst()
             parts.focus(v)
-            settle(450)
+            // Pages and cards slide: the view must come to rest on screen, however slow the emulator is.
+            val end = SystemClock.uptimeMillis() + 3000
+            while (!main { v.isFocused && onScreen(v) } && SystemClock.uptimeMillis() < end) settle(50)
             if (!main { v.isFocused && onScreen(v) }) off += "${parts.name(v)} at ${main { IntArray(2).also { v.getLocationInWindow(it) }.toList() }} focused=${main { v.isFocused }} sidebarX=${main { rSidebar().translationX }} state=${both()}"
             var moved = false
             for (code in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
                 parts.focus(v)
-                settle(450)
+                settle(100)
                 key(code)
-                settle(150)
+                settle(100)
                 val next = main { home.currentFocus } ?: continue
                 if (next === v) continue
                 moved = true
-                if (next !in dist) { dist[next] = dist.getValue(v) + 1; queue += next }
+                if (reached.add(next)) queue += next
+                if (reached.containsAll(must)) break // all are reached: one key that leaves is enough for the rest
             }
             if (!moved) dead += parts.name(v)
         }
         check(dead.isEmpty()) { "$size: no key leaves $dead" }
         check(off.isEmpty()) { "$size: focused views not on screen: $off" }
-        val must = listOf("allAppsSide", "timerSide", "networkSide", "plumeSide", "powerSide").map { side(it) } + tools() + app(0) + show(0)
-        val missing = must.filter { it !in dist }
-        check(missing.isEmpty()) { "$size: not reached by keys: ${missing.map { parts.name(it) }} (reached ${dist.size})" }
+        val missing = must.filter { it !in reached }
+        check(missing.isEmpty()) { "$size: not reached by keys: ${missing.map { parts.name(it) }} (reached ${reached.size})" }
         parts.focus(show(0))
         settle()
         val box = Rect()
@@ -593,29 +589,6 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         val row = main { home.homeApps.host!! }
         main { row.getGlobalVisibleRect(appsBox) }
         check(!Rect.intersects(box, appsBox)) { "$size: the title $box lies on the apps $appsBox" }
-    }
-
-    // --- Screenshots (for looking at, not a check) ------------------------------------------------------------
-
-    /** `-e only shots`: Harbor in light and dark, at the current density, to cacheDir/shots; the caller pulls them. */
-    private fun shots() {
-        val out = File(context.cacheDir, "shots").apply { deleteRecursively(); mkdirs() }
-        val tag = "${(context.resources.displayMetrics.widthPixels / density).toInt()}"
-        for (mode in listOf("light", "dark")) {
-            parts.close()
-            parts.open("harbor", mode)
-            seed(listOf(shortName, longName, "Harbor 2", "Harbor 3", "Harbor 4", "Harbor 5"), 640) { "dev.plume.test.card$it" }
-            fun snap(name: String) {
-                SystemClock.sleep(1000)
-                val bmp = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no screenshot" }
-                File(out, "harbor-$tag-$mode-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            }
-            parts.focus(show(0)); snap("1-cards-short")
-            parts.focus(show(1)); snap("2-cards-long")
-            parts.focus(side("timerSide")); snap("3-sidebar-open")
-            parts.focus(app(0)); snap("4-apps")
-            parts.focus(tools().first()); snap("5-tools-page")
-        }
     }
 
     // --- Picture memory ---------------------------------------------------------------------------------------

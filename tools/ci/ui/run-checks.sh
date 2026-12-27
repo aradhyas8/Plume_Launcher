@@ -27,7 +27,7 @@ t_instrument_parts=${ADB_INSTRUMENT_PARTS_TIMEOUT:-600}
 # ThemeMotionCheck: Atlas, Desk and the shipped themes with motion, panels, pictures and five recreations; 141 s in one
 # passing run on an API 30 emulator, the limit is 4x that.
 t_instrument_motion=${ADB_INSTRUMENT_MOTION_TIMEOUT:-600}
-# ThemeFocusCheck: Harbor (focus states, pages, titles, own icons) at two screen sizes; the limit is a guess until it has run on an emulator.
+# ThemeFocusCheck: Harbor (focus states, pages, titles, own icons) at two screen sizes; 11 to 12 min on a loaded PC, most of it the two walks over every control.
 t_instrument_focus=${ADB_INSTRUMENT_FOCUS_TIMEOUT:-900}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
