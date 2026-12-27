@@ -74,16 +74,17 @@ internal fun MainActivity.onHold(v: View) {
 internal fun MainActivity.appMenu(v: View) {
     val pkg = v.tag as String
     val settings = AppAction(R.drawable.ic_tune, getString(R.string.plume_settings)) { unlock { openLauncherSettings() } } // §4.7: settings from any tile
+    val own = homeApps.host?.indexOfChild(v)?.let { it < homeApps.kept } != false // else it is only here as the theme shows all apps
     val actions = if (locked()) listOf(
         AppAction(R.drawable.ms_open_in_new, getString(R.string.open)) { v.performClick() },
         AppAction(R.drawable.ms_lock, getString(R.string.unlock_to_edit)) { unlock { v.requestFocus(); appMenu(v) } },
         settings,
     ) else listOfNotNull(
-        AppAction(R.drawable.ms_swap_horiz, getString(R.string.move)) { homeApps.startEdit(grab = v, once = true) },
+        if (!own) null else AppAction(R.drawable.ms_swap_horiz, getString(R.string.move)) { homeApps.startEdit(grab = v, once = true) },
         if (pkg.startsWith(HDMI)) null else AppAction(R.drawable.ms_add_photo_alternate, getString(R.string.change_app_picture)) {
             appPictures(pkg, v.contentDescription.toString())
         },
-        AppAction(R.drawable.ms_visibility_off, getString(R.string.remove_from_row)) {
+        if (!own) null else AppAction(R.drawable.ms_visibility_off, getString(R.string.remove_from_row)) {
             val i = homeApps.host?.indexOfChild(v) ?: -1
             // An input just unpins: it is in the Sources list anyway, so there is nothing to hide.
             if (pkg.startsWith(HDMI)) prefs.edit().putStringSet("inputs_pinned", pinnedInputs() - pkg).apply()

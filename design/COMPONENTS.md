@@ -139,7 +139,7 @@ Bundled pack reference geometry at 960×540 dp:
 |---|---|---|---:|---|
 | `row` (default) | Horizontal `SnapScrollView` | 8 / 6 / 4 for standard / large / largest | `76 dp × rowScale`; banner 16:9 | `focus` (shared label), `always`, `never` |
 | `column` | Vertical `ScrollView` + 1-col `GridLayout` | 1 | 76 dp; with `iconSize`, `iconSize + 8` dp per line | Per-tile when `names != never`; with `iconSize`, see below |
-| `grid` | Vertical `ScrollView` + `GridLayout` | fixed 1–8 or `"auto"` | 76 dp | Per-tile when `names != never` |
+| `grid` | Vertical `ScrollView` + `GridLayout` | fixed 1–10 or `"auto"` (at most 8) | 76 dp | Per-tile when `names != never` |
 
 `apps` also takes `item` (§7.1): the author's look of one app. Without it nothing changes; with it the tile is the
 theme's own tree, one control, and OK opens the app. `item` is refused with `iconSize`.
@@ -226,7 +226,8 @@ the existing column behaviour.
 | Property / token | Values | Default | Pref | Lockable |
 |---|---|---|---|---|
 | `apps.items` | `row`, `column`, `grid` | `row` | — | — |
-| `apps.columns` | 1–8 or `"auto"`; required with `grid`, refused otherwise | — | — | — |
+| `apps.columns` | 1–10 or `"auto"` (at most 8); required with `grid`, refused otherwise | — | — | — |
+| `apps.all` | `true`, `false`: also the apps not kept on Home, by name, after those that are; they cannot be moved or taken out | `false` | — | — |
 | `apps.iconSize` | Whole number 32–128 dp; `column` only, refused otherwise | none (76 dp tiles) | — | No |
 | `apps.rowSize` | `standard`, `large`, `largest`; row or icon-size column banners | `standard` | `row_size` | Yes |
 | `apps.align` | `left`, `centre`, `right`; only row | `left` | `row_align` | Yes |

@@ -122,4 +122,11 @@ class ChangesAppListTest {
         for (action in listOf(Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED))
             assertTrue(changesAppList(action, "com.google.android.gms", known = false, loading = false) { false })
     }
+
+    @Test fun homeShowsItsOwnAppsAndWithAllTheOthersByName() {
+        val sorted = listOf("Zed", "beta", "Alpha", "Phone", "Mid")
+        fun shown(all: Boolean) = rowApps(sorted, all, kept = { it in setOf("Zed", "Mid") }, lists = { it != "Phone" }) { it }
+        assertEquals(listOf("Zed", "Mid"), shown(all = false))
+        assertEquals(listOf("Zed", "Mid", "Alpha", "beta"), shown(all = true))
+    }
 }

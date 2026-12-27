@@ -46,6 +46,7 @@ import dev.plume.home.isBannerStyle
 import dev.plume.home.pinsAfterSourcesUpdate
 import dev.plume.home.sortApps
 import dev.plume.home.style
+import dev.plume.allapps.showMobileApps
 import dev.plume.home.tile
 import dev.plume.remote.Remap
 import dev.plume.ui.fittingLabel
@@ -60,8 +61,8 @@ import dev.plume.settings.renderSettings
 /**
  * Where a key moves the tile at [at] in [count] tiles laid out as [items], with [perRow] across, or -1 when the key
  * does not move inside the apps (an edge, or an axis this layout does not use). A row steps Left/Right and a column
- * Up/Down, and both stop at their ends; a grid steps one cell sideways, keeps its column vertically,
- * and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
+ * Up/Down, and both stop at their ends; a grid steps one cell sideways, keeps its column vertically (or goes to the
+ * last tile of a shorter last row), and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
  * A [paged] row runs on through its rows with Left/Right, and Up/Down go to the same place in the row before or after:
  * to its last tile when that row is shorter.
  */
@@ -86,8 +87,7 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
         }
         KeyEvent.KEYCODE_DPAD_DOWN -> when {
             items == Items.COLUMN -> if (at == count - 1) -1 else at + 1
-            items == Items.GRID && at + n < count -> at + n
-            paged && at / n < (count - 1) / n -> minOf(at + n, count - 1)
+            (items == Items.GRID || paged) && at / n < (count - 1) / n -> minOf(at + n, count - 1)
             else -> -1
         }
         else -> -1
@@ -178,7 +178,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     private val rows = host as? TurnRow
     private val nameRows = a.layout.nameRow as? TurnRow
     private val paged = rows != null
-    /** The row on show, from 0; stays 0 when the apps are not paged. */
+    /** `apps.all`: the first [kept] tiles are the apps on Home, which can be moved and taken out; the rest follow by name. */
+    internal val all = appsNode?.all == true
+    internal var kept = 0
+        private set
+    /** The row on show, or in a grid the row of the last app, from 0; else it stays 0. */
     internal var page = 0
         private set
     private var turned = 0f // where the rows stand now, counted in rows
@@ -333,7 +337,13 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
 
     /** Shows row [to]: one motion from wherever the rows stand, so a held key keeps it running; a rebuild is at once. */
     private fun turnTo(to: Int) {
-        val rows = rows ?: return
+        val rows = rows
+        if (rows == null) {
+            if (items != Items.GRID || to == page) return
+            page = to
+            a.parts?.changed("apps")
+            return
+        }
         val live = !building
         val moved = to != page
         if (!moved && live) return // there, or on the way there
@@ -448,7 +458,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             (appRow as? GridLayout)?.columnCount = columns // after removeAllViews: GridLayout rejects a count below its children's
             val hidden = rowHiddenSet()
             val nameMode = rowNames()
-            val tiles = sortedApps().filter { inRow(it.pkg, hidden, it.extra) }.map {
+            val mobile = showMobileApps()
+            val onHome = { app: App -> inRow(app.pkg, hidden, app.extra) }
+            val shown = rowApps(sortedApps(), all, onHome, { mobile || !it.extra }) { it.label }
+            kept = if (all) shown.count(onHome) else shown.size
+            val tiles = shown.map {
                 if (itemNode != null) return@map customTile(it, itemNode)
                 // A banner in an icon-size column fills the line, as its picture carries the name.
                 val label = items != Items.ROW && nameMode != "never" && iconSize == null
@@ -496,7 +510,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val back = if (!paged) tiles[0] else lastApp
                 ?: pendingHomeRef?.takeIf { it.group == Component.APPS.storedName }?.let { viewFor(it.key) }
                 ?: tiles[minOf(page, tiles.lastIndex / columns) * columns]
-            turnTo(appRow.indexOfChild(back) / columns)
+            turnTo(appRow.indexOfChild(lastApp ?: back) / columns)
             if (takeFocus) (tiles.firstOrNull { it.tag == focusedTag } ?: back).requestFocus()
             building = false
             startFocus()
@@ -766,7 +780,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             editing = false
             moveOnce = false
             layout.appsTitle?.visibility = View.GONE
-            val row = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it).tag as String } } ?: emptyList()
+            val row = host?.let { h -> (0 until kept).map { h.getChildAt(it).tag as String } } ?: emptyList()
             saveOrder(row + sortedApps().map { it.pkg }.filter { it !in row })
             currentFocus?.takeIf { it.parent === host }?.let { showRowLabel(it, true) } // the name was hidden while editing
         }
@@ -783,7 +797,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val row = host ?: return false
             val i = row.indexOfChild(v)
             if (confirm) {
-                if (e.action == KeyEvent.ACTION_UP && i in 0 until appTileCount()) {
+                if (e.action == KeyEvent.ACTION_UP && i in 0 until kept) {
                     if (moveOnce) endEdit() else setGrabbed(if (grabbed === v) null else v)
                 }
                 return true
@@ -793,6 +807,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                 val j = appStep(i, e.keyCode, appTileCount(), items, columns, paged)
                 if (j !in 0 until appTileCount()) return true
                 if (grabbed === v) {
+                    if (j >= kept) return true // the apps that are not on Home have no order of their own
                     swapChildren(row, i, j)
                     parts?.changed("apps") // the place of a tile in "2 of 5" moved
                     showNames()
