@@ -3,10 +3,14 @@ CI is tiered so most changes never need the physical TV.
 
 | Tier | Workflow | When | Blocking? |
 |---|---|---|---|
-| 1 Core | pr.yml | every PR | yes: rules, unit tests, lint, release build; APK-size delta is reported and warns above 10 KB |
-| 2 UI integration | ui-integration.yml | every PR; the emulator runs only when the app changed | yes: required check for app changes; reports skipped (green, never pending) otherwise |
+| 1 Core | pr.yml | every PR, drafts included | yes: rules, unit tests, lint, release build; APK-size delta is reported and warns above 10 KB |
+| 2 UI integration | ui-integration.yml | every PR; drafts and documentation-only changes skip the emulator. Ready PRs touching only non-default translation strings run the API 31 smoke test; all others, including unknown or shared files, run all checks on API 30 in two parallel jobs plus the API 31 smoke test | yes: required check; reports skipped (green, never pending) when no leg runs |
 | 3 Performance | performance.yml | weekly schedule + manual | advisory report; APK size hard regression fails |
-| 4 Release | release.yml | v* tags + manual | yes: full regression, UI regression, APK/AAB, manifest, artifact checks |
+| 4 Release | release.yml | nightly on main + manual before a release + v* tags | yes: full regression, all UI checks on API 30 and 31, APK/AAB, manifest, artifact checks |
+
+The UI integration classifier is `tools/ci/ui/pr-mode.sh`. It reads the pull request's event payload for draft state and the diff against the base branch, so making a draft ready (`ready_for_review`) and later pushes reclassify the PR.
+
+Before a release, run release.yml by hand on the release commit and tag only when it is green. CI cannot test HDMI and tuner inputs, the Home button or mute from the remote. Check those on a TV with `ActivityTest`, once without a class name and once with `-e class dev.plume.ActivityTest#homePopupHomeSequence`.
 
 Mandatory before asking for review: `sh tools/gate.sh` locally (unit tests, lint, release build, pr-rules).
 

@@ -46,6 +46,9 @@ class CueFocusCheck(private val runner: Instrumentation) {
             prefs.edit().putBoolean("setup_shown", true).putString("seen_notes", notes).putBoolean("isl_access_asked", true).putBoolean("isl_tip", true)
                 .putBoolean("isl_on", true).putBoolean("isl_alerts", true).putBoolean("isl_sports", false).putLong("isl_alert_ms", 10_000L)
                 .putBoolean("isl_overlay", true).putString("isl_alert_privacy", "full").commit()
+            // Before Home starts: without this access Home turns "Alerts over apps" off.
+            ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow"))
+                .use { it.readBytes() }
             home = runner.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             await("Home has no focus") { home.hasWindowFocus() && home.homeApps.first() != null }
             for ((name, body) in listOf(
@@ -189,8 +192,6 @@ class CueFocusCheck(private val runner: Instrumentation) {
     // ---------- over apps ----------
 
     private fun overApps() {
-        ParcelFileDescriptor.AutoCloseInputStream(runner.uiAutomation.executeShellCommand("appops set ${context.packageName} SYSTEM_ALERT_WINDOW allow"))
-            .use { it.readBytes() }
         main { home.moveTaskToBack(true) }
         await("Home stayed in front") { !home.resumed }
 

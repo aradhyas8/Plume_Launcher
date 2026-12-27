@@ -3,12 +3,15 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import dev.plume.cue.CueTimers
+import dev.plume.home.App
 import dev.plume.home.Cards
 import dev.plume.home.GRAB_RISE
 import dev.plume.home.HINT_GAP
@@ -28,6 +31,7 @@ import kotlin.math.abs
 class FocusStateCheck(private val runner: Instrumentation) {
     private val context = runner.targetContext
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+    private val apps = List(5) { App("dev.plume.test.focus$it", "App $it", Intent(), ColorDrawable(Color.WHITE)) }
     private lateinit var home: MainActivity
 
     /** Runs the checks by name through [test], on one Home screen, with the preferences put back after. */
@@ -36,7 +40,10 @@ class FocusStateCheck(private val runner: Instrumentation) {
         try {
             val notes = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             prefs.edit().putBoolean("setup_shown", true).putString("seen_notes", notes).putBoolean("isl_access_asked", true).putBoolean("isl_tip", true)
-                .putBoolean("isl_on", true).putString("names", "focus").remove("row_hidden").commit()
+                .putBoolean("isl_on", true).putString("names", "focus").remove("row_hidden")
+                .putString("sort", "manual").putString("order", apps.joinToString(",") { it.pkg }).commit()
+            // Its own apps: a fresh emulator has too few to move one.
+            main { MainActivity::class.java.getDeclaredField("APPS").apply { isAccessible = true }.set(null, apps) }
             start("classic")
             for ((name, body) in listOf(
                 "dialogRestsTheTileAndGivesItBack" to ::dialogOverTile,

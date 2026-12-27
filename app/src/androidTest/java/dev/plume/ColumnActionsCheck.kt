@@ -104,7 +104,7 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
 
         val app = open(7)
         key(KeyEvent.KEYCODE_DPAD_CENTER)
-        await("Move did not pick the app up") { home.activeMenu == null && home.homeApps.grabbed === app && host().alpha == 1f && app.alpha == 1f }
+        await("Move did not pick the app up") { home.activeMenu == null && home.hasWindowFocus() && home.homeApps.grabbed === app && host().alpha == 1f && app.alpha == 1f }
         key(KeyEvent.KEYCODE_BACK)
         await("Back did not end the move") { !home.homeApps.editing }
     }
@@ -174,18 +174,19 @@ class ColumnActionsCheck(private val runner: Instrumentation) {
             return main { home.activeMenu!!.dismiss(); app.alpha == 1f && host().alpha == 1f } && open
         }
         fun app() = main { host().getChildAt(7).also { it.requestFocus() } }.also { SystemClock.sleep(300) }
-        check(!atOnce(app())) { "Nothing moves with animations on" }
-        prefs.edit().putBoolean("app_anim", false).commit()
-        check(atOnce(app())) { "The column moves with Plume's animations off" }
-        prefs.edit().remove("app_anim").commit()
         val scale = shell("settings get global animator_duration_scale")
         try {
+            shell("settings put global animator_duration_scale 1") // CI starts its emulators with them off
+            await("The system's animations did not turn on") { ValueAnimator.areAnimatorsEnabled() }
+            check(!atOnce(app())) { "Nothing moves with animations on" }
+            prefs.edit().putBoolean("app_anim", false).commit()
+            check(atOnce(app())) { "The column moves with Plume's animations off" }
+            prefs.edit().remove("app_anim").commit()
             shell("settings put global animator_duration_scale 0")
             await("The system's animations are still on") { !ValueAnimator.areAnimatorsEnabled() }
             check(atOnce(app())) { "The column moves with the system's animations off" }
         } finally {
             shell("settings put global animator_duration_scale ${if (scale == "null") "1" else scale}")
-            if (scale != "0") await("The system's animations did not come back") { ValueAnimator.areAnimatorsEnabled() }
             if (scale == "null") shell("settings delete global animator_duration_scale")
         }
     }

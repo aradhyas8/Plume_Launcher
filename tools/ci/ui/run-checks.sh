@@ -7,6 +7,11 @@
 # names are summarised at the end and in the job summary. On failure the crash
 # buffer is dumped and tools/ci/ui/collect-diag.sh collects diag/ for upload.
 set -u
+group=${1:-all}
+case $group in
+    all|home|themes|smoke) ;;
+    *) echo "usage: run-checks.sh [all|home|themes|smoke]" >&2; exit 2 ;;
+esac
 adb=${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools/adb
 
 # Bound every adb call with GNU timeout where available (as collect-diag.sh
@@ -30,6 +35,8 @@ t_instrument_motion=${ADB_INSTRUMENT_MOTION_TIMEOUT:-600}
 # ThemeFocusCheck: Harbor (focus states, pages, titles, own icons) at two screen sizes; 132 s in one
 # run on an API 30 emulator, the limit is 4.5x that.
 t_instrument_focus=${ADB_INSTRUMENT_FOCUS_TIMEOUT:-600}
+# InputFocusCheck: 146 s in one local run, 37 s of it the real wait after five wrong PINs. The limit is 4x that.
+t_instrument_input=${ADB_INSTRUMENT_INPUT_TIMEOUT:-600}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
 
@@ -64,12 +71,35 @@ trap 'exit 143' TERM
 run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 run_adb "$t_install" "$adb" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 run_adb "$t_shell" "$adb" shell am wait-for-broadcast-idle || true
+# A new install asks for this when Home opens, and the system's question takes the focus from any check that comes first.
+run_adb "$t_shell" "$adb" shell pm grant dev.plume android.permission.READ_TV_LISTINGS || exit 1
 
 : > instrument.log
 : > failed-checks.txt
 failed=""
+advisory_failed=""
+
+# New checks are advisory until each has three clean CI runs, then remove it from this list.
+advisory_checks="CueFocus InputFocus FocusState ColumnActions"
+advisory() {
+    case " $advisory_checks " in *" $1 "*) return 0 ;; esac
+    return 1
+}
+
+# Group membership by check name: themes are the four theme checks, home is the rest,
+# smoke is what has broken on Android 12 only.
+theme_checks="ThemeParts ThemeMotion ThemeFocus LayoutFit"
+wanted() {
+    case $group in
+        all) return 0 ;;
+        themes) case " $theme_checks " in *" $1 "*) return 0 ;; esac; return 1 ;;
+        home) case " $theme_checks " in *" $1 "*) return 1 ;; esac; return 0 ;;
+        smoke) case $1 in EmulatorUiCheck|Back|WhatsNew|Upgrade) return 0 ;; esac; return 1 ;;
+    esac
+}
 
 run_check() {
+    wanted "$1" || return 0
     name=$1
     class=$2
     limit=${3:-$t_instrument_small}
@@ -86,9 +116,13 @@ run_check() {
     cat "$log" >> instrument.log
 
     # This app's custom runner reports "N tests, 0 failures" instead of the standard "OK (N test)".
-    if ! grep -qE "[0-9]+ tests, 0 failures" "$log" || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" "$log"; then
-        failed="$failed $name"
-        echo "$name" >> failed-checks.txt
+    if ! grep -qE "^[1-9][0-9]* tests, 0 failures" "$log" || grep -qE "INSTRUMENTATION_FAILED|shortMsg=Process crashed" "$log"; then
+        if advisory "$name"; then
+            advisory_failed="$advisory_failed $name"
+        else
+            failed="$failed $name"
+            echo "$name" >> failed-checks.txt
+        fi
         # A killed or crashed run never reaches its finally: drop the state it may have left (the theme pack and the
         # settings it wrote in home.xml, the ThemeParts banner fixture, font scale) so the next check starts like the first
         # one did. Only those keys go: the rest of home.xml (What's new seen, setup shown) is still wanted by the next check.
@@ -119,6 +153,9 @@ run_check CardLinks dev.plume.CardLinksCheck
 run_check ListEnds dev.plume.ListEndsCheck
 run_check Back dev.plume.BackCheck
 run_check HoldSettings dev.plume.HoldSettingsCheck
+run_check FocusState dev.plume.FocusStateCheck "$t_instrument"
+run_check ColumnActions dev.plume.ColumnActionsCheck "$t_instrument"
+run_check InputFocus dev.plume.InputFocusCheck "$t_instrument_input"
 # The two sample themes of the debug build (board, desk): parts, settings, states, lists.
 run_check ThemeParts dev.plume.ThemePartsCheck "$t_instrument_parts"
 # Phase 3A of the theme engine: motion, enter and exit, layers, panels, baked pictures (Atlas, and Desk's note card).
@@ -127,6 +164,8 @@ run_check ThemeMotion dev.plume.ThemeMotionCheck "$t_instrument_motion"
 run_check ThemeFocus dev.plume.ThemeFocusCheck "$t_instrument_focus"
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
+# It lets Plume draw over other apps, and that stays on: after the other Home checks.
+run_check CueFocus dev.plume.CueFocusCheck "$t_instrument"
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
 # display itself, also on failure; the reset here covers a killed run. Runs last among device checks so
 # leaked app state or display cannot affect earlier checks.
@@ -138,10 +177,12 @@ run_adb "$t_install" "$adb" install -r app/build/outputs/apk/debug/app-debug.apk
 run_check WhatsNew dev.plume.WhatsNewCheck
 restore_play_store
 
-echo "=== Upgrade (v1.8 -> current) ==="
-if ! sh tools/ci/upgrade/upgrade-check.sh; then
-    failed="$failed Upgrade"
-    echo "Upgrade" >> failed-checks.txt
+if wanted Upgrade; then
+    echo "=== Upgrade (v1.8 -> current) ==="
+    if ! sh tools/ci/upgrade/upgrade-check.sh; then
+        failed="$failed Upgrade"
+        echo "Upgrade" >> failed-checks.txt
+    fi
 fi
 
 if [ -n "$failed" ]; then
@@ -151,8 +192,9 @@ if [ -n "$failed" ]; then
             echo "## UI integration failed (required check)"
             echo ""
             echo "Failing checks:$failed"
+            [ -z "$advisory_failed" ] || echo "Advisory failures (non-blocking):$advisory_failed"
             echo ""
-            echo "Diagnostics are uploaded as the \`diag-<api>\` artifact (for example \`diag-30\`; see the failed run)."
+            echo "Diagnostics are uploaded as the \`diag-<api>-<checks>\` artifact (for example \`diag-30-home\`; see the failed run)."
         } >> "$GITHUB_STEP_SUMMARY"
     fi
     # The crash buffer survives the dead process.
@@ -162,4 +204,17 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings ThemeParts ThemeMotion ThemeFocus AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"
+if [ -n "$advisory_failed" ]; then
+    echo "ADVISORY failures (non-blocking):$advisory_failed"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+            echo "## Advisory device checks failed (non-blocking)"
+            echo ""
+            echo "Advisory checks:$advisory_failed"
+            echo ""
+        } >> "$GITHUB_STEP_SUMMARY"
+    fi
+    echo "Required device checks passed ($group); advisory failures:$advisory_failed"
+else
+    echo "All device checks passed ($group)"
+fi
