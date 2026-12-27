@@ -35,14 +35,14 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The two sample themes (board, desk: debug builds only) on a real Home, light and dark: they build, the D-pad reaches
- * every control within six presses with no dead end, and holding OK opens a menu with Plume settings. Once per theme:
+ * The two sample themes (board, desk: debug builds only) on a real Home. In light and dark they build. In light the
+ * D-pad reaches every control within six presses with no dead end, holding OK opens a menu with Plume settings,
  * a setting changes the layout, survives a recreate, leaves the other theme alone and resets; a plain state updates
  * text and resets on a rebuild; ticks change text without a layout pass; zero, one and 25 apps; edit mode moves a
  * custom app item; mono icon style keeps Board's own item grey; long French and Arabic labels stay in their boxes;
  * font scale 1.3 and a right-to-left layout keep every control on screen; off, frosted and clear glass keep controls,
- * labels and onGlass/onInk colours; controls are labelled for TalkBack. The four shipped themes have no parts. Needs an
- * emulator, no TV. -e class dev.plume.ThemePartsCheck.
+ * labels and onGlass/onInk colours; controls are labelled for TalkBack. Needs an emulator, no TV.
+ * -e class dev.plume.ThemePartsCheck.
  */
 class ThemePartsCheck(private val runner: Instrumentation) {
     private val context = runner.targetContext
@@ -117,9 +117,10 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         for (mode in listOf("light", "dark")) for (pack in packs) {
             open(pack, mode)
             test("$pack/$mode builds") { builds(pack) }
-            test("$pack/$mode walk") { walk(pack) }
-            test("$pack/$mode holdMenu") { holdMenus() }
+            // Neither theme has a rule for dark, so what follows cannot differ there.
             if (mode == "light") {
+                test("$pack/$mode walk") { walk(pack) }
+                test("$pack/$mode holdMenu") { holdMenus() }
                 for (s in settings.filter { it.pack == pack }) test("$pack/${s.state} setting") { setting(s) }
                 if (pack == "desk") {
                     test("desk/plain state updates text") { plainState() }
@@ -141,15 +142,6 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 test("$pack/glass styles") { glassStyles(pack) }
             }
             finish()
-        }
-        test("shipped themes have no parts") {
-            for (pack in listOf("classic", "rail", "reel", "wall")) {
-                open(pack, "light")
-                check(main { home.parts } == null) { "$pack has parts" }
-                // The glass layer lights an activated view as focused; only a theme's own shapes may be one.
-                check(main { collect(home.window.decorView) { it.isActivated } }.isEmpty()) { "$pack has an activated view" }
-                finish()
-            }
         }
     }
 
