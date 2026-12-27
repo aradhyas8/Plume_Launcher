@@ -134,7 +134,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** The states that follow focus, and the views of the nodes they name. */
     private val following = pack.states.filter { it.focus }.associateBy { it.name }
     private val areas = HashMap<String, View>()
-    private val refocused = Runnable { followFocus(Pace.FOCUS) }
+    private var followed = false // the first place focus is found in is no move
+    private val refocused = Runnable { followFocus(if (followed) Pace.FOCUS else Pace.NOW) }
     private var styled = false // the first look is known: before it nothing can be drawn
     private var inkQueued = false
     private var itemInk: Int? = null // a rebuilt item starts in the last one's colour, not in a flash of the theme's
@@ -391,6 +392,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** The states that follow focus go to where it is. In none of their nodes, they stay. */
     private fun followFocus(pace: Pace) {
         if (following.isEmpty() || a.apps.isEmpty()) return // before the first apps are read, focus only stands in for them
+        followed = followed || areas.values.any { it.hasFocus() }
         val moved = following.values.filter { state ->
             val now = state.values.firstOrNull { areas[it]?.hasFocus() == true } ?: states[state.name]
             states.put(state.name, now) != now

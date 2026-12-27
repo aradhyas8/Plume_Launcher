@@ -160,6 +160,7 @@ internal object ThemeFile {
         private val starts = HashSet<String>()
         /** Ids of nodes outside items that can have focus in them, those a setting leaves out too. */
         private val focusIds = HashSet<String>()
+        private val leftDefs = HashSet<Def>() // read once each: definitions can use others twice, and those again
 
         /** A component definition: [body] is the node without its `params`. */
         private class Def(val params: List<String>, val body: JSONObject)
@@ -836,7 +837,7 @@ internal object ThemeFile {
             when (json) {
                 is JSONObject -> {
                     (json.opt("id") ?: json.opt("component"))?.let { focusIds.add(it.toString()) }
-                    defs[json.opt("use") as? String]?.let { leftOut(it.body) }
+                    defs[json.opt("use") as? String]?.takeIf { leftDefs.add(it) }?.let { leftOut(it.body) }
                     leftOut(json.opt("children"))
                 }
                 is JSONArray -> for (i in 0 until json.length()) leftOut(json.opt(i))

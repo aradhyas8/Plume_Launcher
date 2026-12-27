@@ -165,10 +165,10 @@ internal fun <T> Stop<T>.at(b: Box?) = Stop(id, { b }, entry, owns, step, edge)
 /**
  * [stops] and [v]'s own box ([sourceBox]) as they are when every move of the theme is done, so a key pressed in the middle of
  * a slide picks the target the slide is going to. Only the boxes are read inside [Mover.atEnd]; the flow runs after it, as it
- * has side effects (an entry can select a layer, take focus and start motion). Nothing moving: the live boxes, as before.
+ * has side effects (an entry can select a layer, take focus and start motion). A theme without parts has no such moves.
  */
 private fun MainActivity.atGoal(stops: List<Stop<View>>, v: View): Pair<List<Stop<View>>, Box?> {
-    val mover = parts?.mover?.takeIf { it.busy() } ?: return stops to sourceBox(v, stops.firstOrNull { it.owns(v) })
+    val mover = parts?.mover ?: return stops to sourceBox(v, stops.firstOrNull { it.owns(v) })
     lateinit var out: Pair<List<Stop<View>>, Box?>
     mover.atEnd {
         val fixed = stops.map { s -> s.at(s.box()) }

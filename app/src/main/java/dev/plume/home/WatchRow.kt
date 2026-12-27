@@ -463,9 +463,8 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     }
 
     /** What a theme's item shows of [p]. */
-    internal fun values(p: Prog) = ItemValues(a.cardKey(p), p.title,
-        lazy(LazyThreadSafetyMode.NONE) { sourceMark(p.pkg) ?: Mark(ColorDrawable(Color.TRANSPARENT), mono = false) }, own = { p.pkg?.let(a::ownIcon) },
-        picture = p.picture, episode = p.episode, left = p.left, progress = p.share)
+    internal fun values(p: Prog) = ItemValues(a.cardKey(p), p.title, sourceMark(p.pkg) ?: Mark(ColorDrawable(Color.TRANSPARENT), mono = false),
+        own = { p.pkg?.let(a::ownIcon) }, picture = p.picture, episode = p.episode, left = p.left, progress = p.share)
 
     internal fun cardsMode() = with(a) { ShowRows.mode(value(Prop.CARDS_ROWS)) }
 

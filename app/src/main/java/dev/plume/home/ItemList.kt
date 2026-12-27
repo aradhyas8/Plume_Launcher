@@ -147,7 +147,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
             cardSources.map { list ->
                 Entry(list.key, "${list.title}/${cwColour()}", {
                     val pkg = list.key.substringBefore('/')
-                    ItemValues(list.key, list.title, lazy(LazyThreadSafetyMode.NONE) { sourceMark(pkg) ?: Mark(a.getDrawable(R.drawable.ic_history)!!, mono = true) },
+                    ItemValues(list.key, list.title, sourceMark(pkg) ?: Mark(a.getDrawable(R.drawable.ic_history)!!, mono = true),
                         own = { a.ownIcon(pkg) })
                 }) { pickSource(list.key) }
             }

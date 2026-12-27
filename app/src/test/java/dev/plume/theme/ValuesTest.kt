@@ -171,6 +171,12 @@ class ValuesTest {
         refused(layout, top.replace("\"deep\"", "\"gone\""), "states.area.values[2]")
     }
 
+    @Test(timeout = 5000) fun aPartLeftOutWithDefinitionsUsedTwiceEachIsReadOnce() {
+        val defs = (0 until 40).joinToString(",") { """"d$it":{"type":"row","children":[{"use":"d${it + 1}"},{"use":"d${it + 1}"}]}""" } + ""","d40":{"component":"topBar"}"""
+        val layout = """{"type":"stack","children":[{"component":"cards","width":"fill"},{"type":"row","visible":false,"children":[{"use":"d0"}]}]}"""
+        assertEquals(1, parse(layout, """"components":{$defs},"states":{"area":{"values":["cards","topBar"],"focus":true}},""").layout.children.size)
+    }
+
     @Test fun stateAndDefinitionLimitsAreRefused() {
         val ok = """{"type":"text","text":"a"}"""
         val manyStates = List(25) { "\"s$it\":{\"values\":[\"a\",\"b\"]}" }.joinToString(",")

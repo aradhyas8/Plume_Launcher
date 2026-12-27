@@ -5,9 +5,6 @@ import android.graphics.Paint
 import android.util.TypedValue
 import android.widget.TextView
 
-/** Whether a text that is [wide] px stands whole on one line in [room] px; null: there is no limit. */
-internal fun onOneLine(wide: Float, room: Int?): Boolean = room == null || wide <= room
-
 /** A theme's text. The clock and a timer change it all the time, so new text of the same width does not lay Home out again. */
 internal class PartText(context: Context) : TextView(context) {
     private var still = false
@@ -41,7 +38,7 @@ internal class PartText(context: Context) : TextView(context) {
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         if (small > 0f) {
-            val one = onOneLine(wide(text), MeasureSpec.getSize(widthSpec).takeIf { MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED })
+            val one = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED || wide(text) <= MeasureSpec.getSize(widthSpec)
             still = true // it is being measured already
             setTextSize(TypedValue.COMPLEX_UNIT_PX, if (one) large else small)
             maxLines = if (one) 1 else lines
