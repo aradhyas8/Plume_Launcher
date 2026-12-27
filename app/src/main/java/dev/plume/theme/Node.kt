@@ -29,7 +29,7 @@ internal enum class Component(val keys: Set<String>) {
     CLOCK(setOf("size", "face")),
     TOP_BAR(setOf("order", "focus")),
     APPS(setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged")),
-    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover")),
+    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover", "coverCrop")),
     CUE(emptySet()),
     ;
 
@@ -138,15 +138,19 @@ internal data class Node(
     val item: Node? = null,
     /** `cards` and `list` with [Items.LAYERS]. */
     val layers: Layers? = null,
-    /** Cards only: the selected show's picture stands in for the wallpaper: "picture", "blur" or null. */
+    /** Cards only: what stands in for the wallpaper: the selected show's "picture" or its "blur", "wallpaperBlur", or "none" (null). */
     val cover: String? = null,
+    /** Cards only: the live conditions that change [cover]. */
+    val covers: List<When> = emptyList(),
+    /** Cards only: "fit" shows a cover's whole picture, over its own blur; null: "fill", it is cut to the screen. */
+    val coverCrop: String? = null,
     /** Apps in a row only: one row as wide as the box shows, and Up and Down turn to the next. */
     val paged: Boolean = false,
     /** The theme gave this node's id (else [name] is a default). */
     val fixedId: Boolean = false,
 ) {
-    /** This node or one below it uses a part or an item. */
-    val custom: Boolean get() = part != null || item != null || children.any { it.custom }
+    /** This node or one below it uses a part, an item or a live condition. */
+    val custom: Boolean get() = part != null || item != null || covers.isNotEmpty() || children.any { it.custom }
 }
 
 /** What a node has beyond layout. Null on a node that uses none of it, so the shipped themes' trees are as before. */
@@ -166,6 +170,8 @@ internal data class Part(
     val blur: Int? = null, val fade: Edges? = null, val mask: String? = null,
     /** A stack drawn behind the wallpaper's foreground, when the wallpaper has a clear one. */
     val behind: Boolean = false,
+    /** Only with [behind]; null: the stack stays as the layout has it. */
+    val behindFit: BehindFit? = null,
     /** A container over Home that `open:<name>` shows. */
     val panel: String? = null,
 )

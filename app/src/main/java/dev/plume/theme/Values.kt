@@ -63,6 +63,9 @@ internal data class Motion(val duration: Int? = null, val ease: Ease = Ease.OUT,
  */
 internal data class Layers(val places: Map<Int, Layer>, val loop: Boolean = false, val motion: Motion? = null)
 
+/** How a stack behind the wallpaper's foreground may change so that it can be read there: its scale, and how far up it may go in dp. */
+internal data class BehindFit(val least: Float = 1f, val most: Float = 1f, val rise: Int = 0)
+
 /** One place: the item's look there, and its drawing order ([z] null: the nearer to the selected one, the higher). */
 internal data class Layer(val look: Change, val z: Int? = null)
 
@@ -71,11 +74,13 @@ internal data class Change(
     val text: Template? = null, val src: Template? = null, val value: Template? = null, val color: Tone? = null,
     val fill: Fill? = null, val visible: Boolean? = null, val alpha: Float? = null, val scale: Float? = null,
     val x: Int? = null, val y: Int? = null, val clip: Edges? = null,
+    /** Only on `cards`, see [Node.cover]. */
+    val cover: String? = null,
 ) {
     /** [over]'s given values win. */
     fun with(over: Change) = Change(
         over.text ?: text, over.src ?: src, over.value ?: value, over.color ?: color, over.fill ?: fill,
-        over.visible ?: visible, over.alpha ?: alpha, over.scale ?: scale, over.x ?: x, over.y ?: y, over.clip ?: clip,
+        over.visible ?: visible, over.alpha ?: alpha, over.scale ?: scale, over.x ?: x, over.y ?: y, over.clip ?: clip, over.cover ?: cover,
     )
 }
 

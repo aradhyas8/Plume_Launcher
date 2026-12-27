@@ -26,6 +26,7 @@ internal object ThemeSchema {
     val PART_COMMON = setOf("visible", "alpha", "scale", "x", "y", "clip", "action", "label", "when", "motion", "enter", "exit")
     val PANEL_KEYS = setOf("panel")
     val STACK_KEYS = PANEL_KEYS + "behindWallpaper"
+    val BEHIND_KEYS = setOf("scale", "rise")
     val TEXT_KEYS = setOf("text", "size", "face", "color", "lines", "align", "fit")
     val IMAGE_KEYS = setOf("src", "crop", "color", "radius", "blur", "fade", "mask")
     val SHAPE_KEYS = setOf("fill", "radius", "shadow")
@@ -67,8 +68,10 @@ internal object ThemeSchema {
     val IMAGE_CROPS = setOf("fill", "fit")
     val PROGRESS_SHAPES = setOf("bar", "ring")
     val CARDS_VIEWS = setOf("row", "carousel")
+    val CARDS_COVERS = setOf("none", "picture", "blur", "wallpaperBlur")
+    /** The only property of a component that a live condition may change. */
+    val CARDS_LIVE = setOf("cover")
     val TOP_BAR_FOCUS = setOf("glass", "solid")
-    val CARDS_COVERS = setOf("picture", "blur")
     val GLASS_VALUES = setOf("off", "frosted", "clear")
 
     /** Names that belong to the engine, so a theme's state may not use them. */

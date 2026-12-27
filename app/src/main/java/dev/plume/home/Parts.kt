@@ -417,7 +417,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         }
         // What stayed only because focus was in it goes now.
         val nodes = all().filter { b -> moved.any { it.name in b.names } || b.kept && !b.view.hasFocus() }
-        if (nodes.isEmpty()) return
+        if (nodes.isEmpty()) return a.homeCards.followCover()
         update(nodes, pace)
         queueInk()
     }
@@ -443,14 +443,19 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         "focused" -> b.group.focused.toString()
         "selected" -> b.group.selected.toString()
         "empty" -> ((lists.firstOrNull { it.view === b.view }?.count ?: 0) == 0).toString() // items a theme hides do not count
-        "dark" -> a.dark.toString()
-        "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
-        "panel" -> panel ?: "none"
         "place" -> b.group.place?.toString()
         "item.name" -> b.group.item?.name
         "item.episode" -> b.group.item?.episode
         "item.left" -> b.group.item?.left
         "item.progress" -> b.group.item?.progress?.toString()
+        else -> value(name)
+    }
+
+    /** What is the same for the whole Home. */
+    fun value(name: String): String? = when (name) {
+        "dark" -> a.dark.toString()
+        "glass" -> when (a.look.glass.active) { null -> "off"; CLEAR -> "clear"; else -> "frosted" }
+        "panel" -> panel ?: "none"
         else -> states[name] ?: data.text(name)
     }
 
@@ -463,7 +468,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val roots = nodes.map { it.view }.filter { groups[it]?.item != null }
         val seen = roots.map { it.visibility }
         refresh(nodes, pace)
-        a.refreshCardTitle()
+        a.followCards()
         if (republishing) return
         val moved = roots.filterIndexed { i, v -> v.visibility != seen[i] }.mapNotNull(::groupOf).toSet()
         if (moved.isEmpty()) return

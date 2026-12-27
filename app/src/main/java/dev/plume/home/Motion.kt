@@ -267,8 +267,7 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
         }
         if (!walk.moving) walk.read()
         walk.aim(to)
-        // Glass is drawn behind Home, not by the views: it has to follow what moves. Only a container or a shape can have some.
-        if (a.look.glass.active != null && (v is ViewGroup || v is Bare)) a.glass.kick(if (time > 0) time + 100 else 0)
+        if (glassy(v)) a.glass.kick(if (time > 0) time + 100 else 0)
         if (time > 0 && !walk.there()) {
             walks[v] = walk
             return start(walk, rule!!, end)
@@ -325,8 +324,13 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
         for (run in runs) if (run is Walk) run.show(run.now)
     }
 
+    /** Glass is drawn behind Home, not by the views: it has to follow what moves. Only a container or a shape can have some. */
+    private fun glassy(v: View) = a.look.glass.active != null && (v is ViewGroup || v is Bare)
+
     override fun doFrame(ns: Long) {
         posted = false
+        // Slow frames make a move last longer than its rule says (MAX_FRAME): the glass goes with it to the last one.
+        if (runs.any { it is Walk && glassy(it.v) }) a.glass.invalidate()
         val dt = if (last == 0L) 0f else minOf((ns - last) / 1e9f, MAX_FRAME) / scale
         last = ns
         var i = 0

@@ -465,12 +465,15 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 - **Show cards of the theme.** `cards.item` draws each show; `items: "layers"` puts them one over the other, each at the
   look its number of steps from the selected one has in `layers`, with or without `loop`. Only items near the selected one
   are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
-  `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp or blurred; text colours and frost follow.
+  `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp, blurred or (`coverCrop: "fit"`)
+  whole over its own blur, or blurs the wallpaper itself; text colours and frost follow. A `when` on `cards` may switch it live.
 - **Pictures.** `blur`, `fade` and `mask` are drawn into the picture once, off the UI thread; `accent` is the strongest
   colour of the show's picture or the app's icon, kept readable, else ink. Theme files, show pictures and baked
   banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.
 - **Foreground.** Put a cut-out picture over a node in a `stack`, or set `behindWallpaper` on a stack: its content ends at
   the skyline of a still wallpaper. Plume finds a line only where dark land meets a calmer sky; else nothing is cut.
+  With `scale` and `rise` the stack also takes the size and height at which it still reads there. That is drawn, not laid
+  out: focus, glass and the measured text colour inside keep the place of the layout.
 - **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,
   TalkBack skips the rest, and focus goes back to where it was.
 - **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; `start` names where focus

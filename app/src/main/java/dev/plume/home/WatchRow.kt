@@ -1,7 +1,10 @@
 package dev.plume.home
 
+import dev.plume.theme.Change
 import dev.plume.theme.Component
+import dev.plume.theme.applyTo
 import dev.plume.theme.Prop
+import dev.plume.wallpaper.coverFor
 import dev.plume.wallpaper.coverWallpaper
 import dev.plume.theme.NodeType
 import dev.plume.theme.Source
@@ -125,9 +128,23 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
         private set
     internal val show: Prog? get() = watchList.getOrNull(selected)
 
-    /** The selected show's picture stands in for the wallpaper, once the selection rests. Not while Home is away: the next refresh asks again. */
+    /** The theme's cover, as its conditions say now. */
+    private fun coverNow(): String? = cardsNode?.run { covers.applyTo(Change(cover = cover)) { a.parts?.value(it) }.cover }
+
+    private var coverShown = cardsNode?.cover
+
+    /** What stands in for the wallpaper, once the selection rests. Not while Home is away: the next refresh asks again. */
     private val cover = Runnable {
-        if (a.resumed && !a.isDestroyed) a.coverWallpaper(show?.picture.takeIf { rowShow() != "never" }, cardsNode?.cover == "blur")
+        if (!a.resumed || a.isDestroyed) return@Runnable
+        coverShown = coverNow()
+        a.coverWallpaper(coverFor(coverShown, show?.picture.takeIf { rowShow() != "never" }, whole = cardsNode?.coverCrop == "fit"))
+    }
+
+    /** The theme's conditions may want another cover: that one comes at once. */
+    internal fun followCover() {
+        if (cardsNode?.covers.isNullOrEmpty() || coverNow() == coverShown) return
+        a.ui.removeCallbacks(cover)
+        a.ui.post(cover)
     }
 
     /** Another look than the plain cards: `cards.view: "carousel"`'s expanding panels, or the theme's own `cards.item`; null for the plain row. */
@@ -165,7 +182,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     }
 
     private fun restCover() {
-        if (cardsNode?.cover == null) return
+        if (cardsNode?.cover == null && cardsNode?.covers.isNullOrEmpty()) return
         a.ui.removeCallbacks(cover)
         a.ui.postDelayed(cover, COVER_REST_MS)
     }
