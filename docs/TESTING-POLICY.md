@@ -8,9 +8,39 @@ CI is tiered so most changes never need the physical TV.
 | 3 Performance | performance.yml | weekly schedule + manual | advisory report; APK size hard regression fails |
 | 4 Release | release.yml | v* tags + manual | yes: full regression, UI regression, APK/AAB, manifest, artifact checks |
 
-Mandatory before asking for review: `sh tools/gate.sh` locally (unit tests, lint, release build, pr-rules).
+Before a push, run the unit tests (`./gradlew testDebugUnitTest`) and the device checks your change affects (see [Local emulator checks](#local-emulator-checks)). Leave the full emulator suite to CI. `sh tools/gate.sh` (unit tests, lint, release build, pr-rules) is optional: the required CI jobs `checks` and `build` run the same four and block the merge when one fails.
 
 Physical TV testing is required only when a change touches: D-pad/focus remapping behaviour, HDMI/tuner inputs, screensaver, app launch intents, boot/home intent handling, or anything the emulator cannot exercise (Fire OS quirks, real TvInputManager). Also spot-check on the TV before a release when tier 2 or 3 flagged anything. Pixel-perfect visual comparison stays manual and only for wallpaper/glass rendering changes. Never weaken a CI check to make a PR pass; discuss the check in an issue instead.
+
+## Local emulator checks
+
+`sh tools/tv-check.sh <Check> ["test name"]` runs one device check on the `plume-tv1080` emulator. With a test name it runs only the tests whose name contains that text; no match is a failure. It stops at the first failure and `--reset` removes Plume and its data first.
+
+| Change | Checks before a push |
+|---|---|
+| Focus, D-pad, Home, theme switch | `EmulatorUiCheck` (with `--reset`) |
+| Back | `BackCheck` |
+| Ends of rows and lists | `ListEndsCheck` |
+| Hold OK menus | `HoldSettingsCheck` |
+| App actions in Rail and Reel | `ColumnActionsCheck` |
+| Focus look, dialogs over Home, moving apps | `FocusStateCheck` |
+| Theme parts, theme settings | `ThemePartsCheck` |
+| Theme motion, layers, panels | `ThemeMotionCheck` |
+| Theme states that follow focus | `ThemeFocusCheck` |
+| Sizes, rows, layout | `LayoutFitCheck` |
+| Cue settings and requests | `CueSettingsCheck` |
+| Cue focus, keys, alerts over apps | `CueFocusCheck` |
+| Settings text fields, PIN | `InputFocusCheck` |
+| Screens kept in memory by background work | `BackgroundTaskRetentionCheck` |
+| Icon packs, app pictures | `IconPacksCheck`, `AppPicturesCheck` |
+| Wallpaper uploads, wallpaper preview | `WallpaperUploadsCheck`, `GalleryPreviewTest` |
+| Card links, settings backup | `CardLinksCheck`, `SettingsTransferCheck` |
+| What's new card | `WhatsNewCheck` |
+| Mute from the remote | `MuteCheck` |
+
+`tools/ci/ui/run-checks.sh` lists the checks that CI runs.
+
+Setup, once per PC: create an AVD named `plume-tv1080` with the API 30 Android TV x86 image and the `tv_1080p` device, start it, and run `adb emu avd snapshot save plume-ready` so later starts are fast.
 
 ## Manual regression checks
 
