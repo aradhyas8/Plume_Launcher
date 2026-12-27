@@ -22,7 +22,7 @@ internal fun MainActivity.runAction(action: Action, from: View) {
         Act.PLUME_SETTINGS -> unlock { openLauncherSettings() }
         Act.TV_SETTINGS -> unlock { openSettings(Settings.ACTION_SETTINGS) }
         Act.SCREENSAVER -> startScreensaver()
-        Act.POWER -> homeTop.powerDialog()
+        Act.POWER -> homeTop.powerDialog(from)
         Act.NEXT_SHOWS -> homeCards.cycleSource(1, round = true) // one button has no way back
         Act.SET -> parts?.setState(action.state ?: return, action.value ?: return)
         Act.NEXT -> parts?.let { p ->

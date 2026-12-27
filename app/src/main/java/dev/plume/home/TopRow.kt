@@ -185,12 +185,12 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
 
     /**
      * The system's own power dialog (power off, restart; Cancel leaves everything as it was). Only the Home button service can
-     * ask for it, so without the service the icon offers to turn that on.
+     * ask for it, so without the service the menu offers to turn that on; it opens on [from], the view that was pressed.
      */
-    internal fun powerDialog() {
+    internal fun powerDialog(from: View? = icons[R.id.powerButton]) {
         with(a) {
             val service = HomeOverride.running ?: run {
-                icons[R.id.powerButton]?.let { holdMenu(it, listOf(getString(R.string.power_needs_home) to { turnOnHomeButton() }), below = true) }
+                from?.let { holdMenu(it, listOf(getString(R.string.power_needs_home) to { turnOnHomeButton() }), below = true) }
                 return
             }
             Remap.powerMenu(service)
