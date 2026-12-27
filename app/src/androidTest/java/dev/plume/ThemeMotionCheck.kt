@@ -58,6 +58,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         test("atlas/the cut-out is drawn over the clock") { layered() }
         test("atlas/an item is out of sight once nothing in it shows") { sight() }
         test("atlas/cover with Clear glass shows the cover") { coverClear() }
+        test("atlas/glass follows a move on slow frames") { glassFollows() }
         test("atlas/animations off are at once") { animationsOff() }
         test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
         test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
@@ -529,6 +530,52 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             if (near(c, orange, 60)) break
         }
         check(near(c, orange, 60)) { "Clear glass: the top right shows #${Integer.toHexString(c)}, not the show's picture" }
+    }
+
+    /**
+     * The app row moves while every frame takes 150 ms: the move then lasts longer than its rule says, and the glass, which
+     * is drawn behind Home, must still end where the tiles are.
+     */
+    private fun glassFollows() {
+        val prefs = context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+        atlas(shows)
+        prefs.edit().putString("glass_style", "frosted").putString("wp_light", "bing").putString("wp_dark", "bing").commit()
+        parts.recreated { home.recreate() }
+        seed(shows)
+        parts.focus(main { rawShow(0) })
+        rest()
+        check(main { home.look.glass.active } == dev.plume.ui.FROSTED) { "glass is not Frosted" }
+        val host = main { home.homeApps.host!! }
+        val mover = main { home.parts!!.mover }
+        val slow = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(ns: Long) {
+                SystemClock.sleep(150)
+                if (mover.moving(host)) android.view.Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
+        main {
+            mover.move(host, dev.plume.home.Place(y = -48 * density), dev.plume.theme.Motion(duration = 250))
+            android.view.Choreographer.getInstance().postFrameCallback(slow)
+        }
+        parts.await("The row did not arrive") { !mover.moving(host) }
+        SystemClock.sleep(500)
+        val off = main { glassOffsets(host) }
+        check(off.isNotEmpty()) { "no glass behind the app row" }
+        check(off.all { abs(it) <= 2 }) { "the glass is $off px away from its tiles" }
+    }
+
+    /** How far below its tile each glass pane of [host] was last drawn, in px. Main thread. */
+    private fun glassOffsets(host: View): List<Int> {
+        fun Any.field(name: String): Any? = javaClass.getDeclaredField(name).apply { isAccessible = true }.get(this)
+        val at = IntArray(2)
+        home.glass.getLocationInWindow(at)
+        val top = at[1]
+        return (home.glass.field("tiles") as List<*>).mapNotNull { tile ->
+            val v = (tile!!.field("view") as java.lang.ref.WeakReference<*>).get() as? View ?: return@mapNotNull null
+            if (!v.isShown || generateSequence(v.parent) { it.parent }.none { it === host }) return@mapNotNull null
+            v.getLocationInWindow(at)
+            (tile.field("area") as Rect).takeIf { !it.isEmpty }?.let { it.top - (at[1] - top) } // empty: on another page
+        }
     }
 
     private fun enableAnimations() {
