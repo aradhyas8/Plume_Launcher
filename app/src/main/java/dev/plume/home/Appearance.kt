@@ -69,6 +69,7 @@ internal fun MainActivity.applyTheme() {
     val next = lookOf(wantDark(), glassLook(), homePack.style)
     if (next != look) { look = next; lookRev++ }
     layout.root?.setBackgroundColor(ground)
+    wide?.dress()
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
     allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null) Color.TRANSPARENT else ground)
     layout.clock.applyType(clockSize(), clockFace())
@@ -81,7 +82,7 @@ internal fun MainActivity.applyTheme() {
     applyClockFormats()
     for (v in layout.clock.inkViews + listOfNotNull(layout.appsTitle, layout.watchTitle, layout.allAppsTitle, layout.rowLabel)) v.setTextColor(fg)
     iconInk = fg
-    for (v in topIcons()) v.setColorFilter(if (showsFocus(v)) fg else iconInk)
+    for (v in topIcons()) paintTopIcon(v)
     layout.vpnIndicator?.setColorFilter(iconInk)
     watchInk = fg
     appsInk = fg

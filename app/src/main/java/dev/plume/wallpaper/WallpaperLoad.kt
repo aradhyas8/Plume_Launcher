@@ -186,6 +186,7 @@ internal fun MainActivity.applyGlass() {
     frostedCard?.get()?.setBlur(frostedBlur())
     if (was?.first != look) refreshHome() // the card tints and which tiles get frost follow the whole look
     showPanelGlass()
+    wide?.dress()
 }
 
 internal fun MainActivity.wallpaperName(choice: String) = when {

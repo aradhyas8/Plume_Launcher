@@ -23,6 +23,8 @@ internal data class Pack(
     val start: String? = null,
     /** Plume settings beside a small live Home, not over its side. */
     val wideSettings: Boolean = false,
+    /** Only with [wideSettings]: the wallpaper, blurred, stands behind the small Home, not the plain ground. */
+    val blurSettings: Boolean = false,
 ) {
     /** Any node has a part or an item. */
     val custom: Boolean = layout.custom
@@ -212,12 +214,12 @@ internal object ThemeFile {
             if (start != null && start !in starts) fail("start: \"$start\" is not the id of a component, control or list that takes focus")
             val styles = given(root, "style", "style")?.let { objectAt(it, "style") } ?: JSONObject()
             val style = readStyle(styles)
-            val view = given(styles, "settings", "style.settings")?.let {
-                val json = objectAt(it, "style.settings")
-                keys(json, "style.settings.", ThemeSchema.STYLE_SETTINGS_KEYS)
-                given(json, "view", "style.settings.view")?.let { v -> choice(v, "style.settings.view", ThemeSchema.STYLE_SETTINGS_VIEWS) }
-            }
-            return Pack(id, name, tree, style, states, values, start, wideSettings = view == "wide")
+            val room = given(styles, "settings", "style.settings")?.let { objectAt(it, "style.settings") } ?: JSONObject()
+            keys(room, "style.settings.", ThemeSchema.STYLE_SETTINGS_KEYS)
+            val wide = given(room, "view", "style.settings.view")?.let { choice(it, "style.settings.view", ThemeSchema.STYLE_SETTINGS_VIEWS) } == "wide"
+            val blur = given(room, "ground", "style.settings.ground")?.let { choice(it, "style.settings.ground", ThemeSchema.STYLE_SETTINGS_GROUNDS) } == "blur"
+            if (blur && !wide) fail("style.settings.ground: \"blur\" is only for view \"wide\"")
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur)
         }
 
         // ---- motion and looks ----
@@ -818,7 +820,7 @@ internal object ThemeFile {
                 )
                 Component.TOP_BAR -> built.copy(order = given(json, "order", "${key}order")?.let {
                     order(it, "${key}order").also { keys -> if ("plume" !in keys) fail("${key}order must keep \"plume\"") }
-                })
+                }, focus = given(json, "focus", "${key}focus")?.let { choice(it, "${key}focus", ThemeSchema.TOP_BAR_FOCUS) })
                 Component.APPS -> apps(json, key, parent, built, depth)
                 Component.CARDS -> cards(json, key, parent, built, depth).copy(covers = lives)
                 Component.CUE -> {

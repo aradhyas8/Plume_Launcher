@@ -11,6 +11,7 @@ import dev.plume.theme.Piece
 import dev.plume.theme.Source
 import dev.plume.theme.Template
 import dev.plume.theme.When
+import dev.plume.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -77,5 +78,18 @@ class HomeDataTest {
         CueTimers.timer(prefs, 1000)!!.let { assertEquals(30_000L, it.left); assertFalse(it.running) }
         prefs.edit().putInt("isl_t_state", 3)
         CueTimers.timer(prefs, 1000)!!.let { assertEquals(0L, it.left); assertFalse(it.running) }
+    }
+
+    @Test fun cueHasOneStateAtATime() {
+        assertEquals("none", cueState(shown = false, open = true, alert = true))
+        assertEquals("rest", cueState(shown = true, open = false, alert = false))
+        assertEquals("alert", cueState(shown = true, open = false, alert = true))
+        assertEquals("open", cueState(shown = true, open = true, alert = true))
+    }
+
+    @Test fun theSettingsNameThePartOfHomeTheyChange() {
+        assertEquals("none", settingsArea(open = false, area = MainActivity.AREA_APPS))
+        assertEquals(listOf("all", "clock", "apps", "shows", "other"),
+            listOf(MainActivity.AREA_ALL, MainActivity.AREA_CLOCK, MainActivity.AREA_APPS, MainActivity.AREA_SHOWS, null).map { settingsArea(open = true, it) })
     }
 }

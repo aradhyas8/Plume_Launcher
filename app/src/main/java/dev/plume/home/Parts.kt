@@ -63,6 +63,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** The theme uses the accent somewhere; without it no picture is looked at for one. */
     val accented = pack.layout.accented()
     val data: HomeData = HomeData(a, liveNames(pack.layout) + if (accented) setOf(SHOW_PICTURE) else emptySet())
+    private val bar = data.used.any { it.startsWith("topBar.") }
     /** Nodes with an action, in tree order; tag R.id.themePart holds the String key. */
     val controls: MutableList<View> = mutableListOf()
     /** In tree order. */
@@ -348,7 +349,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         return true
     }
 
-    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists". */
+    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
@@ -372,9 +373,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     fun start() {
         if (!styled) restyle()
         for (list in lists) list.render()
-        if (following.isNotEmpty() || data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
+        if (following.isNotEmpty() || bar || data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
-        changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists")
+        changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings")
         followFocus(Pace.NOW)
         mover.on = true // only now: what changed while Home was hidden is there at once
     }
@@ -391,6 +392,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** Which app, input or control has focus, for "2 of 5", and which area, for the states that follow it. */
     private val picked = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
         queueFollow()
+        if (bar) changed("topBar")
         val group = now?.let(::groupOf) ?: return@OnGlobalFocusChangeListener
         val tag = (if (group == "apps") now.tag else now.getTag(R.id.themePart)) as? String
             ?: return@OnGlobalFocusChangeListener
