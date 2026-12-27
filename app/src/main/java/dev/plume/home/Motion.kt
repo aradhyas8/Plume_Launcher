@@ -316,6 +316,9 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
 
     fun dropColor(v: View) { tints.remove(v)?.let(::stop) }
 
+    /** Whether a view is on its way somewhere. */
+    fun busy() = runs.any { it is Walk }
+
     /** Runs [block] with every view where it is going to, for one that measures. Nothing is drawn in between. */
     fun atEnd(block: () -> Unit) {
         for (run in runs) if (run is Walk) run.show(run.to)
