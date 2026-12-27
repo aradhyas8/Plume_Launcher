@@ -20,7 +20,7 @@
   "components": {
     "side": {
       "params": ["icon", "label", "action"],
-      "type": "stack", "width": "fill", "height": 48, "action": "{param.action}", "label": "{param.label}",
+      "type": "stack", "width": "fill", "height": 48, "margin": [0, 12, 0, 12], "action": "{param.action}", "label": "{param.label}",
       "children": [
         { "type": "shape", "width": "fill", "height": "fill", "radius": 14, "fill": "glass",
           "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },

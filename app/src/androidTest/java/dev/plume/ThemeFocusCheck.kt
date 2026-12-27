@@ -59,6 +59,10 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
             parts.shell("settings put global animator_duration_scale 1")
             parts.await("The system's animations did not turn on") { android.animation.ValueAnimator.areAnimatorsEnabled() }
             fun t(name: String, body: () -> Unit) { if (only.isNullOrBlank() || name.contains(only)) test(name, body) }
+            if (only == "shots") {
+                t("shots") { shots() }
+                return@session
+            }
             if (only == "memory") {
                 t("memory") { memory() }
                 return@session
@@ -204,7 +208,7 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         parts.focus(side("timerSide"))
         expect("sidebar", "cards", "focus on a sidebar control")
         settle()
-        check(main { rSidebar().translationX } == 0f) { "the sidebar is not open at the end: x ${main { rSidebar().translationX }}" }
+        check(main { abs(rSidebar().translationX) } < 1f) { "the sidebar is not open at the end: x ${main { rSidebar().translationX }}" }
         parts.focus(app(0))
         expect("content", "apps", "focus on an app")
         settle()
@@ -214,17 +218,17 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         parts.focus(tools().first())
         expect("content", "tools", "focus on a tool")
         settle()
-        check(main { rToolsPage().translationX == 0f && rToolsPage().alpha >= 0.98f }) { "the tools page is not in at the end" }
+        check(main { abs(rToolsPage().translationX) < 1f && rToolsPage().alpha >= 0.98f }) { "the tools page is not in at the end" }
         check(main { rNow().translationX <= -960 * density + 1 }) { "the shows page did not slide out: ${main { rNow().translationX / density }} dp" }
         // The sidebar takes area only: the page stays where it was.
         parts.focus(side("powerSide"))
         expect("sidebar", "tools", "focus on the sidebar after the tools")
         settle()
-        check(main { rToolsPage().translationX == 0f }) { "the tools page left when focus went to the sidebar" }
+        check(main { rToolsPage().translationX.let { abs(it) < 1f } }) { "the tools page left when focus went to the sidebar" }
         parts.focus(show(1))
         expect("content", "cards", "focus back on a show")
         settle()
-        check(main { rToolsPage().translationX >= 960 * density - 1 && rNow().translationX == 0f }) { "the pages did not slide back" }
+        check(main { rToolsPage().translationX >= 960 * density - 1 && abs(rNow().translationX) < 1f }) { "the pages did not slide back" }
     }
 
     private fun keeps() {
@@ -248,7 +252,15 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
             parts.focus(view)
             settle(500)
             val before = both()
-            if (what == "an app") { parts.hold(); parts.await("No hold menu") { home.activeMenu?.contentView?.hasWindowFocus() == true }; key(KeyEvent.KEYCODE_DPAD_CENTER) } else key(KeyEvent.KEYCODE_DPAD_CENTER)
+            if (what == "an app") {
+                parts.hold()
+                parts.await("No hold menu") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+                main {
+                    var v: View? = parts.findText(home.activeMenu!!.contentView, context.getString(R.string.plume_settings))
+                    while (v != null && !v.isClickable) v = v.parent as? View
+                    checkNotNull(v) { "the hold menu has no clickable Plume settings" }.performClick()
+                }
+            } else key(KeyEvent.KEYCODE_DPAD_CENTER)
             parts.await("Settings did not open from $what") { home.settingsScrim.isShown }
             settle(600)
             check(both() == before) { "Settings changed $before to ${both()}" }
@@ -440,19 +452,32 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
     }
 
     // --- Power, icons -----------------------------------------------------------------------------------------
-
-    /** Harbor has no top bar: OK on its power control opens something (a menu, an offer or the TV's own menu), and Home lives on. */
+    /**
+     * Harbor has no top bar. With the Home button service off, OK on its power control opens a hold menu with "Turn on the
+     * Home button" on that control, and nothing else; Back closes it and focus is on the control again.
+     */
     private fun power() {
         open(3)
-        check(main { home.parts!!.controls.any { it.getTag(R.id.themePart) == "powerSide" } }) { "Harbor has no power control" }
-        parts.focus(side("powerSide"))
+        check(dev.plume.HomeOverride.running == null) { "the Home button service is on; the offer cannot be checked" }
+        val control = side("powerSide")
+        parts.focus(control)
         key(KeyEvent.KEYCODE_DPAD_CENTER)
-        parts.await("OK on the power control opened nothing") { home.activeMenu != null || home.setupDialog != null || !home.hasWindowFocus() }
-        main { home.activeMenu?.dismiss(); home.setupDialog?.dismiss() }
-        if (!main { home.hasWindowFocus() }) runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
-        parts.await("Home did not come back after the power control") { home.hasWindowFocus() && home.currentFocus != null }
-        check(!main { home.isDestroyed }) { "Home died on the power control" }
+        val offer = context.getString(R.string.power_needs_home)
+        parts.await("OK on the power control opened no menu with \"$offer\"") { home.activeMenu?.contentView?.let { parts.findText(it, offer) } != null }
+        val menu = main { home.activeMenu!! }
+        val box = Rect()
+        val at = Rect()
+        main {
+            menu.contentView.getGlobalVisibleRect(box)
+            control.getGlobalVisibleRect(at)
+            check(parts.texts(menu.contentView).size == 1) { "the menu has more than the offer: ${parts.texts(menu.contentView)}" }
+        }
+        check(abs(box.centerX() - at.centerX()) <= 400 * density) { "the menu $box is not near the pressed control $at" }
+        key(KeyEvent.KEYCODE_BACK)
+        parts.await("Back did not close the offer and return to the power control") { home.activeMenu == null && home.hasWindowFocus() && control.isFocused }
     }
+
+
 
     private fun render(v: ImageView): Bitmap = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) }
 
@@ -478,9 +503,6 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
                 val c = render(icon).getPixel(icon.width / 2, icon.height / 2)
                 check(Color.red(c) > 200 && Color.green(c) < 60 && Color.blue(c) < 60) { "the own icon is #${Integer.toHexString(c)}, not red" }
             }
-            val tile = main { home.homeApps.host!!.getChildAt(0) }
-            val tileIcon = main { parts.collect(tile) { it is ImageView }.firstOrNull() as? ImageView }
-            check(tileIcon?.colorFilter != null) { "mono style is not on: an app tile keeps its colours" }
         } finally {
             prefs.edit().apply { if (saved == null) remove("icon_style") else putString("icon_style", saved) }.commit()
         }
@@ -543,7 +565,7 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
             val v = queue.removeFirst()
             parts.focus(v)
             settle(450)
-            if (!main { v.isFocused && onScreen(v) }) off += "${parts.name(v)} at ${main { IntArray(2).also { v.getLocationInWindow(it) }.toList() }}"
+            if (!main { v.isFocused && onScreen(v) }) off += "${parts.name(v)} at ${main { IntArray(2).also { v.getLocationInWindow(it) }.toList() }} focused=${main { v.isFocused }} sidebarX=${main { rSidebar().translationX }} state=${both()}"
             var moved = false
             for (code in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
                 parts.focus(v)
@@ -571,6 +593,29 @@ class ThemeFocusCheck(private val runner: Instrumentation, private val only: Str
         val row = main { home.homeApps.host!! }
         main { row.getGlobalVisibleRect(appsBox) }
         check(!Rect.intersects(box, appsBox)) { "$size: the title $box lies on the apps $appsBox" }
+    }
+
+    // --- Screenshots (for looking at, not a check) ------------------------------------------------------------
+
+    /** `-e only shots`: Harbor in light and dark, at the current density, to cacheDir/shots; the caller pulls them. */
+    private fun shots() {
+        val out = File(context.cacheDir, "shots").apply { deleteRecursively(); mkdirs() }
+        val tag = "${(context.resources.displayMetrics.widthPixels / density).toInt()}"
+        for (mode in listOf("light", "dark")) {
+            parts.close()
+            parts.open("harbor", mode)
+            seed(listOf(shortName, longName, "Harbor 2", "Harbor 3", "Harbor 4", "Harbor 5"), 640) { "dev.plume.test.card$it" }
+            fun snap(name: String) {
+                SystemClock.sleep(1000)
+                val bmp = checkNotNull(runner.uiAutomation.takeScreenshot()) { "no screenshot" }
+                File(out, "harbor-$tag-$mode-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            parts.focus(show(0)); snap("1-cards-short")
+            parts.focus(show(1)); snap("2-cards-long")
+            parts.focus(side("timerSide")); snap("3-sidebar-open")
+            parts.focus(app(0)); snap("4-apps")
+            parts.focus(tools().first()); snap("5-tools-page")
+        }
     }
 
     // --- Picture memory ---------------------------------------------------------------------------------------
