@@ -10,7 +10,7 @@ is the bug.
 - One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. Only bundled packs are read.
 - The file is UTF-8 JSON, one object, at most 64 KB.
 - The `id` inside the file must equal the folder name.
-- Pictures a theme uses sit in the same folder (§13). Debug builds also carry two sample themes, `board` and `desk`,
+- Pictures a theme uses sit in the same folder (§13). Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),
   in `app/src/debug/assets/themes/` (§17).
 - The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
@@ -209,6 +209,8 @@ Authors do not write focus rules. On each D-pad key:
 
 Hidden, empty and `show: "never"` components are skipped. The Cue pill is not a target of rule 3.
 
+A D-pad key is judged on the boxes views have when their motion is done, not where a motion has got to. Keys pressed while a page slides go where the end positions send them.
+
 ## 8. Settings access and recovery
 
 No component is mandatory beyond §2's "one of `apps`, `cards`, `topBar`", so the engine keeps Settings
@@ -345,6 +347,7 @@ hidden because the cards' parent is a `stack`.
 - A setting is decided while the file is read, so it can change any size or swap whole parts (§15). A plain state
   changes the built views.
 - An unknown stored value falls back to the start value.
+- With `"focus": true` the state follows focus: `"area": { "values": ["content", "sidebar"], "focus": true }`. Each value is the id of a node outside items (a component name, a `list`, a control or a container). The state is the first value that has focus inside it, and keeps its last value when none has, so it holds while Settings or a hold menu is open. It starts at the first value. It is refused with `setting`, and `set:` and `next:` on it are refused (§16). A change it causes never hides a node that has focus in it, so two nodes that hide each other on focus do not loop.
 
 ## 12. Components and `use`
 
@@ -377,7 +380,7 @@ Parts are the `type` values `text`, `image`, `shape`, `progress` and `list`. The
 
 | `type` | Keys (default) |
 |---|---|
-| `text` | `text` (required), `size` sp 8–240 (15), `face` light / normal / medium / bold (normal), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
+| `text` | `text` (required), `size` sp 8–240, or `[large, small]` (15), `face` light / normal / medium / bold (normal), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
 | `image` | `src` (required), `crop` fill / fit (fill; an icon is always fit), `color`, `radius` dp 0–480, `blur`, `fade`, `mask` (§13.2) |
 | `shape` | `fill` (glass), `radius` dp 0–480 (style `tileRadius`), `shadow` dp 0–24 (0). Without a `width` or `height` it has none: give it dp, or `fill` for a card behind its siblings |
 | `progress` | `value` (required), `shape` bar / ring (bar), `thickness` dp 1–32 (4), `color` (ink), `track` (color at 25%) |
@@ -387,6 +390,7 @@ A text's `face` is how thick its letters are; `weight` is always the layout weig
 is Plume's.
 
 - `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
+- `size: [large, small]` gives two sizes: the text is set at `large` when it fits on one line, and at `small`, with up to `lines` lines, when it does not. It is refused with `fit: "scroll"`.
   free of a layout pass.
 - A `list` shows at most its first 12 items.
 - `source: shows` is the shows of `cards`, at most 12 around the selected one: it follows their selection and takes no
@@ -432,6 +436,10 @@ A picture can be changed once, before it is shown, so it costs nothing while Hom
 | `mask` | a file of the theme: its alpha, stretched over the node, cuts the picture |
 
 They need a picture (a file, `item.picture`, `show.picture` or `item.banner`) in every `src` the node can have; an icon
+
+`item.icon` and `show.icon` take the node's colour like an icon. With `"color": "none"` the node draws the app's own icon in its own colours, also when the icon style is set to greyscale.
+
+Live pictures that are narrower than the screen are decoded as RGB_565 (16 bits a pixel).
 is refused.
 
 ### 13.3 Colours
@@ -439,7 +447,7 @@ is refused.
 `color` and `track`: `ink` (white or near-black, whichever reads on the wallpaper behind it), `onInk` (its opposite, for
 text on an ink shape), `onGlass` (Plume's text colour on its tiles), `accent` (the strongest colour of the show's picture,
 in an apps item the app's colour, made to read at 3:1 on a dark ground, or on a pale one where the ink is dark; ink when
-there is none), `none` (an image only: the picture's own colours),
+there is none), `none` (an image only: the picture's own colours, or for `item.icon` and `show.icon` the app's icon in its own colours),
 `#RRGGBB`, `#AARRGGBB`. `fill`: any of these except `none`, `glass` (Plume's tile surface: it follows the user's Glass
 setting, and is a solid card when that is off), or an array of 2–3 hex colours from top to bottom.
 
@@ -540,13 +548,13 @@ A node that has a live entry that sets `visible` is built and shown or hidden.
 ## 16. Actions
 
 `openAllApps`, `openRecentApps`, `openInputs`, `openTimer`, `openNetwork`, `openPlumeSettings`, `openTvSettings`,
-`startScreensaver`, `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
+`startScreensaver`, `openPower` (the TV's power menu, or an offer to turn on the Home button; it opens from the pressed control, so a theme with no top bar can use it), `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
 round to the first), `open:<panel>` and `close` (§20). `openInputs` is usable only with inputs and `nextShowList` only with the `cards` component.
 A `set` or `next` on a setting saves it and builds Home again; on a plain state it updates the views.
 
 ## 17. The samples
 
-Two themes in `app/src/debug/assets/themes/`, in debug builds only. They are examples: JSON and one picture.
+Themes in `app/src/debug/assets/themes/`, in debug builds only. They are examples: JSON and a few pictures.
 
 - **`board`** has `apps`, `cue` and a column of controls, no cards. The apps are a grid with the author's own item (an icon
   in a glass square, its name under it, the banner when the setting asks for it and the app has one). The controls are
@@ -556,6 +564,8 @@ Two themes in `app/src/debug/assets/themes/`, in debug builds only. They are exa
   the time left while it runs, a `list` of inputs (with a text when there are none), a `list` of controls, and a note
   card that `next:note` switches between the weather and the network. The settings are clock size and alignment.
   Strings in English, French and Arabic. `felt.webp` is a texture used inside the note card.
+- **`atlas`** has layered shows on a diagonal, a panel, masked and blurred pictures, paged apps and a cut-out in front of the clock (§18, §19, §20).
+- **`harbor`** has a sidebar of five controls that expands while one of them has focus (one is `openPower`), two pages side by side that slide by `x` (a state that follows focus, §11), large layered show cards with a sharp and a blurred picture, a two-size title, the app's own icon and a progress bar, and a row of apps. It is made for 960 x 540 dp and works at 1280 x 720 dp.
 
 One small component, as in `board`:
 
@@ -599,6 +609,7 @@ used as `"motion": "soft"`, or written out on the node: `"motion": { "duration":
 - The first build, a rebuild, a restyle and a change while Home is hidden are at once. With animations off in Android,
   or App animations off in Plume settings, everything is.
 - A change during a motion starts from where the node is; a spring keeps its speed.
+- A D-pad move uses the box a view has when its motion is done (§7).
 
 `enter` and `exit` are the look a node comes from and goes to:
 
@@ -659,12 +670,13 @@ A row, column or stack with `panel: "<name>"` is hidden until the action `open:<
 ## 21. Checking a pack
 
 - `BundledPacksTest` parses every bundled pack; add the new pack's expectations there.
-- `SamplePacksTest` runs `ThemeFile.check` on the two samples: the file is read once with the start values and once
+- `SamplePacksTest` runs `ThemeFile.check` on the samples: the file is read once with the start values and once
   for each other value of each setting, and the first fault stops it. A theme with settings should pass the same call.
 - `ThemePartsCheck` (emulator) builds both samples on a real Home, light and dark: the D-pad reaches every control in six
   presses with no dead end, hold OK opens the Plume settings menu on a control, a list item and an app, each setting
   changes the layout and survives a recreate, text changes on a tick without a layout pass, font scale 1.3 and a mirrored
   layout keep every control on screen.
 - `EmulatorUiCheck.checkPackNav` checks geometry, reachability within 6 keys, no dead key and the hold-menu
+- `ThemeFocusCheck` (emulator) builds Harbor: states that follow focus, two nodes that hide each other, the apps built again, rapid keys during a page slide, the two-size title (also at font scale 1.3), `openPower`, the app's own icon in greyscale style, an idle Home, five recreations, and every control reached with no overlap at 960 x 540 dp and 1280 x 720 dp.
   Settings entry for each bundled non-Classic pack.
 - Bundled assets stay under 8 KB in total.
