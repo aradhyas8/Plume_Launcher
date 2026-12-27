@@ -464,7 +464,8 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 - **Show cards of the theme.** `cards.item` draws each show; `items: "layers"` puts them one over the other, each at the
   look its number of steps from the selected one has in `layers`, with or without `loop`. Only items near the selected one
   are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
-  `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp or blurred; text colours and frost follow.
+  `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp, blurred or (`coverCrop: "fit"`)
+  whole over its own blur, or blurs the wallpaper itself; text colours and frost follow. A `when` on `cards` may switch it live.
 - **Pictures.** `blur`, `fade` and `mask` are drawn into the picture once, off the UI thread; `accent` is the strongest
   colour of the show's picture or the app's icon, kept readable, else ink. Theme files, show pictures and baked
   banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.

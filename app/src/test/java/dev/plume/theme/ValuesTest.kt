@@ -522,6 +522,29 @@ class ValuesTest {
         refused(noCards("""{"type":"shape"}""").replace("\"component\":\"apps\"", "\"component\":\"apps\",\"items\":\"layers\""), "", "items must be row, column or grid")
     }
 
+    @Test fun aLiveConditionChangesTheCoverAndNothingElseOfCards() {
+        val page = """"states":{"page":{"values":["shows","apps"]}},"""
+        val cards = { more: String -> """{"type":"column","children":[{"component":"cards","width":"fill",$more}]}""" }
+        val node = parse(cards(""""cover":"picture","coverCrop":"fit","when":[{"if":{"page":"apps"},"set":{"cover":"none"}},
+            {"if":{"glass":"clear","shows.count":"0"},"set":{"cover":"wallpaperBlur"}}]"""), page).layout.children[0]
+        fun cover(vararg now: Pair<String, String>) = node.covers.applyTo(Change(cover = node.cover)) { now.toMap()[it] }.cover
+        assertEquals("picture", cover("page" to "shows"))
+        assertEquals("none", cover("page" to "apps"))
+        assertEquals("wallpaperBlur", cover("page" to "apps", "glass" to "clear", "shows.count" to "0"))
+        assertEquals("fit", node.coverCrop)
+        assertTrue(node.custom)
+        // A setting that comes after a live entry still has the last word.
+        val both = parse(cards(""""cover":"blur","when":[{"if":{"dark":true},"set":{"cover":"none"}},{"if":{"size":"small"},"set":{"cover":"picture"}}]"""),
+            strings + sizeState, mapOf("size" to "small")).layout.children[0]
+        assertEquals("picture", both.covers.applyTo(Change(cover = both.cover)) { if (it == "dark") "true" else null }.cover)
+        refused(cards(""""when":[{"if":{"dark":true},"set":{"visible":false}}]"""), "", "when: only cover can change")
+        refused(cards(""""when":[{"if":{"dark":true},"set":{"title":false}}]"""), "", "title cannot change while the theme runs")
+        refused(cards(""""when":[{"if":{"dark":true},"set":{"cover":"dim"}}]"""), "", "when[0].set.cover has an unknown value")
+        refused(cards(""""when":[{"if":{"focused":true},"set":{"cover":"blur"}}]"""), "", "only a control or an item can have focus")
+        refused(cards(""""coverCrop":"whole""""), "", "coverCrop has an unknown value")
+        refused(col("""{"component":"clock","when":[{"if":{"dark":true},"set":{"cover":"blur"}}]}"""), "", "cover cannot change while the theme runs")
+    }
+
     @Test fun cardsTakeAnItemAndACover() {
         val item = """{"type":"column","width":200,"height":120,"children":[{"type":"image","src":"{item.picture}"},{"type":"image","src":"{item.icon}"},
             {"type":"text","text":"{item.name} {item.episode} {item.left}"},{"type":"progress","value":"{item.progress}"}]}"""

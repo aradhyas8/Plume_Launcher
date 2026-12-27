@@ -74,11 +74,13 @@ internal data class Change(
     val text: Template? = null, val src: Template? = null, val value: Template? = null, val color: Tone? = null,
     val fill: Fill? = null, val visible: Boolean? = null, val alpha: Float? = null, val scale: Float? = null,
     val x: Int? = null, val y: Int? = null, val clip: Edges? = null,
+    /** Only on `cards`, see [Node.cover]. */
+    val cover: String? = null,
 ) {
     /** [over]'s given values win. */
     fun with(over: Change) = Change(
         over.text ?: text, over.src ?: src, over.value ?: value, over.color ?: color, over.fill ?: fill,
-        over.visible ?: visible, over.alpha ?: alpha, over.scale ?: scale, over.x ?: x, over.y ?: y, over.clip ?: clip,
+        over.visible ?: visible, over.alpha ?: alpha, over.scale ?: scale, over.x ?: x, over.y ?: y, over.clip ?: clip, over.cover ?: cover,
     )
 }
 

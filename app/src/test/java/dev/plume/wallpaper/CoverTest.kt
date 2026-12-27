@@ -1,0 +1,22 @@
+package dev.plume.wallpaper
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CoverTest {
+    @Test fun eachModeNamesItsPicture() {
+        assertEquals(CoverPicture("p", blurred = false, whole = true), coverFor("picture", "p", whole = true))
+        assertEquals(CoverPicture("p", blurred = true), coverFor("blur", "p", whole = true)) // a blur has no shape to keep
+        assertEquals(CoverPicture(null, blurred = true), coverFor("wallpaperBlur", "p", whole = false))
+        for (mode in listOf("none", null)) assertNull(coverFor(mode, "p", whole = false))
+        for (mode in listOf("picture", "blur")) assertNull(coverFor(mode, null, whole = false)) // a show without a picture
+    }
+
+    @Test fun aWholePictureStandsInTheMiddle() {
+        assertArrayEquals(intArrayOf(600, 0, 1320, 1080), wholeIn(400, 600, 1920, 1080)) // upright: full height
+        assertArrayEquals(intArrayOf(0, 60, 1920, 1020), wholeIn(1000, 500, 1920, 1080)) // wider than the screen
+        assertArrayEquals(intArrayOf(0, 0, 1920, 1080), wholeIn(1280, 720, 1920, 1080))
+    }
+}

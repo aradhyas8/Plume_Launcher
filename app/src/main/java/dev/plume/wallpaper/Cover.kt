@@ -2,6 +2,8 @@ package dev.plume.wallpaper
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.TransitionDrawable
 import android.os.Handler
@@ -17,8 +19,11 @@ import dev.plume.home.wantDark
 import dev.plume.ui.BLUR_W
 import dev.plume.ui.Bake
 import dev.plume.ui.CLEAR
+import dev.plume.ui.GLASS_H
+import dev.plume.ui.GLASS_W
 import dev.plume.ui.GlassLook
 import dev.plume.ui.baked
+import dev.plume.ui.boxBlur
 import dev.plume.ui.decode
 import dev.plume.ui.glassScreen
 import dev.plume.ui.glassSharp
@@ -29,13 +34,24 @@ private const val COVER_FADE_MS = 400L
 /** The blur of a cover, see [Bake.blur]: colours and light, no shapes that fight the text. */
 private const val COVER_BLUR = 12
 
+/** The picture at [uri], or the wallpaper itself when that is null: [blurred], or [whole] over its own blur, or cut to the screen. */
+internal data class CoverPicture(val uri: String?, val blurred: Boolean, val whole: Boolean = false)
+
+/** What `cards.cover` [mode] shows with the selected show's [picture]; null: the wallpaper as it is. */
+internal fun coverFor(mode: String?, picture: String?, whole: Boolean): CoverPicture? = when (mode) {
+    "picture" -> picture?.let { CoverPicture(it, blurred = false, whole) }
+    "blur" -> picture?.let { CoverPicture(it, blurred = true) }
+    "wallpaperBlur" -> CoverPicture(null, blurred = true)
+    else -> null
+}
+
 /**
- * The picture at [uri] stands in for the wallpaper, [blurred] or as it is; null: the wallpaper itself again. Text colours
- * and glass follow. Cheap to call again with the same picture; of quick calls the last wins.
+ * [next] stands in for the wallpaper; null: the wallpaper itself again. Text colours and glass follow. Cheap to call
+ * again with the same picture; of quick calls the last wins.
  */
-internal fun MainActivity.coverWallpaper(uri: String?, blurred: Boolean) {
-    if (uri == null && cover == null) return
-    (cover ?: Cover(this).also { cover = it }).want(uri, blurred)
+internal fun MainActivity.coverWallpaper(next: CoverPicture?) {
+    if (next == null && cover == null) return
+    (cover ?: Cover(this).also { cover = it }).want(next)
 }
 
 /** What a cover gives to all that reads the wallpaper: its picture, the text's copy and the glass's. */
@@ -43,8 +59,9 @@ internal class Covering(val shown: Bitmap, val thumb: Bitmap, val screen: IntArr
 
 /** The layer over the wallpaper, made for the first cover. UI thread. */
 internal class Cover(private val a: MainActivity) {
-    private var wanted: String? = null
-    private var blurred = false
+    private var wanted: CoverPicture? = null
+    /** The last show's picture, also while it does not stand in: a theme that switches back shows it at once. */
+    private var last: Pair<CoverPicture, Covering>? = null
     @Volatile private var load = 0
     private var picture: Covering? = null
     private val view = ImageView(a).apply {
@@ -60,45 +77,61 @@ internal class Cover(private val a: MainActivity) {
         a.layout.root?.let { it.addView(view, it.indexOfChild(a.layout.wallpaper) + 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
     }
 
-    fun want(uri: String?, blurred: Boolean) {
-        if (uri == wanted && (uri == null || blurred == this.blurred)) return
-        wanted = uri
-        this.blurred = blurred
+    fun want(next: CoverPicture?) {
+        if (next == wanted) return
+        wanted = next
         make()
+    }
+
+    fun trim() { last = null }
+
+    /** The wallpaper has other pixels: a blur of it follows. */
+    fun wallpaperChanged() {
+        if (wanted != null && wanted?.uri == null) make()
     }
 
     /** Loads [wanted]; also when Clear glass became the style, which needs the cover's sharp copy. */
     fun make() {
         val load = ++load
-        val uri = wanted ?: return show(null)
+        val want = wanted ?: return show(null)
         if (a.isDestroyed) return
+        val own = if (want.uri == null) a.ownPixels ?: return show(null) else null
         val ctx = a.applicationContext
         val screen = a.resources.displayMetrics
         val (w, h) = screen.widthPixels to screen.heightPixels
-        val bake = if (blurred) Bake(blur = COVER_BLUR) else null
         val ground = a.ground or (0xFF shl 24)
         val glass = lookOf(a.wantDark(), a.glassLook(), a.homePack.style).glass
+        last?.takeIf { it.first == want && (glass.active != CLEAR || it.second.sharp != null) }?.let { return show(it.second) }
         val ui = Handler(Looper.getMainLooper())
         val me = WeakReference(this)
         a.posterIo.execute {
             if (me.get()?.load != load) return@execute // another one is wanted by now
             val made = try {
-                ctx.decode(uri, if (bake == null) w else BLUR_W * 2, Bitmap.Config.ARGB_8888, exact = true)?.let { covering(solid(baked(it, w, h, fill = true, bake) { _, _ -> null }, ground), ground, glass) }
+                val pic = if (own != null) Bitmap.createBitmap(boxBlur(own, GLASS_W, GLASS_H, COVER_BLUR), GLASS_W, GLASS_H, Bitmap.Config.ARGB_8888).also { it.setHasAlpha(false) }
+                    else ctx.decode(want.uri!!, if (want.blurred) BLUR_W * 2 else w, Bitmap.Config.ARGB_8888, exact = true)?.let {
+                        if (want.whole) wholeOver(it, w, h, ground)
+                        else solid(baked(it, w, h, fill = true, if (want.blurred) Bake(blur = COVER_BLUR) else null) { _, _ -> null }, ground)
+                    }
+                pic?.let { covering(it, ground, glass) }
             } catch (e: Exception) {
-                android.util.Log.w("PlumeTheme", "Cover is left out: $uri ($e)")
+                android.util.Log.w("PlumeTheme", "Cover is left out: ${want.uri} ($e)")
                 null
             } catch (_: OutOfMemoryError) {
                 android.util.Log.w("PlumeTheme", "Cover is left out: no memory")
                 null
             }
-            ui.post { me.get()?.let { if (load == it.load && !it.a.isDestroyed) it.show(made) } }
+            ui.post { me.get()?.let {
+                if (load != it.load || it.a.isDestroyed) return@let
+                if (made != null && want.uri != null) it.last = want to made
+                it.show(made)
+            } }
         }
     }
 
     /** [next] stands in from now on; null: the wallpaper does. */
     private fun show(next: Covering?) {
         // A failed load must not suppress the next request for the same picture.
-        if (next == null) wanted = null
+        if (next == null && wanted?.uri != null) wanted = null
         if (next == null && picture == null) return
         val old = view.drawable
         picture = next
@@ -158,6 +191,29 @@ private fun solid(pic: Bitmap, ground: Int): Bitmap {
     Canvas(out).apply { drawColor(ground); drawBitmap(pic, 0f, 0f, null) }
     out.setHasAlpha(false)
     return out
+}
+
+/** [pic] whole in the middle of a [w] x [h] picture, over its own blur. */
+private fun wholeOver(pic: Bitmap, w: Int, h: Int, ground: Int): Bitmap {
+    val back = baked(pic, w, h, fill = true, Bake(blur = COVER_BLUR)) { _, _ -> null }
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    Canvas(out).apply {
+        drawColor(ground)
+        drawBitmap(back, null, Rect(0, 0, w, h), paint)
+        val at = wholeIn(pic.width, pic.height, w, h)
+        drawBitmap(pic, null, Rect(at[0], at[1], at[2], at[3]), paint)
+    }
+    out.setHasAlpha(false)
+    return out
+}
+
+/** Where a [sw] x [sh] picture stands whole, as big as it can, in the middle of [w] x [h]: left, top, right, bottom. */
+internal fun wholeIn(sw: Int, sh: Int, w: Int, h: Int): IntArray {
+    val k = minOf(w.toFloat() / sw, h.toFloat() / sh)
+    val (pw, ph) = Math.round(sw * k) to Math.round(sh * k)
+    val (x, y) = (w - pw) / 2 to (h - ph) / 2
+    return intArrayOf(x, y, x + pw, y + ph)
 }
 
 private fun covering(pic: Bitmap, ground: Int, glass: GlassLook): Covering {
