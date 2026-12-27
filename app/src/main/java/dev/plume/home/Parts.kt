@@ -34,6 +34,7 @@ import dev.plume.theme.Part
 import dev.plume.theme.Template
 import dev.plume.theme.Tone
 import dev.plume.theme.applyTo
+import dev.plume.theme.looks
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.Accent
 import dev.plume.ui.BLUR_W
@@ -101,6 +102,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val replaced = view === group.view && group.item != null && node.testsFocus()
         /** An item its list lifts: size and height are the list's. */
         val lifted = view === group.view && group.item != null && !node.testsFocus()
+        /** Shown against its conditions, as focus is in it (see [hiddenByFocus]). */
+        var kept = false
         var place = if (lifted) Place(scale = Float.NaN, y = Float.NaN) else Place()
 
         /** A shape that can be filled with ink. */
@@ -128,6 +131,10 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     private val groups = LinkedHashMap<View?, Group>()
     private val states = HashMap(pack.values)
+    /** The states that follow focus, and the views of the nodes they name. */
+    private val following = pack.states.filter { it.focus }.associateBy { it.name }
+    private val areas = HashMap<String, View>()
+    private val refocused = Runnable { followFocus(Pace.FOCUS) }
     private var styled = false // the first look is known: before it nothing can be drawn
     private var inkQueued = false
     private var itemInk: Int? = null // a rebuilt item starts in the last one's colour, not in a flash of the theme's
@@ -174,6 +181,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             NodeType.LIST -> ItemList(a, this, node, if (node.fixedId) node.name else "#${lists.size}").also { lists += it }.view
             else -> Bare(a).apply { elevation = a.dp(part.shadow).toFloat() }
         }
+    }
+
+    /** Called from HomeBuilder for each node outside items that has an id. */
+    fun area(name: String, view: View) {
+        if (following.values.any { name in it.values }) areas[name] = view
     }
 
     /** Called from HomeBuilder for each node with a part. [owner]: the control or item it belongs to, itself included. */
@@ -327,6 +339,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val back = "network" in groups && !online && a.netCaps != null
         if ("network" in groups) online = a.netCaps != null
         if (back && !republishing) retryPictures()
+        if ("inputs" in groups) queueFollow() // Home is shown, or the first apps are there: neither has to move focus to tell of it
     }
 
     /** Look, ink or glass changed: everything again. */
@@ -342,27 +355,51 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     fun start() {
         if (!styled) restyle()
         for (list in lists) list.render()
-        if (data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
+        if (following.isNotEmpty() || data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
         changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists")
+        followFocus(Pace.NOW)
         mover.on = true // only now: what changed while Home was hidden is there at once
     }
 
     /** Home hidden. */
     fun stop() {
         a.window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(picked)
+        a.ui.removeCallbacks(refocused)
         data.stop()
         mover.on = false
         mover.finish()
     }
 
-    /** Which app, input or control has focus, for "2 of 5". */
+    /** Which app, input or control has focus, for "2 of 5", and which area, for the states that follow it. */
     private val picked = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+        queueFollow()
         val group = now?.let(::groupOf) ?: return@OnGlobalFocusChangeListener
         val tag = (if (group == "apps") now.tag else now.getTag(R.id.themePart)) as? String
             ?: return@OnGlobalFocusChangeListener
         data.select(group, tag)
         changed(group)
+    }
+
+    /** Follows focus once it has settled: a row that is built again lets go of it and takes it back. */
+    private fun queueFollow() {
+        if (following.isEmpty()) return
+        a.ui.removeCallbacks(refocused)
+        a.ui.post(refocused)
+    }
+
+    /** The states that follow focus go to where it is. In none of their nodes, they stay. */
+    private fun followFocus(pace: Pace) {
+        if (following.isEmpty() || a.apps.isEmpty()) return // before the first apps are read, focus only stands in for them
+        val moved = following.values.filter { state ->
+            val now = state.values.firstOrNull { areas[it]?.hasFocus() == true } ?: states[state.name]
+            states.put(state.name, now) != now
+        }
+        // What stayed only because focus was in it goes now.
+        val nodes = all().filter { b -> moved.any { it.name in b.names } || b.kept && !b.view.hasFocus() }
+        if (nodes.isEmpty()) return
+        update(nodes, pace)
+        queueInk()
     }
 
     /** "apps", "inputs" or "controls" for an app or list item; null for anything else. */
@@ -456,7 +493,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
         else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
             control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
-        if ((!there || c.visible == false || b.part.panel != panel && b.part.panel != null) && !hiddenByFocus(b, c)) return false
+        val hide = !there || c.visible == false || b.part.panel != panel && b.part.panel != null
+        b.kept = hide && hiddenByFocus(b, c)
+        if (hide && !b.kept) return false
         val back = leaving.remove(b.view)
         if (hidden) {
             b.view.visibility = View.VISIBLE
@@ -477,14 +516,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     }
 
     /**
-     * Whether only focus, or the selection that comes with it, hides the control or item [b] that has focus. It stays then:
-     * hiding it would move focus to the next one, which hides too, without end.
+     * Whether only focus hides [b] that has it: the selection that comes with it, on the control or item itself, or a state that
+     * follows it, on any node with focus inside. It stays then: hiding it would move focus to the next one, which hides too, without end.
      */
-    private fun hiddenByFocus(b: Bound, c: Change): Boolean = b.view === b.group.view && b.view.isFocused &&
-        listOf("false", "true").any { selected ->
-            val rest = b.part.whens.applyTo(b.part.base) { if (it == "focused") "false" else if (it == "selected") selected else value(b, it) }
-            rest.visible != false && (c.visible == false || rest.text != c.text || rest.src != c.src || rest.value != c.value)
+    private fun hiddenByFocus(b: Bound, c: Change): Boolean {
+        val own = b.view === b.group.view && b.view.isFocused
+        if (!own && (following.isEmpty() || !b.view.hasFocus())) return false
+        return listOf("false", "true").any { selected ->
+            b.part.whens.looks(b.part.base, following.keys) { if (own && it == "focused") "false" else if (own && it == "selected") selected else value(b, it) }
+                .any { rest -> rest.visible != false && (c.visible == false || rest.text != c.text || rest.src != c.src || rest.value != c.value) }
         }
+    }
 
     private fun text(b: Bound, next: String?): Boolean {
         if (next != null && next != b.text) (b.view as? PartText)?.show(next) ?: run { (b.view as TextView).text = next }

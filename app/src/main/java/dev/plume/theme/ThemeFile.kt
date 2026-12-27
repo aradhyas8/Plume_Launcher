@@ -158,6 +158,8 @@ internal object ThemeFile {
         private var needsCards: String? = null
         /** Ids focus can start on. */
         private val starts = HashSet<String>()
+        /** Ids of nodes outside items that can have focus in them, those a setting leaves out too. */
+        private val focusIds = HashSet<String>()
 
         /** A component definition: [body] is the node without its `params`. */
         private class Def(val params: List<String>, val body: JSONObject)
@@ -200,6 +202,9 @@ internal object ThemeFile {
             if (!focusable) fail("Theme needs at least one of apps, cards or topBar, an action or a list")
             needsCards?.let { if (Component.CARDS !in components) fail("$it needs the cards component") }
             panelRefs.firstOrNull { it.first !in panels }?.let { fail(it.second) }
+            for (state in states) if (state.focus) state.values.forEachIndexed { i, node ->
+                if (node !in focusIds) fail("states.${state.name}.values[$i]: no component, control, list, row, column or stack outside an item has the id \"$node\"")
+            }
             val start = given(root, "start", "start")?.let { string(it, "start") }
             if (start != null && start !in starts) fail("start: \"$start\" is not the id of a component, control or list that takes focus")
             val styles = given(root, "style", "style")?.let { objectAt(it, "style") } ?: JSONObject()
@@ -346,8 +351,10 @@ internal object ThemeFile {
                 }
                 if (list.toSet().size != list.size) fail("$path.values repeats a value")
                 val setting = given(json, "setting", "$path.setting")?.let { objectAt(it, "$path.setting") }
+                val focus = given(json, "focus", "$path.focus")?.let { bool(it, "$path.focus") } ?: false
+                if (focus && setting != null) fail("$path.focus: a state that follows focus cannot be a setting")
                 if (setting == null) {
-                    result.add(State(name, list))
+                    result.add(State(name, list, focus = focus))
                     continue
                 }
                 keys(setting, "$path.setting.", ThemeSchema.SETTING_KEYS)
@@ -635,6 +642,7 @@ internal object ThemeFile {
             val visible = given(json, "visible", "${key}visible")?.let { bool(it, "${key}visible") } ?: true
             if (!visible && lives.none { it.set.visible != null }) {
                 if (root) fail("layout cannot be hidden")
+                if (!inItem) leftOut(json)
                 return null
             }
             if (lives.isNotEmpty() && (type == null || type == NodeType.SPACER)) fail("${key}when: here only settings can be tested")
@@ -670,6 +678,8 @@ internal object ThemeFile {
                 ids[name]?.let { first -> fail("id \"$name\" is used twice, at $first and at $path") }
                 ids[name] = path
             }
+            val holds = type != NodeType.SPACER && type !in ThemeSchema.PARTS || type == NodeType.LIST || present(json, "action")
+            if (!inItem && holds && (present(json, "id") || component != null)) focusIds.add(name)
             val width = size(json, "width", "${key}width")
             val height = size(json, "height", "${key}height")
             val weight = if (present(json, "weight")) weight(required(json, "weight", "${key}weight"), "${key}weight") else null
@@ -819,6 +829,18 @@ internal object ThemeFile {
                 if (!result.add(prop)) fail("$lockPath repeats \"$name\"")
             }
             return configured.copy(locks = result)
+        }
+
+        /** Keeps the ids in [json], which a setting leaves out: a state that follows focus may name them all the same. */
+        private fun leftOut(json: Any?) {
+            when (json) {
+                is JSONObject -> {
+                    (json.opt("id") ?: json.opt("component"))?.let { focusIds.add(it.toString()) }
+                    defs[json.opt("use") as? String]?.let { leftOut(it.body) }
+                    leftOut(json.opt("children"))
+                }
+                is JSONArray -> for (i in 0 until json.length()) leftOut(json.opt(i))
+            }
         }
 
         private fun hasText(node: Node): Boolean = node.type == NodeType.TEXT || node.children.any(::hasText)
@@ -1192,6 +1214,7 @@ internal object ThemeFile {
             if (set || text.startsWith("next:")) {
                 val parts = text.substringAfter(':').split('=')
                 val state = states.firstOrNull { it.name == parts[0] } ?: fail("$path: no state \"${parts[0]}\"")
+                if (state.focus) fail("$path: the state \"${state.name}\" follows focus, no action changes it")
                 if (!set && parts.size == 1) return Action(Act.NEXT, state.name)
                 if (set && parts.size == 2 && parts[1] in state.values) return Action(Act.SET, state.name, parts[1])
                 fail("$path: ${if (set) "set needs state=value, a value of the state" else "next takes only the state"}")

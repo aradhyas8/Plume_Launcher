@@ -86,6 +86,13 @@ internal data class When(val tests: Map<String, String>, val set: Change)
 internal fun List<When>.applyTo(base: Change, value: (String) -> String?): Change =
     fold(base) { acc, w -> if (w.tests.all { (name, wanted) -> value(name) == wanted }) acc.with(w.set) else acc }
 
+/**
+ * The looks a node could have if the states in [free] stood elsewhere: at none of the values it tests, or as one of its entries wants
+ * them. Those cover every way it can show.
+ */
+internal fun List<When>.looks(base: Change, free: Set<String>, value: (String) -> String?): List<Change> =
+    (listOf(emptyMap<String, String>()) + map { it.tests }).map { wanted -> applyTo(base) { if (it in free) wanted[it] else value(it) } }
+
 internal enum class Act(val storedName: String) {
     ALL_APPS("openAllApps"), RECENTS("openRecentApps"), INPUTS("openInputs"), TIMER("openTimer"),
     NETWORK("openNetwork"), PLUME_SETTINGS("openPlumeSettings"), TV_SETTINGS("openTvSettings"),

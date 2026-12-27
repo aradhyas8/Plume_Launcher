@@ -142,6 +142,47 @@ class ValuesTest {
             "", "needs the cards component")
     }
 
+    private fun area(values: String, more: String = "") = """"states":{"area":{"values":[$values],"focus":true$more}},"""
+
+    @Test fun aStateFollowsFocusBetweenNodes() {
+        val layout = { more: String -> """{"type":"row","children":[{"type":"column","id":"side","children":[$go]$more},{"type":"text","id":"go","text":"Go","action":"openTimer"},
+            {"type":"text","id":"plain","text":"a","when":[{"if":{"area":"cards"},"set":{"alpha":0}}]},{"type":"stack","id":"inner","weight":1,"children":[{"component":"cards","width":"fill",
+            "item":{"type":"stack","id":"card","width":9,"children":[{"type":"text","text":"a"}]}},{"type":"list","id":"dots","source":"inputs","item":$box}]}]}""" }
+        val pack = parse(layout(""), area(""""cards","side","go","inner","dots""""))
+        assertTrue(pack.states.single().focus)
+        assertEquals(mapOf("area" to "cards"), pack.values)
+        assertEquals(mapOf("area" to "cards"), part(pack, 2).whens.single().tests)
+        assertFalse(parse(layout(""), """"states":{"area":{"values":["cards","b"],"focus":false}},""").states.single().focus)
+        for (id in listOf("nope", "plain", "card", "row", "apps")) refused(layout(""), area(""""cards","$id""""), "states.area.values[1]: no component, control, list", "\"$id\"")
+        refused(layout(""), area(""""cards","side"""").replace("true", "1"), "states.area.focus must be a boolean")
+        refused(layout(""), area(""""cards","side"""", ""","setting":{"title":"T","labels":["a","b"]}"""), "states.area.focus: a state that follows focus cannot be a setting")
+        for (action in listOf("set:area=side", "next:area")) refused(layout("").replace("openTimer", action), area(""""cards","side""""), "layout.children[1].action: the state \"area\" follows focus")
+        refused(layout("").replace("\"area\":\"cards\"", "\"area\":\"zzz\""), area(""""cards","side""""), "if.area must be one of")
+    }
+
+    @Test fun aStateMayFollowFocusToWhatASettingLeavesOut() {
+        val hidden = { set: String -> """"when":[{"if":{"size":"small"},"set":{$set}}]""" }
+        val layout = """{"type":"stack","children":[{"component":"cards","width":"fill"},
+            {"type":"column","id":"side","children":[$go,{"use":"bar"},{"type":"row","id":"deep","children":[$go]}],${hidden(""""visible":false""")}}]}"""
+        val top = strings + """"components":{"bar":{"type":"stack","children":[{"component":"topBar"}]}},"states":{"size":{"values":["big","small"],"setting":{"title":"@t","labels":["@a","@b"]}},
+            "area":{"values":["cards","side","deep","topBar"],"focus":true}},"""
+        ThemeFile.check(file(layout, top).toByteArray(), "t", vocab)
+        assertEquals(1, parse(layout, top, mapOf("size" to "small")).layout.children.size)
+        refused(layout, top.replace("\"deep\"", "\"gone\""), "states.area.values[2]")
+    }
+
+    @Test fun looksCoverEveryWayAStateLetsANodeShow() {
+        fun shows(base: Boolean?, vararg whens: Pair<Map<String, String>, Boolean>) = whens.map { (tests, visible) -> When(tests, Change(visible = visible)) }
+            .looks(Change(visible = base), setOf("area", "zone"), live(mapOf("dark" to "true", "area" to "a", "zone" to "y"))).any { it.visible != false }
+        assertTrue(shows(null, mapOf("area" to "a") to false)) // only the state hides it
+        assertTrue(shows(false, mapOf("area" to "b") to true))
+        assertTrue(shows(null, mapOf("area" to "a") to false, mapOf("zone" to "y") to false)) // two do
+        assertTrue(shows(false, mapOf("area" to "b", "dark" to "true") to true))
+        assertFalse(shows(false, mapOf("area" to "b", "dark" to "false") to true)) // it would be hidden wherever focus is
+        assertFalse(shows(null, mapOf("dark" to "true") to false))
+        assertFalse(shows(null, mapOf("area" to "a") to true, mapOf("dark" to "true") to false))
+    }
+
     @Test fun stateAndDefinitionLimitsAreRefused() {
         val ok = """{"type":"text","text":"a"}"""
         val manyStates = List(25) { "\"s$it\":{\"values\":[\"a\",\"b\"]}" }.joinToString(",")
