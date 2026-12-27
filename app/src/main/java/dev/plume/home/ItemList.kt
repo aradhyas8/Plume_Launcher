@@ -321,6 +321,8 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         owns = { v -> if (layers != null) v.parent?.parent === host else v.parent === host },
         step = { v, k ->
             if (layers != null) return@Stop layerStep(k)
+            // The lists of cards stand in for the cards title: Down returns to the cards, as it does from the title.
+            if (source == Source.LISTS && k == KeyEvent.KEYCODE_DPAD_DOWN && (items == Items.ROW || items == Items.LAYERS)) return@Stop a.homeCards.first()
             val kids = visibleChildren()
             val at = appStep(kids.indexOf(v), k, kids.size, items, columns)
             if (at >= 0) kids[at] else null // past its end: what lies that way, else [edge]
