@@ -132,6 +132,13 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     /** How many items there are. In layers all count, also one the theme hides: only those near the selected one are built. */
     val count: Int get() = layers?.count ?: visibleChildren().size
 
+    /** How many items can be reached now: hidden and leaving items do not count. */
+    val reachable: Int get() {
+        val box = layers
+        return if (box == null) visibleChildren().count { !parts.leaving(it) }
+            else box.count - box.built().count { it.visibility != View.VISIBLE || parts.leaving(it) }
+    }
+
     /** The place of the item focus entered last, counted from 1; null before the first focus. */
     val selected: Int? get() = selectedKey?.let(::placeOf)
 

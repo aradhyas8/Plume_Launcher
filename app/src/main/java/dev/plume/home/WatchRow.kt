@@ -308,16 +308,31 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     /** By title with at least two sources: the title is a pill you can select. */
     internal fun canCycle() = with(a) { cardsMode() == ShowRows.BY_TITLE && cardSources.size > 1 }
 
-    /** The theme hides the title and has a list of the lists on Home: that list switches them in its place, keys and all. */
-    internal val ownLists get() = cardsNode?.title == false && a.parts?.lists?.any {
-        val p = it.node.part
-        p?.source == Source.LISTS && p.panel == null && p.base.visible != false &&
-            p.whens.none { w -> w.tests.isEmpty() && w.set.visible == false }
-    } == true
+    /** The theme hides the title and a visible list of the lists on Home switches every source. */
+    internal val ownLists get(): Boolean {
+        if (cardsNode?.title != false) return false
+        val sources = cardSources.size
+        if (sources == 0 || sources > MAX_LIST_ITEMS) return false
+        val parts = a.parts ?: return false
+        return parts.lists.any { list ->
+            val p = list.node.part
+            p?.source == Source.LISTS && p.panel == null && list.reachable == sources && parts.onHome(list.view)
+        }
+    }
 
     // A pack can hide the row heading while By title still needs the same view as a source switcher.
     private fun titleVisibility(rowVisibility: Int) =
         if (cardsNode?.title == false && (!canCycle() || ownLists)) View.GONE else rowVisibility
+
+    /** Re-checks whether the theme's own list replaces the title. */
+    internal fun refreshTitle() {
+        val watchTitle = title ?: return
+        val watchScroll = scroll ?: return
+        val visibility = titleVisibility(watchScroll.visibility)
+        if (watchTitle.visibility == visibility) return
+        watchTitle.visibility = visibility
+        if (visibility != View.VISIBLE && watchTitle.hasFocus()) first()?.requestFocus()
+    }
 
     /** By title: Left or Right on the title shows the next or the previous source. [round]: the first follows the last. */
     internal fun cycleSource(d: Int, round: Boolean = false) {

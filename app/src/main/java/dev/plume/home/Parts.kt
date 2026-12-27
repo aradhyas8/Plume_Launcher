@@ -338,6 +338,16 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** Whether [v], or a node it is in, is on its way out: still on screen, but no longer there for focus and counts. */
     fun leaving(v: View): Boolean = leaving.isNotEmpty() && (v in leaving || (v.parent as? View)?.let { leaving(it) } == true)
 
+    /** Whether [v] is visible on Home and not inside any panel. */
+    fun onHome(v: View): Boolean {
+        if (leaving(v)) return false
+        for (x in generateSequence(v) { it.parent as? View }) {
+            if (x.visibility != View.VISIBLE) return false
+            if (all().any { it.view === x && it.part.panel != null }) return false
+        }
+        return true
+    }
+
     /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists". */
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
@@ -451,6 +461,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val roots = nodes.map { it.view }.filter { groups[it]?.item != null }
         val seen = roots.map { it.visibility }
         refresh(nodes, pace)
+        a.refreshCardTitle()
         if (republishing) return
         val moved = roots.filterIndexed { i, v -> v.visibility != seen[i] }.mapNotNull(::groupOf).toSet()
         if (moved.isEmpty()) return
