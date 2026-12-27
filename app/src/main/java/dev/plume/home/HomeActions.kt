@@ -22,6 +22,7 @@ internal fun MainActivity.runAction(action: Action, from: View) {
         Act.PLUME_SETTINGS -> unlock { openLauncherSettings() }
         Act.TV_SETTINGS -> unlock { openSettings(Settings.ACTION_SETTINGS) }
         Act.SCREENSAVER -> startScreensaver()
+        Act.POWER -> homeTop.powerDialog(from)
         Act.NEXT_SHOWS -> homeCards.cycleSource(1, round = true) // one button has no way back
         Act.SET -> parts?.setState(action.state ?: return, action.value ?: return)
         Act.NEXT -> parts?.let { p ->
@@ -45,6 +46,7 @@ private fun MainActivity.actionMeta(act: Act): ActionMeta = when (act) {
     Act.PLUME_SETTINGS -> ActionMeta(R.string.plume_settings, R.drawable.ic_tune)
     Act.TV_SETTINGS -> ActionMeta(R.string.settings, R.drawable.ic_settings)
     Act.SCREENSAVER -> ActionMeta(R.string.screensaver, R.drawable.ms_bedtime)
+    Act.POWER -> ActionMeta(R.string.act_power, R.drawable.ic_power)
     Act.NEXT_SHOWS -> ActionMeta(R.string.next_show_list, R.drawable.ms_chevron_right) { it.component(Component.CARDS) != null }
     Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> ActionMeta(null, R.drawable.ms_check)
 }

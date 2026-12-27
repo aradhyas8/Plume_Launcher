@@ -152,6 +152,8 @@ internal data class Part(
     val base: Change = Change(), val whens: List<When> = emptyList(), val action: Action? = null, val label: Template? = null,
     val size: Int = Defaults.TEXT_SIZE, val face: String = Defaults.TEXT_FACE, val lines: Int = Defaults.TEXT_LINES,
     val align: String = Defaults.TEXT_ALIGN, val fit: String = Defaults.TEXT_FIT,
+    /** `size: [large, small]`: the size of a text that does not fit on one line in [size]; null: one size. */
+    val small: Int? = null,
     val crop: String = Defaults.IMAGE_CROP, val radius: Int? = null, val shadow: Int = Defaults.SHAPE_SHADOW,
     val shape: String = Defaults.PROGRESS_SHAPE, val thickness: Int = Defaults.PROGRESS_THICKNESS, val track: Tone? = null,
     val source: Source? = null, val controls: List<Act> = emptyList(),

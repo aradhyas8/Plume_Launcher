@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
  * an emulator, no TV, an English device. -e class dev.plume.ThemeMotionCheck.
  */
 class ThemeMotionCheck(private val runner: Instrumentation) {
-    private val parts = ThemePartsCheck(runner)
+    internal val parts = ThemePartsCheck(runner)
     private val context = runner.targetContext
     private val density = context.resources.displayMetrics.density
     private val home get() = parts.home
@@ -46,28 +46,33 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
     /** Atlas places 1 and 2 (dp, from the selected one); -1 and -2 are the same with the signs turned. */
     private val places = mapOf(0 to (0f to 0f), 1 to (52f to 22f), 2 to (100f to 42f), -1 to (-52f to -22f), -2 to (-100f to -42f))
 
-    fun run(test: (String, () -> Unit) -> Unit) = parts.session {
+    fun run(test: (String, () -> Unit) -> Unit) = session {
+        test("atlas/builds with shows and keys reach everything") { builds() }
+        test("atlas/focus and selected animations run and end right") { focusAndSelected() }
+        test("atlas/items sit on a diagonal, both sides, and loop") { diagonal() }
+        test("atlas/40 rapid keys leave one focused show at place 0 and nothing moving") { rapidKeys() }
+        test("atlas/panel opens, holds focus and Back closes it") { panel() }
+        test("atlas/masked and blurred pictures are baked and drawn") { maskedPictures() }
+        test("atlas/the cut-out is drawn over the clock") { layered() }
+        test("atlas/cover with Clear glass shows the cover") { coverClear() }
+        test("atlas/animations off are at once") { animationsOff() }
+        test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
+        test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
+        test("desk/note card enters and exits, focus stays on a shown node") { noteCard() }
+        test("desk/focus and selected motion on the inputs") { deskInputs() }
+        test("board and desk still build and walk, and idle") { samples() }
+        test("a broken theme file falls back to Classic") { broken() }
+        test("classic, rail, reel and wall build with no parts and idle") { shipped() }
+    }
+
+    /** Runs [body] in a session of [parts], with the show picture there and the system's animations on; both are put back. */
+    internal fun session(body: () -> Unit) = parts.session {
         val scale = parts.shell("settings get global animator_duration_scale").trim()
         try {
             // CI starts with animations disabled. The motion checks need normal speed until animationsOff().
             enableAnimations()
             writePicture()
-            test("atlas/builds with shows and keys reach everything") { builds() }
-            test("atlas/focus and selected animations run and end right") { focusAndSelected() }
-            test("atlas/items sit on a diagonal, both sides, and loop") { diagonal() }
-            test("atlas/40 rapid keys leave one focused show at place 0 and nothing moving") { rapidKeys() }
-            test("atlas/panel opens, holds focus and Back closes it") { panel() }
-            test("atlas/masked and blurred pictures are baked and drawn") { maskedPictures() }
-            test("atlas/the cut-out is drawn over the clock") { layered() }
-            test("atlas/cover with Clear glass shows the cover") { coverClear() }
-            test("atlas/animations off are at once") { animationsOff() }
-            test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
-            test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
-            test("desk/note card enters and exits, focus stays on a shown node") { noteCard() }
-            test("desk/focus and selected motion on the inputs") { deskInputs() }
-            test("board and desk still build and walk, and idle") { samples() }
-            test("a broken theme file falls back to Classic") { broken() }
-            test("classic, rail, reel and wall build with no parts and idle") { shipped() }
+            body()
         } finally {
             var failure: Throwable? = null
             fun step(body: () -> Unit) { try { body() } catch (e: Throwable) { if (failure == null) failure = e } }
@@ -81,10 +86,10 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
     // --- Fixture ----------------------------------------------------------------------------------------------
 
     /** One flat colour, so a masked or blurred copy of it is easy to find in a screenshot. */
-    private fun writePicture(width: Int = 640) {
+    internal fun writePicture(width: Int = 640, format: Bitmap.CompressFormat = Bitmap.CompressFormat.PNG) {
         val bmp = Bitmap.createBitmap(width, width * 9 / 16, Bitmap.Config.ARGB_8888).apply { eraseColor(orange) }
         try {
-            picture.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not write the show picture" } }
+            picture.outputStream().use { check(bmp.compress(format, 100, it)) { "Could not write the show picture" } }
         } finally {
             bmp.recycle()
         }
@@ -96,19 +101,19 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         seed(n)
     }
 
-    /** [n] shows called "Motion show k", each with the flat picture. The refresh that Home starts with must land first or it would replace them. */
-    private fun seed(n: Int) {
+    /** [n] shows called "Motion show k" (a [name] of its own starts and ends like that), each with the flat picture. The refresh that Home starts with must land first or it would replace them. */
+    internal fun seed(n: Int, pkg: (Int) -> String = { "dev.plume.test.card$it" }, name: (Int) -> String = { "Motion show $it" }) {
         parts.await("The first cards refresh did not settle") { home.homeCards.watchKey != null }
         val drained = CountDownLatch(1)
         home.io.execute { drained.countDown() }
         check(drained.await(5, TimeUnit.SECONDS)) { "The cards refresh did not drain before the shows were put in" }
         runner.runOnMainSync {
             home.homeCards.showWatchNext(Cards(emptyList(), null, List(n) {
-                Prog("Motion show $it", "Episode $it", 20 + 10 * it, "file://${picture.absolutePath}", null, "dev.plume.test.card$it")
+                Prog(name(it), "Episode $it", 20 + 10 * it, "file://${picture.absolutePath}", null, pkg(it))
             }))
         }
         parts.await("The shows did not appear") { rawItems().count { it.isShown } >= minOf(n, 3) }
-        SystemClock.sleep(1000) // the first look is at rest, whatever motion the shows came in with
+        rest() // the first look is at rest, whatever motion the shows came in with
     }
 
     // --- What is on screen ------------------------------------------------------------------------------------
@@ -121,7 +126,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
 
     private fun index(v: View) = v.contentDescription.toString().substringAfterLast(' ').toInt()
 
-    private fun rawShow(k: Int) = rawItems().first { index(it) == k }
+    internal fun rawShow(k: Int) = rawItems().first { index(it) == k }
 
     /** The index of the focused show, or -1. */
     private fun current(): Int = main { home.currentFocus?.takeIf { it.contentDescription?.startsWith("Motion show") == true }?.let(::index) ?: -1 }
@@ -138,7 +143,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         return a
     }
 
-    private fun title(item: View) = parts.collect(item) { it is TextView && it.text.startsWith("Motion show") }.first()
+    internal fun title(item: View) = parts.collect(item) { it is TextView && it.text.startsWith("Motion show") }.first()
 
     /** How visible the name of show [k] is. Main thread. */
     private fun titleAlpha(k: Int): Float = rawShow(k).let { effAlpha(title(it), it) }
@@ -183,7 +188,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
     }
 
     /** What [read] shows on each frame while [during] runs. */
-    private fun <T> traced(read: () -> T, during: () -> Unit): List<T> {
+    internal fun <T> traced(read: () -> T, during: () -> Unit): List<T> {
         val seen = ArrayList<T>()
         val decor = main { home.window.decorView }
         val listener = ViewTreeObserver.OnPreDrawListener {
@@ -213,8 +218,14 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         return n.get()
     }
 
+    /** Returns once nothing was drawn for 400 ms: whatever moved has arrived. */
+    internal fun rest() {
+        val until = SystemClock.uptimeMillis() + 10_000
+        while (drawsIn(400) > 0) check(SystemClock.uptimeMillis() < until) { "Home does not come to rest" }
+    }
+
     /** Nothing moves, so nothing draws. The clock may tick once in a window: three tries. */
-    private fun idle(what: String) {
+    internal fun idle(what: String) {
         var draws = -1
         repeat(3) {
             SystemClock.sleep(800)
@@ -319,7 +330,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         SystemClock.sleep(250)
         val two = snapshot()
         check(one.indices.all { abs(one[it] - two[it]) <= 0.002f }) { "something still moves 1 s after the last key" }
-        check(drawsIn(400) == 0) { "frames are still drawn 1.4 s after the last key" }
+        idle("atlas after 40 keys")
     }
 
     private fun panelControls(button: View): List<View> = main { home.parts!!.controls.filter { it !== button } }
@@ -520,10 +531,10 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         }
     }
 
-    private fun activities(): Int {
+    internal fun activities(): Int {
         var n = -1
         repeat(4) {
-            System.gc()
+            Runtime.getRuntime().gc() // System.gc() alone does nothing on Android
             SystemClock.sleep(400)
             n = Regex("""Activities:\s*(\d+)""").find(parts.shell("dumpsys meminfo ${context.packageName}"))?.groupValues?.get(1)?.toInt() ?: -1
             if (n == 1) return n

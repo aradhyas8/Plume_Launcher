@@ -1,0 +1,111 @@
+{
+  "schema": 1, "id": "harbor", "name": "Harbor",
+  "style": { "focus": { "rise": 0 } },
+  "motions": {
+    "soft": { "spring": 12 },
+    "slide": { "duration": 260, "ease": "inOut" },
+    "fade": { "duration": 200, "ease": "inOut" }
+  },
+  "start": "cards",
+  "strings": {
+    "en": {
+      "allApps": "All apps", "timer": "Timer", "network": "Network", "plume": "Plume settings", "power": "Power",
+      "tools": "Tools", "tv": "TV settings"
+    }
+  },
+  "states": {
+    "area": { "values": ["content", "sidebar"], "focus": true },
+    "zone": { "values": ["cards", "apps", "tools"], "focus": true }
+  },
+  "components": {
+    "side": {
+      "params": ["icon", "label", "action"],
+      "type": "stack", "width": "fill", "height": 48, "margin": [0, 12, 0, 12], "action": "{param.action}", "label": "{param.label}",
+      "children": [
+        { "type": "shape", "width": "fill", "height": "fill", "radius": 14, "fill": "glass",
+          "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },
+        { "type": "image", "src": "icon:{param.icon}", "width": 24, "height": 24, "gravity": "center_vertical",
+          "margin": [0, 24, 0, 0], "color": "onGlass",
+          "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] },
+        { "type": "text", "text": "{param.label}", "size": 16, "face": "medium", "gravity": "center_vertical",
+          "margin": [0, 64, 0, 16], "color": "onGlass", "alpha": 0, "motion": "fade",
+          "when": [ { "if": { "area": "sidebar" }, "set": { "alpha": 1 } },
+                    { "if": { "focused": true }, "set": { "color": "onInk" } } ] }
+      ]
+    },
+    "show": {
+      "type": "stack", "width": 480, "height": 270, "gravity": "center", "label": "{item.name}",
+      "children": [
+        { "type": "image", "src": "{item.picture}", "crop": "fill", "radius": 16, "width": "fill", "height": "fill" },
+        { "type": "image", "src": "{item.picture}", "blur": 20, "fade": [0.55, 0, 0, 0], "crop": "fill", "radius": 16,
+          "width": "fill", "height": "fill" },
+        { "type": "column", "width": "fill", "gravity": "bottom", "padding": [0, 20, 16, 20], "gap": 4,
+          "alpha": 0, "motion": "fade", "when": [ { "if": { "place": "0" }, "set": { "alpha": 1 } } ],
+          "children": [
+            { "type": "row", "width": "fill", "gap": 12, "children": [
+              { "type": "image", "src": "{item.icon}", "color": "none", "width": 36, "height": 36, "gravity": "center_vertical" },
+              { "type": "text", "text": "{item.name}", "size": [28, 20], "lines": 2, "face": "bold", "color": "#FFFFFF",
+                "weight": 1, "gravity": "center_vertical" } ] },
+            { "type": "text", "text": "{item.episode}", "size": 14, "color": "#FFFFFF" },
+            { "type": "progress", "value": "{item.progress}", "thickness": 4, "color": "accent", "width": "fill" } ] }
+      ]
+    },
+    "tool": {
+      "type": "stack", "width": 168, "height": 72, "label": "{item.name}",
+      "children": [
+        { "type": "shape", "width": "fill", "height": "fill", "radius": 16, "fill": "glass",
+          "when": [ { "if": { "focused": true }, "set": { "fill": "ink" } } ] },
+        { "type": "row", "width": "fill", "height": "fill", "gap": 10, "padding": [0, 14, 0, 14], "children": [
+          { "type": "image", "src": "{item.icon}", "width": 28, "height": 28, "gravity": "center_vertical", "color": "onGlass",
+            "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] },
+          { "type": "text", "text": "{item.name}", "size": 15, "weight": 1, "gravity": "center_vertical", "color": "onGlass",
+            "when": [ { "if": { "focused": true }, "set": { "color": "onInk" } } ] } ] }
+      ]
+    }
+  },
+  "layout": {
+    "type": "stack",
+    "children": [
+      { "type": "column", "id": "content", "width": "fill", "height": "fill", "margin": [0, 72, 0, 0], "padding": [20, 0, 20, 0],
+        "gap": 8, "children": [
+        { "type": "row", "width": "fill", "gap": 16, "padding": [0, 24, 0, 24], "children": [
+          { "type": "text", "text": "{clock.time}", "size": 28, "face": "light" },
+          { "type": "text", "text": "{clock.date}", "size": 16, "gravity": "bottom", "margin": [0, 0, 0, 4] } ] },
+        { "type": "stack", "id": "pages", "width": "fill", "weight": 1, "children": [
+          { "type": "stack", "id": "now", "width": "fill", "height": "fill", "motion": "slide",
+            "when": [ { "if": { "zone": "tools" }, "set": { "x": -960, "alpha": 0 } } ],
+            "children": [
+              { "component": "cards", "title": false, "items": "layers", "loop": true, "motion": "soft",
+                "width": "fill", "height": "fill",
+                "layers": {
+                  "-2": { "x": -300, "y": -50, "scale": 0.5, "alpha": 0.6 },
+                  "-1": { "x": -270, "scale": 0.72, "alpha": 0.9 },
+                  "0": { "x": 0, "scale": 1, "alpha": 1 },
+                  "1": { "x": 270, "scale": 0.72, "alpha": 0.9 },
+                  "2": { "x": 300, "y": -50, "scale": 0.5, "alpha": 0.6 } },
+                "item": { "use": "show" } } ] },
+          { "type": "column", "id": "toolsPage", "width": "fill", "height": "fill", "gap": 16, "padding": [0, 24, 0, 24],
+            "gravity": "center_vertical", "x": 960, "alpha": 0, "motion": "slide",
+            "when": [ { "if": { "zone": "tools" }, "set": { "x": 0, "alpha": 1 } } ],
+            "children": [
+              { "type": "text", "text": "@tools", "size": 26, "face": "medium" },
+              { "type": "list", "id": "tools", "source": "controls", "controls": ["openTimer", "openNetwork", "openTvSettings"],
+                "items": "row", "gap": 12, "width": "fill", "height": 72, "item": { "use": "tool" } } ] } ] },
+        { "component": "apps", "items": "row", "width": "fill" } ] },
+      { "type": "stack", "id": "sidebar", "width": 220, "height": "fill", "gravity": "start", "x": -148, "motion": "slide",
+        "when": [ { "if": { "area": "sidebar" }, "set": { "x": 0 } } ],
+        "children": [
+          { "type": "shape", "width": "fill", "height": "fill", "radius": 0, "fill": "glass", "alpha": 0, "motion": "fade",
+            "when": [ { "if": { "area": "sidebar" }, "set": { "alpha": 1 } } ] },
+          { "type": "column", "width": "fill", "height": "fill", "gap": 8,
+            "children": [
+              { "type": "spacer", "weight": 1 },
+              { "use": "side", "id": "allAppsSide", "icon": "apps", "label": "@allApps", "action": "openAllApps" },
+              { "use": "side", "id": "timerSide", "icon": "timer", "label": "@timer", "action": "openTimer" },
+              { "use": "side", "id": "networkSide", "icon": "wifi", "label": "@network", "action": "openNetwork" },
+              { "use": "side", "id": "plumeSide", "icon": "tune", "label": "@plume", "action": "openPlumeSettings" },
+              { "use": "side", "id": "powerSide", "icon": "moon", "label": "@power", "action": "openPower" },
+              { "type": "spacer", "weight": 1 } ] } ] }
+    ]
+  }
+}

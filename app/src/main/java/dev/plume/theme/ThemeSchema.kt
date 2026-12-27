@@ -48,7 +48,7 @@ internal object ThemeSchema {
     /** What a `use` may give besides its parameters; they replace the definition's own. */
     val USE_KEYS = listOf("id", "width", "height", "weight", "margin", "gravity")
 
-    val STATE_KEYS = setOf("values", "setting")
+    val STATE_KEYS = setOf("values", "setting", "focus")
     val SETTING_KEYS = setOf("title", "labels")
     val WHEN_KEYS = setOf("if", "set")
 

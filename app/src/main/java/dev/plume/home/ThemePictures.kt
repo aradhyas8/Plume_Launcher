@@ -13,10 +13,10 @@ import dev.plume.ui.dp
 import java.io.FileNotFoundException
 import java.util.concurrent.Executor
 
-/** What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. */
+/** What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. [own]: the app's icon in its own colours. */
 internal class ItemValues(
     val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null, val picture: String? = null,
-    val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null,
+    val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null, val own: (() -> Drawable?)? = null,
 )
 
 /** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set; else [filter] is its own (a mono style's greyscale). */

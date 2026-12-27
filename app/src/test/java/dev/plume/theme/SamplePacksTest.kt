@@ -32,7 +32,7 @@ class SamplePacksTest {
         return out
     }
 
-    private val packs = listOf("board", "desk", "atlas")
+    private val packs = listOf("board", "desk", "atlas", "harbor")
 
     /** Every object anywhere in [value] under the key [name]. */
     private fun objects(value: Any?, name: String, out: MutableList<JSONObject> = mutableListOf()): List<JSONObject> {
@@ -97,6 +97,16 @@ class SamplePacksTest {
         val layers = objects(json("atlas"), "layers").single()
         for (place in listOf("-2", "-1", "1", "2")) assertTrue("place $place has no x and y", layers.getJSONObject(place).let { it.has("x") && it.has("y") })
         for (lang in listOf("en", "fr", "ar")) assertTrue("atlas has no $lang strings", json("atlas").getJSONObject("strings").has(lang))
+    }
+
+    @Test fun harborUsesEachRefinementAndHasFiveSideControls() {
+        val text = file("harbor").readText()
+        for (key in listOf("\"size\": [28, 20]", "\"focus\": true", "\"openPower\"", "\"color\": \"none\"", "\"blur\"", "\"layers\"",
+            "\"progress\"", "\"place\"", "\"x\": -960")) assertTrue("harbor does not use $key", text.contains(key))
+        val states = json("harbor").getJSONObject("states")
+        for (name in listOf("area", "zone")) assertTrue("$name does not follow focus", states.getJSONObject(name).optBoolean("focus"))
+        assertEquals("one use of side per control", 5, values(json("harbor"), "use").count { it == "side" })
+        assertTrue("harbor is over 8 KB", file("harbor").length() <= 8 * 1024)
     }
 
     @Test fun deskSettingsReadInEachLanguageAndFallBackToEnglish() {

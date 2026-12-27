@@ -111,6 +111,7 @@ internal object HomeBuilder {
             null -> componentBlock(ctx, node, space, room)
         }
         view.layoutParams = layoutParams(ctx, node, parent)
+        if (item == null && (node.component != null || node.fixedId)) parts?.area(node.name, view)
         val inside = if (node.part?.action != null || (item != null && owner == null)) view else owner
         if (node.part != null && node.component == null) parts!!.bind(view, node, inside, item) // before its children: tree order
         val gap = node.gap

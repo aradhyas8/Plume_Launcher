@@ -27,6 +27,9 @@ t_instrument_parts=${ADB_INSTRUMENT_PARTS_TIMEOUT:-600}
 # ThemeMotionCheck: Atlas, Desk and the shipped themes with motion, panels, pictures and five recreations; 141 s in one
 # passing run on an API 30 emulator, the limit is 4x that.
 t_instrument_motion=${ADB_INSTRUMENT_MOTION_TIMEOUT:-600}
+# ThemeFocusCheck: Harbor (focus states, pages, titles, own icons) at two screen sizes; 132 s in one
+# run on an API 30 emulator, the limit is 4.5x that.
+t_instrument_focus=${ADB_INSTRUMENT_FOCUS_TIMEOUT:-600}
 t_shell=${ADB_SHELL_TIMEOUT:-30}
 t_logcat=${ADB_LOGCAT_TIMEOUT:-30}
 
@@ -120,6 +123,8 @@ run_check HoldSettings dev.plume.HoldSettingsCheck
 run_check ThemeParts dev.plume.ThemePartsCheck "$t_instrument_parts"
 # Phase 3A of the theme engine: motion, enter and exit, layers, panels, baked pictures (Atlas, and Desk's note card).
 run_check ThemeMotion dev.plume.ThemeMotionCheck "$t_instrument_motion"
+# Theme refinements: focus states, pages, two-size titles, power, own icons, 960 and 1280 dp (Harbor).
+run_check ThemeFocus dev.plume.ThemeFocusCheck "$t_instrument_focus"
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 # Every bundled pack x mono/banner x 720p@213, 1080p@320, 1080p@240 (includes CardsFitCheck). It resets the
@@ -157,4 +162,4 @@ if [ -n "$failed" ]; then
     exit 1
 fi
 
-echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings ThemeParts ThemeMotion AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"
+echo "All device checks passed: EmulatorUiCheck BackgroundTaskRetention Cue IconPacks SettingsTransfer WallpaperUploads CardLinks ListEnds Back HoldSettings ThemeParts ThemeMotion ThemeFocus AppPictures GalleryPreview LayoutFit WhatsNew Upgrade"

@@ -584,7 +584,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** One app drawn by the theme's own item: the same picture as a tile, its banner baked at the item's width. */
     private fun customTile(app: App, item: Node): View = with(a) {
         val width = fixedWidth() ?: if (items == Items.ROW) rowTileWidth() else itemWidth(0)
-        val values = ItemValues(app.pkg, app.label, appMark(app), banner = { appBannerDrawable(app, width) },
+        val values = ItemValues(app.pkg, app.label, appMark(app), own = { ownIcon(app.pkg) }, banner = { appBannerDrawable(app, width) },
             accent = if (parts!!.accented) cachedAccent(app) else null)
         itemView(parts!!, item, values, BLEED_TOP, { it === lastApp }) { launch(app) }.apply { tag = app.pkg }
     }

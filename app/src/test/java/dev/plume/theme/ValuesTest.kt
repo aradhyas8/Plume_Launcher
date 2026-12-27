@@ -40,6 +40,19 @@ class ValuesTest {
         refused(col("""{"type":"text","text":"a","weight":"bold"}"""), "", "layout.children[0].weight")
     }
 
+    @Test fun aTextTakesASecondSmallerSize() {
+        val text = { more: String -> col("""{"type":"text","text":"a","lines":2,$more}""") }
+        assertNull(part(parse(text(""""size":40"""))).small)
+        part(parse(text(""""size":[240,8]"""))).let { assertEquals(listOf(240, 8, 2), listOf(it.size, it.small, it.lines)) }
+        for ((size, anchor) in listOf("[40]" to "size needs [large, small]", "[40,30,20]" to "size needs [large, small]", "[20,40]" to "size: the first size must be the larger one",
+            "[20,20]" to "size: the first size must be the larger one", "[241,20]" to "size[0] must be 8-240", "[20,7]" to "size[1] must be 8-240",
+            "[20,9.5]" to "size[1] must be a whole number", "\"big\"" to "size must be a whole number")) refused(text(""""size":$size"""), "", "layout.children[0].$anchor")
+        refused(text(""""size":[40,20],"fit":"scroll""""), "", "layout.children[0].fit cannot be \"scroll\"")
+        val pack = parse(text(""""size":40,"when":[{"if":{"size":"small"},"set":{"size":[30,20]}}]"""), strings + sizeState, mapOf("size" to "small"))
+        assertEquals(30 to 20, part(pack).run { size to small })
+        refused(text(""""size":40,"when":[{"if":{"dark":true},"set":{"size":[30,20]}}]"""), "", "when[0].set.size cannot change")
+    }
+
     @Test fun everyRefusalNamesItsPath() {
         val text = """{"type":"text","text":"a"""
         val manyControls = List(13) { "\"openTimer\"" }.joinToString(",")
@@ -127,6 +140,41 @@ class ValuesTest {
         refused("""{"type":"column","children":[{"type":"text","text":"a"}]}""", "", "action or a list")
         refused(col("""{"type":"text","text":"a","action":"nextShowList"}""").replace("""{"component":"cards","width":"fill"}""", """{"component":"clock"},{"component":"apps","width":"fill"}"""),
             "", "needs the cards component")
+    }
+
+    private fun area(values: String, more: String = "") = """"states":{"area":{"values":[$values],"focus":true$more}},"""
+
+    @Test fun aStateFollowsFocusBetweenNodes() {
+        val layout = { more: String -> """{"type":"row","children":[{"type":"column","id":"side","children":[$go]$more},{"type":"text","id":"go","text":"Go","action":"openTimer"},
+            {"type":"text","id":"plain","text":"a","when":[{"if":{"area":"cards"},"set":{"alpha":0}}]},{"type":"stack","id":"inner","weight":1,"children":[{"component":"cards","width":"fill",
+            "item":{"type":"stack","id":"card","width":9,"children":[{"type":"text","text":"a"}]}},{"type":"list","id":"dots","source":"inputs","item":$box}]}]}""" }
+        val pack = parse(layout(""), area(""""cards","side","go","inner","dots""""))
+        assertTrue(pack.states.single().focus)
+        assertEquals(mapOf("area" to "cards"), pack.values)
+        assertEquals(mapOf("area" to "cards"), part(pack, 2).whens.single().tests)
+        assertFalse(parse(layout(""), """"states":{"area":{"values":["cards","b"],"focus":false}},""").states.single().focus)
+        for (id in listOf("nope", "plain", "card", "row", "apps")) refused(layout(""), area(""""cards","$id""""), "states.area.values[1]: no component, control, list", "\"$id\"")
+        refused(layout(""), area(""""cards","side"""").replace("true", "1"), "states.area.focus must be a boolean")
+        refused(layout(""), area(""""cards","side"""", ""","setting":{"title":"T","labels":["a","b"]}"""), "states.area.focus: a state that follows focus cannot be a setting")
+        for (action in listOf("set:area=side", "next:area")) refused(layout("").replace("openTimer", action), area(""""cards","side""""), "layout.children[1].action: the state \"area\" follows focus")
+        refused(layout("").replace("\"area\":\"cards\"", "\"area\":\"zzz\""), area(""""cards","side""""), "if.area must be one of")
+    }
+
+    @Test fun aStateMayFollowFocusToWhatASettingLeavesOut() {
+        val hidden = { set: String -> """"when":[{"if":{"size":"small"},"set":{$set}}]""" }
+        val layout = """{"type":"stack","children":[{"component":"cards","width":"fill"},
+            {"type":"column","id":"side","children":[$go,{"use":"bar"},{"type":"row","id":"deep","children":[$go]}],${hidden(""""visible":false""")}}]}"""
+        val top = strings + """"components":{"bar":{"type":"stack","children":[{"component":"topBar"}]}},"states":{"size":{"values":["big","small"],"setting":{"title":"@t","labels":["@a","@b"]}},
+            "area":{"values":["cards","side","deep","topBar"],"focus":true}},"""
+        ThemeFile.check(file(layout, top).toByteArray(), "t", vocab)
+        assertEquals(1, parse(layout, top, mapOf("size" to "small")).layout.children.size)
+        refused(layout, top.replace("\"deep\"", "\"gone\""), "states.area.values[2]")
+    }
+
+    @Test(timeout = 5000) fun aPartLeftOutWithDefinitionsUsedTwiceEachIsReadOnce() {
+        val defs = (0 until 40).joinToString(",") { """"d$it":{"type":"row","children":[{"use":"d${it + 1}"},{"use":"d${it + 1}"}]}""" } + ""","d40":{"component":"topBar"}"""
+        val layout = """{"type":"stack","children":[{"component":"cards","width":"fill"},{"type":"row","visible":false,"children":[{"use":"d0"}]}]}"""
+        assertEquals(1, parse(layout, """"components":{$defs},"states":{"area":{"values":["cards","topBar"],"focus":true}},""").layout.children.size)
     }
 
     @Test fun stateAndDefinitionLimitsAreRefused() {

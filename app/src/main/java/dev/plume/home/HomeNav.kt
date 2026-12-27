@@ -121,12 +121,12 @@ internal fun liesToward(key: Int, from: Box, to: Box): Boolean = focusDir(key).l
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     wide?.finish() // the boxes are read from the screen: not while Home still grows back from the wide settings
     parts?.takeIf { it.panel != null }?.let { own ->
-        val stops = own.stops()
-        return panelFlow(stops, v, key, sourceBox(v, stops.firstOrNull { it.owns(v) }))
+        val (stops, src) = atGoal(own.stops(), v)
+        return panelFlow(stops, v, key, src)
     }
-    val top = homeTop.stop()
     val cue = isl.cue
-    val stops = homeStops(top)
+    val (stops, src) = atGoal(homeStops(homeTop.stop()), v)
+    val top = stops[2] // homeStops' order
     val cueStop = stops.firstOrNull { it.id == CUE_ID }
     val cards = stops[1].takeIf { homeCards.overlay && homeCards.rowShow() == "down" && homeCards.watchList.isNotEmpty() }
     val hidden = cards?.takeUnless { homeCards.rowOut }
@@ -140,7 +140,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     // Cue owns its keys until Down leaves its bottom control. Down goes to the box under the Cue (apps, cards, or a
     // revealed overlay), never back up to the bar; apps-first is only the fallback when no box lies below.
     if (v === cue) {
-        fun out(k: Int) = when (val move = navFlow(stops.filter { it !== top && it !== cueStop }, null, k, viewBox(cue), hidden = hidden)) {
+        fun out(k: Int) = when (val move = navFlow(stops.filter { it !== top && it !== cueStop }, null, k, src, hidden = hidden)) {
             is Nav.Focus -> move.view
             is Nav.Reveal -> reveal(move.stop, null)
             else -> null
@@ -151,13 +151,30 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         }
     }
     val owner = stops.firstOrNull { it.owns(v) }
-    val src = sourceBox(v, owner)
     val revealed = cards?.takeIf { homeCards.rowOut }
     return when (val move = navFlow(stops, v, key, src, revealed, homeCards.revealedFrom, hidden)) {
         is Nav.Reveal -> reveal(move.stop, owner?.id)
         is Nav.Unreveal -> move.view ?: homeFallback(cue.takeIf { homeCards.revealedFromCue })
         else -> move.view
     }
+}
+
+/** This stop with its box fixed at [b], however far its view has moved since. */
+internal fun <T> Stop<T>.at(b: Box?) = Stop(id, { b }, entry, owns, step, edge)
+
+/**
+ * [stops] and [v]'s own box ([sourceBox]) as they are when every move of the theme is done, so a key pressed in the middle of
+ * a slide picks the target the slide is going to. Only the boxes are read inside [Mover.atEnd]; the flow runs after it, as it
+ * has side effects (an entry can select a layer, take focus and start motion). A theme without parts has no such moves.
+ */
+private fun MainActivity.atGoal(stops: List<Stop<View>>, v: View): Pair<List<Stop<View>>, Box?> {
+    val mover = parts?.mover ?: return stops to sourceBox(v, stops.firstOrNull { it.owns(v) })
+    lateinit var out: Pair<List<Stop<View>>, Box?>
+    mover.atEnd {
+        val fixed = stops.map { s -> s.at(s.box()) }
+        out = fixed to sourceBox(v, fixed.firstOrNull { it.owns(v) })
+    }
+    return out
 }
 
 /**

@@ -75,6 +75,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         var far = false // see showPictures
         var place: Int? = null // in layers: the steps from the selected item
         val banner by lazy(LazyThreadSafetyMode.NONE) { item?.banner?.invoke() }
+        val own by lazy(LazyThreadSafetyMode.NONE) { item?.own?.invoke()?.let { Mark(it, mono = false) } }
     }
 
     /** One node with its view, and what the view shows now, so only what changed is set. */
@@ -101,6 +102,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val replaced = view === group.view && group.item != null && node.testsFocus()
         /** An item its list lifts: size and height are the list's. */
         val lifted = view === group.view && group.item != null && !node.testsFocus()
+        /** Shown against its conditions, as focus is in it. */
+        var kept = false
         var place = if (lifted) Place(scale = Float.NaN, y = Float.NaN) else Place()
 
         /** A shape that can be filled with ink. */
@@ -128,6 +131,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     private val groups = LinkedHashMap<View?, Group>()
     private val states = HashMap(pack.values)
+    /** The states that follow focus, and the views of the nodes they name. */
+    private val following = pack.states.filter { it.focus }.associateBy { it.name }
+    private val areas = HashMap<String, View>()
+    private var followed = false // the first place focus is found in is no move
+    private val refocused = Runnable { followFocus(if (followed) Pace.FOCUS else Pace.NOW) }
     private var styled = false // the first look is known: before it nothing can be drawn
     private var inkQueued = false
     private var itemInk: Int? = null // a rebuilt item starts in the last one's colour, not in a flash of the theme's
@@ -158,6 +166,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                     }
                     textSize = part.size.toFloat()
                     maxLines = part.lines
+                    if (part.small != null) (this as? PartText)?.small(part.small.toFloat())
                     ellipsize = TextUtils.TruncateAt.END
                     includeFontPadding = false
                     if (ticks) fontFeatureSettings = "tnum" // every digit as wide as the next
@@ -175,6 +184,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         }
     }
 
+    /** Called from HomeBuilder for each node outside items that has an id. */
+    fun area(name: String, view: View) {
+        if (following.values.any { name in it.values }) areas[name] = view
+    }
+
     /** Called from HomeBuilder for each node with a part. [owner]: the control or item it belongs to, itself included. */
     fun bind(view: View, node: Node, owner: View?, item: ItemValues?) {
         val group = groups.getOrPut(owner) { Group(owner, item) }
@@ -183,9 +197,10 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val b = Bound(view, node, group, lifts = action != null && !node.testsFocus())
         group.nodes += b
         if (item != null) b.ink = itemInk
-        // One thing that fades needs no buffer to fade in. A text that scrolls fades its edges, and does.
+        // One thing that fades needs no buffer to fade in. A text that scrolls fades its edges, and does. A bar lies on its track:
+        // on its own pale one that shows by a sixteenth at most, on a colour of the theme's more, so that one keeps the buffer.
         val part = b.part
-        if ((view is PartText || view is ImageView || node.type == NodeType.SHAPE) &&
+        if ((view is PartText || view is ImageView || view is PartBar && part.track == null || node.type == NodeType.SHAPE) &&
             (part.motion != null || part.enter != null || part.exit != null || part.whens.any { it.set.alpha != null })) view.forceHasOverlappingRendering(false)
         if (node.type == NodeType.IMAGE) {
             view.outlineProvider = object : ViewOutlineProvider() {
@@ -325,6 +340,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val back = "network" in groups && !online && a.netCaps != null
         if ("network" in groups) online = a.netCaps != null
         if (back && !republishing) retryPictures()
+        if ("inputs" in groups) queueFollow() // Home is shown, or the first apps are there: neither has to move focus to tell of it
     }
 
     /** Look, ink or glass changed: everything again. */
@@ -340,27 +356,52 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     fun start() {
         if (!styled) restyle()
         for (list in lists) list.render()
-        if (data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
+        if (following.isNotEmpty() || data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
         changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists")
+        followFocus(Pace.NOW)
         mover.on = true // only now: what changed while Home was hidden is there at once
     }
 
     /** Home hidden. */
     fun stop() {
         a.window.decorView.viewTreeObserver.removeOnGlobalFocusChangeListener(picked)
+        a.ui.removeCallbacks(refocused)
         data.stop()
         mover.on = false
         mover.finish()
     }
 
-    /** Which app, input or control has focus, for "2 of 5". */
+    /** Which app, input or control has focus, for "2 of 5", and which area, for the states that follow it. */
     private val picked = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+        queueFollow()
         val group = now?.let(::groupOf) ?: return@OnGlobalFocusChangeListener
         val tag = (if (group == "apps") now.tag else now.getTag(R.id.themePart)) as? String
             ?: return@OnGlobalFocusChangeListener
         data.select(group, tag)
         changed(group)
+    }
+
+    /** Follows focus once it has settled: a row that is built again lets go of it and takes it back. */
+    private fun queueFollow() {
+        if (following.isEmpty()) return
+        a.ui.removeCallbacks(refocused)
+        a.ui.post(refocused)
+    }
+
+    /** The states that follow focus go to where it is. In none of their nodes, they stay. */
+    private fun followFocus(pace: Pace) {
+        if (following.isEmpty() || a.apps.isEmpty()) return // before the first apps are read, focus only stands in for them
+        followed = followed || areas.values.any { it.hasFocus() }
+        val moved = following.values.filter { state ->
+            val now = state.values.firstOrNull { areas[it]?.hasFocus() == true } ?: states[state.name]
+            states.put(state.name, now) != now
+        }
+        // What stayed only because focus was in it goes now.
+        val nodes = all().filter { b -> moved.any { it.name in b.names } || b.kept && !b.view.hasFocus() }
+        if (nodes.isEmpty()) return
+        update(nodes, pace)
+        queueInk()
     }
 
     /** "apps", "inputs" or "controls" for an app or list item; null for anything else. */
@@ -444,7 +485,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         b.now = c
         val there = when (b.node.type) {
             NodeType.TEXT -> text(b, c.text?.text(b))
-            NodeType.IMAGE -> image(b, c.src)
+            NodeType.IMAGE -> image(b, c.src, plain = c.color === Tone.None)
             NodeType.PROGRESS -> c.value?.text(b)?.toFloatOrNull()?.also { (b.view as PartBar).share = it.coerceIn(0f, 1f) } != null
             else -> true
         }
@@ -454,7 +495,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (control == null) b.part.label?.let { b.view.contentDescription = it.text(b) }
         else if (b === control || b.node.type == NodeType.TEXT) control.view.contentDescription =
             control.part.label?.text(control) ?: b.group.nodes.firstOrNull { it.text != null }?.text
-        if ((!there || c.visible == false || b.part.panel != panel && b.part.panel != null) && !hiddenByFocus(b, c)) return false
+        val closed = b.part.panel != panel && b.part.panel != null
+        val hide = !there || c.visible == false || closed
+        // A node that tests a state that follows focus waits until focus has left it: else two could hide each other without end.
+        b.kept = hide && !closed && b.view.hasFocus() && b.names.any { it in following }
+        if (hide && !b.kept && !hiddenByFocus(b, c)) return false
         val back = leaving.remove(b.view)
         if (hidden) {
             b.view.visibility = View.VISIBLE
@@ -632,8 +677,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     // ---------- pictures ----------
 
-    /** Shows [src]; false when its live picture is missing or cannot be read. */
-    private fun image(b: Bound, src: Template?): Boolean {
+    /** Shows [src]; false when its live picture is missing or cannot be read. [plain]: an app's icon keeps its own colours. */
+    private fun image(b: Bound, src: Template?, plain: Boolean): Boolean {
         val live = src?.live?.firstOrNull()
         val name = live ?: src?.render { null } ?: return false
         val banner = if (live == "item.banner") b.group.banner ?: return false else null
@@ -642,20 +687,24 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             SHOW_PICTURE -> data.text(live) ?: return false
             else -> null
         }
-        val key = uri ?: if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)
+        val own = plain && (live == "item.icon" || live == "show.icon")
+        val key = uri ?: (if (live == null || live.startsWith("item.")) name else name + (data.text(live) ?: return false)) + if (own) " own" else ""
         if (key == b.src) return uri !in failed
         b.src = key
         b.uri = uri
-        b.mark = if (live == "item.icon") b.group.item?.icon else if (uri == null && live != null || name.startsWith("icon:")) data.picture(name) else null
+        val icon = if (!own) null else if (live == "item.icon") b.group.own else a.homeCards.show?.pkg?.let(a::ownIcon)?.let { Mark(it, mono = false) }
+        b.mark = icon ?: if (live == "item.icon") b.group.item?.icon else if (uri == null && live != null || name.startsWith("icon:")) data.picture(name) else null
         val part = b.part
         val theme = pack.id
         val baked = part.blur != null || part.fade != null || part.mask != null
         val store = pictures
         b.read = when {
             uri != null -> { ctx, w, h ->
-                // The width that also covers the height, if the picture is no wider than 16:9. Full colour where 565 would show.
-                val wide = maxOf(w, h * 16 / 9).takeIf { it > 0 } ?: ctx.resources.displayMetrics.widthPixels
-                store.decodeUri(uri, wide, if (baked || wide * 2 >= ctx.resources.displayMetrics.widthPixels) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565, exact = true)
+                // The width that also covers the height, if the picture is no wider than 16:9. Full colour, twice the memory,
+                // only where 565 would show: under a bake, or over the whole screen.
+                val screen = ctx.resources.displayMetrics.widthPixels
+                val wide = maxOf(w, h * 16 / 9).takeIf { it > 0 } ?: screen
+                store.decodeUri(uri, wide, if (baked || (if (w > 0) w else wide) >= screen) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565, exact = true)
             }
             banner is BitmapDrawable && baked -> { _, _, _ -> banner.bitmap }
             live == null && b.mark == null -> { _, w, h -> store.themeFile(theme, name, w, h) }

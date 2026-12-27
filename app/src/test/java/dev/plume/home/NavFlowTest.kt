@@ -348,4 +348,15 @@ class NavFlowTest {
     @Test fun anOpenPanelLeavesOtherKeysAlone() {
         assertNull(panelFlow(panel, "#0", KeyEvent.KEYCODE_BACK, srcBox = panelTop))
     }
+
+    // A dock sliding in from the right is read live at x 1500 (right of the source) while it is going to rest at x 0 (below it).
+    @Test fun goalBoxesPickTheGoalTargetWhereLiveBoxesPickAnother() {
+        val src = Box(100, 100, 300, 200)
+        val side = stop("side", box = Box(500, 300, 700, 400))
+        val dock = stop("dock", box = Box(1500, 300, 1700, 400))
+        val live = navFlow(listOf(side, dock), "x", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = src)
+        assertEquals("side.entry", live.view) // the dock is still far right, out of the beam
+        val goal = navFlow(listOf(side, dock.at(Box(100, 300, 300, 400))), "x", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = src)
+        assertEquals("dock.entry", goal.view)
+    }
 }

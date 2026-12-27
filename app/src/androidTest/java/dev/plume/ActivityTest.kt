@@ -55,6 +55,8 @@ class ActivityTest : Instrumentation() {
     private var layoutFitOnly = false
     private var partsOnly = false
     private var motionOnly = false
+    private var focusThemeOnly = false
+    private var onlyTests: String? = null
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -82,6 +84,8 @@ class ActivityTest : Instrumentation() {
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         partsOnly = arguments?.getString("class") == ThemePartsCheck::class.java.name
         motionOnly = arguments?.getString("class") == ThemeMotionCheck::class.java.name
+        focusThemeOnly = arguments?.getString("class") == ThemeFocusCheck::class.java.name
+        onlyTests = arguments?.getString("only")
         start()
     }
 
@@ -164,6 +168,11 @@ class ActivityTest : Instrumentation() {
         }
         if (motionOnly) {
             ThemeMotionCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (focusThemeOnly) {
+            ThemeFocusCheck(this, onlyTests).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
