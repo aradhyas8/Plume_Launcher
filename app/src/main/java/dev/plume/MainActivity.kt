@@ -264,9 +264,11 @@ class MainActivity : Activity() {
     internal lateinit var homeTop: TopRow
     internal lateinit var homeCards: WatchRow
 
-    /** The theme's visibility may have changed which list can replace the card title. */
-    internal fun refreshCardTitle() {
-        if (::homeCards.isInitialized) homeCards.refreshTitle()
+    /** The theme's parts changed: another list may replace the card title, and another cover the wallpaper. */
+    internal fun followCards() {
+        if (!::homeCards.isInitialized) return
+        homeCards.refreshTitle()
+        homeCards.followCover()
     }
     internal lateinit var allApps: View
     internal lateinit var glass: GlassLayer // paints the blurred wallpaper under glass tiles
@@ -701,6 +703,7 @@ class MainActivity : Activity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         pictures.clearPictures()
+        cover?.trim()
     }
 
     override fun onDestroy() {
@@ -882,8 +885,13 @@ class MainActivity : Activity() {
         get() = cover?.now.let { if (it == null) field else it.sharp }
 
     /** The shown picture (a video's first frame) as [glassScreen] pixels, not blurred; null for a plain background. */
-    internal var glassPixels: IntArray? = null
-        get() = cover?.now?.screen ?: field
+    internal var glassPixels: IntArray?
+        get() = cover?.now?.screen ?: ownPixels
+        set(v) { ownPixels = v; cover?.wallpaperChanged() }
+
+    /** The wallpaper's own, also while a cover stands in for it. */
+    internal var ownPixels: IntArray? = null
+        private set
 
     /** The wallpaper's own blurs, kept while a cover stands in for it. */
     internal var wpFrost: Frost? = null
