@@ -762,7 +762,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             wide?.finish() // the hint is placed by what is on the screen
             editing = true
             moveOnce = once
-            showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint, moveArrows(appTileCount(), items, columns, paged)))
+            showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint, moveArrows(if (once) kept else appTileCount(), items, columns, paged)))
             (grab ?: host?.getChildAt(0))?.requestFocus()
             setGrabbed(grab)
         }
@@ -804,10 +804,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             }
             if (e.action != KeyEvent.ACTION_DOWN) return e.keyCode in EDIT_KEYS
             if (e.keyCode in EDIT_KEYS) {
-                val j = appStep(i, e.keyCode, appTileCount(), items, columns, paged)
-                if (j !in 0 until appTileCount()) return true
+                // A held app moves among the apps on Home only: the others have no order of their own.
+                val count = if (grabbed === v) kept else appTileCount()
+                val j = appStep(i, e.keyCode, count, items, columns, paged)
+                if (j !in 0 until count) return true
                 if (grabbed === v) {
-                    if (j >= kept) return true // the apps that are not on Home have no order of their own
                     swapChildren(row, i, j)
                     parts?.changed("apps") // the place of a tile in "2 of 5" moved
                     showNames()
