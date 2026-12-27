@@ -184,9 +184,10 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val b = Bound(view, node, group, lifts = action != null && !node.testsFocus())
         group.nodes += b
         if (item != null) b.ink = itemInk
-        // One thing that fades needs no buffer to fade in. A text that scrolls fades its edges, and does.
+        // One thing that fades needs no buffer to fade in. A text that scrolls fades its edges, and does. A bar lies on its track:
+        // on its own pale one that shows by a sixteenth at most, on a colour of the theme's more, so that one keeps the buffer.
         val part = b.part
-        if ((view is PartText || view is ImageView || node.type == NodeType.SHAPE) &&
+        if ((view is PartText || view is ImageView || view is PartBar && part.track == null || node.type == NodeType.SHAPE) &&
             (part.motion != null || part.enter != null || part.exit != null || part.whens.any { it.set.alpha != null })) view.forceHasOverlappingRendering(false)
         if (node.type == NodeType.IMAGE) {
             view.outlineProvider = object : ViewOutlineProvider() {
@@ -654,9 +655,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val store = pictures
         b.read = when {
             uri != null -> { ctx, w, h ->
-                // The width that also covers the height, if the picture is no wider than 16:9. Full colour where 565 would show.
-                val wide = maxOf(w, h * 16 / 9).takeIf { it > 0 } ?: ctx.resources.displayMetrics.widthPixels
-                store.decodeUri(uri, wide, if (baked || wide * 2 >= ctx.resources.displayMetrics.widthPixels) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565, exact = true)
+                // The width that also covers the height, if the picture is no wider than 16:9. Full colour, twice the memory,
+                // only where 565 would show: under a bake, or over the whole screen.
+                val screen = ctx.resources.displayMetrics.widthPixels
+                val wide = maxOf(w, h * 16 / 9).takeIf { it > 0 } ?: screen
+                store.decodeUri(uri, wide, if (baked || (if (w > 0) w else wide) >= screen) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565, exact = true)
             }
             banner is BitmapDrawable && baked -> { _, _, _ -> banner.bitmap }
             live == null && b.mark == null -> { _, w, h -> store.themeFile(theme, name, w, h) }
