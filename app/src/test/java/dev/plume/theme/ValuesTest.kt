@@ -604,6 +604,16 @@ class ValuesTest {
         refused(stack("""{"type":"shape"}""").replace("{\"type\":\"stack\"", "{\"type\":\"stack\",\"behindWallpaper\":true"), "", "behindWallpaper is not allowed at the root")
     }
 
+    @Test fun theStackBehindTheWallpaperMayFitTheLand() {
+        val stack = { value: String -> col("""{"type":"stack","behindWallpaper":$value,"children":[{"type":"shape"}]}""") }
+        assertNull(part(parse(stack("true"))).behindFit)
+        part(parse(stack("""{"scale":[0.7,1.2],"rise":24}"""))).let { assertTrue(it.behind); assertEquals(BehindFit(.7f, 1.2f, 24), it.behindFit) }
+        assertEquals(BehindFit(rise = 10), part(parse(stack("""{"rise":10}"""))).behindFit)
+        for ((value, anchor) in listOf("""{"size":1}""" to "Unknown key layout.children[0].behindWallpaper.size", """{"scale":0.8}""" to "scale needs [smallest, largest]",
+            """{"scale":[1,0.8]}""" to "scale: the first must be the smaller one", """{"scale":[0.4,1]}""" to "scale[0] must be a number from 0.5 to 2.0",
+            """{"rise":241}""" to "rise must be 0-240", "1" to "behindWallpaper must be")) refused(stack(value), "", anchor)
+    }
+
     @Test fun panelsOpenByName() {
         val panel = { name: String, more: String, inside: String -> """{"type":"column","panel":"$name"$more,"children":[$inside]}""" }
         // The test and the action come before the panel they name.

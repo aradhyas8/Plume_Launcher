@@ -102,7 +102,7 @@ internal object HomeBuilder {
                 clipChildren = false
                 clipToPadding = false
             }
-            NodeType.STACK -> (if (node.part?.behind == true) BehindStack(parts!!.a) else FrameLayout(ctx)).apply {
+            NodeType.STACK -> (if (node.part?.behind == true) BehindStack(parts!!.a, node.part.behindFit) else FrameLayout(ctx)).apply {
                 clipChildren = false
                 clipToPadding = false
             }

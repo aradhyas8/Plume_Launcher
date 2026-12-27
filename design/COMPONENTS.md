@@ -470,6 +470,8 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.
 - **Foreground.** Put a cut-out picture over a node in a `stack`, or set `behindWallpaper` on a stack: its content ends at
   the skyline of a still wallpaper. Plume finds a line only where dark land meets a calmer sky; else nothing is cut.
+  With `scale` and `rise` the stack also takes the size and height at which it still reads there. That is drawn, not laid
+  out: focus, glass and the measured text colour inside keep the place of the layout.
 - **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,
   TalkBack skips the rest, and focus goes back to where it was.
 - **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; `start` names where focus

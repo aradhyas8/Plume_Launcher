@@ -63,6 +63,9 @@ internal data class Motion(val duration: Int? = null, val ease: Ease = Ease.OUT,
  */
 internal data class Layers(val places: Map<Int, Layer>, val loop: Boolean = false, val motion: Motion? = null)
 
+/** How a stack behind the wallpaper's foreground may change so that it can be read there: its scale, and how far up it may go in dp. */
+internal data class BehindFit(val least: Float = 1f, val most: Float = 1f, val rise: Int = 0)
+
 /** One place: the item's look there, and its drawing order ([z] null: the nearer to the selected one, the higher). */
 internal data class Layer(val look: Change, val z: Int? = null)
 

@@ -164,6 +164,8 @@ internal data class Part(
     val blur: Int? = null, val fade: Edges? = null, val mask: String? = null,
     /** A stack drawn behind the wallpaper's foreground, when the wallpaper has a clear one. */
     val behind: Boolean = false,
+    /** Only with [behind]; null: the stack stays as the layout has it. */
+    val behindFit: BehindFit? = null,
     /** A container over Home that `open:<name>` shows. */
     val panel: String? = null,
 )
