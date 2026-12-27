@@ -648,6 +648,8 @@ next, −1 the one before. Left and Right step.
 - `visible: false`: the item only passes through that place on its way in or out. Not on 0.
 - An item whose place is not given is not shown. It leaves by the nearest place on its side.
 - `loop: true`: the first comes after the last.
+- In a loop, an item that changes sides leaves by the outermost place and comes in on the other side as soon as it is out of
+  sight. Put that place off the screen, or the item is seen to jump.
 - The item needs a `width` and a `height`, in dp or `fill` (the box of the list). Its `gravity` places the selected item
   in the box.
 - Inside the item, `when` can test `place`, and its nodes move by their own `motion`.
