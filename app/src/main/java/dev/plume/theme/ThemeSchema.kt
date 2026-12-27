@@ -53,8 +53,9 @@ internal object ThemeSchema {
     val WHEN_KEYS = setOf("if", "set")
 
     val STYLE_KEYS = setOf("type", "space", "shape", "focus", "settings")
-    val STYLE_SETTINGS_KEYS = setOf("view")
+    val STYLE_SETTINGS_KEYS = setOf("view", "ground")
     val STYLE_SETTINGS_VIEWS = setOf("side", "wide")
+    val STYLE_SETTINGS_GROUNDS = setOf("plain", "blur")
     val STYLE_TYPE_KEYS = setOf("dateSize", "weatherSize", "featuredSize", "appsTitleSize", "rowTitleSize", "tileLabelSize")
     val STYLE_SPACE_KEYS = setOf("gridGap", "titleGap")
     val STYLE_SHAPE_KEYS = setOf("tileRadius", "cardRadius")
@@ -66,6 +67,7 @@ internal object ThemeSchema {
     val IMAGE_CROPS = setOf("fill", "fit")
     val PROGRESS_SHAPES = setOf("bar", "ring")
     val CARDS_VIEWS = setOf("row", "carousel")
+    val TOP_BAR_FOCUS = setOf("glass", "solid")
     val CARDS_COVERS = setOf("picture", "blur")
     val GLASS_VALUES = setOf("off", "frosted", "clear")
 
@@ -83,7 +85,7 @@ internal object ThemeSchema {
         "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "network.connected",
         "apps.count", "apps.selected", "inputs.count", "inputs.selected", "controls.count", "controls.selected", "item.name",
         "item.episode", "item.left", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
-        "lists.count", "lists.selected", "apps.row",
+        "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area",
     )
     val LIVE_PICTURES = setOf("weather.icon", "network.icon", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
     val LIVE_NUMBERS = setOf("timer.progress", "item.progress", "show.progress")

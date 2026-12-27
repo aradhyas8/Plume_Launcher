@@ -27,7 +27,7 @@ internal enum class NodeType {
 /** The five components a theme may place. [keys] are its own properties beyond the common node keys. */
 internal enum class Component(val keys: Set<String>) {
     CLOCK(setOf("size", "face")),
-    TOP_BAR(setOf("order")),
+    TOP_BAR(setOf("order", "focus")),
     APPS(setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged")),
     CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover")),
     CUE(emptySet()),
@@ -114,6 +114,8 @@ internal data class Node(
     val clockSize: Int? = null,
     val clockFace: String? = null,
     val order: List<String>? = null,
+    /** Top bar only: "solid" puts the focused icon on a disc of the bar's text colour; null: "glass", Plume's own. */
+    val focus: String? = null,
     val items: Items? = null,
     /** Grid columns, or [AUTO_COLUMNS]: as many as fit the box at the home row's tile size. */
     val columns: Int? = null,

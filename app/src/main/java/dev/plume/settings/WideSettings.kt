@@ -1,12 +1,14 @@
 package dev.plume.settings
 
 import android.animation.ValueAnimator
+import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.EASE
 import dev.plume.R
 import dev.plume.home.fitInk
 import dev.plume.ui.dp
+import dev.plume.wallpaper.frostedBlur
 
 /** How big Home is beside the settings, and how far down it stands in dp: under the panel's title line. */
 private const val SMALL = 0.42f
@@ -15,7 +17,7 @@ private const val WIDE_MS = 320L
 
 /**
  * `style.settings.view: "wide"`: while Plume settings are open, every layer under them stands together as one small live
- * Home at the side, on the plain ground. It is only scaled and moved, never laid out again.
+ * Home at the side, on the plain ground or the blurred wallpaper. It is only scaled and moved, never laid out again.
  */
 internal class WideHome(private val a: MainActivity) {
     private var share = 0f // 0: the whole Home, 1: the small one
@@ -42,8 +44,15 @@ internal class WideHome(private val a: MainActivity) {
         // The frost is a layer of its own that reads from the screen where the tiles are: scaled with them it would be
         // scaled twice. The tiles keep their tint without it.
         a.glass.visibility = View.INVISIBLE
+        dress()
         // Before the first frame (the settings open again after a new theme) there is nothing to move from.
         if (share == to || a.layout.root?.isLaidOut != true || !a.homeApps.animationsOn() || !ValueAnimator.areAnimatorsEnabled()) place(to) else move.start()
+    }
+
+    /** What stands behind the small Home: with `style.settings.ground: "blur"` the wallpaper, blurred, when it is a picture. */
+    fun dress() {
+        if (!a.homePack.blurSettings || share == 0f && to == 0f) return
+        a.frostedBlur()?.let { a.layout.root?.background = BitmapDrawable(a.resources, it) } ?: a.layout.root?.setBackgroundColor(a.ground)
     }
 
     /** To the end of the motion, for what reads places from the screen. */
@@ -69,6 +78,7 @@ internal class WideHome(private val a: MainActivity) {
         }
         if (at > 0f) return
         a.glass.visibility = View.VISIBLE
+        if (a.homePack.blurSettings) a.layout.root?.setBackgroundColor(a.ground)
         // What a setting changed meanwhile was measured on the small Home.
         a.homeCards.placeRow(animate = false)
         a.fitInk(fade = false)

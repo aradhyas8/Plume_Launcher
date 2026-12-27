@@ -109,6 +109,7 @@ refused.
 | `clock` | `size` | `38`, `48`, `60` | `clock_size` | always |
 | | `face` | `light`, `bold`, `serif` | `clock_style` | always |
 | `topBar` | `order` | list of top-bar icon keys; must keep `"plume"`; no repeats | `top_bar` | always |
+| | `focus` | `glass` (default), `solid` | none | always |
 | `apps` | `items` | `row` (default), `column`, `grid` | none | always |
 | | `columns` | 1–8, or `"auto"` | none | required with `grid`, refused otherwise |
 | | `iconSize` | whole number 32–128 (dp); `column` only | none | `items` = `column` |
@@ -128,6 +129,8 @@ refused.
 
 Components take no `padding` and no `children`. `apps` and `cards` also take `item` (§13.4, §13.5).
 
+- `focus`: how the selected icon looks. `glass` is Plume's own disc. `solid` is a plain disc in the bar's text colour
+  (white or near-black, by the wallpaper) with the icon in the opposite one, without frost or a shadow, on every Glass style.
 - `paged`: the box shows one row of apps. Left and Right run on; Up and Down turn to the row before or after, in one
   motion. The live value `apps.row` is the row on show, from 0.
 - `cover`: once the selection rests (300 ms) the selected show's picture, as it is or blurred, stands in for the wallpaper,
@@ -183,6 +186,7 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `rise` | dp | 0–16 | 4 |
 | | `duration` | ms | 0–500 | 160 |
 | `settings` | `view` | | `side`, `wide` | `side` |
+| | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -192,6 +196,8 @@ tile never covers its neighbour. `rise` is how far a focused standard tile moves
 in proportion, and `0` means nothing rises. `duration` also times the fades that follow focus (row and card titles).
 
 `settings.view`: with `wide`, Plume settings stand beside a small live Home, not over its side. Another value is refused.
+`settings.ground`: what stands behind the small Home: the plain ground, or with `blur` the wallpaper, blurred. A plain
+wallpaper keeps the plain ground.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
@@ -518,6 +524,9 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | network | `network.connected` true / false, `network.icon` |
 | lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (the row on show of `paged` apps, from 0) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
+| top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
+| Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |
+| Plume settings | `settings.area`: `none` (closed, or while a wallpaper is previewed), or what the focused setting changes: `all`, `clock`, `apps`, `shows`, `other` (no part of Home) |
 | item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.progress`, `item.picture` |
 
 A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and

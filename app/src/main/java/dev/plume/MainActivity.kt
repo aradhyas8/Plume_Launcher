@@ -152,6 +152,8 @@ import dev.plume.home.ICON_STYLE_KEYS
 import dev.plume.home.App
 import dev.plume.home.fitInk
 import dev.plume.home.iconShadow
+import dev.plume.home.paintTopIcon
+import dev.plume.home.solidBar
 import dev.plume.home.ink
 import dev.plume.home.networkIcon
 import dev.plume.home.showsFocus
@@ -507,12 +509,12 @@ class MainActivity : Activity() {
                 if (focused) homeTop.last = v
                 (background as LayerDrawable).getDrawable(0).alpha = if (focused) 0 else 255 // on its disc it needs none
                 // With glass a lit icon sits on a glass disc: the frost, its light and the wallpaper's tint.
-                val disc = glassActive()
-                ring.setColor(if (!focused) 0 else if (disc) glassLook().tile(lit = true) else if (dark) look.cardLitTop else Color.WHITE)
+                val disc = glassActive() && !solidBar()
                 if (focused && disc) glass.add(v, v.width / 2f) else glass.remove(v)
                 if (disc) glass.kick(260) // the disc grows with the icon
-                setColorFilter(if (focused) fg else iconInk)
-                animate().scaleX(if (focused) 1.15f else 1f).scaleY(if (focused) 1.15f else 1f)
+                paintTopIcon(this)
+                val grown = if (!focused) 1f else if (solidBar()) 1.22f else 1.15f // a solid disc has no light around it
+                animate().scaleX(grown).scaleY(grown)
                     .setDuration(160).setInterpolator(DECELERATE).start()
             }
             setOnClickListener { action(it) }
@@ -970,6 +972,7 @@ class MainActivity : Activity() {
             field = v
             if (turns) cover?.previewed() // a preview shows the wallpaper itself
             wide?.fit() // and the whole Home
+            parts?.changed("settings")
         }
     internal var hidden = false // stopped since settings opened another screen (a trampoline only pauses us)
 
@@ -977,7 +980,7 @@ class MainActivity : Activity() {
     internal var previewBack: (() -> Unit)? = null
 
     internal var photoPreview: PhotoPreview? = null
-        set(v) { field = v; wide?.fit() }
+        set(v) { field = v; wide?.fit(); parts?.changed("settings") }
 
     internal val bingChanged: () -> Unit = { if (currentWallpaper() == Bing.CHOICE) loadWallpaper() }
 
@@ -1051,6 +1054,8 @@ class MainActivity : Activity() {
     /** A settings row; with [step], Left and Right change its value in place, and ‹ › show that while focused. */
     internal val pages = ArrayList<String>() // crumb and title of the settings pages open, from the main list down
     internal val spotlight by lazy { Spotlight() }
+    /** The part of Home that the focused setting changes, one of AREA_*; null: none. */
+    internal var settingsArea: Int? = null
 
     /**
      * The settings panel's dim over the home screen, with a soft window over [area]'s part of it: the part the

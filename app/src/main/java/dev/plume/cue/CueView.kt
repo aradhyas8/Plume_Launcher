@@ -353,6 +353,7 @@ internal class CueView(private val a: MainActivity) {
             if (cueOpen) reshapeCue(false)
             cueOpen = false
             cue.visibility = View.GONE
+            parts?.changed("cue")
             return
         }
         // An alert takes the pill for its moment (Alert time), only while nothing else is going on on the screen.
@@ -373,6 +374,7 @@ internal class CueView(private val a: MainActivity) {
         }
         cue.visibility = View.VISIBLE
         if (cueWant == null && open == cueOpen) bindCue(item, open) else shapeCue(open)
+        parts?.changed("cue")
         // Look again when something changes by itself: a second passes on a timer, or an item or a peek runs out.
         val next = cueList.flatMap { listOf(it.until, it.peekUntil) }.filter { it > now }.minOrNull()
         // Each item says how often its text changes; open, the music's bar and times move every second.

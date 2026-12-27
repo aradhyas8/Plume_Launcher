@@ -594,6 +594,20 @@ class ValuesTest {
         refused(stack("${full("a.png")},${full("{show.picture}")},${full("{show.picture}")}"), "", "More than 2 pictures")
     }
 
+    @Test fun theBarAndTheSettingsHaveTheirOwnLooksAndLiveValues() {
+        val bar = { more: String -> col("""{"component":"topBar"$more}""") }
+        assertNull(parse(bar("")).layout.children[0].focus)
+        assertEquals("solid", parse(bar(""","focus":"solid"""")).layout.children[0].focus)
+        refused(bar(""","focus":"disc""""), "", "focus has an unknown value")
+        val settings = { json: String -> parse(bar(""), """"style":{"settings":$json},""") }
+        assertFalse(settings("""{"view":"wide"}""").blurSettings)
+        settings("""{"view":"wide","ground":"blur"}""").let { assertTrue(it.wideSettings && it.blurSettings) }
+        refused(bar(""), """"style":{"settings":{"ground":"blur"}},""", "style.settings.ground: \"blur\" is only for view \"wide\"")
+        refused(bar(""), """"style":{"settings":{"view":"wide","ground":"dim"}},""", "ground has an unknown value")
+        val text = parse(col("""{"type":"text","text":"{topBar.name}","when":[{"if":{"topBar.focused":"none","cue.state":"alert","settings.area":"clock"},"set":{"alpha":0.5}}]}"""))
+        assertEquals(setOf("topBar.focused", "cue.state", "settings.area"), part(text).whens.single().tests.keys)
+    }
+
     @Test fun oneStackMayBeBehindTheWallpaper() {
         val behind = """{"type":"stack","behindWallpaper":true,"children":[{"type":"shape"}]}"""
         assertTrue(part(parse(col(behind))).behind)
