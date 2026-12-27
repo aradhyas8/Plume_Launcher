@@ -152,6 +152,10 @@ internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: 
         onFocus(focused)
         if (focused) {
             showHelp(help)
+            if (v.rootView === window.decorView) { // not a menu's row
+                settingsArea = area
+                parts?.changed("settings")
+            }
             // Posted: when the panel first opens, the scrim has no size yet in this frame.
             if (wide == null) settingsScrim.post { if (v.hasFocus()) spotlight.show(areaBounds(area)) }
         }

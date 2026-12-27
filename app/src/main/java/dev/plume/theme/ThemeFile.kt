@@ -23,6 +23,8 @@ internal data class Pack(
     val start: String? = null,
     /** Plume settings beside a small live Home, not over its side. */
     val wideSettings: Boolean = false,
+    /** Only with [wideSettings]: the wallpaper, blurred, stands behind the small Home, not the plain ground. */
+    val blurSettings: Boolean = false,
 ) {
     /** Any node has a part or an item. */
     val custom: Boolean = layout.custom
@@ -78,6 +80,8 @@ internal object ThemeFile {
     const val MAX_WEIGHT = 100
     const val MAX_GAP = 64
     const val MAX_COLUMNS = 8
+    /** How far a stack behind the wallpaper may move up. */
+    const val MAX_RISE = 240
     /** For a fixed grid of apps: "auto" and All apps stop at [MAX_COLUMNS]. */
     const val MAX_APP_COLUMNS = 10
 
@@ -212,12 +216,12 @@ internal object ThemeFile {
             if (start != null && start !in starts) fail("start: \"$start\" is not the id of a component, control or list that takes focus")
             val styles = given(root, "style", "style")?.let { objectAt(it, "style") } ?: JSONObject()
             val style = readStyle(styles)
-            val view = given(styles, "settings", "style.settings")?.let {
-                val json = objectAt(it, "style.settings")
-                keys(json, "style.settings.", ThemeSchema.STYLE_SETTINGS_KEYS)
-                given(json, "view", "style.settings.view")?.let { v -> choice(v, "style.settings.view", ThemeSchema.STYLE_SETTINGS_VIEWS) }
-            }
-            return Pack(id, name, tree, style, states, values, start, wideSettings = view == "wide")
+            val room = given(styles, "settings", "style.settings")?.let { objectAt(it, "style.settings") } ?: JSONObject()
+            keys(room, "style.settings.", ThemeSchema.STYLE_SETTINGS_KEYS)
+            val wide = given(room, "view", "style.settings.view")?.let { choice(it, "style.settings.view", ThemeSchema.STYLE_SETTINGS_VIEWS) } == "wide"
+            val blur = given(room, "ground", "style.settings.ground")?.let { choice(it, "style.settings.ground", ThemeSchema.STYLE_SETTINGS_GROUNDS) } == "blur"
+            if (blur && !wide) fail("style.settings.ground: \"blur\" is only for view \"wide\"")
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur)
         }
 
         // ---- motion and looks ----
@@ -639,7 +643,7 @@ internal object ThemeFile {
             if (root && (component != null || type == NodeType.SPACER)) fail("layout.root must be a row, column or stack")
             if (inItem && (component != null || type == NodeType.LIST)) fail("$path: an item holds no component or list")
             // A setting's entries are decided now and merged; what is left changes the built View.
-            val (json, lives) = settle(expanded, key, type)
+            val (json, lives) = settle(expanded, key, type, component)
             val panel = given(json, "panel", "${key}panel")?.let { string(it, "${key}panel") }
             if (panel != null && (present(json, "visible") || lives.any { it.set.visible != null })) fail("${key}visible: only open:$panel shows a panel")
             val visible = given(json, "visible", "${key}visible")?.let { bool(it, "${key}visible") } ?: true
@@ -648,7 +652,9 @@ internal object ThemeFile {
                 if (!inItem) leftOut(json)
                 return null
             }
-            if (lives.isNotEmpty() && (type == null || type == NodeType.SPACER)) fail("${key}when: here only settings can be tested")
+            if (component == Component.CARDS) {
+                if (lives.any { it.set != Change(cover = it.set.cover) }) fail("${key}when: only cover can change while the theme runs")
+            } else if (lives.isNotEmpty() && (type == null || type == NodeType.SPACER)) fail("${key}when: here only settings can be tested")
             if (inItem) {
                 if (++itemNodes > MAX_ITEM_NODES) fail("An item has more than $MAX_ITEM_NODES nodes")
             } else if (++nodes > MAX_NODES) {
@@ -748,7 +754,9 @@ internal object ThemeFile {
                 }
                 val radius = given(json, "radius", "${key}radius")?.let { integer(it, "${key}radius").also { v -> if (v !in 0..480) fail("${key}radius must be 0-480") } }
                 if (radius != null && inItem && itemNodes == 1) fail("${key}radius: an item's outermost node takes none")
-                val back = given(json, "behindWallpaper", "${key}behindWallpaper")?.let { bool(it, "${key}behindWallpaper") } ?: false
+                val behindRaw = given(json, "behindWallpaper", "${key}behindWallpaper")
+                val behindFit = (behindRaw as? JSONObject)?.let { behindFit(it, "${key}behindWallpaper") }
+                val back = behindFit != null || behindRaw?.let { bool(it, "${key}behindWallpaper") } ?: false
                 if (back) {
                     if (inItem || root) fail("${key}behindWallpaper is not allowed ${if (root) "at the root" else "in an item"}")
                     if (behind) fail("${key}behindWallpaper: only one stack may be behind the wallpaper")
@@ -758,7 +766,7 @@ internal object ThemeFile {
                 var part = if (type in ThemeSchema.PARTS || look != Change() || action != null || label != null || lives.isNotEmpty() ||
                     motion != null || enter != null || exit != null || back || panel != null || radius != null
                 ) {
-                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, panel = panel)
+                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, behindFit = behindFit, panel = panel)
                 } else {
                     null
                 }
@@ -814,9 +822,9 @@ internal object ThemeFile {
                 )
                 Component.TOP_BAR -> built.copy(order = given(json, "order", "${key}order")?.let {
                     order(it, "${key}order").also { keys -> if ("plume" !in keys) fail("${key}order must keep \"plume\"") }
-                })
+                }, focus = given(json, "focus", "${key}focus")?.let { choice(it, "${key}focus", ThemeSchema.TOP_BAR_FOCUS) })
                 Component.APPS -> apps(json, key, parent, built, depth)
-                Component.CARDS -> cards(json, key, parent, built, depth)
+                Component.CARDS -> cards(json, key, parent, built, depth).copy(covers = lives)
                 Component.CUE -> {
                     if (parent != NodeType.STACK) fail("$path is a cue outside a stack")
                     built
@@ -834,6 +842,16 @@ internal object ThemeFile {
                 if (!result.add(prop)) fail("$lockPath repeats \"$name\"")
             }
             return configured.copy(locks = result)
+        }
+
+        private fun behindFit(json: JSONObject, path: String): BehindFit {
+            keys(json, "$path.", ThemeSchema.BEHIND_KEYS)
+            val scale = given(json, "scale", "$path.scale")?.let { raw ->
+                if (raw !is JSONArray || raw.length() != 2) fail("$path.scale needs [smallest, largest]")
+                List(2) { i -> number(raw.get(i), "$path.scale[$i]", 0.5, 2.0).toFloat() }.also { if (it[0] > it[1]) fail("$path.scale: the first must be the smaller one") }
+            } ?: listOf(1f, 1f)
+            val rise = given(json, "rise", "$path.rise")?.let { integer(it, "$path.rise").also { v -> if (v !in 0..MAX_RISE) fail("$path.rise must be 0-$MAX_RISE") } } ?: 0
+            return BehindFit(scale[0], scale[1], rise)
         }
 
         /** Keeps the ids in [json], which a setting leaves out: a state that follows focus may name them all the same. */
@@ -1012,8 +1030,9 @@ internal object ThemeFile {
          * Decides the `when` entries that test settings now. An entry with only settings, all true, merges its `set`
          * into the node; one with a false setting is dropped; the tests left in the others change the built View.
          */
-        private fun settle(json: JSONObject, key: String, type: NodeType?): Pair<JSONObject, List<When>> {
+        private fun settle(json: JSONObject, key: String, type: NodeType?, component: Component?): Pair<JSONObject, List<When>> {
             val array = whenArray(json, key) ?: return json to emptyList()
+            val own = if (component == Component.CARDS) ThemeSchema.CARDS_LIVE else ThemeSchema.liveKeys(type)
             if (array.length() > MAX_WHEN) fail("${key}when has more than $MAX_WHEN entries")
             val control = json.has("action") || inControl || inItem
             val isSetting = { name: String -> states.any { it.name == name && it.title != null } }
@@ -1037,16 +1056,15 @@ internal object ThemeFile {
                     if (out === json) out = JSONObject().also { copy -> for (k in json.keys()) copy.put(k, json.get(k)) }
                     checkSetKeys(set, at)
                     for (k in set.keys()) out.put(k, set.get(k))
-                    if (type != null && type != NodeType.SPACER) {
-                        val own = ThemeSchema.liveKeys(type)
+                    if (type != null && type != NodeType.SPACER || component == Component.CARDS && lives.isNotEmpty()) {
                         val live = JSONObject()
                         for (k in set.keys()) {
-                            if (k in own || (k in ThemeSchema.LIVE_LOOK && (k != "visible" || liveSetsVisible))) live.put(k, set.get(k))
+                            if (k in own || type != null && (k in ThemeSchema.LIVE_LOOK && (k != "visible" || liveSetsVisible))) live.put(k, set.get(k))
                         }
-                        if (live.length() > 0) lives.add(When(emptyMap(), change(live, "$at.set", type)))
+                        if (live.length() > 0) lives.add(When(emptyMap(), change(live, "$at.set", type, own)))
                     }
                 } else {
-                    val live = change(set, "$at.set", type)
+                    val live = change(set, "$at.set", type, own)
                     if (live.visible != null) liveSetsVisible = true
                     lives.add(When(rest, live))
                 }
@@ -1085,8 +1103,7 @@ internal object ThemeFile {
         }
 
         /** What a live entry sets; only what the node's type has. */
-        private fun change(set: JSONObject, path: String, type: NodeType?): Change {
-            val own = ThemeSchema.liveKeys(type)
+        private fun change(set: JSONObject, path: String, type: NodeType?, own: Set<String>): Change {
             for (k in set.keys()) if (k !in own && k !in ThemeSchema.LIVE_LOOK) fail("$path.$k cannot change while the theme runs")
             fun at(k: String) = given(set, k, "$path.$k")
             return Change(
@@ -1101,6 +1118,7 @@ internal object ThemeFile {
                 x = at("x")?.let { offset(it, "$path.x") },
                 y = at("y")?.let { offset(it, "$path.y") },
                 clip = at("clip")?.let { clip(it, "$path.clip") },
+                cover = at("cover")?.let { choice(it, "$path.cover", ThemeSchema.CARDS_COVERS) },
             )
         }
 
@@ -1297,6 +1315,7 @@ internal object ThemeFile {
                 item = item,
                 layers = layers(json, key, items, item),
                 cover = given(json, "cover", "${key}cover")?.let { choice(it, "${key}cover", ThemeSchema.CARDS_COVERS) },
+                coverCrop = given(json, "coverCrop", "${key}coverCrop")?.let { choice(it, "${key}coverCrop", ThemeSchema.IMAGE_CROPS) },
                 show = given(json, "show", "${key}show")?.let {
                     val value = string(it, "${key}show")
                     ShowMode.ofStoredName(value) ?: fail("${key}show is unknown")

@@ -109,6 +109,7 @@ refused.
 | `clock` | `size` | `38`, `48`, `60` | `clock_size` | always |
 | | `face` | `light`, `bold`, `serif` | `clock_style` | always |
 | `topBar` | `order` | list of top-bar icon keys; must keep `"plume"`; no repeats | `top_bar` | always |
+| | `focus` | `glass` (default), `solid` | none | always |
 | `apps` | `items` | `row` (default), `column`, `grid` | none | always |
 | | `columns` | 1–10, or `"auto"` (at most 8) | none | required with `grid`, refused otherwise |
 | | `iconSize` | whole number 32–128 (dp); `column` only | none | `items` = `column` |
@@ -124,11 +125,14 @@ refused.
 | | `view` | `row` (default), `carousel` | none (theme-only: no pref, not lockable) | `carousel`: without `item` |
 | | `items` | `row` (default), `layers` (§19) | none | `layers`: with `item` |
 | | `layers`, `loop`, `motion` | §19 | none | `items` = `layers` |
-| | `cover` | `picture`, `blur` | none | always |
+| | `cover` | `none` (default), `picture`, `blur`, `wallpaperBlur` | none | always |
+| | `coverCrop` | `fill` (default), `fit` | none | always |
 | `cue` | none | | | parent must be a `stack` |
 
 Components take no `padding` and no `children`. `apps` and `cards` also take `item` (§13.4, §13.5).
 
+- `focus`: how the selected icon looks. `glass` is Plume's own disc. `solid` is a plain disc in the bar's text colour
+  (white or near-black, by the wallpaper) with the icon in the opposite one, without frost or a shadow, on every Glass style.
 - `paged`: the box shows one row of apps. Left and Right run on; Up and Down turn to the row before or after, in one
   motion. The live value `apps.row` is the row on show, from 0; with `items: "grid"` it is the row of the app that has
   focus or had it last, and otherwise 0.
@@ -136,7 +140,12 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
   All apps shows them). The user moves and takes out
   only the first ones. With `false`, the default, Home shows only those.
 - `cover`: once the selection rests (300 ms) the selected show's picture, as it is or blurred, stands in for the wallpaper,
-  and text colours and glass follow it. Without a show or a picture the wallpaper stays.
+  and text colours and glass follow it. Without a show or a picture the wallpaper stays. `wallpaperBlur` is the wallpaper
+  itself, blurred (a video's first frame). `when` on `cards` may change `cover`, and only that, while the theme runs, by
+  any state or live value: the new cover comes at once, with a fade.
+- `coverCrop`: with `fit` a `picture` cover stands whole in the middle, over its own blur, when it has not the shape of the
+  screen (an upright poster); `fill` cuts it to the screen. A `blur` always
+  fills it.
 
 **Size rules for scrolling components:**
 - `apps` with `items: "row"`, and `cards`: `width` must be `fill` or dp. A `wrap` scroller never scrolls.
@@ -188,6 +197,7 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `rise` | dp | 0–16 | 4 |
 | | `duration` | ms | 0–500 | 160 |
 | `settings` | `view` | | `side`, `wide` | `side` |
+| | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -197,6 +207,8 @@ tile never covers its neighbour. `rise` is how far a focused standard tile moves
 in proportion, and `0` means nothing rises. `duration` also times the fades that follow focus (row and card titles).
 
 `settings.view`: with `wide`, Plume settings stand beside a small live Home, not over its side. Another value is refused.
+`settings.ground`: what stands behind the small Home: the plain ground, or with `blur` the wallpaper, blurred. A plain
+wallpaper keeps the plain ground.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
@@ -414,7 +426,7 @@ is Plume's.
 `action`, `label`, `when` (§15). A stack also takes `behindWallpaper`, and a row, column or stack `panel` (§20) and
 `radius` dp 0–480: it cuts everything in it to its rounded corners, also what moves past its edge. It cuts shadows too, and the
 outermost node of an `item` takes none.
-`visible` and `when` are also allowed on a spacer and on the five components; there `when` may test settings only.
+`visible` and `when` are also allowed on a spacer and on the five components; there `when` may test settings only, except for `cards.cover` (§4).
 Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gravity`, `weight`).
 
 - `action` makes the node a control: it takes focus and OK runs it (§16). There is no control inside a control, and none
@@ -425,6 +437,12 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
   start and end together, are at most 1.
 - `behindWallpaper: true` draws the stack behind the wallpaper's foreground (a ridge, a skyline), when a still wallpaper
   has a clear one that covers at most a third of the stack; else in front. Not at the root and not in an item.
+  `{ "scale": [smallest, largest], "rise": dp }` does the same and fits the stack to the land: it takes the largest scale
+  (each 0.5–2, default 1) at which the land hides at most a sixth of it and two fifths of any quarter of its width, and if
+  there is none it moves up, by half of `rise` (0–240, default 0) or all of it. It grows from the middle of its top, or
+  from the side its `gravity` names. It stays as laid out when the land does not reach it, hides too much at any size, or
+  is not clear. The fit is for the place the layout gives it, before `x`, `y` and `scale`; give the stack a fixed width, or
+  it is fitted again when a text in it changes its width.
 - A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile.
 
 ### 13.2 Pictures
@@ -523,6 +541,9 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | network | `network.connected` true / false, `network.icon` |
 | lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
+| top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
+| Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |
+| Plume settings | `settings.area`: `none` (closed, or while a wallpaper is previewed), or what the focused setting changes: `all`, `clock`, `apps`, `shows`, `other` (no part of Home) |
 | item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.progress`, `item.picture` |
 
 A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and

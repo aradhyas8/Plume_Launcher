@@ -165,6 +165,8 @@ internal fun MainActivity.showPanel() {
     settingsScrim.background = if (wide != null) ColorDrawable(Color.TRANSPARENT) else spotlight.apply { reset() }
     pages.clear()
     settingsScrim.visibility = View.VISIBLE
+    settingsArea = null
+    parts?.changed("settings")
     wide?.fit()
     homeFocusable(false)
 }
@@ -204,6 +206,7 @@ internal fun MainActivity.closeLauncherSettings() {
     // and keeping them made every theme switch report +88 Views. The next open rebuilds the page.
     settingsList.removeAllViews()
     settingsScrim.visibility = View.GONE
+    parts?.changed("settings")
     wide?.fit()
     homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
     // A theme may have no top bar: then there is no settings button, and Home picks what takes focus.

@@ -3,13 +3,18 @@ package dev.plume.wallpaper
 import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Path
+import android.graphics.Rect
+import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import dev.plume.MainActivity
+import dev.plume.theme.BehindFit
 import dev.plume.ui.Backdrop
 import dev.plume.ui.GLASS_H
 import dev.plume.ui.GLASS_W
+import dev.plume.ui.dp
 import java.lang.ref.WeakReference
 import kotlin.math.abs
 
@@ -132,21 +137,58 @@ internal fun landShare(line: FloatArray, left: Float, top: Float, right: Float, 
 /** The most of the stack that the land may hide: more and what is in it no longer reads. */
 internal const val MOST_LAND = 1f / 3
 
+/** A stack that may change its size hides at most this much of itself, and at most [FIT_PART] of each quarter of its width: a digit. */
+private const val FIT_LAND = 1f / 6
+private const val FIT_PART = .4f
+private const val FIT_STEPS = 24
+
+/** How a stack stands behind the land: its scale from its top, and how far it moved up. */
+internal data class LandPlace(val scale: Float = 1f, val up: Float = 0f)
+
+private val AS_LAID_OUT = LandPlace()
+
+/**
+ * The biggest scale of [least]..[most] at which the box ([left] to [bottom], shares of the screen) can still be read behind
+ * the land under [line]; when there is none, then a half or all of [rise] higher. It grows from its top, at [middle] across.
+ * It stays as it is when the land does not reach it, or hides too much at any size.
+ */
+internal fun landPlace(
+    line: FloatArray, left: Float, top: Float, right: Float, bottom: Float, middle: Float, least: Float, most: Float, rise: Float,
+): LandPlace {
+    fun land(scale: Float, up: Float, a: Float = 0f, b: Float = 1f): Float {
+        val from = middle + (left - middle) * scale
+        val wide = (right - left) * scale
+        return landShare(line, from + wide * a, top - up, from + wide * b, top - up + (bottom - top) * scale)
+    }
+    if (land(maxOf(most, 1f), 0f) == 0f) return AS_LAID_OUT
+    for (up in floatArrayOf(0f, rise / 2, rise)) for (i in 0..FIT_STEPS) {
+        val scale = most - (most - least) * i / FIT_STEPS
+        if (land(scale, up) <= FIT_LAND && (0..3).all { land(scale, up, it / 4f, (it + 1) / 4f) <= FIT_PART }) return LandPlace(scale, up)
+    }
+    return AS_LAID_OUT
+}
+
 /** The last wallpaper's line, by its pixels: a rebuilt Home gets it at once. UI thread only. */
 private var known: Pair<WeakReference<IntArray>, FloatArray?>? = null
 
 /**
  * A theme's `behindWallpaper` stack: what is in it ends where the wallpaper's land begins, as if it stood behind it. The
- * path is made when the line, the size or the place changes, and drawing only clips to it.
+ * path is made when the line, the size or the place changes, and drawing only clips to it. With [may] the stack also takes
+ * the size and the place at which it can be read there. That is drawn, not laid out: its motion keeps the view's own.
  */
 @SuppressLint("ViewConstructor")
-internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
+internal class BehindStack(private val a: MainActivity, private val may: BehindFit?) : FrameLayout(a) {
     private var line: FloatArray? = null
     private var reading: IntArray? = null // the wallpaper whose line is being looked for
     private var clipped = false
     private val path = Path()
     private val at = IntArray(2)
     private val wall = IntArray(2)
+    private var fit = AS_LAID_OUT // [LandPlace.up] in px
+    private var middle = 0f // where across it grows from, px
+    private var fitLine: FloatArray? = null // what [fit] is for
+    private val fitBox = Rect()
+    private val box = Rect()
     private var seen = 0 // the size of the wallpaper and the stack that the path is for
     private var seenX = 0
     private var seenY = 0
@@ -170,7 +212,12 @@ internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
     fun fit() {
         val px = a.glassPixels.takeIf { a.cover?.now == null && Backdrop.of(a.currentWallpaper()) == Backdrop.PICTURE }
         val last = known
-        if (px == null || last?.first?.get() === px) return show(if (px == null) null else last?.second)
+        if (px == null || last?.first?.get() === px) {
+            show(if (px == null) null else last?.second)
+            // Under a cover, and until a new wallpaper's line is known, it keeps its size.
+            if (line == null && fit != AS_LAID_OUT && a.cover?.now == null) { fit = AS_LAID_OUT; fitLine = null; invalidate() }
+            return
+        }
         show(null)
         if (a.isDestroyed || reading === px) return
         reading = px
@@ -195,6 +242,27 @@ internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
         invalidate()
     }
 
+    /** The [fit] for [line] where the layout has the stack: a motion on its way must not change it. */
+    private fun refit(line: FloatArray, back: View) {
+        if (may == null) return
+        box.set(0, 0, width, height)
+        a.layout.root?.offsetDescendantRectToMyCoords(this, box)
+        if (line === fitLine && box == fitBox) return
+        fitLine = line
+        fitBox.set(box)
+        val gravity = layoutParams.let { if (it is LinearLayout.LayoutParams) it.gravity else (it as? LayoutParams)?.gravity ?: 0 }
+        middle = when (Gravity.getAbsoluteGravity(gravity, layoutDirection) and Gravity.HORIZONTAL_GRAVITY_MASK) {
+            Gravity.LEFT -> 0f
+            Gravity.RIGHT -> width.toFloat()
+            else -> width / 2f
+        }
+        val w = back.width.toFloat()
+        val h = back.height.toFloat()
+        fit = landPlace(line, (box.left + paddingLeft) / w, (box.top + paddingTop) / h, (box.right - paddingRight) / w, (box.bottom - paddingBottom) / h,
+            (box.left + middle) / w, may.least, may.most, context.dp(may.rise) / h).let { it.copy(up = it.up * h) }
+        invalidate()
+    }
+
     private fun place() {
         val line = line ?: return
         val back = a.layout.wallpaper ?: return
@@ -212,8 +280,10 @@ internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
         seenScale = scale
         val w = back.width.toFloat()
         val h = back.height.toFloat()
-        val land = landShare(line, (seenX + paddingLeft * scale) / w, (seenY + paddingTop * scale) / h,
-            (seenX + (width - paddingRight) * scale) / w, (seenY + (height - paddingBottom) * scale) / h)
+        refit(line, back)
+        fun across(px: Int) = (seenX + (middle + (px - middle) * fit.scale) * scale) / w
+        fun down(px: Int) = (seenY + (paddingTop + (px - paddingTop) * fit.scale - fit.up) * scale) / h
+        val land = landShare(line, across(paddingLeft), down(paddingTop), across(width - paddingRight), down(height - paddingBottom))
         val was = clipped
         clipped = land > 0f && land <= MOST_LAND
         if (clipped) {
@@ -232,9 +302,11 @@ internal class BehindStack(private val a: MainActivity) : FrameLayout(a) {
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        if (!clipped) return super.dispatchDraw(canvas)
+        if (!clipped && fit == AS_LAID_OUT) return super.dispatchDraw(canvas)
         val saved = canvas.save()
-        canvas.clipPath(path)
+        if (clipped) canvas.clipPath(path)
+        canvas.translate(0f, -fit.up)
+        canvas.scale(fit.scale, fit.scale, middle, paddingTop.toFloat())
         super.dispatchDraw(canvas)
         canvas.restoreToCount(saved)
     }

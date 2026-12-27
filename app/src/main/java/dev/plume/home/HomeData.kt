@@ -28,7 +28,7 @@ internal fun Part.names(): Set<String> {
 
 /** The live values of the whole tree. A name with a dot is one, but an item's own come from its list. */
 internal fun liveNames(node: Node): Set<String> =
-    node.part?.names().orEmpty().filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
+    (node.part?.names().orEmpty() + node.covers.flatMap { it.tests.keys }).filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
         node.children.flatMap { liveNames(it) } + node.item?.let { liveNames(it) }.orEmpty()
 
 /** A time pattern's letters, without its quoted text. */
@@ -49,6 +49,18 @@ internal fun nextTick(now: Long, clock: Boolean, seconds: Boolean, left: Long?):
     if (seconds) 1000 - now % 1000 else if (clock) 60_000 - now % 60_000 else null,
     left?.takeIf { it > 0 }?.let { (it - 1) % 1000 + 1 },
 ).minOrNull()
+
+/** `cue.state`: [open] is the big shape; an [alert] is Cue open by itself, for a moment, on something new. */
+internal fun cueState(shown: Boolean, open: Boolean, alert: Boolean) = if (!shown) "none" else if (open) "open" else if (alert) "alert" else "rest"
+
+/** `settings.area`: the part of Home that the focused setting changes. */
+internal fun settingsArea(open: Boolean, area: Int?) = if (!open) "none" else when (area) {
+    MainActivity.AREA_ALL -> "all"
+    MainActivity.AREA_CLOCK -> "clock"
+    MainActivity.AREA_APPS -> "apps"
+    MainActivity.AREA_SHOWS -> "shows"
+    else -> "other"
+}
 
 /** How many items a list shows from [total]: the same cap as [ItemList] renders. */
 internal fun listItemCount(total: Int) = minOf(total, MAX_LIST_ITEMS)
@@ -117,6 +129,10 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "network.icon" -> networkIcon(a.netCaps).toString()
         "apps.count" -> count("apps").toString()
         "apps.row" -> a.homeApps.page.toString()
+        "topBar.focused" -> focusedIcon()?.let { TopRow.TOP_KEYS[it.id] } ?: "none"
+        "topBar.name" -> focusedIcon()?.contentDescription?.toString()
+        "cue.state" -> a.isl.run { cueState(cueList.isNotEmpty(), cueWant ?: cueOpen, peekKey != null) }
+        "settings.area" -> settingsArea(a.settingsScrim.visibility == View.VISIBLE && a.wallPreview == null && a.photoPreview == null, a.settingsArea)
         "inputs.count" -> count("inputs").toString()
         "controls.count" -> count("controls").toString()
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
@@ -124,6 +140,8 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         }
         else -> if (name.startsWith("show")) show(name) else if (name.startsWith("lists.")) lists(name) else null
     }
+
+    private fun focusedIcon() = a.homeTop.icons.values.firstOrNull(a::showsFocus)
 
     /** About the show the cards are on, and how many there are. */
     private fun show(name: String): String? {

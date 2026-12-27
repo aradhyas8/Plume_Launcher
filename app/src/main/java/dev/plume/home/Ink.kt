@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.view.ViewGroup
@@ -20,7 +21,10 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.INK_MARK
 import dev.plume.R
+import dev.plume.theme.Component
 import dev.plume.ui.dp
+import dev.plume.wallpaper.glassActive
+import dev.plume.wallpaper.glassLook
 
 /** White or near-black over a background of luminance [lum], whichever has the higher contrast (WCAG). */
 /**
@@ -46,7 +50,7 @@ internal fun MainActivity.fitInk(fade: Boolean = true) {
     val icons = topIcons() + listOfNotNull(layout.vpnIndicator)
     iconInk = inkBehind(icons)
     for (v in icons) {
-        if (!showsFocus(v)) v.setColorFilter(iconInk)
+        if (v === layout.vpnIndicator) v.setColorFilter(iconInk) else paintTopIcon(v)
         iconShadow(v)
     }
     val names = layout.nameRow?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }.orEmpty()
@@ -79,6 +83,24 @@ internal fun MainActivity.fitInk(fade: Boolean = true) {
     }
     parts?.fitInk(fade)
 }
+
+/**
+ * The colour of a top icon, and of the disc it sits on while it has focus: glass or the theme's lit colour, or with
+ * `topBar.focus: "solid"` the icons' own ink, with the icon in the opposite colour.
+ */
+internal fun MainActivity.paintTopIcon(v: ImageView) {
+    val focused = showsFocus(v)
+    val solid = solidBar()
+    ((v.background as? LayerDrawable)?.getDrawable(1) as? GradientDrawable)?.setColor(when {
+        !focused -> 0
+        solid -> iconInk
+        glassActive() -> glassLook().tile(lit = true)
+        else -> if (dark) look.cardLitTop else Color.WHITE
+    })
+    v.setColorFilter(if (!focused) iconInk else if (solid) onInk(iconInk) else fg)
+}
+
+internal fun MainActivity.solidBar() = component(Component.TOP_BAR)?.focus == "solid"
 
 /**
  * A tight contrast shadow under a top icon so it stays readable on busy photos.

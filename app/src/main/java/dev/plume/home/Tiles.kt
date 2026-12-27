@@ -437,6 +437,7 @@ internal fun MainActivity.showsFocus(v: View) = v.isFocused && (setupDialog == n
 /** Draws the focused view again, selected or at rest, after a dialog opened or closed. The focus itself does not move. */
 internal fun MainActivity.repaintFocus() {
     currentFocus?.let { it.onFocusChangeListener?.onFocusChange(it, it.isFocused) }
+    parts?.changed("topBar")
 }
 
 /**
