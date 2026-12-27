@@ -138,6 +138,10 @@ class SkylineTest {
         assertEquals("beside the middle", LandPlace(), landPlace(line, .0f, .1f, .4f, .5f, .2f, .6f, 1.2f, .1f))
         val fits = landPlace(line, .3f, .1f, .7f, .5f, .5f, .6f, 1.6f, 0f)
         assertTrue("a size that would leave the middle is not taken $fits", fits.scale in .87f..0.91f)
+        val low = FloatArray(100) { if (it in 25 until 75) .8f else Float.NaN }
+        assertEquals("the land is far below: it does not grow", LandPlace(), landPlace(low, .3f, .1f, .7f, .5f, .5f, .6f, 1.6f, 0f))
+        assertEquals("nor shrink to get into the middle", LandPlace(), landPlace(low, .2f, .1f, .8f, .5f, .5f, .6f, 1f, 0f))
+        assertEquals("wider than the middle", LandPlace(), landPlace(line, .2f, .1f, .8f, .5f, .5f, .6f, 1f, 0f))
     }
 
     @Test fun aStackTakesTheBiggestSizeThatReadsBehindTheLand() {

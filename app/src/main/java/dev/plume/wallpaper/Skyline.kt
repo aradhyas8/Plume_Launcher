@@ -259,7 +259,10 @@ internal fun landPlace(
         val wide = (right - left) * scale
         return landShare(line, from + wide * a, top - up, from + wide * b, top - up + (bottom - top) * scale)
     }
-    if (land(maxOf(most, 1f), 0f) == 0f) return AS_LAID_OUT
+    // At the biggest size whose whole place has a known line; none, not even as laid out: it stays in front.
+    val big = maxOf(most, 1f)
+    val reach = (0..FIT_STEPS).asSequence().map { land(big - (big - 1) * it / FIT_STEPS, 0f) }.firstOrNull { !it.isNaN() }
+    if (reach == null || reach == 0f) return AS_LAID_OUT
     for (up in floatArrayOf(0f, rise / 2, rise)) for (i in 0..FIT_STEPS) {
         val scale = most - (most - least) * i / FIT_STEPS
         if (land(scale, up) <= FIT_LAND && (0..3).all { land(scale, up, it / 4f, (it + 1) / 4f) <= FIT_PART }) return LandPlace(scale, up)
