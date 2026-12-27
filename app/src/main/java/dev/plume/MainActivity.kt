@@ -263,6 +263,11 @@ class MainActivity : Activity() {
     internal lateinit var homeApps: AppRow
     internal lateinit var homeTop: TopRow
     internal lateinit var homeCards: WatchRow
+
+    /** The theme's visibility may have changed which list can replace the card title. */
+    internal fun refreshCardTitle() {
+        if (::homeCards.isInitialized) homeCards.refreshTitle()
+    }
     internal lateinit var allApps: View
     internal lateinit var glass: GlassLayer // paints the blurred wallpaper under glass tiles
     internal fun glassReady() = ::glass.isInitialized // false until the screen is built

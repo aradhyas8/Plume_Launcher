@@ -255,7 +255,7 @@ the existing column behaviour.
 | `show` | `always`, `down`, `never` | `down` in a stack reveals on Down; otherwise rows slide/fade by focus |
 | `rows` | `mixed`, `title`, `stack` | Mixed = one list; By title = focusable title chip cycles sources in place; Per channel = rows switch Up/Down |
 | `drop` | `true`, `false` | Row/column parent only; hidden bottom row lets apps drop into its place |
-| `title` | `true`, `false` | Hides heading, except when By title needs the switcher |
+| `title` | `true`, `false` | Hides heading, except when By title needs the switcher and the theme has no `showLists` list of its own |
 | `view` | `row`, `carousel` | Row = cards below; Carousel = expanding panels (below) |
 
 Card art: 2:1 centre-cropped poster; 3 dp progress bar (always built, invisible
@@ -439,7 +439,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 - **Controls.** A node with `action` (row, column, stack or any part except `list`) is a control: it takes focus, OK
   runs the action, hold OK opens the menu with Plume settings, and it gets Plume's focus lift. No control inside a
   control; a control holds no component or `list`. Its spoken name is `label`, else the first text inside.
-- **Items.** `apps.item` and `list.item` are one node each, at most 12 nodes; `apps.item` is refused with `iconSize`.
+- **Items.** `apps.item` and `list.item` are one node each, at most 13 nodes; `apps.item` is refused with `iconSize`.
   The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
   Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
 - **Live values.** Clock, weather, timer, network and list counts; a node whose value is missing is gone. Sibling

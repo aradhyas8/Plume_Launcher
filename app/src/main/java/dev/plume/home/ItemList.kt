@@ -132,6 +132,13 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     /** How many items there are. In layers all count, also one the theme hides: only those near the selected one are built. */
     val count: Int get() = layers?.count ?: visibleChildren().size
 
+    /** How many items can be reached now: hidden and leaving items do not count. */
+    val reachable: Int get() {
+        val box = layers
+        return if (box == null) visibleChildren().count { !parts.leaving(it) }
+            else box.count - box.built().count { it.visibility != View.VISIBLE || parts.leaving(it) }
+    }
+
     /** The place of the item focus entered last, counted from 1; null before the first focus. */
     val selected: Int? get() = selectedKey?.let(::placeOf)
 
@@ -220,6 +227,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
             if (!a.showsFocus(view)) return@setOnFocusChangeListener
             layers?.select(placeIn(values.key))
             if (!ofCards) select(values.key) // else it is the list on show
+            else if (a.homeCards.ownLists) entry.run(view)
         }
         if (values.key == selectedKey) parts.itemFocus(v, v.isFocused, true)
         return v
@@ -313,6 +321,10 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         owns = { v -> if (layers != null) v.parent?.parent === host else v.parent === host },
         step = { v, k ->
             if (layers != null) return@Stop layerStep(k)
+            // The lists of cards stand in for the cards title: Down returns to the cards, as it does from the title.
+            if (source == Source.LISTS && k == KeyEvent.KEYCODE_DPAD_DOWN && (items == Items.ROW || items == Items.LAYERS) &&
+                a.homeCards.canCycle() && a.homeCards.ownLists && parts.onHome(view) && reachable == a.homeCards.cardSources.size
+            ) return@Stop a.homeCards.first()
             val kids = visibleChildren()
             val at = appStep(kids.indexOf(v), k, kids.size, items, columns)
             if (at >= 0) kids[at] else null // past its end: what lies that way, else [edge]
