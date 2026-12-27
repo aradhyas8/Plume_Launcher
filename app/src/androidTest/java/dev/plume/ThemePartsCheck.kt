@@ -155,7 +155,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     // --- Start and stop ---------------------------------------------------------------------------------------
 
-    private fun fixture(n: Int, label: (Int) -> String = { "Parts fixture $it" }) =
+    internal fun fixture(n: Int, label: (Int) -> String = { "Parts fixture $it" }) =
         List(n) { App("dev.plume.test.parts$it", label(it), Intent(), ColorDrawable(Color.WHITE)) }
 
     /** An uploaded banner for the first fixture app, wide enough for the row's size check. */
@@ -222,10 +222,10 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     /**
      * From the first focus, real keys: every shown view that takes focus is a state; Left/Right/Up/Down from each one
-     * (put there directly) make a graph. Every control and every list's first item is within six presses, and no
+     * (put there directly) make a graph. Every control and every list's first item is within [presses], and no
      * focusable view is a dead end (a key that leaves it, whichever).
      */
-    internal fun walk(pack: String) {
+    internal fun walk(pack: String, presses: Int = 6) {
         val first = checkNotNull(main { home.currentFocus }) { "$pack has no first focus" }
         val dist = HashMap<View, Int>().apply { put(first, 0) }
         val queue = ArrayDeque(listOf(first))
@@ -245,8 +245,8 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         }
         check(dead.isEmpty()) { "$pack: no key leaves $dead" }
         val must = main { home.parts!!.controls.filter { it.isShown } + home.parts!!.lists.mapNotNull { it.first() } }
-        val far = must.filter { (dist[it] ?: Int.MAX_VALUE) > 6 }
-        check(far.isEmpty()) { "$pack: not reached within six presses: ${far.map { name(it) + "=" + dist[it] }} (reached ${dist.size})" }
+        val far = must.filter { (dist[it] ?: Int.MAX_VALUE) > presses }
+        check(far.isEmpty()) { "$pack: not reached within $presses presses: ${far.map { name(it) + "=" + dist[it] }} (reached ${dist.size})" }
     }
 
     /** Hold OK on a control, a list item and an app (as far as the theme has them): a menu with Plume settings; Back returns. */
@@ -782,7 +782,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     }
 
     /** [v]'s box lies inside [parent]'s box (one pixel of rounding) and inside the screen. Main thread. */
-    private fun checkInside(v: View, parent: View, what: String) {
+    internal fun checkInside(v: View, parent: View, what: String) {
         val a = IntArray(2)
         val b = IntArray(2)
         v.getLocationInWindow(a)
@@ -817,7 +817,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     private fun centreX(v: View): Float = IntArray(2).also { v.getLocationInWindow(it) }.let { it[0] + v.width / 2f }
 
-    private fun insideScreen(v: View): Boolean {
+    internal fun insideScreen(v: View): Boolean {
         val at = IntArray(2)
         v.getLocationInWindow(at)
         val decor = home.window.decorView
