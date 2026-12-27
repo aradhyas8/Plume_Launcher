@@ -26,6 +26,7 @@ internal object ThemeSchema {
     val PART_COMMON = setOf("visible", "alpha", "scale", "x", "y", "clip", "action", "label", "when", "motion", "enter", "exit")
     val PANEL_KEYS = setOf("panel")
     val STACK_KEYS = PANEL_KEYS + "behindWallpaper"
+    val BEHIND_KEYS = setOf("scale", "rise")
     val TEXT_KEYS = setOf("text", "size", "face", "color", "lines", "align", "fit")
     val IMAGE_KEYS = setOf("src", "crop", "color", "radius", "blur", "fade", "mask")
     val SHAPE_KEYS = setOf("fill", "radius", "shadow")

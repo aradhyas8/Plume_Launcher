@@ -78,6 +78,8 @@ internal object ThemeFile {
     const val MAX_WEIGHT = 100
     const val MAX_GAP = 64
     const val MAX_COLUMNS = 8
+    /** How far a stack behind the wallpaper may move up. */
+    const val MAX_RISE = 240
 
     val ID = Regex("[a-z][a-zA-Z0-9-]{0,31}")
 
@@ -748,7 +750,9 @@ internal object ThemeFile {
                 }
                 val radius = given(json, "radius", "${key}radius")?.let { integer(it, "${key}radius").also { v -> if (v !in 0..480) fail("${key}radius must be 0-480") } }
                 if (radius != null && inItem && itemNodes == 1) fail("${key}radius: an item's outermost node takes none")
-                val back = given(json, "behindWallpaper", "${key}behindWallpaper")?.let { bool(it, "${key}behindWallpaper") } ?: false
+                val behindRaw = given(json, "behindWallpaper", "${key}behindWallpaper")
+                val behindFit = (behindRaw as? JSONObject)?.let { behindFit(it, "${key}behindWallpaper") }
+                val back = behindFit != null || behindRaw?.let { bool(it, "${key}behindWallpaper") } ?: false
                 if (back) {
                     if (inItem || root) fail("${key}behindWallpaper is not allowed ${if (root) "at the root" else "in an item"}")
                     if (behind) fail("${key}behindWallpaper: only one stack may be behind the wallpaper")
@@ -758,7 +762,7 @@ internal object ThemeFile {
                 var part = if (type in ThemeSchema.PARTS || look != Change() || action != null || label != null || lives.isNotEmpty() ||
                     motion != null || enter != null || exit != null || back || panel != null || radius != null
                 ) {
-                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, panel = panel)
+                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, behindFit = behindFit, panel = panel)
                 } else {
                     null
                 }
@@ -834,6 +838,16 @@ internal object ThemeFile {
                 if (!result.add(prop)) fail("$lockPath repeats \"$name\"")
             }
             return configured.copy(locks = result)
+        }
+
+        private fun behindFit(json: JSONObject, path: String): BehindFit {
+            keys(json, "$path.", ThemeSchema.BEHIND_KEYS)
+            val scale = given(json, "scale", "$path.scale")?.let { raw ->
+                if (raw !is JSONArray || raw.length() != 2) fail("$path.scale needs [smallest, largest]")
+                List(2) { i -> number(raw.get(i), "$path.scale[$i]", 0.5, 2.0).toFloat() }.also { if (it[0] > it[1]) fail("$path.scale: the first must be the smaller one") }
+            } ?: listOf(1f, 1f)
+            val rise = given(json, "rise", "$path.rise")?.let { integer(it, "$path.rise").also { v -> if (v !in 0..MAX_RISE) fail("$path.rise must be 0-$MAX_RISE") } } ?: 0
+            return BehindFit(scale[0], scale[1], rise)
         }
 
         /** Keeps the ids in [json], which a setting leaves out: a state that follows focus may name them all the same. */

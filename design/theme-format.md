@@ -426,6 +426,12 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
   start and end together, are at most 1.
 - `behindWallpaper: true` draws the stack behind the wallpaper's foreground (a ridge, a skyline), when a still wallpaper
   has a clear one that covers at most a third of the stack; else in front. Not at the root and not in an item.
+  `{ "scale": [smallest, largest], "rise": dp }` does the same and fits the stack to the land: it takes the largest scale
+  (each 0.5–2, default 1) at which the land hides at most a sixth of it and two fifths of any quarter of its width, and if
+  there is none it moves up, by half of `rise` (0–240, default 0) or all of it. It grows from the middle of its top, or
+  from the side its `gravity` names. It stays as laid out when the land does not reach it, hides too much at any size, or
+  is not clear. The fit is for the place the layout gives it, before `x`, `y` and `scale`; give the stack a fixed width, or
+  it is fitted again when a text in it changes its width.
 - A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile.
 
 ### 13.2 Pictures
