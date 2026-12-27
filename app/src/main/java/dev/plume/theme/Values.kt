@@ -89,7 +89,7 @@ internal fun List<When>.applyTo(base: Change, value: (String) -> String?): Chang
 internal enum class Act(val storedName: String) {
     ALL_APPS("openAllApps"), RECENTS("openRecentApps"), INPUTS("openInputs"), TIMER("openTimer"),
     NETWORK("openNetwork"), PLUME_SETTINGS("openPlumeSettings"), TV_SETTINGS("openTvSettings"),
-    SCREENSAVER("startScreensaver"), NEXT_SHOWS("nextShowList"), SET("set"), NEXT("next"),
+    SCREENSAVER("startScreensaver"), POWER("openPower"), NEXT_SHOWS("nextShowList"), SET("set"), NEXT("next"),
     OPEN("open"), CLOSE("close"),
 }
 
@@ -102,8 +102,13 @@ internal enum class Source(val storedName: String) { INPUTS("inputs"), CONTROLS(
     /** The show lists the user can switch between. */
     LISTS("showLists") }
 
-/** One of the theme's states. With a [title] it is a user setting; [labels] name its values. Texts are already translated. */
-internal data class State(val name: String, val values: List<String>, val title: String? = null, val labels: List<String> = emptyList())
+/**
+ * One of the theme's states. With a [title] it is a user setting; [labels] name its values. Texts are already translated.
+ * [focus]: the values are ids of nodes, and the state is the one that has focus in it; it keeps the last when none has.
+ */
+internal data class State(
+    val name: String, val values: List<String>, val title: String? = null, val labels: List<String> = emptyList(), val focus: Boolean = false,
+)
 
 /** Every default of the parts, in one place; the documentation prints [table]. */
 internal object Defaults {
