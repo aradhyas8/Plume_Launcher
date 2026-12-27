@@ -101,8 +101,8 @@ internal object ThemeSchema {
     fun extraKeys(type: NodeType?, component: Component?): Set<String> = when (type) {
         null -> component!!.keys + setOf("lock", "visible", "when")
         NodeType.SPACER -> setOf("visible", "when")
-        NodeType.ROW, NodeType.COLUMN -> PART_COMMON + PANEL_KEYS + "gap"
-        NodeType.STACK -> PART_COMMON + STACK_KEYS
+        NodeType.ROW, NodeType.COLUMN -> PART_COMMON + PANEL_KEYS + "gap" + "radius"
+        NodeType.STACK -> PART_COMMON + STACK_KEYS + "radius"
         NodeType.TEXT -> PART_COMMON + TEXT_KEYS
         NodeType.IMAGE -> PART_COMMON + IMAGE_KEYS
         NodeType.SHAPE -> PART_COMMON + SHAPE_KEYS

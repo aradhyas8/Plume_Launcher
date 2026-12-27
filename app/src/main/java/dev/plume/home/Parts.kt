@@ -15,6 +15,7 @@ import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
@@ -43,6 +44,7 @@ import dev.plume.ui.FittingLabel
 import dev.plume.ui.accentOf
 import dev.plume.ui.baked
 import dev.plume.ui.dp
+import dev.plume.ui.onTrack
 import dev.plume.ui.readable
 import dev.plume.wallpaper.glassActive
 import java.lang.ref.WeakReference
@@ -202,7 +204,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val part = b.part
         if ((view is PartText || view is ImageView || view is PartBar && part.track == null || node.type == NodeType.SHAPE) &&
             (part.motion != null || part.enter != null || part.exit != null || part.whens.any { it.set.alpha != null })) view.forceHasOverlappingRendering(false)
-        if (node.type == NodeType.IMAGE) {
+        if (view is ViewGroup) { // a container cuts what is in it to its rounded corners
+            b.radius = a.dp(part.radius ?: 0)
+            view.clipToOutline = part.radius != null
+        }
+        if (node.type == NodeType.IMAGE || view.clipToOutline) {
             view.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) {
                     o.setRoundRect(0, 0, v.width, v.height, b.radius.toFloat())
@@ -605,8 +611,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val tone = c.color ?: Tone.Ink
         when (val v = b.view) {
             is PartBar -> {
-                val color = color(tone, b)
                 val track = b.part.track?.let { color(it, b) }
+                val color = color(tone, b).let { if (tone === Tone.Accent && track != null) onTrack(it, track) else it }
                 b.set(color to track) { tint(b, color, pace) { v.colors(it, track ?: ((it and 0xFFFFFF) or ((it ushr 24) / 4 shl 24))) } }
             }
             is TextView -> b.set(tone to color(tone, b)) { (_, color) ->

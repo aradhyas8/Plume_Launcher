@@ -45,7 +45,7 @@ Whole-file limits:
 | File | 64 KB |
 | Object nesting depth | ≤ 24 |
 | Nodes outside items, after components are expanded | ≤ 200, counted while reading |
-| Nodes in one item | ≤ 12 |
+| Nodes in one item | ≤ 13 |
 | Nested Views after expansion | ≤ 16 |
 | Children per container | 1–16 |
 | Something that takes focus | at least one of `apps`, `cards`, `topBar`, an `action`, a `list`; not counting what is in a panel, nor a list of `shows` |
@@ -396,7 +396,8 @@ is Plume's.
 - A `progress` bar with a `track` colour of its own needs a buffer to fade.
 - `source: shows` is the shows of `cards`, at most 12 around the selected one: it follows their selection and takes no
   focus and no OK, for dots and the like. `source: showLists` is the user's show lists: OK switches, and `selected` is the
-  list on show. Both need the `cards` component.
+  list on show. Both need the `cards` component. With `title: false` on `cards`, a `showLists` list also takes the place
+  of the title that switches the lists: the title never shows, and moving along the list switches, without OK.
 - Every text with `color: ink` outside a control or an item shares one wallpaper measurement with its siblings in the same
   parent container, so on a busy wallpaper clock, date and weather texts in one row, column or stack get the same white
   or near-black colour. Separate parent containers can still measure differently. For one colour across them, use one
@@ -405,7 +406,9 @@ is Plume's.
 ### 13.1 Keys of every part, and of row, column and stack
 
 `visible` (true), `alpha` 0–1 (1), `scale` 0.5–2 (1), `x` and `y` dp −960..960 (0), `clip`, `motion`, `enter`, `exit` (§18),
-`action`, `label`, `when` (§15). A stack also takes `behindWallpaper`, and a row, column or stack `panel` (§20).
+`action`, `label`, `when` (§15). A stack also takes `behindWallpaper`, and a row, column or stack `panel` (§20) and
+`radius` dp 0–480: it cuts everything in it to its rounded corners, also what moves past its edge. It cuts shadows too, and the
+outermost node of an `item` takes none.
 `visible` and `when` are also allowed on a spacer and on the five components; there `when` may test settings only.
 Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gravity`, `weight`).
 
@@ -439,7 +442,7 @@ A picture can be changed once, before it is shown, so it costs nothing while Hom
 They need a picture (a file, `item.picture`, `show.picture` or `item.banner`) in every `src` the node can have; an icon
 is refused.
 
-`item.icon` and `show.icon` take the node's colour like an icon. With `"color": "none"` on an apps, cards or show-list item the node draws the user's own picture for the app, then the icon pack's, then the app's icon, in its own colours, also when the icon style is set to greyscale. It does not apply to inputs and controls. Pictures with `blur`, `fade` or `mask` stay in full colour.
+`item.icon` and `show.icon` take the node's colour like an icon. An icon fits its node whole, and most are square; the mark of an app whose logo is a word is three times as wide as high, so a node wider than high shows it wider. With `"color": "none"` on an apps, cards or show-list item the node draws the user's own picture for the app, then the icon pack's, then the app's icon, in its own colours, also when the icon style is set to greyscale. It does not apply to inputs and controls. Pictures with `blur`, `fade` or `mask` stay in full colour.
 
 Live pictures that are narrower than the screen are decoded as RGB_565 (16 bits a pixel), unless they are baked.
 
@@ -448,7 +451,7 @@ Live pictures that are narrower than the screen are decoded as RGB_565 (16 bits 
 `color` and `track`: `ink` (white or near-black, whichever reads on the wallpaper behind it), `onInk` (its opposite, for
 text on an ink shape), `onGlass` (Plume's text colour on its tiles), `accent` (the strongest colour of the show's picture,
 in an apps item the app's colour, made to read at 3:1 on a dark ground, or on a pale one where the ink is dark; ink when
-there is none), `none` (an image only: the picture's own colours, or for `item.icon` and `show.icon` the app's icon in its own colours),
+there is none; a `progress` with a `track` of its own keeps it at 3:1 on that track where the ground allows, else as light as white can, and a see-through pale track lies on dark, a see-through dark one on pale), `none` (an image only: the picture's own colours, or for `item.icon` and `show.icon` the app's icon in its own colours),
 `#RRGGBB`, `#AARRGGBB`. `fill`: any of these except `none`, `glass` (Plume's tile surface: it follows the user's Glass
 setting, and is a solid card when that is off), or an array of 2–3 hex colours from top to bottom.
 

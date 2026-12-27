@@ -220,6 +220,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
             if (!a.showsFocus(view)) return@setOnFocusChangeListener
             layers?.select(placeIn(values.key))
             if (!ofCards) select(values.key) // else it is the list on show
+            else if (a.homeCards.ownLists) entry.run(view)
         }
         if (values.key == selectedKey) parts.itemFocus(v, v.isFocused, true)
         return v

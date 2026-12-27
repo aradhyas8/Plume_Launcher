@@ -224,11 +224,11 @@ class ValuesTest {
         val boxes = { n: Int -> col(List(n) { """{"use":"box"}""" }.joinToString(",")) }
         parse(boxes(12), defs) // 1 + 12 * 15 + cards = 182
         refused(boxes(14), defs, "more than 200")
-        // One item: 12 nodes pass, 13 do not.
+        // One item: 13 nodes pass, 14 do not.
         val item = { n: Int -> """{"type":"column","children":[${List(n) { """{"type":"text","text":"{item.name}"}""" }.joinToString(",")}]}""" }
         val apps = { n: Int -> """{"component":"apps","items":"column","width":"fill","weight":1,"item":${item(n)}}""" }
-        parse(col(apps(11)))
-        refused(col(apps(12)), "", "An item has more than 12 nodes")
+        parse(col(apps(12)))
+        refused(col(apps(13)), "", "An item has more than 13 nodes")
         // Glass: 6 shapes outside an item, 1 inside.
         val shapes = { n: Int -> col(List(n) { """{"type":"shape"}""" }.joinToString(",")) }
         parse(shapes(6))
@@ -242,6 +242,17 @@ class ValuesTest {
         val chain = { n: Int -> List(n) { """{"type":"column","children":[""" }.joinToString("") + """{"component":"cards","width":"fill"}""" + "]}".repeat(n) }
         parse(chain(15))
         refused(chain(16), "", "nested deeper than 16")
+    }
+
+    @Test fun aContainerCanCutItsCorners() {
+        val box = { radius: String -> """{"type":"stack",$radius"children":[{"type":"text","text":"a"}]}""" }
+        assertEquals(20, parse(col(box(""""radius":20,"""))).layout.children[0].part!!.radius)
+        assertNull("a plain container stays without a part", parse(col(box(""))).layout.children[0].part)
+        refused(col(box(""""radius":481,""")), "", "layout.children[0].radius must be 0-480")
+        refused(col("""{"component":"apps","width":"fill","item":${box(""""radius":20,""")}}"""), "", "item.radius: an item's outermost node")
+        parse(col("""{"type":"row","radius":12,"children":[{"type":"text","text":"a"}]}"""))
+        parse(col("""{"type":"column","radius":12,"children":[{"type":"text","text":"a"}]}"""))
+        parse(col("""{"component":"apps","width":"fill","item":{"type":"stack","children":[${box(""""radius":20,""")}]}}"""))
     }
 
     @Test fun anItemHoldsNoComponentListOrControl() {

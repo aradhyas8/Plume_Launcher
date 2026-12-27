@@ -165,20 +165,33 @@ internal fun luminance(c: Int): Float {
 }
 
 /** [c], lighter or darker until it reads 3:1 on a dark ground ([dark]) or a pale one. Its hue stays. */
-internal fun readable(c: Int, dark: Boolean): Int {
+internal fun readable(c: Int, dark: Boolean, ground: Float = if (dark) DARK_LUM else PALE_LUM): Int {
     fun each(change: (Int) -> Int) = { from: Int -> (0xFF shl 24) or (change(from shr 16 and 0xFF) shl 16) or (change(from shr 8 and 0xFF) shl 8) or change(from and 0xFF) }
     var now = c or (0xFF shl 24)
     if (!dark) {
-        while (luminance(now) > (PALE_LUM + .05f) / CONTRAST - .05f) now = each { it * 95 / 100 }(now)
+        while (luminance(now) > ((ground + .05f) / CONTRAST - .05f).coerceAtLeast(0f)) now = each { it * 95 / 100 }(now)
         return now
     }
-    val need = CONTRAST * (DARK_LUM + .05f) - .05f
+    val need = (CONTRAST * (ground + .05f) - .05f).coerceAtMost(.999f)
     while (luminance(now) < need) {
         val max = maxOf(now shr 16 and 0xFF, now shr 8 and 0xFF, now and 0xFF)
         // Brighter first, which keeps it as strong; a full blue is still too dark, so then toward white.
         now = if (max in 1..254) each { ceil(it * minOf(1.08f, 255f / max)).toInt().coerceAtMost(255) }(now) else each { it + (255 - it + 9) / 10 }(now)
     }
     return now
+}
+
+/**
+ * [c] as a bar on [track], which it has to read on. A track that lets the ground through tells what that is: a pale one
+ * lies on dark, a dark one on pale. That ground can be a picture, so it counts as less dark or pale than Plume's own;
+ * where even white is short of 3:1, it takes white.
+ */
+internal fun onTrack(c: Int, track: Int): Int {
+    val a = track ushr 24
+    val dark = (luminance(track) >= .18f) != (a == 255)
+    val base = if (dark) 0x33 else 0xCC
+    fun over(shift: Int) = ((track shr shift and 0xFF) * a + base * (255 - a)) / 255 shl shift
+    return readable(c, dark, luminance(over(16) or over(8) or over(0)))
 }
 
 /** The accent of [pic], from a small sample of it. Never on the UI thread. */

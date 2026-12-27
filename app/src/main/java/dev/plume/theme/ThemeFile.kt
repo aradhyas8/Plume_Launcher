@@ -55,7 +55,7 @@ internal object ThemeFile {
     const val MAX_DEPTH = 24
     /** Nodes outside items, counted after components are expanded. */
     const val MAX_NODES = 200
-    const val MAX_ITEM_NODES = 12
+    const val MAX_ITEM_NODES = 13
     /** Nested Views after expansion. */
     const val MAX_VIEW_DEPTH = 16
     const val MAX_GLASS = 6
@@ -744,6 +744,8 @@ internal object ThemeFile {
                 if (inItem && itemNodes == 1 && (enter != null || exit != null)) {
                     fail("$key${if (enter != null) "enter" else "exit"}: an item's outermost node comes and goes with its list")
                 }
+                val radius = given(json, "radius", "${key}radius")?.let { integer(it, "${key}radius").also { v -> if (v !in 0..480) fail("${key}radius must be 0-480") } }
+                if (radius != null && inItem && itemNodes == 1) fail("${key}radius: an item's outermost node takes none")
                 val back = given(json, "behindWallpaper", "${key}behindWallpaper")?.let { bool(it, "${key}behindWallpaper") } ?: false
                 if (back) {
                     if (inItem || root) fail("${key}behindWallpaper is not allowed ${if (root) "at the root" else "in an item"}")
@@ -752,9 +754,9 @@ internal object ThemeFile {
                 }
                 // Only a node that uses a part key gets a Part, so the shipped themes' trees stay as they were.
                 var part = if (type in ThemeSchema.PARTS || look != Change() || action != null || label != null || lives.isNotEmpty() ||
-                    motion != null || enter != null || exit != null || back || panel != null
+                    motion != null || enter != null || exit != null || back || panel != null || radius != null
                 ) {
-                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, behind = back, panel = panel)
+                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, panel = panel)
                 } else {
                     null
                 }
@@ -901,7 +903,6 @@ internal object ThemeFile {
             fun int(name: String, range: IntRange, default: Int) =
                 opt(name) { integer(it, "$key$name").also { v -> if (v !in range) fail("$key$name must be ${range.first}-${range.last}") } } ?: default
             fun pick(name: String, allowed: Set<String>, default: String) = opt(name) { choice(it, "$key$name", allowed) } ?: default
-            fun radius() = opt("radius") { integer(it, "${key}radius").also { v -> if (v !in 0..480) fail("${key}radius must be 0-480") } }
             val base = part.base
             val sizes = if (type == NodeType.TEXT) opt("size") { it as? JSONArray }?.let { twoSizes(it, "${key}size") } else null
             if (sizes != null && opt("fit") { it } == "scroll") fail("${key}fit cannot be \"scroll\" with two sizes")
@@ -921,14 +922,12 @@ internal object ThemeFile {
                 NodeType.IMAGE -> part.copy(
                     base = base.copy(src = src(need("src"), "${key}src"), color = opt("color") { tone(it, "${key}color", none = true) }),
                     crop = pick("crop", ThemeSchema.IMAGE_CROPS, Defaults.IMAGE_CROP),
-                    radius = radius(),
                     blur = opt("blur") { integer(it, "${key}blur").also { v -> if (v !in 1..25) fail("${key}blur must be 1-25") } },
                     fade = opt("fade") { edges(it, "${key}fade") },
                     mask = opt("mask") { string(it, "${key}mask").also { v -> if (!FILE.matches(v)) fail("${key}mask must be a .webp or .png file") } },
                 ) to node
                 NodeType.SHAPE -> part.copy(
                     base = base.copy(fill = opt("fill") { fill(it, "${key}fill") } ?: Fill.Glass),
-                    radius = radius(),
                     shadow = int("shadow", 0..24, Defaults.SHAPE_SHADOW),
                 ) to node
                 NodeType.PROGRESS -> part.copy(

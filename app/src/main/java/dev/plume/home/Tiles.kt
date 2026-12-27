@@ -17,6 +17,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
 import android.view.Gravity
@@ -171,7 +172,10 @@ private fun MainActivity.appPicture(a: App, labeled: Boolean, bannerRow: Boolean
 }
 
 /** The picture of [a] for a theme's own tile: the home row's rules, without the banner and the name. */
-internal fun MainActivity.appMark(a: App): Mark = appPicture(a, labeled = false, bannerRow = false, onColour = false).mark
+internal fun MainActivity.appMark(a: App): Mark = appPicture(a, labeled = false, bannerRow = false, onColour = false).run {
+    // A wordmark is the middle third of a square picture: alone, it can be as wide as the node.
+    if (logo?.second == true) Mark(InsetDrawable(mark.drawable, 0f, -1f, 0f, -1f), mark.mono, mark.tint, mark.filter) else mark
+}
 
 /** The icon of [pkg] in its own colours, whatever the icon style: the person's picture, the icon pack's, then the app's. Null for what is no app. */
 internal fun MainActivity.ownIcon(pkg: String): Drawable? {

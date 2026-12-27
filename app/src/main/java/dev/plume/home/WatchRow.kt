@@ -4,6 +4,7 @@ import dev.plume.theme.Component
 import dev.plume.theme.Prop
 import dev.plume.wallpaper.coverWallpaper
 import dev.plume.theme.NodeType
+import dev.plume.theme.Source
 import dev.plume.MainActivity.Companion.CARDS_AHEAD
 import dev.plume.MainActivity.Companion.WRITE_EPG
 import dev.plume.MainActivity.Companion.DARK_SURFACE
@@ -307,9 +308,16 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     /** By title with at least two sources: the title is a pill you can select. */
     internal fun canCycle() = with(a) { cardsMode() == ShowRows.BY_TITLE && cardSources.size > 1 }
 
+    /** The theme hides the title and has a list of the lists on Home: that list switches them in its place, keys and all. */
+    internal val ownLists get() = cardsNode?.title == false && a.parts?.lists?.any {
+        val p = it.node.part
+        p?.source == Source.LISTS && p.panel == null && p.base.visible != false &&
+            p.whens.none { w -> w.tests.isEmpty() && w.set.visible == false }
+    } == true
+
     // A pack can hide the row heading while By title still needs the same view as a source switcher.
     private fun titleVisibility(rowVisibility: Int) =
-        if (cardsNode?.title == false && !canCycle()) View.GONE else rowVisibility
+        if (cardsNode?.title == false && (!canCycle() || ownLists)) View.GONE else rowVisibility
 
     /** By title: Left or Right on the title shows the next or the previous source. [round]: the first follows the last. */
     internal fun cycleSource(d: Int, round: Boolean = false) {

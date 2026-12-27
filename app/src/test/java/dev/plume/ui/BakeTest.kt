@@ -77,4 +77,22 @@ class BakeTest {
         val blue = readable(px(0, 0, 255), dark = true)
         assertTrue("blue stays blue", (blue and 0xFF) > (blue shr 16 and 0xFF) + 60)
     }
+
+    @Test fun aBarReadsOnItsTrack() {
+        fun contrast(a: Float, b: Float) = (maxOf(a, b) + .05f) / (minOf(a, b) + .05f)
+        // A see-through track with what it looks like on the ground it is for, and tracks that are solid.
+        for ((track, seen, least) in listOf(
+            Triple(px(255, 255, 255, 64), px(102, 102, 102), 2.95f),
+            Triple(px(0, 0, 0, 64), px(153, 153, 153), 2.95f),
+            Triple(px(0, 0, 0, 128), px(102, 102, 102), 2.95f),
+            Triple(px(40, 40, 40), px(40, 40, 40), 2.95f),
+            Triple(px(230, 230, 230), px(230, 230, 230), 2.95f),
+            // Half white over dark is mid grey: white is now the most it can read at, just under 3:1.
+            Triple(px(255, 255, 255, 128), px(153, 153, 153), 2.8f),
+        ))
+            for (c in listOf(px(0, 0, 255), px(255, 120, 40), px(60, 30, 10), px(255, 255, 255)))
+                assertTrue("${Integer.toHexString(c)} on ${Integer.toHexString(track)}", contrast(luminance(onTrack(c, track)), luminance(seen)) >= least)
+        onTrack(px(255, 0, 0), px(128, 128, 128)) // no colour is 3:1 on either side of some greys: it still ends
+        onTrack(px(255, 0, 0), px(255, 255, 255, 127))
+    }
 }
