@@ -28,7 +28,7 @@ internal fun Part.names(): Set<String> {
 
 /** The live values of the whole tree. A name with a dot is one, but an item's own come from its list. */
 internal fun liveNames(node: Node): Set<String> =
-    node.part?.names().orEmpty().filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
+    (node.part?.names().orEmpty() + node.covers.flatMap { it.tests.keys }).filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
         node.children.flatMap { liveNames(it) } + node.item?.let { liveNames(it) }.orEmpty()
 
 /** A time pattern's letters, without its quoted text. */
