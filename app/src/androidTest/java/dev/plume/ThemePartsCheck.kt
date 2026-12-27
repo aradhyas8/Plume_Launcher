@@ -366,7 +366,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         await("Focus was lost with the last input") { !list.view.isShown && home.currentFocus in home.parts!!.controls }
     }
 
-    private fun setParts(p: Parts?) = partsField.set(home, p) // the setter is private; the check puts its own tree in for a while
+    internal fun setParts(p: Parts?) = partsField.set(home, p) // the setter is private; the check puts its own tree in for a while
 
     /**
      * Two lists of one source, built from a small theme of the test's own and set as Home's parts for the check, with items
