@@ -436,7 +436,8 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
 - `clip` is `[top, start, bottom, end]`, each 0–1: the part of the node cut from that side. Top and bottom together, and
   start and end together, are at most 1.
 - `behindWallpaper: true` draws the stack behind the wallpaper's foreground (a ridge, a skyline), when a still wallpaper
-  has a clear one that covers at most a third of the stack; else in front. Not at the root and not in an item.
+  has a clear one that covers at most a third of the stack; else in front. Not at the root and not in an item. Land that is
+  not darker than its sky is found only in the middle half of the width: give the stack a place there.
   `{ "scale": [smallest, largest], "rise": dp }` does the same and fits the stack to the land: it takes the largest scale
   (each 0.5–2, default 1) at which the land hides at most a sixth of it and two fifths of any quarter of its width, and if
   there is none it moves up, by half of `rise` (0–240, default 0) or all of it. It grows from the middle of its top, or
