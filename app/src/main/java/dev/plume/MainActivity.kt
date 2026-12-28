@@ -246,8 +246,8 @@ class MainActivity : Activity() {
     internal var sources = SOURCES ?: emptyList() // HDMI ports and the devices on them: the Sources list, not the apps
     internal var cvteSourcePanel = CVTE_SOURCE_PANEL
     internal var appsDirty = APPS == null
-    private var appGeneration = 0
-    private var appsApplied = 0 // the appGeneration whose load was last shown: they differ while a load is in flight
+    internal var appGeneration = 0
+    internal var appsApplied = 0 // the appGeneration whose load was last shown: they differ while a load is in flight
     private var pendingPack: String? = null // chosen pack not yet applied; null also means the user chose Default
     private var hasPendingPack = false // distinguishes "user chose Default" from no pending selection
     internal var iconPack: IconPacks.Pack? = null
@@ -297,14 +297,19 @@ class MainActivity : Activity() {
             val known = apps.any { it.pkg == pkg } || pkg == prefs.getString("icon_pack", null)
             val loading = appsApplied != appGeneration
             if (!changesAppList(i.action, pkg, known, loading) { hasLauncherEntry(packageManager, pkg!!) }) return
-            appsDirty = true
             appGeneration++ // discard work that started before this package changed
             i.data?.schemeSpecificPart?.let { GLYPHS.remove(it); ACCENTS.remove(it) } // an update may bring a new icon
-            // The system can tell us after we are back in front, for example after an uninstall: onResume has run already.
-            if (resumed) {
-                ui.removeCallbacks(refreshIfDirty)
-                ui.postDelayed(refreshIfDirty, 300L)
-            }
+            reloadSoon()
+        }
+    }
+
+    /** The list is out of date. Hidden, onResume reloads it; in front, one reload follows a burst of events. */
+    internal fun reloadSoon() {
+        appsDirty = true
+        // The system can tell us after we are back in front, for example after an uninstall: onResume has run already.
+        if (resumed) {
+            ui.removeCallbacks(refreshIfDirty)
+            ui.postDelayed(refreshIfDirty, 300L)
         }
     }
 
@@ -354,6 +359,7 @@ class MainActivity : Activity() {
         state?.getString("home_ref_group")?.let { group ->
             pendingHomeRef = dev.plume.home.HomeRef(group, state.getString("home_ref_key").orEmpty())
         }
+        if (state?.getBoolean("apps_dirty") == true) appsDirty = true
         pendingAppScrollX = state?.getInt("app_scroll_x", 0) ?: 0
         pendingAppScrollY = state?.getInt("app_scroll_y", 0) ?: 0
         pendingAppScroll = state?.getBoolean("app_scroll_saved", false) ?: false
@@ -854,6 +860,7 @@ class MainActivity : Activity() {
         outState.putInt("card_scroll_x", layout.watchScroll?.scrollX ?: 0)
         outState.putInt("card_scroll_y", layout.watchScroll?.scrollY ?: 0)
         outState.putBoolean("card_scroll_saved", true)
+        outState.putBoolean("apps_dirty", appsDirty) // events while Home was hidden still count after a recreate
     }
 
     // ---------- text over the wallpaper ----------
@@ -1280,9 +1287,9 @@ class MainActivity : Activity() {
     }
 
     internal val inputCallback = object : TvInputManager.TvInputCallback() {
-        override fun onInputAdded(id: String) = refreshApps()
-        override fun onInputRemoved(id: String) = refreshApps()
-        override fun onInputStateChanged(id: String, state: Int) = refreshApps()
+        override fun onInputAdded(id: String) = reloadSoon()
+        override fun onInputRemoved(id: String) = reloadSoon()
+        override fun onInputStateChanged(id: String, state: Int) = reloadSoon()
     }
 
     // ---------- holding OK, and editing the apps row ----------
