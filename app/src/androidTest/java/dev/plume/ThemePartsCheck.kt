@@ -19,19 +19,27 @@ import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppPictures
+import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
 import dev.plume.home.ItemList
 import dev.plume.home.ItemValues
 import dev.plume.home.Mark
 import dev.plume.home.Parts
+import dev.plume.home.Prog
 import dev.plume.home.findComponent
+import dev.plume.home.focusRef
 import dev.plume.home.itemView
+import dev.plume.settings.closeLauncherSettings
+import dev.plume.settings.openLauncherSettings
+import dev.plume.settings.settings
 import dev.plume.theme.Component
 import dev.plume.theme.ThemeFile
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FROSTED
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -122,6 +130,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 test("$pack/$mode walk") { walk(pack) }
                 test("$pack/$mode holdMenu") { holdMenus() }
                 for (s in settings.filter { it.pack == pack }) test("$pack/${s.state} setting") { setting(s) }
+                test("$pack/settings page changes and resets in place") { settingsPage(pack) }
                 if (pack == "desk") {
                     test("desk/plain state updates text") { plainState() }
                     test("desk/ticks make no layout pass") { ticks() }
@@ -143,6 +152,79 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 test("$pack/glass styles") { glassStyles(pack) }
             }
             finish()
+        }
+        test("atlas/wide settings keep the small Home in place") { wideSettings() }
+        test("atlas/setting back to wallpaper clears the show cover") { coverCleared() }
+    }
+
+    /**
+     * Changing Background from the selected show to the wallpaper in place drops the cover at once; a blocked cards
+     * refresh keeps the seeded shows in place for both swaps.
+     */
+    private fun coverCleared() {
+        close()
+        val picture = File(context.cacheDir, "parts-cover.png")
+        Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(220, 120, 40))
+            try { picture.outputStream().use { check(compress(Bitmap.CompressFormat.PNG, 100, it)) } } finally { recycle() }
+        }
+        val release = CountDownLatch(1)
+        try {
+            open("atlas", "light")
+            await("The first cards refresh did not settle") { home.homeCards.watchKey != null }
+            val drained = CountDownLatch(1)
+            home.io.execute { drained.countDown() }
+            check(drained.await(5, TimeUnit.SECONDS)) { "The cards refresh did not drain" }
+            runner.runOnMainSync {
+                home.homeCards.showWatchNext(Cards(emptyList(), null, listOf(
+                    Prog("Cover show", "Episode 1", 25, "file://${picture.absolutePath}", null, "dev.plume.test.cover")
+                )))
+            }
+            await("The show did not appear") { home.homeCards.watchList.isNotEmpty() }
+            home.io.execute { release.await(10, TimeUnit.SECONDS) }
+            inPlace { home.parts!!.setState("back", "show") }
+            await("The show cover did not appear") { home.cover?.now != null }
+            inPlace { home.parts!!.setState("back", "wallpaper") }
+            await("The old show cover stayed after Background became wallpaper") { home.cover?.now == null }
+        } finally {
+            release.countDown()
+            picture.delete()
+        }
+    }
+
+    /** A wide-settings theme keeps its new Home small beside the panel when a setting is changed on its own page. */
+    private fun wideSettings() {
+        open("atlas", "light")
+        check(main { home.homePack.wideSettings && home.wide != null }) { "Atlas is not a wide-settings theme" }
+        val same = home
+        val root = main { home.findViewById<ViewGroup>(R.id.root) }
+        val rootChildren = main { root.childCount }
+        val oldContent = main { home.layout.content }
+        val oldParts = main { home.parts!! }
+        runner.runOnMainSync { home.openLauncherSettings(R.string.theme) }
+        await("Settings did not open") { home.settingsScrim.visibility == View.VISIBLE }
+        val pageTitle = context.getString(R.string.theme_settings)
+        val row = main {
+            var v: View? = findText(home.settingsList, pageTitle)
+            while (v != null && v.parent !== home.settingsList) v = v.parent as? View
+            v
+        }
+        checkNotNull(row) { "Atlas: Style has no Theme settings row" }
+        key(KeyEvent.KEYCODE_DPAD_CENTER, on = row)
+        await("Atlas theme settings page did not open") {
+            home.settingsScrim.visibility == View.VISIBLE && home.findViewById<TextView>(R.id.settingsTitle).text.toString() == pageTitle
+        }
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        await("Atlas setting did not change in place beside its panel") {
+            home === same && home.parts !== oldParts && home.settingsScrim.visibility == View.VISIBLE &&
+                home.findViewById<TextView>(R.id.settingsTitle).text.toString() == pageTitle &&
+                home.layout.content?.scaleX?.let { it < 0.9f } == true
+        }
+        main {
+            check(root.childCount == rootChildren) { "Atlas settings change added root views: ${root.childCount} vs $rootChildren" }
+            check(oldContent?.parent == null && oldContent?.isAttachedToWindow != true) { "Atlas left the old Home attached" }
+            val content = checkNotNull(home.layout.content)
+            check(content.scaleX < 0.9f && content.scaleY < 0.9f) { "Atlas Home beside the panel is not small: ${content.scaleX}, ${content.scaleY}" }
         }
     }
 
@@ -190,7 +272,20 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         await("Home did not close") { home.isDestroyed }
     }
 
-    /** Runs [change] (a setting recreates Home) and returns once the new Home has focus. */
+    /** Runs [change] (a setting of the theme) and returns once Home, built again in the same Activity, has focus where it was. */
+    internal fun inPlace(change: () -> Unit) {
+        val same = home
+        val old = main { home.parts }
+        val at = main { home.focusRef(home.currentFocus) }
+        runner.runOnMainSync(change)
+        check(main { home.parts } !== old) { "The setting did not build Home again" }
+        awaitHome()
+        check(home === same && !main { home.isDestroyed || home.isChangingConfigurations }) { "A setting made a new Activity" }
+        check(main { home.focusRef(home.currentFocus) } == at) { "Focus is on ${main { home.focusRef(home.currentFocus) }}, not $at" }
+        await("The crash count did not clear") { prefs.getInt("theme_fails", 0) == 0 }
+    }
+
+    /** Runs [change], which recreates Home, and returns once the new Home has focus. */
     internal fun recreated(change: () -> Unit) {
         val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
         try {
@@ -267,7 +362,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     // --- Once per theme ---------------------------------------------------------------------------------------
 
     /**
-     * Sets the setting, as a user does: the value is stored under the theme's own key, Home is created again with the
+     * Sets the setting, as a user does: the value is stored under the theme's own key, Home is built again in place with the
      * layout changed, it stays after another recreate, the other theme starts at its start values, and putting the
      * first value back gives the first layout.
      */
@@ -275,7 +370,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val key = themeSettingKey(s.pack, s.state)
         val start = main { home.parts!!.state(s.state) }
         val before = s.probe(this)
-        recreated { home.parts!!.setState(s.state, s.value) }
+        inPlace { home.parts!!.setState(s.state, s.value) }
         check(prefs.getString(key, null) == s.value) { "${s.state}: stored ${prefs.getString(key, null)}, not ${s.value}" }
         check(main { home.parts!!.state(s.state) } == s.value) { "${s.state}: Home reads ${home.parts!!.state(s.state)}" }
         val after = s.probe(this)
@@ -291,9 +386,110 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         prefs.edit().putString("theme_pack", s.pack).commit()
         recreated { home.recreate() }
         check(main { home.parts!!.state(s.state) } == s.value) { "${s.state} was not kept for ${s.pack} while $other ran" }
-        recreated { home.parts!!.setState(s.state, start!!) }
+        inPlace { home.parts!!.setState(s.state, start!!) }
         check(s.probe(this) == before) { "${s.state}: back at $start the layout is ${s.probe(this)}, not $before" }
         check(!prefs.contains(key)) { "${s.state}: back at $start still stores ${prefs.getString(key, null)}" }
+    }
+
+    /**
+     * The theme's own settings page changes a value and resets in place, keeps its row and focus, and survives rapid
+     * changes without adding root views or leaving the old Home attached.
+     */
+    private fun settingsPage(pack: String) {
+        val same = home
+        val root = main { home.findViewById<ViewGroup>(R.id.root) }
+        val rootChildren = main { root.childCount }
+        val states = main { home.homePack.states.settings() }
+        check(states.isNotEmpty()) { "$pack has no settings" }
+        val first = states.first()
+        val start = main { home.parts!!.state(first.name) }
+        val oldParts = main { home.parts!! }
+        val oldContent = main { home.layout.content }
+        val at = main { home.focusRef(home.currentFocus) }
+        val pageTitle = context.getString(R.string.theme_settings)
+        runner.runOnMainSync { home.openLauncherSettings(R.string.theme) }
+        await("Settings did not open") { home.settingsScrim.visibility == View.VISIBLE && home.currentFocus?.parent === home.settingsList }
+        val row = main {
+            var v: View? = findText(home.settingsList, pageTitle)
+            while (v != null && v.parent !== home.settingsList) v = v.parent as? View
+            v
+        }
+        checkNotNull(row) { "$pack: Style has no Theme settings row" }
+        key(KeyEvent.KEYCODE_DPAD_CENTER, on = row)
+        await("Theme settings page did not open") {
+            home.settingsScrim.visibility == View.VISIBLE &&
+                home.findViewById<TextView>(R.id.settingsTitle).text.toString() == pageTitle &&
+                home.currentFocus?.parent === home.settingsList
+        }
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        val afterOne = main { home.parts!!.state(first.name) }
+        await("${first.name} did not change in place on its page") {
+            home === same && !home.isDestroyed && home.parts !== oldParts && afterOne != null && afterOne != start &&
+                home.settingsScrim.visibility == View.VISIBLE &&
+                home.findViewById<TextView>(R.id.settingsTitle).text.toString() == pageTitle &&
+                home.settingsList.indexOfChild(home.currentFocus) == 0
+        }
+        check(prefs.getString(themeSettingKey(pack, first.name), null) == afterOne) { "$pack: ${first.name} was not stored" }
+        val more = 4
+        repeat(more) {
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT)
+            runner.waitForIdleSync()
+        }
+        val expected = first.values[((first.values.indexOf(afterOne) + more) % first.values.size)]
+        await("Rapid setting changes did not land on $expected") {
+            home === same && home.parts!!.state(first.name) == expected &&
+                home.settingsScrim.visibility == View.VISIBLE &&
+                home.settingsList.indexOfChild(home.currentFocus) == 0
+        }
+        main {
+            check(root.childCount == rootChildren) { "Settings changes added root views: ${root.childCount} vs $rootChildren" }
+            check(oldContent?.parent == null && oldContent?.isAttachedToWindow != true) { "The old Home is still attached" }
+        }
+        repeat(states.size) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+        check(main { home.settingsList.indexOfChild(home.currentFocus) == states.size }) { "$pack: Reset row was not reached" }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("Reset did not return the page to the start settings in place") {
+            home === same && !home.isDestroyed && home.settingsScrim.visibility == View.VISIBLE &&
+                home.findViewById<TextView>(R.id.settingsTitle).text.toString() == pageTitle &&
+                home.settingsList.indexOfChild(home.currentFocus) == 0 &&
+                home.parts!!.pack.states.settings().all { home.parts!!.state(it.name) == it.values.first() } &&
+                prefs.all.keys.none { it.startsWith("theme_set.$pack.") }
+        }
+        main { check(root.childCount == rootChildren) { "Reset added root views: ${root.childCount} vs $rootChildren" } }
+        runner.runOnMainSync { home.closeLauncherSettings() }
+        await("Settings did not close") { home.settingsScrim.visibility != View.VISIBLE && home.currentFocus != null }
+        check(main { home.focusRef(home.currentFocus) } == at) { "$pack: closing settings did not restore Home focus" }
+        // Rapid changes from Home: every step rebuilds in place, focus stays, and none of the old trees stay behind.
+        val beforeRoot = main { root.childCount }
+        val oldHome = main { home.layout.content }
+        val partsBefore = main { home.parts!! }
+        runner.runOnMainSync {
+            repeat(8) {
+                val p = home.parts
+                if (p != null) {
+                    val s = p.pack.states.settings().first()
+                    val cur = p.state(s.name) ?: s.values.first()
+                    p.setState(s.name, s.values[(s.values.indexOf(cur) + 1) % s.values.size])
+                }
+            }
+            check(prefs.getInt("theme_fails", 0) == 1) { "$pack: in-place change was not counted before its first frame" }
+        }
+        awaitHome()
+        val lastIndex = (8 % first.values.size)
+        await("Rapid Home setting changes did not reach ${first.values[lastIndex]}") {
+            home === same && home.parts !== partsBefore && home.parts!!.state(first.name) == first.values[lastIndex]
+        }
+        check(main { home.focusRef(home.currentFocus) } == at) { "$pack: rapid changes moved focus" }
+        main {
+            check(root.childCount == beforeRoot) { "Rapid changes added root views: ${root.childCount} vs $beforeRoot" }
+            check(oldHome?.parent == null && oldHome?.isAttachedToWindow != true) { "Rapid changes left the old Home attached" }
+        }
+        if (lastIndex != 0) inPlace { home.parts!!.setState(first.name, first.values.first()) }
+        // A value the state does not have changes nothing.
+        val settled = main { home.parts!! }
+        val stateNow = main { settled.state(first.name) }
+        main { settled.setState(first.name, "not-a-value") }
+        check(main { home.parts === settled && settled.state(first.name) == stateNow }) { "$pack: an invalid value changed Home" }
     }
 
     /** Desk's note: OK on it shows the next state's text, with no new Home. */
@@ -777,9 +973,9 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val start = main { home.parts!!.state("art") }!!
         val shown = appItemPictures()
         check(hiddenWithPicture() == 0) { "a hidden banner view still holds its picture" }
-        recreated { home.parts!!.setState("art", "banners") }
+        inPlace { home.parts!!.setState("art", "banners") }
         check(appItemPictures() > shown) { "art=banners shows no banner: the fixture banner is missing" }
-        recreated { home.parts!!.setState("art", start) }
+        inPlace { home.parts!!.setState("art", start) }
     }
 
     private fun appItemPicture(): ImageView? = main {

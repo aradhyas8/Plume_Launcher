@@ -135,16 +135,26 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
 
     /** What stands in for the wallpaper, once the selection rests. Not while Home is away: the next refresh asks again. */
     private val cover = Runnable {
-        if (!a.resumed || a.isDestroyed) return@Runnable
+        if (!a.resumed || a.isDestroyed || a.homeCards !== this) return@Runnable
         coverShown = coverNow()
         a.coverWallpaper(coverFor(coverShown, show?.picture.takeIf { rowShow() != "never" }, whole = cardsNode?.coverCrop == "fit"))
     }
 
     /** The theme's conditions may want another cover: that one comes at once. */
     internal fun followCover() {
-        if (cardsNode?.covers.isNullOrEmpty() || coverNow() == coverShown) return
+        val next = coverNow()
+        if (next == null) return clearCover()
+        if (next == coverShown) return
         a.ui.removeCallbacks(cover)
         a.ui.post(cover)
+    }
+
+    /** No cover is wanted now: the old one goes at once. */
+    private fun clearCover() {
+        if (coverShown == null && a.cover == null) return
+        coverShown = null
+        a.ui.removeCallbacks(cover)
+        a.coverWallpaper(null)
     }
 
     /** Another look than the plain cards: `cards.view: "carousel"`'s expanding panels, or the theme's own `cards.item`; null for the plain row. */
@@ -182,7 +192,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     }
 
     private fun restCover() {
-        if (cardsNode?.cover == null && cardsNode?.covers.isNullOrEmpty()) return
+        if (coverNow() == null) return clearCover()
         a.ui.removeCallbacks(cover)
         a.ui.postDelayed(cover, COVER_REST_MS)
     }
@@ -279,6 +289,19 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
         showWatchNext(Cards(cardSources, cardCurrent, watchList))
     }
 
+    /** Home is built again: this row starts with the cards of [old], which is gone. The next refresh brings what changed since. */
+    internal fun takeOver(old: WatchRow) {
+        a.ui.removeCallbacks(old.cover)
+        coverShown = old.coverShown
+        if (old.watchKey == null) {
+            restCover()
+            return // not read yet
+        }
+        old.watchKey = null // it builds no more cards
+        selected = old.selected
+        showWatchNext(Cards(old.cardSources, old.cardCurrent, old.watchList))
+    }
+
     internal fun refreshWatchNext() {
         if (a.checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
             android.util.Log.w("Plume", "continue watching: no $TV_LISTINGS")
@@ -299,7 +322,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
             }
             handler.post {
                 val row = rowRef.get() ?: return@post
-                if (!row.a.isDestroyed) row.showWatchNext(cards)
+                if (!row.a.isDestroyed && row.a.homeCards === row) row.showWatchNext(cards)
             }
         }
     }

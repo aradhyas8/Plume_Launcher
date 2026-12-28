@@ -198,6 +198,7 @@ import dev.plume.wallpaper.nextPhoto
 import dev.plume.wallpaper.showPhotoPreview
 import dev.plume.wallpaper.endWallPreview
 import dev.plume.settings.WideHome
+import dev.plume.settings.keepFocusStates
 import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
 import dev.plume.settings.themeSettingKeys
@@ -214,9 +215,31 @@ import dev.plume.home.updateIconPackSetting
 
 class MainActivity : Activity() {
 
-    internal val isl by lazy { CueView(this) }
-    /** The Home tree, resolved once: a theme may place only some of its views (see [HomeLayout]). */
-    internal val layout by lazy { HomeLayout(this) }
+    private var cueView: CueView? = null
+    internal val isl get() = cueView ?: CueView(this).also { cueView = it }
+    private var homeLayout: HomeLayout? = null
+    private inner class FailsDrawListener(private val decor: View) : ViewTreeObserver.OnDrawListener {
+        var drawn = false
+            private set
+        override fun onDraw() {
+            if (drawn) return
+            drawn = true
+            // onDraw fires before the tree draws, so the clear must not run here: a first-frame
+            // onDraw throw would already have lost the count. The post runs after this
+            // traversal's draw completes; if draw throws, the process dies before it runs.
+            decor.post {
+                if (failsDrawListener !== this) return@post
+                // Not after a crash: the handler may have written a limit that must stay.
+                if (!ThemeCrashGuard.crashed) prefs.edit().putInt(THEME_FAILS, 0).apply()
+                failsDrawListener = null
+                decor.viewTreeObserver.removeOnDrawListener(this)
+            }
+        }
+        fun cancel() = decor.viewTreeObserver.removeOnDrawListener(this)
+    }
+    private var failsDrawListener: FailsDrawListener? = null
+    /** The Home tree, resolved once for each Home: a theme may place only some of its views (see [HomeLayout]). */
+    internal val layout get() = homeLayout ?: HomeLayout(this).also { homeLayout = it }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     internal val watchData by lazy { Watch(applicationContext, prefs) }
     /** The single entry point for bundled theme files, pictures and previews. */
@@ -356,16 +379,7 @@ class MainActivity : Activity() {
         ready = true
         setContentView(R.layout.activity_main)
         // Focus and scroll saved across a recreate (§2.6): strings and ints only, applied once attached.
-        state?.getString("home_ref_group")?.let { group ->
-            pendingHomeRef = dev.plume.home.HomeRef(group, state.getString("home_ref_key").orEmpty())
-        }
-        if (state?.getBoolean("apps_dirty") == true) appsDirty = true
-        pendingAppScrollX = state?.getInt("app_scroll_x", 0) ?: 0
-        pendingAppScrollY = state?.getInt("app_scroll_y", 0) ?: 0
-        pendingAppScroll = state?.getBoolean("app_scroll_saved", false) ?: false
-        pendingCardScrollX = state?.getInt("card_scroll_x", 0) ?: 0
-        pendingCardScrollY = state?.getInt("card_scroll_y", 0) ?: 0
-        pendingCardScroll = state?.getBoolean("card_scroll_saved", false) ?: false
+        readPlace(state)
         // Crash guard (§4.8): a non-Classic pack counts this start synchronously, so dying during the
         // build leaves the count behind; two such deaths store Classic. Classic itself is never counted.
         val guard = themeGuard(prefs.getString(THEME_PACK, null), prefs.getInt(THEME_FAILS, 0))
@@ -421,26 +435,7 @@ class MainActivity : Activity() {
         // First frame drawn: this start survived its build, so the guard count resets. A draw listener,
         // not a post: a post runs before measure/layout/draw, so a first-frame throw there must still count.
         if (guard.fails != null) {
-            val decor = window.decorView
-            var listener: ViewTreeObserver.OnDrawListener? = null
-            listener = object : ViewTreeObserver.OnDrawListener {
-                private var done = false
-                override fun onDraw() {
-                    if (done) return
-                    done = true
-                    // onDraw fires before the tree draws, so the clear must not run here: a first-frame
-                    // onDraw throw would already have lost the count. The post runs after this
-                    // traversal's draw completes; if draw throws, the process dies before it runs.
-                    // Removal is posted too: the captured observer is the dead pre-attach one, and
-                    // mutating the listener list mid-dispatch is unsafe, so re-read the live observer.
-                    decor.post {
-                        // Not after a crash: the handler may have written a limit that must stay.
-                        if (!ThemeCrashGuard.crashed) prefs.edit().putInt(THEME_FAILS, 0).apply()
-                        decor.viewTreeObserver.removeOnDrawListener(listener!!)
-                    }
-                }
-            }
-            decor.viewTreeObserver.addOnDrawListener(listener)
+            clearFailsAtFirstFrame()
         }
         glass = GlassLayer(this) { showsFocus(it) || it.isActivated } // activated: a glass shape in a focused theme control
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -455,10 +450,7 @@ class MainActivity : Activity() {
                 }
             },
             { file, done -> prepareVideoScene(file, done) })
-        for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
-        homeApps = AppRow(this, layout.appRow, layout.appScroll)
-        homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
-        homeTop = TopRow(this, layout.topBar, layout.topIcons)
+        setUpRows()
         if (homePack.wideSettings) wide = WideHome(this)
         startWaits = homePack.start != null && pendingHomeRef == null
         allApps = layout.allApps ?: findViewById(R.id.allApps)
@@ -491,6 +483,52 @@ class MainActivity : Activity() {
         loadWallpaper()
         // "Show row: On Down": the row slides in while one of its cards has focus, however focus got there.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(rowFocus)
+        wireRows()
+        if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false) || fakeSetup(intent)) {
+            // An explicit drawer request takes priority over setup and update cards.
+        } else if (prefs.getBoolean("reopen_settings", false)) {
+            val at = prefs.getInt("reopen_settings_at", R.string.theme)
+            prefs.edit().remove("reopen_settings").remove("reopen_settings_at").apply()
+            ui.post { openLauncherSettings(at) }
+        } else if (!homeSetUp() && !prefs.getBoolean("setup_shown", false)) {
+            // Fresh install: walk through making Home land on Plume, the one step that has to happen by hand.
+            prefs.edit().putBoolean("setup_shown", true).apply()
+            ui.post { startHomeSetup() }
+        } else if (notesUnseen()) {
+            ui.post { whatsNewCard() } // after an update; the self-updater reopens Plume, so it's seen right away
+        }
+
+        try {
+            contentResolver.registerContentObserver(PHOTOS, true, photoObserver)
+        } catch (e: Exception) {
+        }
+
+        registerReceiver(packageReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        })
+        // Application context: ConnectivityManager keeps its first instance (and that instance's context) in a
+        // static callback handler forever, so an Activity context here leaks the whole first home screen.
+        applicationContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
+        getSystemService(TvInputManager::class.java)?.registerCallback(inputCallback, ui)
+
+        if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(TV_LISTINGS), 1)
+        }
+    }
+
+    /** The rows over the Home that is in the tree now, and what follows their scrolling. */
+    private fun setUpRows() {
+        for (v in listOfNotNull(layout.appScroll, layout.watchScroll, layout.allApps)) v.setOnScrollChangeListener { _, _, _, _, _ -> glass.kick(150) }
+        homeApps = AppRow(this, layout.appRow, layout.appScroll)
+        homeCards = WatchRow(this, layout.watchRow, layout.watchTitle, layout.watchScroll)
+        homeTop = TopRow(this, layout.topBar, layout.topIcons)
+    }
+
+    /** What the views of this Home do. */
+    private fun wireRows() {
         homeCards.scroll?.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (top != oldTop || bottom != oldBottom) homeCards.placeRow(animate = false) // the drop is measured from the layout
         }
@@ -533,39 +571,165 @@ class MainActivity : Activity() {
             setColorFilter(fg)
         }
         isl.setUp()
-        if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false) || fakeSetup(intent)) {
-            // An explicit drawer request takes priority over setup and update cards.
-        } else if (prefs.getBoolean("reopen_settings", false)) {
-            val at = prefs.getInt("reopen_settings_at", R.string.theme)
-            prefs.edit().remove("reopen_settings").remove("reopen_settings_at").apply()
-            ui.post { openLauncherSettings(at) }
-        } else if (!homeSetUp() && !prefs.getBoolean("setup_shown", false)) {
-            // Fresh install: walk through making Home land on Plume, the one step that has to happen by hand.
-            prefs.edit().putBoolean("setup_shown", true).apply()
-            ui.post { startHomeSetup() }
-        } else if (notesUnseen()) {
-            ui.post { whatsNewCard() } // after an update; the self-updater reopens Plume, so it's seen right away
-        }
+    }
 
-        try {
-            contentResolver.registerContentObserver(PHOTOS, true, photoObserver)
-        } catch (e: Exception) {
-        }
+    /** The first frame that is drawn clears the crash guard's count: this theme can be shown. */
+    private fun clearFailsAtFirstFrame() {
+        val current = failsDrawListener
+        if (current != null && !current.drawn) return
+        current?.cancel()
+        val listener = FailsDrawListener(window.decorView)
+        failsDrawListener = listener
+        window.decorView.viewTreeObserver.addOnDrawListener(listener)
+    }
 
-        registerReceiver(packageReceiver, IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED)
-            addAction(Intent.ACTION_PACKAGE_REMOVED)
-            addAction(Intent.ACTION_PACKAGE_CHANGED)
-            addDataScheme("package")
-        })
-        // Application context: ConnectivityManager keeps its first instance (and that instance's context) in a
-        // static callback handler forever, so an Activity context here leaks the whole first home screen.
-        applicationContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
-        getSystemService(TvInputManager::class.java)?.registerCallback(inputCallback, ui)
+    /** Drops a first-frame count clear that belongs to the Home being replaced. */
+    private fun cancelFailsAtFirstFrame() {
+        failsDrawListener?.cancel()
+        failsDrawListener = null
+    }
 
-        if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(TV_LISTINGS), 1)
+    /** Focus and scroll of Home, for the Home that is built next: strings and ints only (§2.6). */
+    private fun savePlace(outState: Bundle) {
+        // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
+        val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
+        (parts?.panelFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
+            outState.putString("home_ref_group", ref.group)
+            outState.putString("home_ref_key", ref.key)
         }
+        outState.putInt("app_scroll_x", layout.appScroll?.scrollX ?: 0)
+        outState.putInt("app_scroll_y", layout.appScroll?.scrollY ?: 0)
+        outState.putBoolean("app_scroll_saved", true)
+        outState.putInt("card_scroll_x", layout.watchScroll?.scrollX ?: 0)
+        outState.putInt("card_scroll_y", layout.watchScroll?.scrollY ?: 0)
+        outState.putBoolean("card_scroll_saved", true)
+        outState.putBoolean("apps_dirty", appsDirty) // events while Home was hidden still count after a recreate
+    }
+
+    /** What [savePlace] wrote. It is applied once the new Home is attached, see [restoreHomeRef]. */
+    private fun readPlace(state: Bundle?) {
+        pendingHomeRef = state?.getString("home_ref_group")?.let { group ->
+            dev.plume.home.HomeRef(group, state.getString("home_ref_key").orEmpty())
+        }
+        if (state?.getBoolean("apps_dirty") == true) appsDirty = true
+        pendingAppScrollX = state?.getInt("app_scroll_x", 0) ?: 0
+        pendingAppScrollY = state?.getInt("app_scroll_y", 0) ?: 0
+        pendingAppScroll = state?.getBoolean("app_scroll_saved", false) ?: false
+        pendingCardScrollX = state?.getInt("card_scroll_x", 0) ?: 0
+        pendingCardScrollY = state?.getInt("card_scroll_y", 0) ?: 0
+        pendingCardScroll = state?.getBoolean("card_scroll_saved", false) ?: false
+    }
+
+    // ---------- a theme change in place ----------
+
+    /** Where Home was when a change in place broke off: the new Activity goes on from there. */
+    private var brokenPlace: Bundle? = null
+
+    /**
+     * Shows [next], as it was just read from the theme in use and its stored settings. Only the Home tree is built again: the
+     * wallpaper, the glass and the panels stay as they are. [reopenAt]: the settings row to come back to. When that does not
+     * work, a new Activity reads the stored choice, as at any start.
+     */
+    internal fun showPack(next: Pack, reopenAt: Int? = null) {
+        if (swapHome(next, reopenAt)) return
+        if (reopenAt != null) prefs.edit().putBoolean("reopen_settings", true).putInt("reopen_settings_at", reopenAt).commit()
+        recreate()
+    }
+
+    /** Builds Home again with [next]; false when a new Activity has to do it. The new tree is built before the old one goes. */
+    private fun swapHome(next: Pack, reopenAt: Int?): Boolean {
+        val root = layout.root ?: return false
+        val old = layout.content ?: return false
+        if (!resumed || !root.isLaidOut || wantDark() != dark || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) return false
+        if (settingsScrim.visibility == View.VISIBLE && reopenAt == null) return false
+        val pack = next.keepFocusStates { parts?.state(it) }
+        // The crash guard of onCreate. This theme has drawn before, so its count starts again: quick steps never add up.
+        val fails = themeGuard(pack.id, 0).fails
+        if (fails != null) prefs.edit().putInt(THEME_FAILS, fails).commit()
+        val (own, home) = orNull(pack) {
+            val own = if (pack.custom) Parts(this, pack) else null
+            own to HomeBuilder.buildHome(this, pack, own)
+        } ?: run {
+            if (fails != null) prefs.edit().putInt(THEME_FAILS, 0).commit()
+            return false
+        }
+        val place = Bundle().also(::savePlace)
+        orNull(pack) {
+            activeMenu?.dismiss()
+            settingsScrim.visibility = View.GONE // out of the way of focus; it is back before the next frame
+            parts?.stop()
+            isl.stop()
+            openedFrom = null
+            val row = homeCards
+            val at = root.indexOfChild(old)
+            root.removeView(old)
+            glass.clearTiles()
+            homePack = pack
+            parts = own
+            homeLayout = null
+            cueView = null
+            home.setSaveFromParentEnabled(false)
+            home.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS // focus comes when all is in its place
+            root.addView(home, at, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            if (fails != null) clearFailsAtFirstFrame()
+            setUpRows()
+            readPlace(place)
+            startWaits = pack.start != null && pendingHomeRef == null
+            homeTop.applyTopBar()
+            applyTheme()
+            homeCards.setUpTitle()
+            wireRows()
+            isl.start()
+            homeApps.renderApps()
+            homeCards.takeOver(row)
+            showNet(netCaps)
+            showWeather()
+            updateFeatured()
+            parts?.start() // last: what it shows at first has nothing to move from
+            layOutNow(root) // not at the next frame: scroll, focus and text colours need the sizes
+            fitInk(fade = false)
+            homeFocusable(true)
+            restoreHomeRef()
+            if (currentFocus == null) homeFallback(null)?.requestFocus()
+            homeCards.refreshWatchNext()
+            ui.post { updateBadge() }
+            if (reopenAt != null) {
+                openLauncherSettings(reopenAt) // over a Home that has focus, so closing goes back there
+                wide?.refresh() // the small Home beside the panel is this new tree
+            }
+            Unit
+        } ?: run {
+            brokenPlace = place
+            cancelFailsAtFirstFrame()
+            if (fails != null) prefs.edit().putInt(THEME_FAILS, 0).commit() // the new Activity counts its own start
+            return false
+        }
+        return true
+    }
+
+    /**
+     * Measures and places everything in [root] now. A row can build its tiles again for the width it gets: Android notes such a
+     * request from inside a pass and makes another one, so this does too.
+     */
+    private fun layOutNow(root: View) {
+        fun askAgain(v: View) {
+            if (v.visibility == View.GONE) return
+            if (v.isLayoutRequested) v.requestLayout()
+            if (v is ViewGroup) for (i in 0 until v.childCount) askAgain(v.getChildAt(i))
+        }
+        for (pass in 1..3) {
+            root.measure(View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY))
+            root.layout(root.left, root.top, root.right, root.bottom)
+            askAgain(root)
+            if (!root.isLayoutRequested) return
+        }
+    }
+
+    /** Null when [act] failed on the theme [pack]: onCreate then builds it again, or Classic. */
+    private inline fun <T : Any> orNull(pack: Pack, act: () -> T): T? {
+        val e = try { return act() } catch (e: Exception) { e } catch (e: StackOverflowError) { e }
+        android.util.Log.e("PlumeTheme", "Theme \"${pack.id}\" did not change in place, starting again", e)
+        return null
     }
 
     override fun onResume() {
@@ -848,19 +1012,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         if (!ready || !::homeApps.isInitialized) return
-        // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
-        val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
-        (parts?.panelFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
-            outState.putString("home_ref_group", ref.group)
-            outState.putString("home_ref_key", ref.key)
-        }
-        outState.putInt("app_scroll_x", layout.appScroll?.scrollX ?: 0)
-        outState.putInt("app_scroll_y", layout.appScroll?.scrollY ?: 0)
-        outState.putBoolean("app_scroll_saved", true)
-        outState.putInt("card_scroll_x", layout.watchScroll?.scrollX ?: 0)
-        outState.putInt("card_scroll_y", layout.watchScroll?.scrollY ?: 0)
-        outState.putBoolean("card_scroll_saved", true)
-        outState.putBoolean("apps_dirty", appsDirty) // events while Home was hidden still count after a recreate
+        brokenPlace?.let { outState.putAll(it) } ?: savePlace(outState)
     }
 
     // ---------- text over the wallpaper ----------

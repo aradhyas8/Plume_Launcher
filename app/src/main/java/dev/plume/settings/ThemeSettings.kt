@@ -8,6 +8,7 @@ import dev.plume.home.ICONS
 import dev.plume.home.showsName
 import dev.plume.theme.Component
 import dev.plume.theme.Node
+import dev.plume.theme.Pack
 import dev.plume.theme.State
 import dev.plume.theme.ThemeFile
 import dev.plume.theme.Template
@@ -112,6 +113,10 @@ internal fun MainActivity.showThemeSettings(at: Int) {
     }
 }
 
+/** This pack with the states that follow focus where they are now ([now], by name): a new setting does not move the user. */
+internal fun Pack.keepFocusStates(now: (String) -> String?): Pack =
+    copy(values = values + states.filter { it.focus }.mapNotNull { s -> now(s.name)?.let { s.name to it } })
+
 private fun MainActivity.chosenSettings() = themeSettings(prefs.all, homePack.id)
 
 /** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
@@ -123,7 +128,7 @@ internal fun MainActivity.readSettings(id: String, settings: Map<String, String>
 }
 
 /**
- * Stores [next] as this pack's settings and starts again on the same page. A change that makes the file fail to
+ * Stores [next] as this pack's settings and shows Home with them, on the same page. A change that makes the file fail to
  * read is not stored: the user would be left with a theme that falls back to Classic.
  */
 private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int) {
@@ -135,6 +140,5 @@ private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int)
     }
     val edit = prefs.edit()
     for (s in homePack.states.settings()) next[s.name]?.let { edit.putString(themeSettingKey(id, s.name), it) } ?: edit.remove(themeSettingKey(id, s.name))
-    edit.putBoolean("reopen_settings", true).putInt("reopen_settings_at", reopenAt)
-    if (edit.commit()) recreate() else toast(getString(R.string.theme_setting_failed))
+    if (edit.commit()) showPack(read.getOrThrow(), reopenAt) else toast(getString(R.string.theme_setting_failed))
 }

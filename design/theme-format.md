@@ -593,7 +593,7 @@ A node that has a live entry that sets `visible` is built and shown or hidden.
 `openAllApps`, `openRecentApps`, `openInputs`, `openTimer`, `openNetwork`, `openPlumeSettings`, `openTvSettings`,
 `startScreensaver`, `openPower` (the TV's power menu, or an offer to turn on the Home button; it opens from the pressed control, so a theme with no top bar can use it), `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
 round to the first), `open:<panel>` and `close` (§20). `openInputs` is usable only with inputs and `nextShowList` only with the `cards` component.
-A `set` or `next` on a setting saves it and builds Home again; on a plain state it updates the views.
+A `set` or `next` on a setting saves it and builds Home again on the same screen, with focus where it was; on a plain state it updates the views.
 
 ## 17. The samples
 

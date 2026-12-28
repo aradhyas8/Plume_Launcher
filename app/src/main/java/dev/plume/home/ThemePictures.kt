@@ -82,8 +82,6 @@ internal class ThemePictures(
     private val posters: Executor,
     private val ui: Handler,
 ) {
-    private val accents = HashMap<String, Accent?>() // by uri; null: it has no colour
-
     val cachedBytes: Int get() = cache.cachedBytes
     fun cached(key: String): Bitmap? = cache.get(key)
     fun retain(key: String, bitmap: Bitmap) { cache.put(key, bitmap) }
@@ -99,9 +97,9 @@ internal class ThemePictures(
     fun decodeUri(uri: String, wide: Int = context.dp(220), config: Bitmap.Config = Bitmap.Config.RGB_565, exact: Boolean = false): Bitmap? =
         context.decode(uri, wide, config, exact)
 
-    fun hasAccent(uri: String) = uri in accents
-    fun accent(uri: String): Accent? = accents[uri]
-    fun rememberAccent(uri: String, accent: Accent?) { accents[uri] = accent }
+    fun hasAccent(uri: String) = uri in cache.accents
+    fun accent(uri: String): Accent? = cache.accents[uri]
+    fun rememberAccent(uri: String, accent: Accent?) { cache.accents[uri] = accent }
 
     /** Theme files read on [files], remote pictures on [posters]. */
     fun background(local: Boolean, task: () -> Unit) { (if (local) files else posters).execute(task) }

@@ -339,7 +339,7 @@ internal class CueView(private val a: MainActivity) {
 
     /** Builds everything again from the sources: the items, which one shows, open or not, and when to look again. */
     fun MainActivity.showCue() {
-        if (isDestroyed || !hasCue || !glassReady()) return // a delayed refresh after a theme change rebuilt the screen
+        if (isDestroyed || !hasCue || !glassReady() || isl !== this@CueView) return // a delayed refresh after a theme change rebuilt the screen
         val now = System.currentTimeMillis()
         cueList = cueAll(now)
         ui.removeCallbacks(cueTick)
