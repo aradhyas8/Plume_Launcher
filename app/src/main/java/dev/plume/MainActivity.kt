@@ -21,6 +21,7 @@ import dev.plume.setup.homePopup
 import dev.plume.home.AppRow
 import dev.plume.home.HomeBuilder
 import dev.plume.home.HomeLayout
+import dev.plume.home.Luminance
 import dev.plume.home.ICONS
 import dev.plume.home.Parts
 import dev.plume.home.PictureCache
@@ -135,7 +136,6 @@ import dev.plume.wallpaper.PhotoWallpaperSurface
 import dev.plume.wallpaper.ShowsWall
 import dev.plume.wallpaper.UploadServer
 import dev.plume.wallpaper.VIDEO_SHUFFLE
-import dev.plume.wallpaper.VideoColorMeta
 import dev.plume.wallpaper.VideoWallpaper
 import dev.plume.wallpaper.prepareVideoScene
 import dev.plume.wallpaper.BehindStack
@@ -864,10 +864,8 @@ class MainActivity : Activity() {
     // While a cover stands in for the wallpaper these give the cover's; what is set stays the wallpaper's own, for after it.
     internal var wpThumb: Bitmap? = null
         get() = cover?.now?.thumb ?: field
-    internal var wpMeta: VideoColorMeta? = null // shuffle video samples, cached; no frames held in memory
-        get() = if (cover?.now == null) field else null
-    internal var wpFrames: List<Bitmap> = emptyList() // what the text is measured on: the still's thumb, or a video's frames
-        get() = cover?.now?.let { listOf(it.thumb) } ?: field
+    internal var wpLuminance: Luminance? = null // what the text is measured on: the still's thumb, or a video's frames
+        get() = cover?.now?.luminance ?: field
     /** The layer of [coverWallpaper]; null until a theme covers the wallpaper. */
     internal var cover: Cover? = null
     /** The theme's stack behind the wallpaper's foreground, while it is on screen. */

@@ -1,5 +1,6 @@
 package dev.plume.wallpaper
 
+import dev.plume.home.Luminance
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.InputStream
@@ -11,7 +12,7 @@ internal class VideoColorMeta(val width: Int, val height: Int, val frames: List<
         require(width > 0 && height > 0 && frames.isNotEmpty() && frames.all { it.size == width * height })
     }
 
-    fun luminance(frame: Int, x: Int, y: Int): Float = (frames[frame][y * width + x].toInt() and 0xFF) / 255f
+    fun luminance() = Luminance(width, height, frames.map { f -> FloatArray(f.size) { (f[it].toInt() and 0xFF) / 255f } })
 
     fun writeTo(out: OutputStream) {
         val d = DataOutputStream(out)

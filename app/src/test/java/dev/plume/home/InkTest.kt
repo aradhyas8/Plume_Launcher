@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -21,5 +22,19 @@ class InkTest {
     fun aVideoIsJudgedByItsWorstFrame() { // bright scenes want dark text, one night scene makes it white
         assertEquals(dark, inkFor(listOf(FloatArray(10) { 0.8f }, FloatArray(10) { 0.7f })))
         assertEquals(white, inkFor(listOf(FloatArray(10) { 0.8f }, FloatArray(10) { 0.02f })))
+    }
+
+    @Test
+    fun aPlaceIsMeasuredAloneAndTheSamplesStayInPlace() { // 6 x 4, dark but for a bright block at columns 2-4, rows 1-2
+        val block = { x: Int, y: Int -> x in 2..4 && y in 1..2 }
+        val frame = FloatArray(24) { if (block(it % 6, it / 6)) 0.8f else 0.02f }
+        val before = frame.copyOf()
+        val samples = Luminance(6, 4, listOf(frame))
+        repeat(2) {
+            assertEquals(dark, samples.ink(2, 1, 4, 2))
+            assertEquals(white, samples.ink(0, 0, 5, 3))
+            assertEquals(white, samples.ink(5, 3, 5, 3))
+        }
+        assertArrayEquals(before, frame, 0f)
     }
 }
