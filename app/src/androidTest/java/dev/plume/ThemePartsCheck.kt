@@ -130,6 +130,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                     test("desk/focus never hides the item it is on") { focusHides() }
                 } else {
                     test("board/zero one 12 and 25 apps") { appCounts() }
+                    test("board/hidden banner is not built") { hiddenBanner() }
                     test("board/edit mode moves an item") { editMode() }
                     test("board/keys reach and leave Cue") { cueReach() }
                     test("board/mono icon style") { mono() }
@@ -762,6 +763,22 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     private fun appItemPictures(): Float = main {
         val tile = home.homeApps.host?.takeIf { it.childCount > 0 }?.getChildAt(0) ?: return@main 0f
         collect(tile) { it is ImageView && it.isShown && it.drawable != null }.size.toFloat()
+    }
+
+    /**
+     * Board's banner picture is hidden at the start value of `art`, so it must not be made then. The first fixture app has a
+     * banner: with `art` = banners one more picture shows, else the first check would pass for nothing.
+     */
+    private fun hiddenBanner() {
+        fun hiddenWithPicture() = main {
+            val tile = home.homeApps.host!!.getChildAt(0)
+            collect(tile) { it is ImageView && !it.isShown && it.drawable != null }.size
+        }
+        val shown = appItemPictures()
+        check(hiddenWithPicture() == 0) { "a hidden banner view still holds its picture" }
+        recreated { home.parts!!.setState("art", "banners") }
+        check(appItemPictures() > shown) { "art=banners shows no banner: the fixture banner is missing" }
+        recreated { home.parts!!.setState("art", main { home.parts!!.pack.states.first { it.name == "art" }.values.first() }) }
     }
 
     private fun appItemPicture(): ImageView? = main {
