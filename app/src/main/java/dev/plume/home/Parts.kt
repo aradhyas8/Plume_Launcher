@@ -105,6 +105,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val replaced = view === group.view && group.item != null && node.testsFocus()
         /** An item its list lifts: size and height are the list's. */
         val lifted = view === group.view && group.item != null && !node.testsFocus()
+        /** Its look follows focus: by its own conditions, or as the control or item itself, a name that scrolls or glass that lights up. */
+        val followsFocus = "focused" in names || view === group.view || view is FittingLabel ||
+            node.type == NodeType.SHAPE && (part.base.fill == null || (part.whens.map { it.set } + part.base).any { it.fill === Fill.Glass })
         /** Shown against its conditions, as focus is in it. */
         var kept = false
         var place = if (lifted) Place(scale = Float.NaN, y = Float.NaN) else Place()
@@ -357,7 +360,10 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     fun changed(vararg groups: String) {
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
-        if (styled) update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups }, Pace.OWN)
+        if (styled) {
+            if (names.isEmpty() && lists.none { it.node.part?.source?.storedName in groups }) a.followCards() // most keys: no node to look for
+            else update(all().filter { b -> b.names.any { it in names } || "empty" in b.names && b.part.source?.storedName in groups }, Pace.OWN)
+        }
         val back = "network" in groups && !online && a.netCaps != null
         if ("network" in groups) online = a.netCaps != null
         if (back && !republishing) retryPictures()
@@ -435,10 +441,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     }
 
     private fun focus(group: Group, focused: Boolean, selected: Boolean) {
-        if (group.focused == focused && group.selected == selected) return
+        val turned = group.focused != focused
+        val picked = group.selected != selected
+        if (!turned && !picked) return
         group.focused = focused
         group.selected = selected
-        update(group.nodes, Pace.FOCUS)
+        val nodes = group.nodes.filter { turned && it.followsFocus || picked && "selected" in it.names }
+        if (nodes.isNotEmpty()) update(nodes, Pace.FOCUS)
         // The lift moves its glass, also when the list does the lift.
         if (a.look.glass.active != null && group.nodes.any { it.frosted }) a.glass.kick(a.look.focus.duration + 100)
     }
