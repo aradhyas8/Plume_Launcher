@@ -723,6 +723,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private fun image(b: Bound, src: Template?, plain: Boolean): Boolean {
         val live = src?.live?.firstOrNull()
         val name = live ?: src?.render { null } ?: return false
+        // A hidden banner is not made: that reads the app's banner on the UI thread, for each app. Other hidden pictures still load ahead.
+        if (live == "item.banner" && b.now?.visible == false) return false
         val banner = if (live == "item.banner") b.group.banner ?: return false else null
         val uri = when (live) {
             "item.picture" -> b.group.item?.picture ?: return false
