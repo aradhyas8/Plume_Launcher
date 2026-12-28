@@ -47,15 +47,20 @@ internal fun <T> attempt(what: String, read: () -> T?): T? = try {
     null
 }
 
+/** The size of [file] of the theme [id], read without its pixels; fails when it is missing or past the limit. */
+private fun boundsOf(assets: ThemeAssets, id: String, file: String): BitmapFactory.Options {
+    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    (assets.open(id, file) ?: throw FileNotFoundException("themes/$id/$file")).use { BitmapFactory.decodeStream(it, null, o) }
+    require(o.outWidth in 1..MAX_PICTURE_W && o.outHeight in 1..MAX_PICTURE_H) { "${o.outWidth}x${o.outHeight} px, the most is ${MAX_PICTURE_W}x$MAX_PICTURE_H" }
+    return o
+}
+
 /** [file] of the theme [id], at least [w] x [h] px where it has them. */
 private fun decodeTheme(assets: ThemeAssets, id: String, file: String, w: Int, h: Int): Bitmap? {
-    fun open() = assets.open(id, file) ?: throw FileNotFoundException("themes/$id/$file")
-    val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    open().use { BitmapFactory.decodeStream(it, null, o) }
-    require(o.outWidth in 1..MAX_PICTURE_W && o.outHeight in 1..MAX_PICTURE_H) { "${o.outWidth}x${o.outHeight} px, the most is ${MAX_PICTURE_W}x$MAX_PICTURE_H" }
+    val o = boundsOf(assets, id, file)
     o.inJustDecodeBounds = false
     o.inSampleSize = pictureSample(o.outWidth, o.outHeight, w, h)
-    return open().use { BitmapFactory.decodeStream(it, null, o) }
+    return (assets.open(id, file) ?: throw FileNotFoundException("themes/$id/$file")).use { BitmapFactory.decodeStream(it, null, o) }
 }
 
 /** The mask [file], stretched to [w] x [h]; null, which cuts nothing, when it cannot be read. */
@@ -86,6 +91,8 @@ internal class ThemePictures(
 
     /** A theme file of [theme], at least [w] x [h] px where it has them. */
     fun themeFile(theme: String, file: String, w: Int, h: Int): Bitmap? = decodeTheme(assets, theme, file, w, h)
+    /** The size of a theme file, without reading its pixels; null when it cannot be read. */
+    fun themeSize(theme: String, file: String): Pair<Int, Int>? = attempt("Mask $file") { boundsOf(assets, theme, file).let { it.outWidth to it.outHeight } }
     fun themeMask(theme: String, file: String, w: Int, h: Int): IntArray? = maskOf(assets, theme, file, w, h)
 
     /** At [uri] (http or content), downsampled to [wide] px. */

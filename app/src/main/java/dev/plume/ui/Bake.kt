@@ -86,10 +86,18 @@ internal fun cut(src: Bitmap, cut: Cut): Bitmap {
 }
 
 /**
- * [src] as a [w] x [h] node shows it, with [bake] drawn in. [mask] reads the mask file as pixels of a size; null leaves
- * the picture whole. Slow: never on the UI thread. It has alpha only where the picture, a fade or a mask needs it.
+ * Whether a blurred picture of [blurW] x [blurH] keeps that size under a mask, in a node of [w] x [h] that it fills: only
+ * when the mask file ([maskSize]) has no more detail than the picture, else the mask's edges would get soft.
  */
-internal fun baked(src: Bitmap, w: Int, h: Int, fill: Boolean, bake: Bake?, mask: (Int, Int) -> IntArray?): Bitmap {
+internal fun keepsBlurSize(w: Int, h: Int, blurW: Int, blurH: Int, maskSize: Pair<Int, Int>?) =
+    w > 0 && h > 0 && maskSize != null && maskSize.first <= blurW && maskSize.second <= blurH
+
+/**
+ * [src] as a [w] x [h] node shows it, with [bake] drawn in. [mask] reads the mask file as pixels of a size; null leaves
+ * the picture whole. [maskSize] is the file's own size, null when unknown. Slow: never on the UI thread. It has alpha only
+ * where the picture, a fade or a mask needs it.
+ */
+internal fun baked(src: Bitmap, w: Int, h: Int, fill: Boolean, bake: Bake?, maskSize: () -> Pair<Int, Int>? = { null }, mask: (Int, Int) -> IntArray?): Bitmap {
     val whole = cutFor(src.width, src.height, w, h, fill)
     if (bake == null) return cut(src, whole)
     var pic = cut(src, if (bake.blur == null) whole else cutFor(src.width, src.height, w, h, fill, BLUR_W))
@@ -100,10 +108,11 @@ internal fun baked(src: Bitmap, w: Int, h: Int, fill: Boolean, bake: Bake?, mask
     }
     if (bake.blur != null) show(pixels().let { if (clear) blurClear(it, pic.width, pic.height, bake.blur) else boxBlur(it, pic.width, pic.height, bake.blur) })
     if (!bake.fades && bake.mask == null) return pic
-    // A mask has sharp edges: it needs the node's own pixels, also over a small picture or a blurred copy.
+    // A mask has sharp edges: it needs the node's own pixels, unless the blurred copy already has all the detail of the file.
     if (bake.mask != null) {
         val node = fill && w > 0 && h > 0
-        pic = Bitmap.createScaledBitmap(pic, if (node) w else whole.outW, if (node) h else whole.outH, true)
+        val keep = bake.blur != null && fill && keepsBlurSize(w, h, pic.width, pic.height, maskSize())
+        if (!keep) pic = Bitmap.createScaledBitmap(pic, if (node) w else whole.outW, if (node) h else whole.outH, true)
     }
     val px = pixels()
     if (bake.fades) fadeSides(px, pic.width, pic.height, bake.left, bake.top, bake.right, bake.bottom)

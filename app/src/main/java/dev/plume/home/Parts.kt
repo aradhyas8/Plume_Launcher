@@ -808,7 +808,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             val bmp = attempt("Picture $name") {
                 read(ctx, (w * small).toInt(), (h * small).toInt())?.let { pic ->
                     if (colour) accent = accentOf(pic)
-                    if (cut) baked(pic, w, h, fill, bake) { mw, mh -> store.themeMask(theme, bake!!.mask!!, mw, mh) } else pic
+                    if (cut) baked(pic, w, h, fill, bake, { store.themeSize(theme, bake!!.mask!!) }) { mw, mh -> store.themeMask(theme, bake!!.mask!!, mw, mh) } else pic
                 }
             }
             ui.post { me.get()?.takeIf { !it.a.isDestroyed }?.arrived(key, uri, bmp, accent, colour) }

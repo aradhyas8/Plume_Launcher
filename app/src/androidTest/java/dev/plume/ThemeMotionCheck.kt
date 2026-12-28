@@ -411,6 +411,12 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             check(Color.alpha(p.getPixel(p.width / 2, p.height / 2)) == 255) { "the masked picture is not opaque in the middle" }
             check(near(p.getPixel(p.width / 2, p.height / 2), orange, 40)) { "the masked picture's middle is not the show's picture" }
             check(Color.alpha(p.getPixel(4, 4)) == 0 && Color.alpha(p.getPixel(p.width - 5, p.height - 5)) == 0) { "the corners of the mask were not cut" }
+            // A blur has no detail, and the mask file is smaller than the blurred copy: the copy stays small. The other one keeps the node's pixels.
+            check(blur.width > dev.plume.ui.BLUR_W) { "the node is only ${blur.width} px wide, so the check below proves nothing" }
+            val blurW = (blur.drawable as android.graphics.drawable.BitmapDrawable).bitmap.width
+            check(blurW <= dev.plume.ui.BLUR_W) { "the blurred picture is $blurW px wide, the most is ${dev.plume.ui.BLUR_W}" }
+            val posterW = (poster.drawable as android.graphics.drawable.BitmapDrawable).bitmap.width
+            check(posterW == poster.width) { "the masked picture is $posterW px wide in a node ${poster.width} px wide" }
             val b = render(blur)
             check(Color.alpha(b.getPixel(b.width / 2, 2)) <= 20) { "the blurred copy does not fade to nothing at its top" }
             check(Color.alpha(b.getPixel(b.width / 2, b.height - 3)) >= 200) { "the blurred copy is not there under the text" }
