@@ -370,4 +370,20 @@ class NavFlowTest {
         val goal = navFlow(listOf(side, dock.at(Box(100, 300, 300, 400))), "x", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = src)
         assertEquals("dock.entry", goal.view)
     }
+
+    // The boxes are read on demand: a key the row's own step takes reads none, a key that leaves the row reads each.
+    @Test fun aKeyTheRowStepTakesReadsNoBox() {
+        var reads = 0
+        fun counted(id: String, box: Box, step: (String, Int) -> String? = { _, _ -> null }) =
+            Stop<String>(id, { reads++; box }, { _, _ -> "$id.entry" }, { it.startsWith("$id.") }, step, { _, _ -> null })
+        val row = counted("apps", appsBox) { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "apps.2" else null }
+        val all = listOf(row, counted("cards", cardsBox), counted("topBar", barBox))
+        var srcReads = 0
+        val src = { srcReads++; onFirstTile }
+        assertEquals("apps.2", navFlowOf(all, "apps.1", KeyEvent.KEYCODE_DPAD_RIGHT, src).view)
+        assertEquals(0, reads + srcReads)
+        assertEquals("cards.entry", navFlowOf(all, "apps.1", KeyEvent.KEYCODE_DPAD_DOWN, src).view)
+        assertEquals(1, srcReads)
+        assertEquals(3, reads)
+    }
 }

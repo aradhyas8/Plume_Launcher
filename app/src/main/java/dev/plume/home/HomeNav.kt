@@ -71,6 +71,17 @@ internal fun <T> navFlow(
     revealed: Stop<T>? = null,
     revealedFrom: String? = null,
     hidden: Stop<T>? = null,
+): Nav<T> = navFlowOf(stops, focused, key, { srcBox }, revealed, revealedFrom, hidden)
+
+/** [navFlow] with the source box read on demand: a key that rule 1 or 2 takes reads no box at all. */
+internal fun <T> navFlowOf(
+    stops: List<Stop<T>>,
+    focused: T?,
+    key: Int,
+    srcBox: () -> Box?,
+    revealed: Stop<T>? = null,
+    revealedFrom: String? = null,
+    hidden: Stop<T>? = null,
 ): Nav<T> {
     // The component the focus is in, with its view: a rule is a component's business only while focus is inside it.
     val inStop = focused?.let { v -> stops.firstOrNull { it.owns(v) }?.let { it to v } }
@@ -82,9 +93,9 @@ internal fun <T> navFlow(
         return Nav.Unreveal(stops.firstOrNull { it.id == revealedFrom }?.entry(revealed.id, key))
     // 3. The box that lies that way. Each box is read now, once per component, so nothing is stale during a slide.
     val dir = focusDir(key)
-    if (srcBox != null && dir != 0) {
+    if (dir != 0) srcBox()?.let { src ->
         val boxes = stops.mapNotNull { stop -> stop.box()?.let { stop to it } }.filter { it.first !== inStop?.first }
-        nextBox(boxes.map { it.second }, srcBox, dir)?.let { hit ->
+        nextBox(boxes.map { it.second }, src, dir)?.let { hit ->
             boxes.firstOrNull { it.second === hit }?.first?.entry(from, key)?.let { return Nav.Focus(it) }
         }
     }
@@ -100,7 +111,11 @@ internal fun <T> navFlow(
  * neither a rule nor Android's own search gets out to the Home behind.
  */
 internal fun <T : Any> panelFlow(stops: List<Stop<T>>, focused: T, key: Int, srcBox: Box?): T? =
-    navFlow(stops, focused, key, srcBox).view ?: focused.takeIf { focusDir(key) != 0 }
+    panelFlowOf(stops, focused, key) { srcBox }
+
+/** [panelFlow] with the source box read on demand. */
+internal fun <T : Any> panelFlowOf(stops: List<Stop<T>>, focused: T, key: Int, srcBox: () -> Box?): T? =
+    navFlowOf(stops, focused, key, srcBox).view ?: focused.takeIf { focusDir(key) != 0 }
 
 /** The key as a [View.FOCUS_LEFT] and friends direction, or 0 for a key that does not move focus. */
 internal fun focusDir(key: Int) = when (key) {
@@ -121,12 +136,13 @@ internal fun liesToward(key: Int, from: Box, to: Box): Boolean = focusDir(key).l
 internal fun MainActivity.homeNav(v: View, key: Int): View? {
     wide?.finish() // the boxes are read from the screen: not while Home still grows back from the wide settings
     parts?.takeIf { it.panel != null }?.let { own ->
-        val (stops, src) = atGoal(own.stops(), v)
-        return panelFlow(stops, v, key, src)
+        val goal = Goal(parts?.mover, own.stops(), v)
+        return panelFlowOf(goal.stops, v, key, goal::src)
     }
     val cue = isl.cue
-    val (stops, at) = atGoal(homeStops(homeTop.stop()), v)
-    val src = if (key == KeyEvent.KEYCODE_DPAD_RIGHT && homeApps.endsGrid(v)) at?.toEndOf(stops[0].box()) else at
+    val goal = Goal(parts?.mover, homeStops(homeTop.stop()), v)
+    val stops = goal.stops
+    val src = { goal.src().let { at -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT && homeApps.endsGrid(v)) at?.toEndOf(stops[0].box()) else at } }
     val top = stops[2] // homeStops' order
     val cueStop = stops.firstOrNull { it.id == CUE_ID }
     val cards = stops[1].takeIf { homeCards.overlay && homeCards.rowShow() == "down" && homeCards.watchList.isNotEmpty() }
@@ -141,7 +157,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     // Cue owns its keys until Down leaves its bottom control. Down goes to the box under the Cue (apps, cards, or a
     // revealed overlay), never back up to the bar; apps-first is only the fallback when no box lies below.
     if (v === cue) {
-        fun out(k: Int) = when (val move = navFlow(stops.filter { it !== top && it !== cueStop }, null, k, src, hidden = hidden)) {
+        fun out(k: Int) = when (val move = navFlowOf(stops.filter { it !== top && it !== cueStop }, null, k, src, hidden = hidden)) {
             is Nav.Focus -> move.view
             is Nav.Reveal -> reveal(move.stop, null)
             else -> null
@@ -153,7 +169,7 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
     }
     val owner = stops.firstOrNull { it.owns(v) }
     val revealed = cards?.takeIf { homeCards.rowOut }
-    return when (val move = navFlow(stops, v, key, src, revealed, homeCards.revealedFrom, hidden)) {
+    return when (val move = navFlowOf(stops, v, key, src, revealed, homeCards.revealedFrom, hidden)) {
         is Nav.Reveal -> reveal(move.stop, owner?.id)
         is Nav.Unreveal -> move.view ?: homeFallback(cue.takeIf { homeCards.revealedFromCue })
         else -> move.view
@@ -167,18 +183,28 @@ internal fun Box.toEndOf(grid: Box?) = if (grid == null) this else maxOf(right, 
 internal fun <T> Stop<T>.at(b: Box?) = Stop(id, { b }, entry, owns, step, edge)
 
 /**
- * [stops] and [v]'s own box ([sourceBox]) as they are when every move of the theme is done, so a key pressed in the middle of
- * a slide picks the target the slide is going to. Only the boxes are read inside [Mover.atEnd]; the flow runs after it, as it
- * has side effects (an entry can select a layer, take focus and start motion). A theme without parts has no such moves.
+ * [base]'s stops and [v]'s own box ([src]) as they are when every move of the theme is done, so a key pressed in the middle of
+ * a slide picks the target the slide is going to. Nothing is read until the first box is asked for, then all together inside
+ * [Mover.atEnd]: a key that rule 1 takes reads none. Only the boxes are read in there; the flow runs outside it, as it has side
+ * effects (an entry can select a layer, take focus and start motion). A theme without parts has no such moves.
  */
-private fun MainActivity.atGoal(stops: List<Stop<View>>, v: View): Pair<List<Stop<View>>, Box?> {
-    val mover = parts?.mover ?: return stops to sourceBox(v, stops.firstOrNull { it.owns(v) })
-    lateinit var out: Pair<List<Stop<View>>, Box?>
-    mover.atEnd {
-        val fixed = stops.map { s -> s.at(s.box()) }
-        out = fixed to sourceBox(v, fixed.firstOrNull { it.owns(v) })
+private class Goal(private val mover: Mover?, private val base: List<Stop<View>>, private val v: View) {
+    private var boxes: List<Box?>? = null
+    private var at: Box? = null
+
+    private fun read(): List<Box?> = boxes ?: run {
+        fun go() {
+            val all = base.map { it.box() }
+            boxes = all
+            at = sourceBox(v, all.getOrNull(base.indexOfFirst { it.owns(v) }))
+        }
+        if (mover != null) mover.atEnd(::go) else go()
+        boxes!!
     }
-    return out
+
+    val stops = base.mapIndexed { i, s -> Stop(s.id, { read()[i] }, s.entry, s.owns, s.step, s.edge) }
+
+    fun src(): Box? { read(); return at }
 }
 
 /**
@@ -187,8 +213,7 @@ private fun MainActivity.atGoal(stops: List<Stop<View>>, v: View): Pair<List<Sto
  * ahead), and an empty clip would leave the key to the component's own edge — Down would stay on the tile instead
  * of reaching the rows below. The viewport itself is then the best evidence of where focus is, so stand it in.
  */
-private fun sourceBox(v: View, owner: Stop<View>?): Box? {
-    val box = owner?.box()
+private fun sourceBox(v: View, box: Box?): Box? {
     return viewBox(v)?.clipped(box) ?: box
 }
 
