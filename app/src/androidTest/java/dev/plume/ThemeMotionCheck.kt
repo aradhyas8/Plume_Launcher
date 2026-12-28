@@ -59,6 +59,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         test("atlas/an item is out of sight once nothing in it shows") { sight() }
         test("atlas/cover with Clear glass shows the cover") { coverClear() }
         test("atlas/glass follows a move on slow frames") { glassFollows() }
+        test("atlas/a step in the shows does not ask the glass to follow") { showStepLeavesGlass() }
         test("atlas/animations off are at once") { animationsOff() }
         test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
         test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
@@ -562,6 +563,30 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         val off = main { glassOffsets(host) }
         check(off.isNotEmpty()) { "no glass behind the app row" }
         check(off.all { abs(it) <= 2 }) { "the glass is $off px away from its tiles" }
+    }
+
+    /**
+     * The shows hold no glass, so a step in them must not keep the glass layer drawing. Nothing else in atlas asks for it
+     * on this step: its glass is the app tiles and the menu button, and none of them moves, grows or has focus (a focused
+     * tile would start its glint, which also keeps the layer drawing); focus goes from one show to the next, and the
+     * shows' nodes are not frosted. Everything is at rest first, so the layer's deadline is in the past.
+     */
+    private fun showStepLeavesGlass() {
+        val prefs = context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+        atlas(shows)
+        prefs.edit().putString("glass_style", "frosted").putString("wp_light", "bing").putString("wp_dark", "bing").commit()
+        parts.recreated { home.recreate() }
+        seed(shows)
+        parts.focus(main { rawShow(0) })
+        rest()
+        check(main { home.look.glass.active } == dev.plume.ui.FROSTED) { "glass is not Frosted" }
+        check(main { home.glass.has { true } }) { "no glass tile is shown, so the check below proves nothing" }
+        fun until() = main { home.glass.javaClass.getDeclaredField("until").apply { isAccessible = true }.getLong(home.glass) }
+        val before = until()
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        check(current() == 1) { "Right did not select the next show: ${current()}" }
+        SystemClock.sleep(1200) // the step has arrived
+        check(until() == before) { "a step in the shows asked the glass to follow for another ${until() - before} ms" }
     }
 
     /** How far below its tile each glass pane of [host] was last drawn, in px. Main thread. */
