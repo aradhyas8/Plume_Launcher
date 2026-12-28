@@ -137,13 +137,14 @@ internal fun MainActivity.solidBar() = component(Component.TOP_BAR)?.focus == "s
 /**
  * A tight contrast shadow under a top icon so it stays readable on busy photos.
  * Drawn once into a small bitmap in the icon's background, under its focus ring; none on a plain wallpaper.
+ * With `topBar.focus: "solid"` there is none: that bar stands on the theme's own shape, where a shadow is only a smudge.
  * It is not drawn again while it fits: its level says which it is (0 none, 1 for light ink, 2 for dark ink). A caller
  * that changed the icon's picture passes [force].
  */
 internal fun MainActivity.iconShadow(v: ImageView, force: Boolean = false) {
     val layers = v.background as? LayerDrawable ?: return
     val box = v.layoutParams.width - v.paddingLeft - v.paddingRight
-    val state = if (wpThumb == null || v.drawable?.constantState == null || box <= 0) 0 else if (iconInk == Color.WHITE) 1 else 2
+    val state = if (solidBar() || wpThumb == null || v.drawable?.constantState == null || box <= 0) 0 else if (iconInk == Color.WHITE) 1 else 2
     val now = layers.getDrawable(0)
     if (!force && now.level == state) {
         if (state != 0) now.alpha = if (showsFocus(v)) 0 else 255
