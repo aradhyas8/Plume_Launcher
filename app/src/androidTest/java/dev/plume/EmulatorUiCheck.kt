@@ -133,6 +133,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 checkReorderConsistency(live!!)
                 checkGridPacks(live!!)
                 checkAppsReloadKeepsFocus(live!!)
+                checkInputEventsReload(live!!)
                 checkSettingsPages(live!!)
             } finally {
                 runOnMainSync { live?.takeIf { !it.isDestroyed }?.finish() }
@@ -746,6 +747,68 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 focus.parent === activity.homeApps.host
         }
         awaitTileFocusLift(activity, "Apps reload")
+    }
+
+    /**
+     * TV input events only mark the apps list out of date. Home behind (paused for real): no load starts and the list
+     * is dirty; back in front, onResume runs exactly one load and focus stays on its tile. Home in front: a burst of
+     * events runs one load, after the delay. Old code loaded on every event (appGeneration moved at once).
+     */
+    private fun checkInputEventsReload(activity: MainActivity) {
+        val tagRef = AtomicReference<String?>()
+        val genRef = AtomicReference(0)
+        fun burst() = runner.runOnMainSync {
+            activity.inputCallback.onInputAdded("check")
+            activity.inputCallback.onInputStateChanged("check", 1)
+            activity.inputCallback.onInputRemoved("check")
+        }
+        fun settledOnTile(what: String) = await("Input events check: $what did not keep focus on its tile") {
+            val focus = activity.currentFocus
+            activity.appsApplied == activity.appGeneration && focus != null && focus.tag == tagRef.get() &&
+                focus.parent === activity.homeApps.host
+        }
+        runner.runOnMainSync {
+            val host = checkNotNull(activity.homeApps.host) { "Input events check: apps host missing" }
+            check(host.childCount >= 2) { "Input events check: need at least 2 app tiles, have ${host.childCount}" }
+            check(host.getChildAt(1).requestFocus()) { "Input events check: 2nd tile did not take focus" }
+            tagRef.set(host.getChildAt(1).tag as? String)
+        }
+        check(tagRef.get() != null) { "Input events check: 2nd tile has no tag" }
+        settledOnTile("the 2nd tile")
+        // Home behind.
+        runner.runOnMainSync {
+            check(!activity.appsDirty) { "Input events check: the list was dirty before any event" }
+            genRef.set(activity.appGeneration)
+            runner.callActivityOnPause(activity)
+        }
+        burst()
+        SystemClock.sleep(700) // longer than the 300 ms delay of a reload that must not happen
+        runner.runOnMainSync {
+            check(activity.appGeneration == genRef.get()) { "Input events check: an event loaded the apps while Home was behind" }
+            check(activity.appsDirty) { "Input events check: events did not mark the list out of date" }
+            val saved = android.os.Bundle()
+            runner.callActivityOnSaveInstanceState(activity, saved)
+            check(saved.getBoolean("apps_dirty")) { "Input events check: a recreate would forget the events" }
+            runner.callActivityOnResume(activity)
+        }
+        await("Input events check: Home did not load once on return") { activity.appGeneration == genRef.get() + 1 }
+        settledOnTile("the return to Home")
+        SystemClock.sleep(700)
+        runner.runOnMainSync {
+            check(activity.appGeneration == genRef.get() + 1) { "Input events check: more than one load after the return" }
+            check(!activity.appsDirty) { "Input events check: the list is still dirty after the return" }
+        }
+        // Home in front: a burst gives one load, after the delay.
+        burst()
+        runner.runOnMainSync {
+            check(activity.appGeneration == genRef.get() + 1) { "Input events check: an event loaded the apps at once" }
+        }
+        await("Input events check: the burst did not load the apps") { activity.appGeneration == genRef.get() + 2 }
+        settledOnTile("the burst")
+        SystemClock.sleep(700)
+        runner.runOnMainSync {
+            check(activity.appGeneration == genRef.get() + 2) { "Input events check: the burst loaded more than once" }
+        }
     }
 
     /**
