@@ -448,8 +448,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         group.selected = selected
         val nodes = group.nodes.filter { turned && it.followsFocus || picked && "selected" in it.names }
         if (nodes.isNotEmpty()) update(nodes, Pace.FOCUS)
-        // The lift moves its glass, also when the list does the lift.
-        if (a.look.glass.active != null && group.nodes.any { it.frosted }) a.glass.kick(a.look.focus.duration + 100)
+        // The lift moves its glass, also when the list does the lift. A hidden plate has nothing to follow.
+        if (a.look.glass.active != null && group.nodes.any { it.frosted && it.view.isShown }) a.glass.kick(a.look.focus.duration + 100)
     }
 
     private fun value(b: Bound, name: String): String? = when (name) {

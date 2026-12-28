@@ -60,6 +60,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         test("atlas/cover with Clear glass shows the cover") { coverClear() }
         test("atlas/glass follows a move on slow frames") { glassFollows() }
         test("atlas/a step in the shows does not ask the glass to follow") { showStepLeavesGlass() }
+        test("atlas/a hidden glass plate does not ask the glass to follow") { hiddenGlassLeavesGlass() }
         test("atlas/animations off are at once") { animationsOff() }
         test("atlas/recreate five times leaves one Activity") { recreateFiveTimes() }
         test("atlas/idle Home draws no frame") { atlas(shows); idle("atlas") }
@@ -587,12 +588,43 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         rest()
         check(main { home.look.glass.active } == dev.plume.ui.FROSTED) { "glass is not Frosted" }
         check(main { home.glass.has { true } }) { "no glass tile is shown, so the check below proves nothing" }
-        fun until() = main { home.glass.javaClass.getDeclaredField("until").apply { isAccessible = true }.getLong(home.glass) }
-        val before = until()
+        val before = glassUntil()
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         check(current() == 1) { "Right did not select the next show: ${current()}" }
         SystemClock.sleep(1200) // the step has arrived
-        check(until() == before) { "a step in the shows asked the glass to follow for another ${until() - before} ms" }
+        check(glassUntil() == before) { "a step in the shows asked the glass to follow for another ${glassUntil() - before} ms" }
+    }
+
+    /** How long the glass layer is asked to keep drawing: its private deadline. */
+    private fun glassUntil() = main { home.glass.javaClass.getDeclaredField("until").apply { isAccessible = true }.getLong(home.glass) }
+
+    /**
+     * An item whose glass plate is hidden has nothing for the glass layer to follow. The app tile is the item: it is
+     * frosted by the theme, then hidden, and its parts are told of a change to its selection (no node tests it, so only
+     * the glass line of Parts.focus() runs). The old line asked for the layer's frames for any frosted node, shown or not.
+     * Focus is on a show, so no tile has its glint, and everything is at rest first.
+     */
+    private fun hiddenGlassLeavesGlass() {
+        val prefs = context.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+        atlas(shows)
+        prefs.edit().putString("glass_style", "frosted").putString("wp_light", "bing").putString("wp_dark", "bing").commit()
+        parts.recreated { home.recreate() }
+        seed(shows)
+        parts.focus(main { rawShow(0) })
+        rest()
+        check(main { home.look.glass.active } == dev.plume.ui.FROSTED) { "glass is not Frosted" }
+        val tile = main { home.homeApps.host!!.let { h -> (0 until h.childCount).map(h::getChildAt).firstOrNull { t -> home.glass.has { it === t } } } }
+        checkNotNull(tile) { "no app tile holds a shown glass plate, so the check below proves nothing" }
+        try {
+            main { tile.visibility = View.INVISIBLE }
+            check(main { !tile.isShown && !home.glass.has { it === tile } }) { "the tile is still shown" }
+            val before = glassUntil()
+            main { home.parts!!.itemFocus(tile, false, true) }
+            SystemClock.sleep(1200)
+            check(glassUntil() == before) { "a hidden glass plate asked the glass to follow for another ${glassUntil() - before} ms" }
+        } finally {
+            main { home.parts!!.itemFocus(tile, false, false); tile.visibility = View.VISIBLE }
+        }
     }
 
     /** How far below its tile each glass pane of [host] was last drawn, in px. Main thread. */
