@@ -3,9 +3,11 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
@@ -13,10 +15,12 @@ import android.view.ViewGroup
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.Cards
+import dev.plume.home.Luminance
 import dev.plume.home.GRAB_RISE
 import dev.plume.home.HINT_GAP
 import dev.plume.home.Prog
 import dev.plume.home.appMenu
+import dev.plume.home.fitInk
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.openLauncherSettings
 import dev.plume.setup.homePopup
@@ -56,6 +60,7 @@ class FocusStateCheck(private val runner: Instrumentation) {
                 "movedAppRisesAndSettles" to ::movedApp,
                 "movedAppFollowsRapidKeys" to ::rapidMoves,
                 "movedIconRisesAndSettles" to ::movedIcon,
+                "topIconShadowIsKeptWhileItFits" to ::iconShadowKept,
                 "movingAppsMovesNothingElse" to ::hintRoom, // last: it leaves another theme on screen
             )) try {
                 test(name) { body() }
@@ -324,6 +329,30 @@ class FocusStateCheck(private val runner: Instrumentation) {
             check(main { home.homeTop.topOrder() } == order) { "Placing an icon where it was changed the saved order" }
         } finally {
             main { home.homeTop.endTopEdit() }
+        }
+    }
+
+    /** Fitting the ink again leaves a top icon's shadow as it is; another ink gives it a new one. */
+    private fun iconShadowKept() {
+        val icon = main { home.layout.topIcons.getValue(R.id.launcherSettings) }
+        fun shadow() = (icon.background as LayerDrawable).getDrawable(0)
+        val thumb = main { home.wpThumb }
+        val samples = main { home.wpLuminance }
+        main { // all in one go, so a wallpaper that arrives late cannot come between
+            try {
+                // A wallpaper picture and its samples: dark ones give white ink, bright ones dark ink.
+                home.wpThumb = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                fun inkOn(lum: Float): Int { home.wpLuminance = Luminance(1, 1, listOf(floatArrayOf(lum))); home.fitInk(fade = false); return home.iconInk }
+                check(inkOn(0.02f) == Color.WHITE) { "Dark samples did not give white ink" }
+                val white = shadow()
+                check(white.level == 1) { "A shadow was not drawn for white ink" }
+                home.fitInk(fade = false)
+                check(shadow() === white) { "Fitting the same ink drew the shadow again" }
+                check(inkOn(0.8f) != Color.WHITE) { "Bright samples did not give dark ink" }
+                check(shadow() !== white && shadow().level == 2) { "Another ink kept the old shadow" }
+            } finally {
+                home.wpThumb = thumb; home.wpLuminance = samples; home.fitInk(fade = false)
+            }
         }
     }
 
