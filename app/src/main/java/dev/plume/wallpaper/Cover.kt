@@ -39,6 +39,10 @@ private const val COVER_BLUR = 12
 /** The picture at [uri], or the wallpaper itself when that is null: [blurred], or [whole] over its own blur, or cut to the screen. */
 internal data class CoverPicture(val uri: String?, val blurred: Boolean, val whole: Boolean = false)
 
+/** Whether the blur of [want] can be made from [kept], the sharp cover of the same picture: nothing is loaded again. */
+internal fun blurFromKept(kept: CoverPicture?, want: CoverPicture) =
+    kept != null && want.uri != null && want.blurred && !want.whole && kept.uri == want.uri && !kept.blurred && !kept.whole
+
 /** What `cards.cover` [mode] shows with the selected show's [picture]; null: the wallpaper as it is. */
 internal fun coverFor(mode: String?, picture: String?, whole: Boolean): CoverPicture? = when (mode) {
     "picture" -> picture?.let { CoverPicture(it, blurred = false, whole) }
@@ -97,7 +101,9 @@ internal class Cover(private val a: MainActivity) {
         val load = ++load
         val want = wanted ?: return show(null)
         if (a.isDestroyed) return
-        val own = if (want.uri == null) a.ownPixels ?: return show(null) else null
+        // The sharp cover of the same picture holds its pixels: its blur needs no download.
+        val own = if (want.uri == null) a.ownPixels ?: return show(null)
+            else last?.takeIf { blurFromKept(it.first, want) }?.second?.screen
         val ctx = a.applicationContext
         val screen = a.resources.displayMetrics
         val (w, h) = screen.widthPixels to screen.heightPixels
