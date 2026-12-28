@@ -76,7 +76,7 @@ internal class WideHome(private val a: MainActivity) {
             translationX = x
             translationY = y
         }
-        if (at > 0f) return
+        if (at > 0f || to > 0f) return // the opening starts at 0 too
         a.glass.visibility = View.VISIBLE
         if (a.homePack.blurSettings) a.layout.root?.setBackgroundColor(a.ground)
         // What a setting changed meanwhile was measured on the small Home.
