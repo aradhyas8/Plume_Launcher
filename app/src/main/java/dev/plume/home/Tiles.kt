@@ -177,8 +177,9 @@ internal fun MainActivity.appMark(a: App): Mark = appPicture(a, labeled = false,
     if (logo?.second == true) Mark(InsetDrawable(mark.drawable, 0f, -1f, 0f, -1f), mark.mono, mark.tint, mark.filter) else mark
 }
 
-/** The icon of [pkg] in its own colours, whatever the icon style: the person's picture, the icon pack's, then the app's. Null for what is no app. */
+/** The icon of [pkg] in its own colours, whatever the icon style: the person's picture, the icon pack's, then the app's. Null for what is no app: an input has a mark only. */
 internal fun MainActivity.ownIcon(pkg: String): Drawable? {
+    if (pkg.startsWith(HDMI)) return null
     val app = apps.firstOrNull { it.pkg == pkg } ?: return try { packageManager.getApplicationIcon(pkg) } catch (_: PackageManager.NameNotFoundException) { null }
     return AppPictures.read(this, pkg, banner = false)
         ?: app.launch.component?.flattenToString()?.let { iconPack?.icon(resources, it) }
