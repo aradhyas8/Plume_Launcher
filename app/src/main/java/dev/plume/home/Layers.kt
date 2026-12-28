@@ -165,7 +165,6 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
         if (hasFocus()) root(i)?.requestFocus()
         for (k in slots.indices) if (k != i) turn(k, step)
         reorder()
-        if (a.look.glass.active != null) a.glass.kick(rule.delay + 100 + (rule.spring?.let { (6000 / it).toLong() } ?: rule.duration?.toLong() ?: a.look.focus.duration))
     }
 
     /** Item [i], built when it was not; null when there is no such item. */
