@@ -774,11 +774,12 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             val tile = home.homeApps.host!!.getChildAt(0)
             collect(tile) { it is ImageView && !it.isShown && it.drawable != null }.size
         }
+        val start = main { home.parts!!.state("art") }!!
         val shown = appItemPictures()
         check(hiddenWithPicture() == 0) { "a hidden banner view still holds its picture" }
         recreated { home.parts!!.setState("art", "banners") }
         check(appItemPictures() > shown) { "art=banners shows no banner: the fixture banner is missing" }
-        recreated { home.parts!!.setState("art", main { home.parts!!.pack.states.first { it.name == "art" }.values.first() }) }
+        recreated { home.parts!!.setState("art", start) }
     }
 
     private fun appItemPicture(): ImageView? = main {
