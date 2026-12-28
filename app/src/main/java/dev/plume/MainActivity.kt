@@ -218,6 +218,26 @@ class MainActivity : Activity() {
     private var cueView: CueView? = null
     internal val isl get() = cueView ?: CueView(this).also { cueView = it }
     private var homeLayout: HomeLayout? = null
+    private inner class FailsDrawListener(private val decor: View) : ViewTreeObserver.OnDrawListener {
+        var drawn = false
+            private set
+        override fun onDraw() {
+            if (drawn) return
+            drawn = true
+            // onDraw fires before the tree draws, so the clear must not run here: a first-frame
+            // onDraw throw would already have lost the count. The post runs after this
+            // traversal's draw completes; if draw throws, the process dies before it runs.
+            decor.post {
+                if (failsDrawListener !== this) return@post
+                // Not after a crash: the handler may have written a limit that must stay.
+                if (!ThemeCrashGuard.crashed) prefs.edit().putInt(THEME_FAILS, 0).apply()
+                failsDrawListener = null
+                decor.viewTreeObserver.removeOnDrawListener(this)
+            }
+        }
+        fun cancel() = decor.viewTreeObserver.removeOnDrawListener(this)
+    }
+    private var failsDrawListener: FailsDrawListener? = null
     /** The Home tree, resolved once for each Home: a theme may place only some of its views (see [HomeLayout]). */
     internal val layout get() = homeLayout ?: HomeLayout(this).also { homeLayout = it }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
@@ -555,26 +575,18 @@ class MainActivity : Activity() {
 
     /** The first frame that is drawn clears the crash guard's count: this theme can be shown. */
     private fun clearFailsAtFirstFrame() {
-        val decor = window.decorView
-        var listener: ViewTreeObserver.OnDrawListener? = null
-        listener = object : ViewTreeObserver.OnDrawListener {
-            private var done = false
-            override fun onDraw() {
-                if (done) return
-                done = true
-                // onDraw fires before the tree draws, so the clear must not run here: a first-frame
-                // onDraw throw would already have lost the count. The post runs after this
-                // traversal's draw completes; if draw throws, the process dies before it runs.
-                // Removal is posted too: the captured observer is the dead pre-attach one, and
-                // mutating the listener list mid-dispatch is unsafe, so re-read the live observer.
-                decor.post {
-                    // Not after a crash: the handler may have written a limit that must stay.
-                    if (!ThemeCrashGuard.crashed) prefs.edit().putInt(THEME_FAILS, 0).apply()
-                    decor.viewTreeObserver.removeOnDrawListener(listener!!)
-                }
-            }
-        }
-        decor.viewTreeObserver.addOnDrawListener(listener)
+        val current = failsDrawListener
+        if (current != null && !current.drawn) return
+        current?.cancel()
+        val listener = FailsDrawListener(window.decorView)
+        failsDrawListener = listener
+        window.decorView.viewTreeObserver.addOnDrawListener(listener)
+    }
+
+    /** Drops a first-frame count clear that belongs to the Home being replaced. */
+    private fun cancelFailsAtFirstFrame() {
+        failsDrawListener?.cancel()
+        failsDrawListener = null
     }
 
     /** Focus and scroll of Home, for the Home that is built next: strings and ints only (§2.6). */
@@ -596,8 +608,8 @@ class MainActivity : Activity() {
 
     /** What [savePlace] wrote. It is applied once the new Home is attached, see [restoreHomeRef]. */
     private fun readPlace(state: Bundle?) {
-        state?.getString("home_ref_group")?.let { group ->
-            pendingHomeRef = dev.plume.home.HomeRef(group, state.getString("home_ref_key").orEmpty())
+        pendingHomeRef = state?.getString("home_ref_group")?.let { group ->
+            dev.plume.home.HomeRef(group, state.getString("home_ref_key").orEmpty())
         }
         if (state?.getBoolean("apps_dirty") == true) appsDirty = true
         pendingAppScrollX = state?.getInt("app_scroll_x", 0) ?: 0
@@ -629,15 +641,19 @@ class MainActivity : Activity() {
         val root = layout.root ?: return false
         val old = layout.content ?: return false
         if (!resumed || !root.isLaidOut || wantDark() != dark || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) return false
+        if (settingsScrim.visibility == View.VISIBLE && reopenAt == null) return false
         val pack = next.keepFocusStates { parts?.state(it) }
-        val (own, home) = orNull(pack) {
-            val own = if (pack.custom) Parts(this, pack) else null
-            own to HomeBuilder.buildHome(this, pack, own)
-        } ?: return false
-        val place = Bundle().also(::savePlace)
         // The crash guard of onCreate. This theme has drawn before, so its count starts again: quick steps never add up.
         val fails = themeGuard(pack.id, 0).fails
         if (fails != null) prefs.edit().putInt(THEME_FAILS, fails).commit()
+        val (own, home) = orNull(pack) {
+            val own = if (pack.custom) Parts(this, pack) else null
+            own to HomeBuilder.buildHome(this, pack, own)
+        } ?: run {
+            if (fails != null) prefs.edit().putInt(THEME_FAILS, 0).commit()
+            return false
+        }
+        val place = Bundle().also(::savePlace)
         orNull(pack) {
             activeMenu?.dismiss()
             settingsScrim.visibility = View.GONE // out of the way of focus; it is back before the next frame
@@ -677,9 +693,14 @@ class MainActivity : Activity() {
             if (currentFocus == null) homeFallback(null)?.requestFocus()
             homeCards.refreshWatchNext()
             ui.post { updateBadge() }
-            if (reopenAt != null) openLauncherSettings(reopenAt) // over a Home that has focus, so closing goes back there
+            if (reopenAt != null) {
+                openLauncherSettings(reopenAt) // over a Home that has focus, so closing goes back there
+                wide?.refresh() // the small Home beside the panel is this new tree
+            }
+            Unit
         } ?: run {
             brokenPlace = place
+            cancelFailsAtFirstFrame()
             if (fails != null) prefs.edit().putInt(THEME_FAILS, 0).commit() // the new Activity counts its own start
             return false
         }
