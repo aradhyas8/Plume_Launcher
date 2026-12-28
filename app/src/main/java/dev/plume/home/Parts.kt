@@ -280,7 +280,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     fun state(name: String): String? = states[name]
 
-    /** A plain state: update the views. A setting: save it, then recreate(). */
+    /** A plain state: update the views. A setting: save it, then build Home again with it. */
     fun setState(name: String, value: String) {
         val state = pack.states.firstOrNull { it.name == name } ?: return
         if (value !in state.values || states[name] == value) return
@@ -294,7 +294,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             // The start value is not stored, as Plume settings does it.
             val key = themeSettingKey(pack.id, name)
             a.prefs.edit().apply { if (value == state.values.first()) remove(key) else putString(key, value) }.apply()
-            return a.recreate()
+            return a.showPack(read.getOrThrow())
         }
         states[name] = value
         update(all().filter { name in it.names }, Pace.FOCUS)

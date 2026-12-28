@@ -25,6 +25,7 @@ import dev.plume.home.ItemValues
 import dev.plume.home.Mark
 import dev.plume.home.Parts
 import dev.plume.home.findComponent
+import dev.plume.home.focusRef
 import dev.plume.home.itemView
 import dev.plume.theme.Component
 import dev.plume.theme.ThemeFile
@@ -190,7 +191,20 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         await("Home did not close") { home.isDestroyed }
     }
 
-    /** Runs [change] (a setting recreates Home) and returns once the new Home has focus. */
+    /** Runs [change] (a setting of the theme) and returns once Home, built again in the same Activity, has focus where it was. */
+    internal fun inPlace(change: () -> Unit) {
+        val same = home
+        val old = main { home.parts }
+        val at = main { home.focusRef(home.currentFocus) }
+        runner.runOnMainSync(change)
+        check(main { home.parts } !== old) { "The setting did not build Home again" }
+        awaitHome()
+        check(home === same && !main { home.isDestroyed || home.isChangingConfigurations }) { "A setting made a new Activity" }
+        check(main { home.focusRef(home.currentFocus) } == at) { "Focus is on ${main { home.focusRef(home.currentFocus) }}, not $at" }
+        await("The crash count did not clear") { prefs.getInt("theme_fails", 0) == 0 }
+    }
+
+    /** Runs [change], which recreates Home, and returns once the new Home has focus. */
     internal fun recreated(change: () -> Unit) {
         val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
         try {
@@ -267,7 +281,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     // --- Once per theme ---------------------------------------------------------------------------------------
 
     /**
-     * Sets the setting, as a user does: the value is stored under the theme's own key, Home is created again with the
+     * Sets the setting, as a user does: the value is stored under the theme's own key, Home is built again in place with the
      * layout changed, it stays after another recreate, the other theme starts at its start values, and putting the
      * first value back gives the first layout.
      */
@@ -275,7 +289,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val key = themeSettingKey(s.pack, s.state)
         val start = main { home.parts!!.state(s.state) }
         val before = s.probe(this)
-        recreated { home.parts!!.setState(s.state, s.value) }
+        inPlace { home.parts!!.setState(s.state, s.value) }
         check(prefs.getString(key, null) == s.value) { "${s.state}: stored ${prefs.getString(key, null)}, not ${s.value}" }
         check(main { home.parts!!.state(s.state) } == s.value) { "${s.state}: Home reads ${home.parts!!.state(s.state)}" }
         val after = s.probe(this)
@@ -291,7 +305,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         prefs.edit().putString("theme_pack", s.pack).commit()
         recreated { home.recreate() }
         check(main { home.parts!!.state(s.state) } == s.value) { "${s.state} was not kept for ${s.pack} while $other ran" }
-        recreated { home.parts!!.setState(s.state, start!!) }
+        inPlace { home.parts!!.setState(s.state, start!!) }
         check(s.probe(this) == before) { "${s.state}: back at $start the layout is ${s.probe(this)}, not $before" }
         check(!prefs.contains(key)) { "${s.state}: back at $start still stores ${prefs.getString(key, null)}" }
     }
@@ -777,9 +791,9 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val start = main { home.parts!!.state("art") }!!
         val shown = appItemPictures()
         check(hiddenWithPicture() == 0) { "a hidden banner view still holds its picture" }
-        recreated { home.parts!!.setState("art", "banners") }
+        inPlace { home.parts!!.setState("art", "banners") }
         check(appItemPictures() > shown) { "art=banners shows no banner: the fixture banner is missing" }
-        recreated { home.parts!!.setState("art", start) }
+        inPlace { home.parts!!.setState("art", start) }
     }
 
     private fun appItemPicture(): ImageView? = main {

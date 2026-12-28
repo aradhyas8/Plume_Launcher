@@ -4,6 +4,7 @@ import dev.plume.theme.Change
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
+import dev.plume.theme.Pack
 import dev.plume.theme.Part
 import dev.plume.theme.Piece
 import dev.plume.theme.State
@@ -26,6 +27,16 @@ class ThemeSettingsTest {
     @Test fun startValueIsNotStored() {
         assertEquals(mapOf("size" to "small"), settingsAfter(states, emptyMap(), "size", "small"))
         assertTrue(settingsAfter(states, mapOf("size" to "small"), "size", "big").isEmpty())
+    }
+
+    /** A change in place shows the pack that was just read: its new settings, on the page the user is on. */
+    @Test fun changeInPlaceKeepsOnlyTheStatesThatFollowFocus() {
+        val page = State("page", listOf("apps", "shows"), focus = true)
+        val read = Pack("sample", "Sample", Node(type = NodeType.STACK), states = listOf(size, plain, page),
+            values = mapOf("size" to "small", "tab" to "a", "page" to "apps"))
+        val old = mapOf("size" to "big", "tab" to "b", "page" to "shows")
+        assertEquals(mapOf("size" to "small", "tab" to "a", "page" to "shows"), read.keepFocusStates(old::get).values)
+        assertEquals(read, read.keepFocusStates { null })
     }
 
     @Test fun stepsRoundBothWays() {
