@@ -626,9 +626,25 @@ class ValuesTest {
         assertFalse(settings("""{"view":"wide"}""").blurSettings)
         settings("""{"view":"wide","ground":"blur"}""").let { assertTrue(it.wideSettings && it.blurSettings) }
         refused(bar(""), """"style":{"settings":{"ground":"blur"}},""", "style.settings.ground: \"blur\" is only for view \"wide\"")
+        settings("""{"view":"wide"}""").let { assertFalse(it.floatSettings || it.solidSettings) }
+        settings("""{"view":"wide","panel":"float","focus":"solid"}""").let { assertTrue(it.floatSettings && it.solidSettings) }
+        assertTrue(settings("""{"focus":"solid"}""").solidSettings)
+        refused(bar(""), """"style":{"settings":{"panel":"float"}},""", "style.settings.panel: \"float\" is only for view \"wide\"")
+        refused(bar(""), """"style":{"settings":{"focus":"ring"}},""", "focus has an unknown value")
+        val state = { more: String -> """"states":{"size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]$more}}},""" }
+        parse(bar(""), state(""","help":"How big","icon":"timer"""")).states.single().let { assertEquals("How big", it.help); assertEquals("timer", it.icon) }
+        parse(bar(""), state("")).states.single().let { assertNull(it.help); assertNull(it.icon) }
+        refused(bar(""), state(""","icon":"nope""""), "states.size.setting.icon: no icon \"nope\"")
         refused(bar(""), """"style":{"settings":{"view":"wide","ground":"dim"}},""", "ground has an unknown value")
         val text = parse(col("""{"type":"text","text":"{topBar.name}","when":[{"if":{"topBar.focused":"none","cue.state":"alert","settings.area":"clock"},"set":{"alpha":0.5}}]}"""))
         assertEquals(setOf("topBar.focused", "cue.state", "settings.area"), part(text).whens.single().tests.keys)
+    }
+
+    @Test fun aContainerMayTakeItsInkFromAnotherNode() {
+        val tree = { from: String -> col("""{"id":"day","type":"text","text":"{clock.date}"},{"type":"row","inkFrom":"$from","children":[{"type":"text","text":"{clock.time}"}]}""") }
+        assertEquals("day", parse(tree("day")).layout.children[1].part!!.inkFrom)
+        refused(tree("night"), "", "layout.children[1].inkFrom: no node outside an item has the id \"night\"")
+        refused(cards(""""title":true""", """{"type":"stack","inkFrom":"day","children":[{"type":"shape"}]}"""), "", "inkFrom is not allowed in an item")
     }
 
     @Test fun oneStackMayBeBehindTheWallpaper() {

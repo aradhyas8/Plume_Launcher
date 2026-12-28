@@ -228,4 +228,5 @@ internal val ICONS: Map<String, Int> = mapOf(
     "tv" to R.drawable.ic_settop, "check" to R.drawable.ms_check, "left" to R.drawable.ms_chevron_left,
     "right" to R.drawable.ms_chevron_right, "palette" to R.drawable.ms_palette, "cloud" to R.drawable.ms_cloud_fill,
     "globe" to R.drawable.ms_public, "music" to R.drawable.ic_music_note, "volume" to R.drawable.ms_volume_up,
+    "grid" to R.drawable.ms_apps, "carousel" to R.drawable.ms_view_carousel, "landscape" to R.drawable.ms_landscape,
 )

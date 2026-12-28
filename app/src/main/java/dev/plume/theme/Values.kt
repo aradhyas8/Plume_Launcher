@@ -108,11 +108,13 @@ internal enum class Source(val storedName: String) { INPUTS("inputs"), CONTROLS(
     LISTS("showLists") }
 
 /**
- * One of the theme's states. With a [title] it is a user setting; [labels] name its values. Texts are already translated.
+ * One of the theme's states. With a [title] it is a user setting; [labels] name its values, [help] says what it is for and
+ * [icon] names one of Plume's icons. Texts are already translated.
  * [focus]: the values are ids of nodes, and the state is the one that has focus in it; it keeps the last when none has.
  */
 internal data class State(
     val name: String, val values: List<String>, val title: String? = null, val labels: List<String> = emptyList(), val focus: Boolean = false,
+    val help: String? = null, val icon: String? = null,
 )
 
 /** Every default of the parts, in one place; the documentation prints [table]. */

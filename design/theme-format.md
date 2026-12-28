@@ -198,6 +198,8 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `duration` | ms | 0–500 | 160 |
 | `settings` | `view` | | `side`, `wide` | `side` |
 | | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
+| | `panel` | | `edge`, `float` (only with `view: "wide"`) | `edge` |
+| | `focus` | | `glass`, `solid` | `glass` |
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -209,6 +211,11 @@ in proportion, and `0` means nothing rises. `duration` also times the fades that
 `settings.view`: with `wide`, Plume settings stand beside a small live Home, not over its side. Another value is refused.
 `settings.ground`: what stands behind the small Home: the plain ground, or with `blur` the wallpaper, blurred. A plain
 wallpaper keeps the plain ground.
+`settings.panel`: with `float`, the settings are a rounded glass pane with space on all sides, the small Home has round
+corners, and the name and the help of the focused row stand under it. Each row is one line with its value, and
+**Theme settings** and **Themes** are on the first page. The pane follows the user's **Glass** setting.
+`settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
+pictures keep the glass focus.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
@@ -357,7 +364,8 @@ hidden because the cards' parent is a `stack`.
 - A state holds one of its 2–12 `values` (each matches `id`, no repeats). The first is the start value.
 - The names `focused`, `selected`, `empty`, `dark`, `glass`, `place` and `panel` belong to the engine and are refused.
 - With `setting`, the state is a user setting: it is saved per theme (`theme_set.<theme>.<state>`) and has a row in Plume
-  settings with one label per value. Without `setting`, the state starts
+  settings with one label per value. Optional: `help`, a sentence on what the setting does, and `icon`, one of the icon
+  names of §13, before the title. Without `setting`, the state starts
   at its first value each time Home is built (a new start of Plume, a theme or a setting change) and changes only
   through the actions `set:` and `next:` (§16). So a plain state does not last; a choice the user must keep is a setting.
 - Settings belong to one theme. Two themes with a state of the same name do not share its value.
@@ -418,12 +426,15 @@ is Plume's.
 - Every text with `color: ink` outside a control or an item shares one wallpaper measurement with its siblings in the same
   parent container, so on a busy wallpaper clock, date and weather texts in one row, column or stack get the same white
   or near-black colour. Separate parent containers can still measure differently. For one colour across them, use one
-  text (`clock.time`), or put the texts on a shape filled with `ink` and give them `onInk`.
+  text (`clock.time`), or put the texts on a shape filled with `ink` and give them `onInk`, or use `inkFrom`.
+- `inkFrom: "<id>"` on a row, column or stack: every `ink` node in it, however deep, takes the colour measured behind the node
+  with that id. Use it where two parents belong together, as a date over a big clock that covers both sky and land. While the
+  named node is not on screen, each parent measures for itself. An unknown id is refused, and so is `inkFrom` in an item.
 
 ### 13.1 Keys of every part, and of row, column and stack
 
 `visible` (true), `alpha` 0–1 (1), `scale` 0.5–2 (1), `x` and `y` dp −960..960 (0), `clip`, `motion`, `enter`, `exit` (§18),
-`action`, `label`, `when` (§15). A stack also takes `behindWallpaper`, and a row, column or stack `panel` (§20) and
+`action`, `label`, `when` (§15). A stack also takes `behindWallpaper`, and a row, column or stack `panel` (§20), `inkFrom` (above) and
 `radius` dp 0–480: it cuts everything in it to its rounded corners, also what moves past its edge. It cuts shadows too, and the
 outermost node of an `item` takes none.
 `visible` and `when` are also allowed on a spacer and on the five components; there `when` may test settings only, except for `cards.cover` (§4).
@@ -453,7 +464,7 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
 `"{show.picture}"`, `"{show.icon}"`, and inside an `item` `"{item.icon}"`, `"{item.banner}"` and `"{item.picture}"`; §14).
 An icon takes the node's colour. A picture keeps its own colours. Icon names:
 `apps, history, hdmi, inputs, timer, wifi, ethernet, settings, tune, moon, sun, home, play, pause, movie, tv, check, left,
-right, palette, cloud, globe, music, volume`.
+right, palette, cloud, globe, music, volume, grid, carousel, landscape`.
 
 A picture can be changed once, before it is shown, so it costs nothing while Home moves:
 

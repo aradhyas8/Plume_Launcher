@@ -187,9 +187,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         }
     }
 
+    /** The nodes with an id, for `inkFrom`. */
+    private val places = HashMap<String, View>()
+
     /** Called from HomeBuilder for each node outside items that has an id. */
     fun area(name: String, view: View) {
         if (following.values.any { name in it.values }) areas[name] = view
+        places[name] = view
     }
 
     /** Called from HomeBuilder for each node with a part. [owner]: the control or item it belongs to, itself included. */
@@ -584,14 +588,19 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         }
     }
 
-    /** Measures the wallpaper behind each node that needs it; the nodes of one control or item, or on one ink card, share one colour. */
+    /**
+     * Measures the wallpaper behind each node that needs it; the nodes of one control or item, on one ink card, or in one
+     * container with `inkFrom`, share one colour.
+     */
     fun fitInk(fade: Boolean) {
         val cards = groups[null]?.nodes.orEmpty().filter { it.inkCard }.map { it.view.parent }
+        val sources = groups[null]?.nodes.orEmpty().mapNotNull { b -> b.part.inkFrom?.let { places[it] }?.let { b.view to it } }.toMap()
         val seen = HashMap<View, Int?>()
         mover.atEnd { for (b in all()) if (b.inked && b.now != null && !leaving(b.view)) {
             val own = b.group.view ?: b.view
             val card = if (b.onCard && cards.isNotEmpty()) generateSequence(own.parent) { it.parent }.firstOrNull { it in cards } else null
-            val base = card as? View ?: if (b.group.view == null) (b.view.parent as? View ?: b.view) else own
+            val from = if (sources.isEmpty()) null else generateSequence(b.view) { it.parent as? View }.firstNotNullOfOrNull { sources[it] }?.takeIf { it.isShown && it.width > 0 }
+            val base = from ?: card as? View ?: if (b.group.view == null) (b.view.parent as? View ?: b.view) else own
             seen.getOrPut(base) { if (base.isShown && base.width > 0) a.inkBehind(listOf(base)) else null }?.let { b.ink = it }
             if (b.group.item != null) itemInk = b.ink
             if (b.view is TextView) b.paint = null // the shadow can change alone
@@ -646,7 +655,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                 val own = (if (mark == null) c.color else tone).takeIf { it !== Tone.None }?.let { color(it, b) } // a picture keeps its colours unless the theme gives one
                 val filter: Any? = when {
                     mark == null -> own
-                    mark.mono -> mark.tint ?: own
+                    mark.mono -> mark.tint ?: own ?: a.fg // a mark is only a shape: drawn as it is, it would be black
                     else -> mark.filter
                 }
                 b.set(listOf(filter)) { target ->

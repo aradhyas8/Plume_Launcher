@@ -24,7 +24,7 @@ internal object ThemeSchema {
     val FOCUS_TAKERS = setOf(Component.APPS, Component.CARDS, Component.TOP_BAR)
 
     val PART_COMMON = setOf("visible", "alpha", "scale", "x", "y", "clip", "action", "label", "when", "motion", "enter", "exit")
-    val PANEL_KEYS = setOf("panel")
+    val PANEL_KEYS = setOf("panel", "inkFrom")
     val STACK_KEYS = PANEL_KEYS + "behindWallpaper"
     val BEHIND_KEYS = setOf("scale", "rise")
     val TEXT_KEYS = setOf("text", "size", "face", "color", "lines", "align", "fit")
@@ -50,13 +50,15 @@ internal object ThemeSchema {
     val USE_KEYS = listOf("id", "width", "height", "weight", "margin", "gravity")
 
     val STATE_KEYS = setOf("values", "setting", "focus")
-    val SETTING_KEYS = setOf("title", "labels")
+    val SETTING_KEYS = setOf("title", "labels", "help", "icon")
     val WHEN_KEYS = setOf("if", "set")
 
     val STYLE_KEYS = setOf("type", "space", "shape", "focus", "settings")
-    val STYLE_SETTINGS_KEYS = setOf("view", "ground")
+    val STYLE_SETTINGS_KEYS = setOf("view", "ground", "panel", "focus")
     val STYLE_SETTINGS_VIEWS = setOf("side", "wide")
     val STYLE_SETTINGS_GROUNDS = setOf("plain", "blur")
+    val STYLE_SETTINGS_PANELS = setOf("edge", "float")
+    val STYLE_SETTINGS_FOCUS = setOf("glass", "solid")
     val STYLE_TYPE_KEYS = setOf("dateSize", "weatherSize", "featuredSize", "appsTitleSize", "rowTitleSize", "tileLabelSize")
     val STYLE_SPACE_KEYS = setOf("gridGap", "titleGap")
     val STYLE_SHAPE_KEYS = setOf("tileRadius", "cardRadius")

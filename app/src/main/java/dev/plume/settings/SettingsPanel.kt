@@ -174,7 +174,8 @@ internal fun MainActivity.showPanel() {
 /** The panel is frosted glass over the wallpaper when Glass is on, and the plain surface otherwise. */
 internal fun MainActivity.showPanelGlass() {
     val panel = findViewById<GlassBox>(R.id.settingsPanel)
-    if (glassActive()) {
+    if (homePack.floatSettings) wide?.paint()
+    else if (glassActive()) {
         panel.background = null
         panel.setWillNotDraw(false)
         styleGlass(panel.glass, dp(22).toFloat(), flatRight = true)
@@ -511,10 +512,13 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // The wallpaper has its own page of pictures; the photo timer and the shows sources live there too.
     if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
     // In the order things sit on the home screen, top to bottom, then the TV itself.
+    // A floating panel is a plain list: every row is one line with the picked value alone, and what a row is for stands
+    // under the small Home.
+    val plain = homePack.floatSettings
+    val ownRows = listOfNotNull(R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.theme_pack)
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
-            listOfNotNull(R.string.theme, R.string.theme_pack, R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.glass,
-                R.string.app_animations.takeIf { uses.apps })),
+            listOf(R.string.theme) + (if (plain) emptyList() else ownRows.reversed()) + listOfNotNull(R.string.glass, R.string.app_animations.takeIf { uses.apps })),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
                 R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()),
@@ -580,8 +584,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             val cost = k == R.string.smooth_volume && prefs.getBoolean("smooth_volume", false)
             val volumeNote = if (prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false) && Build.VERSION.SDK_INT >= 30)
                 R.string.smooth_volume_preview_pause else R.string.smooth_volume_cost
-            RowStyle(ROW_ICONS[k], sub = if (cost) getString(volumeNote) else null, choices = choices[k],
-                help = help(k), area = SECTION_AREAS[section.first], art = ROW_ART[k],
+            RowStyle(ROW_ICONS[k], sub = if (cost) getString(volumeNote) else null, choices = choices[k].takeIf { !plain },
+                help = help(k), area = SECTION_AREAS[section.first], art = ROW_ART[k].takeIf { !plain },
                 dim = getString(R.string.glass_clear).takeIf { k == R.string.glass && currentWallpaper().startsWith("video:") },
                 // Without the adb permission, Home opens Plume is switched on in Android's Accessibility screen.
                 ext = k == R.string.home_button && !homeServiceOn() && checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED)
@@ -593,7 +597,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     }
     val sectionRow = { key: Int ->
         val (k, value, keys) = sections.first { it.first == key }
-        Triple(k, page(getString(k), "›") { renderSettings(keys.first(::showPropertyRow)) }, RowStyle(SECTION_ICONS[k], value, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
+        Triple(k, page(getString(k), "›") { renderSettings(keys.first(::showPropertyRow)) }, RowStyle(if (plain && k == R.string.section_style) R.drawable.ms_contrast else SECTION_ICONS[k], value.takeIf { !plain }, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
     }
     val group = { text: Int -> Triple(-1, page(getString(text)) {}, RowStyle(header = true)) }
     val wall = currentWallpaper()
@@ -602,7 +606,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             else Triple(R.string.finish_setup, page(getString(R.string.finish_setup), "›") { closeLauncherSettings(); startHomeSetup() },
                 RowStyle(R.drawable.ms_home, getString(R.string.finish_setup_value), help = getString(R.string.help_finish_setup)))) +
         Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
-            RowStyle(thumb = wall to dark, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = true)) +
+            RowStyle(R.drawable.ms_wallpaper, thumb = (wall to dark).takeIf { !plain }, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = !plain)) +
+        (if (!plain) emptyList() else ownRows.map { k ->
+            Triple(k, page(rows[k]!!.first, "›", rows[k]!!.third), RowStyle(ROW_ICONS[k], help = getString(if (k == R.string.theme_pack) R.string.help_themes else R.string.help_theme_settings), area = AREA_ALL))
+        }) +
         group(R.string.group_home_screen) +
         listOfNotNull(
             R.string.section_style,
@@ -617,14 +624,15 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         Triple(R.string.backup, page(getString(R.string.backup), "›") { showBackup() },
             RowStyle(R.drawable.ms_folder, help = getString(R.string.help_backup))) +
         Triple(R.string.updates, rows[R.string.updates]!!.let { (t, _, a) -> page(t, "›", a) },
-            RowStyle(R.drawable.ms_system_update, rows[R.string.updates]!!.second, help = getString(R.string.help_updates))) +
+            RowStyle(R.drawable.ms_system_update, rows[R.string.updates]!!.second.takeIf { !plain }, help = getString(R.string.help_updates))) +
         Triple(R.string.licences, page(getString(R.string.licences), "›") { showLicences() },
             RowStyle(R.drawable.ms_code, help = getString(R.string.help_licences))) +
         listOfNotNull(if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) null
             else Triple(R.string.preview_home_setup, page(getString(R.string.preview_home_setup)) { closeLauncherSettings(); previewHomeSetup() },
                 RowStyle(R.drawable.ms_code)))
     lastSettings = 0
-    showPage(getString(R.string.plume_settings), top.map { it.second }, maxOf(0, top.indexOfFirst { it.first == at }), styles = top.map { it.third }, back = null)
+    val shown = if (plain) top.filter { !it.third.header } else top
+    showPage(getString(R.string.plume_settings), shown.map { it.second }, maxOf(0, shown.indexOfFirst { it.first == at }), styles = shown.map { it.third }, back = null)
 }
 
 /** What Auto does here today, under Wallpaper & theme. Times in the TV's 12- or 24-hour format. */
@@ -670,10 +678,11 @@ internal fun MainActivity.showPage(title: String, rows: List<Triple<String, Stri
     findViewById<TextView>(R.id.settingsTitle).text = title
     findViewById<TextView>(R.id.settingsCrumb).apply {
         text = crumb?.let { "$it  ›" }
-        visibility = if (crumb == null) View.GONE else View.VISIBLE
+        visibility = if (crumb == null || homePack.floatSettings) View.GONE else View.VISIBLE
     }
     findViewById<TextView>(R.id.settingsHelp).setLines(if (back == null) 2 else 3)
     showHelp(null)
+    wide?.tell("", null) // the row that takes focus says its own
     settingsList.removeAllViews()
     pendingSettingsFocus = null
     top?.let { settingsList.addView(it) }
@@ -681,7 +690,7 @@ internal fun MainActivity.showPage(title: String, rows: List<Triple<String, Stri
     rows.forEachIndexed { i, (name, value, action) ->
         val style = styles.getOrNull(i)
         settingsList.addView(settingsRow(name, value, steps.getOrNull(i), style, action),
-            LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (style?.header != true) topMargin = dp(4) })
+            LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (style?.header != true) topMargin = dp(if (homePack.floatSettings) 2 else 4) })
     }
     (settingsList.parent as View).scrollTo(0, 0)
     if (rows.isEmpty()) return // a page that's all [top], like the PIN boxes, focuses itself

@@ -176,6 +176,8 @@ internal data class Part(
     val behindFit: BehindFit? = null,
     /** A container over Home that `open:<name>` shows. */
     val panel: String? = null,
+    /** A container: the ink of all in it is the one measured behind the node with this id. */
+    val inkFrom: String? = null,
 )
 
 /** The component properties that also have global user preferences. */
