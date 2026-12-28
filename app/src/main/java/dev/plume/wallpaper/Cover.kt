@@ -14,7 +14,9 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import android.widget.ImageView
 import dev.plume.MainActivity
+import dev.plume.home.Luminance
 import dev.plume.home.fitInk
+import dev.plume.home.luminanceOf
 import dev.plume.home.wantDark
 import dev.plume.ui.BLUR_W
 import dev.plume.ui.Bake
@@ -55,7 +57,7 @@ internal fun MainActivity.coverWallpaper(next: CoverPicture?) {
 }
 
 /** What a cover gives to all that reads the wallpaper: its picture, the text's copy and the glass's. */
-internal class Covering(val shown: Bitmap, val thumb: Bitmap, val screen: IntArray, var sharp: Bitmap?, val frost: Frost?)
+internal class Covering(val shown: Bitmap, val thumb: Bitmap, val luminance: Luminance?, val screen: IntArray, var sharp: Bitmap?, val frost: Frost?)
 
 /** The layer over the wallpaper, made for the first cover. UI thread. */
 internal class Cover(private val a: MainActivity) {
@@ -222,5 +224,6 @@ private fun covering(pic: Bitmap, ground: Int, glass: GlassLook): Covering {
     val thumb = if (pic.width == 64) checkNotNull(pic.copy(Bitmap.Config.ARGB_8888, false))
         else Bitmap.createScaledBitmap(pic, 64, maxOf(1, 64 * pic.height / pic.width), true)
     val sharp = if (glass.active == CLEAR) glassSharp(pic, ground) else null
-    return Covering(inGraphicsMemory(pic), thumb, screen, sharp, if (glass.active != null) frostOf(screen, glass) else null) // it gives [pic] up
+    val luminance = luminanceOf(listOf(thumb))
+    return Covering(inGraphicsMemory(pic), thumb, luminance, screen, sharp, if (glass.active != null) frostOf(screen, glass) else null) // it gives [pic] up
 }

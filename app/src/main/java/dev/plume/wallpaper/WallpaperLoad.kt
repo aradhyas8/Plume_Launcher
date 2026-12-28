@@ -19,7 +19,9 @@ import android.widget.ImageView
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.ui.decode
+import dev.plume.home.Luminance
 import dev.plume.home.fitInk
+import dev.plume.home.luminanceOf
 import dev.plume.home.style
 import dev.plume.home.wantDark
 import dev.plume.ui.Backdrop
@@ -232,6 +234,7 @@ internal class RetainedWallpaper(
     val screen: IntArray?,
     val sharp: Bitmap?,
     val thumb: Bitmap?,
+    val luminance: Luminance?,
     var frost: Frost? = null,
 )
 
@@ -262,8 +265,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         glassPixels = null
         applyGlass() // open menus and the panel lose their frost too
         wpThumb = null
-        wpMeta = null
-        wpFrames = emptyList()
+        wpLuminance = null
         fitInk()
         return
     }
@@ -276,8 +278,7 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         if (retained != null && retained.choice == choice &&
             retained.glassSpec == glassSpec() && retained.allowUhd == allowUhd) {
             wpThumb = retained.thumb
-            wpMeta = null
-            wpFrames = listOfNotNull(retained.thumb)
+            wpLuminance = retained.luminance
             glassPixels = retained.screen
             sharpPixels = retained.sharp
             applyGlass()
@@ -339,10 +340,11 @@ internal fun MainActivity.loadWallpaper(decodedUpload: Bitmap? = null) {
         val screen = bmp?.let { glassScreen(it, groundColor) }
         val sharp = if (bmp != null && !video && clearGlass) glassSharp(bmp, groundColor) else null
         val thumb = bmp?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
+        val luminance = videoAssets?.meta?.luminance() ?: luminanceOf(listOfNotNull(thumb))
         // Nothing reads the pixels from here on: keep the picture in graphics memory only, not once more in the process.
         val shown = bmp?.let { inGraphicsMemory(it) }
-        val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, shown, bmp == null && fromMediaStore(choice),
-            if (videoShuffle) videoAssets?.meta else null, shuffleFiles, firstScene)
+        val loaded = LoadedWallpaper(photo, bmp, screen, sharp, thumb, luminance, shown, bmp == null && fromMediaStore(choice),
+            shuffleFiles, firstScene)
         handler.post {
             videoDecoderOwner?.let { releaseVideoDecoder(it) }
             val activity = activityRef.get() ?: return@post
@@ -378,8 +380,8 @@ private fun decodeWallpaperChoice(context: Context, choice: String, allowUhd: Bo
 }
 
 private class LoadedWallpaper(
-    val photo: Long?, val bmp: Bitmap?, val screen: IntArray?, val sharp: Bitmap?, val thumb: Bitmap?, val shown: Bitmap?,
-    val folderPending: Boolean, val videoMeta: VideoColorMeta?, val shuffleFiles: List<File>?, val firstScene: File?,
+    val photo: Long?, val bmp: Bitmap?, val screen: IntArray?, val sharp: Bitmap?, val thumb: Bitmap?, val luminance: Luminance?, val shown: Bitmap?,
+    val folderPending: Boolean, val shuffleFiles: List<File>?, val firstScene: File?,
 )
 
 /** The decoded picture comes back on the UI thread: apply it only to the screen that asked for this load. */
@@ -396,8 +398,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
         prefs.edit().putLong(photoKey(), photo).apply()
     }
     wpThumb = thumb
-    wpMeta = if (shuffle) loaded.videoMeta else null
-    wpFrames = if (shuffle && loaded.videoMeta != null) emptyList() else listOfNotNull(thumb)
+    wpLuminance = loaded.luminance
     if (!shuffle) {
         // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
         thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
@@ -415,7 +416,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
         view.setImageBitmap(shown)
         if (shown != null) retainedWallpaper = null // a video or a slideshow keeps none: the photo before it can go
         if (shown != null && !video && !slideshow)
-            retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb,
+            retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb, loaded.luminance,
                 wpFrost?.takeIf { it.screen === screen })
         if (uhd != null) {
             val fallback = view.drawable
@@ -434,10 +435,10 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
         val handler = ui
         val activityRef = WeakReference(this)
         io.execute {
-            val frames = videoFrames(File(dir, choice.removePrefix("video:")), thumb.width, thumb.height)
-            if (frames.isNotEmpty()) handler.post {
+            val luminance = luminanceOf(videoFrames(File(dir, choice.removePrefix("video:")), thumb.width, thumb.height))
+            if (luminance != null) handler.post {
                 val activity = activityRef.get() ?: return@post
-                if (!activity.isDestroyed && load == activity.wallpaperLoad) { activity.wpFrames = frames; activity.fitInk() }
+                if (!activity.isDestroyed && load == activity.wallpaperLoad) { activity.wpLuminance = luminance; activity.fitInk() }
             }
         }
     }
@@ -623,8 +624,8 @@ internal fun MainActivity.prepareVideoScene(file: File, done: (Boolean) -> Unit)
         io.execute {
             val assets = try { appContext.videoAssets(file) } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null }
             val poster = assets?.poster
-            val meta = assets?.meta
             val thumb = poster?.let { Bitmap.createScaledBitmap(it, 64, maxOf(1, 64 * it.height / it.width), true) }
+            val luminance = assets?.meta?.luminance() ?: luminanceOf(listOfNotNull(thumb))
             val shown = poster?.let { inGraphicsMemory(it) }
             handler.post {
                 val activity = activityRef.get()
@@ -634,8 +635,7 @@ internal fun MainActivity.prepareVideoScene(file: File, done: (Boolean) -> Unit)
                 }
                 if (shown != null) activity.findViewById<ImageView>(R.id.wallpaper)?.setImageBitmap(shown)
                 activity.wpThumb = thumb
-                activity.wpMeta = meta
-                activity.wpFrames = if (meta != null) emptyList() else listOfNotNull(thumb)
+                activity.wpLuminance = luminance
                 activity.fitInk(fade = false)
                 done(true)
                 activity.releaseVideoDecoder(owner)

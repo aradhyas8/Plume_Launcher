@@ -1,6 +1,9 @@
 package dev.plume
 
+import dev.plume.wallpaper.CoverPicture
 import dev.plume.wallpaper.PHOTOS
+import dev.plume.wallpaper.VideoWallpaper
+import dev.plume.wallpaper.coverWallpaper
 import dev.plume.wallpaper.pickUploads
 import android.app.Instrumentation
 import android.content.ContentUris
@@ -11,6 +14,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.TransitionDrawable
+import android.media.MediaPlayer
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
@@ -32,6 +36,7 @@ class WallpaperUploadsCheck(private val runner: Instrumentation) {
         var launcher: MainActivity? = null
         try {
             checkLatePhoto()
+            checkCoveredVideo()
             shell("settings put global animator_duration_scale 2")
             writePhoto(files.getValue('A'), Color.RED)
             files.getValue('B').writeText("Not an image")
@@ -117,6 +122,63 @@ class WallpaperUploadsCheck(private val runner: Instrumentation) {
         } finally {
             runOnMainSync { launcher?.finish() }
             resolver.delete(row, null, null)
+        }
+    }
+
+    /**
+     * A theme's background over a video wallpaper: the video waits, and the same player goes on from there when the
+     * background leaves. When Home stops meanwhile the player goes, and a new one comes only with the video.
+     */
+    private fun checkCoveredVideo() = with(runner) {
+        val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
+        val file = File(checkNotNull(targetContext.getExternalFilesDir("wallpapers")), "Wallpaper Test ${SystemClock.uptimeMillis()}.mp4")
+        var launcher: MainActivity? = null
+        try {
+            context.assets.open("wallpaper.mp4").use { from -> file.outputStream().use { from.copyTo(it) } }
+            val choice = "video:${file.name}"
+            prefs.edit().putBoolean("setup_shown", true).putString("theme", "light")
+                .putString("seen_notes", targetContext.packageManager.getPackageInfo(targetContext.packageName, 0).versionName)
+                .putString("wp_dark", choice).putString("wp_light", choice).commit()
+            val activity = startActivitySync(Intent(targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            launcher = activity
+            val still = activity.findViewById<ImageView>(R.id.wallpaper)
+            val video = activity.videoWallpaper
+            val field = VideoWallpaper::class.java.getDeclaredField("player").apply { isAccessible = true }
+            fun player() = field.get(video) as MediaPlayer?
+            fun plays() = still.alpha == 0f && player()?.isPlaying == true
+            await("The video did not play") { plays() && player()!!.currentPosition > 500 }
+            val first = checkNotNull(player())
+            runOnMainSync { activity.coverWallpaper(CoverPicture(null, blurred = true)) }
+            await("The video was not held under a cover") { video.held }
+            var at = 0
+            runOnMainSync {
+                check(player() === first) { "The player was taken down under a cover" }
+                check(!first.isPlaying) { "The video plays under a cover" }
+                at = first.currentPosition
+            }
+            SystemClock.sleep(600)
+            runOnMainSync {
+                video.resume() // whoever asks
+                check(!first.isPlaying && first.currentPosition - at < 200) { "The video went on under a cover: $at to ${first.currentPosition}" }
+                activity.coverWallpaper(null)
+            }
+            await("The video did not go on after the cover") { plays() && first.currentPosition > at + 200 }
+            runOnMainSync {
+                check(player() === first) { "A new player came after the cover" }
+                activity.coverWallpaper(CoverPicture(null, blurred = true))
+            }
+            await("The video was not held a second time") { video.held }
+            runOnMainSync {
+                video.pause() // Home stops
+                check(player() == null) { "The player stayed when Home stopped" }
+                video.resume()
+                check(player() == null) { "A player came under a cover" }
+                activity.coverWallpaper(null)
+            }
+            await("The video did not come back after Home stopped under a cover") { plays() }
+        } finally {
+            runOnMainSync { launcher?.finish() }
+            file.delete()
         }
     }
 

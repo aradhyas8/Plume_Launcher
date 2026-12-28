@@ -26,17 +26,41 @@ import dev.plume.ui.dp
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassLook
 
-/** White or near-black over a background of luminance [lum], whichever has the higher contrast (WCAG). */
+/**
+ * How bright each pixel of the wallpaper's small samples is: one frame for a photo, more for a video. Worked out once, off
+ * the UI thread, so that measuring a place on the wallpaper only reads numbers.
+ */
+internal class Luminance(val width: Int, val height: Int, val frames: List<FloatArray>) {
+    /** The ink for text over this part of the samples, the last column and row included. */
+    fun ink(left: Int, top: Int, right: Int, bottom: Int): Int {
+        val w = right - left + 1
+        return inkFor(frames.map { f ->
+            FloatArray(w * (bottom - top + 1)).also { for (y in top..bottom) f.copyInto(it, (y - top) * w, y * width + left, y * width + right + 1) }
+        })
+    }
+}
+
+/** The samples [frames], which all have the same size; null without any. Off the UI thread. */
+internal fun luminanceOf(frames: List<Bitmap>): Luminance? {
+    val first = frames.firstOrNull() ?: return null
+    val (w, h) = first.width to first.height
+    val px = IntArray(w * h)
+    return Luminance(w, h, frames.map { f ->
+        f.getPixels(px, 0, w, 0, 0, w, h)
+        FloatArray(px.size) { Color.luminance(px[it]) }
+    })
+}
+
 /**
  * White or near-black text over [frames] (the luminances behind the text, one array per frame). Each colour is judged
  * by its worst case: white by the bright end (80th percentile) of the brightest frame, dark by the dim end (20th) of
  * the darkest, so one white thread or one bright scene counts, not the average. White wins unless dark reads clearly
- * better (1.5x), as white with its shadow holds up best on busy pictures.
+ * better (1.5x), as white with its shadow holds up best on busy pictures. It sorts the arrays it is given.
  */
 internal fun inkFor(frames: List<FloatArray>): Int {
     val dark = 0xFF111214.toInt()
     val darkLum = 0.0063f // luminance of #111214
-    val ends = frames.filter { it.isNotEmpty() }.map { f -> f.sorted().let { it[it.size / 5] to it[(it.size - 1) * 4 / 5] } }
+    val ends = frames.filter { it.isNotEmpty() }.map { it.sort(); it[it.size / 5] to it[(it.size - 1) * 4 / 5] }
     if (ends.isEmpty()) return Color.WHITE
     val white = 1.05f / (ends.maxOf { it.second } + 0.05f)
     val black = (ends.minOf { it.first } + 0.05f) / (darkLum + 0.05f)
@@ -132,9 +156,7 @@ internal fun MainActivity.iconShadow(v: ImageView) {
  * samples, see [inkFor]); the theme colour without a picture.
  */
 internal fun MainActivity.inkBehind(views: List<View>): Int {
-    val meta = wpMeta
-    val t = wpFrames.firstOrNull()
-    if (meta == null && t == null) return fg
+    val samples = wpLuminance ?: return fg
     val wall = findViewById<View>(R.id.wallpaper)
     val at = IntArray(2)
     wall.getLocationInWindow(at)
@@ -146,25 +168,15 @@ internal fun MainActivity.inkBehind(views: List<View>): Int {
         r.union(at[0] - wx, at[1] - wy, at[0] - wx + (v.width * shown).toInt(), at[1] - wy + (v.height * shown).toInt())
     }
     if (r.isEmpty || wall.width == 0) return fg
-    val sw = meta?.width ?: t!!.width
-    val sh = meta?.height ?: t!!.height
+    val sw = samples.width
+    val sh = samples.height
     // The wallpaper is centre-cropped: scaled to cover the screen, centred.
     val s = maxOf(wall.width * shown / sw, wall.height * shown / sh)
     val dx = (wall.width * shown - sw * s) / 2
     val dy = (wall.height * shown - sh * s) / 2
     fun tx(x: Int) = ((x - dx) / s).toInt().coerceIn(0, sw - 1)
     fun ty(y: Int) = ((y - dy) / s).toInt().coerceIn(0, sh - 1)
-    if (meta != null) return inkFor(meta.frames.indices.map { f ->
-        val px = ArrayList<Float>()
-        for (y in ty(r.top)..ty(r.bottom)) for (x in tx(r.left)..tx(r.right)) px += meta.luminance(f, x, y)
-        px.toFloatArray()
-    })
-    // Every frame has the thumb's size, so one mapping serves all of them.
-    return inkFor(wpFrames.map { f ->
-        val px = ArrayList<Float>()
-        for (y in ty(r.top)..ty(r.bottom)) for (x in tx(r.left)..tx(r.right)) px += Color.luminance(f.getPixel(x, y))
-        px.toFloatArray()
-    })
+    return samples.ink(tx(r.left), ty(r.top), tx(r.right), ty(r.bottom))
 }
 
 /**

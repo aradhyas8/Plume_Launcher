@@ -37,7 +37,7 @@ Physical TV testing is required only when a change touches: D-pad/focus remappin
 | Settings text fields, PIN | `InputFocusCheck` |
 | Screens kept in memory by background work | `BackgroundTaskRetentionCheck` |
 | Icon packs, app pictures | `IconPacksCheck`, `AppPicturesCheck` |
-| Wallpaper uploads, wallpaper preview | `WallpaperUploadsCheck`, `GalleryPreviewTest` |
+| Wallpaper uploads, a covered video wallpaper, wallpaper preview | `WallpaperUploadsCheck`, `GalleryPreviewTest` |
 | Card links, settings backup | `CardLinksCheck`, `SettingsTransferCheck` |
 | What's new card | `WhatsNewCheck` |
 | Mute from the remote | `MuteCheck` |

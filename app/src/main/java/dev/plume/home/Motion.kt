@@ -6,7 +6,6 @@ import android.graphics.Rect
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.DECELERATE
@@ -267,7 +266,7 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
         }
         if (!walk.moving) walk.read()
         walk.aim(to)
-        if (glassy(v)) a.glass.kick(if (time > 0) time + 100 else 0)
+        if (a.look.glass.active != null && a.glass.has { it === v }) a.glass.kick(if (time > 0) time + 100 else 0)
         if (time > 0 && !walk.there()) {
             walks[v] = walk
             return start(walk, rule!!, end)
@@ -324,13 +323,11 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
         for (run in runs) if (run is Walk) run.show(run.now)
     }
 
-    /** Glass is drawn behind Home, not by the views: it has to follow what moves. Only a container or a shape can have some. */
-    private fun glassy(v: View) = a.look.glass.active != null && (v is ViewGroup || v is Bare)
-
     override fun doFrame(ns: Long) {
         posted = false
-        // Slow frames make a move last longer than its rule says (MAX_FRAME): the glass goes with it to the last one.
-        if (runs.any { it is Walk && glassy(it.v) }) a.glass.invalidate()
+        // Glass is drawn behind Home, not by the views: it has to follow what moves, but only that. It is as big as the screen,
+        // and so is what the GPU draws again with it. Slow frames make a move last longer than its rule says (MAX_FRAME): to the last one.
+        if (a.look.glass.active != null && a.glass.has { walks[it]?.moving == true }) a.glass.invalidate()
         val dt = if (last == 0L) 0f else minOf((ns - last) / 1e9f, MAX_FRAME) / scale
         last = ns
         var i = 0

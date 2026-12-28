@@ -101,7 +101,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
             val next = read(name, now)
             (name !in last || last[name] != next).also { last[name] = next }
         }
-        schedule()
+        if ("clock" in groups || "timer" in groups) schedule() // nothing else moves the next tick
         return names
     }
 

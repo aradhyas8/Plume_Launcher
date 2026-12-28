@@ -17,8 +17,10 @@ class VideoColorMetaTest {
         assertEquals(4, read!!.width)
         assertEquals(2, read.height)
         assertEquals(2, read.frames.size)
-        assertEquals(0f, read.luminance(0, 0, 0), 0.001f)
-        assertEquals(15f / 255f, read.luminance(1, 3, 1), 0.001f)
+        val luminance = read.luminance()
+        assertEquals(4 to 2, luminance.width to luminance.height)
+        assertEquals(0f, luminance.frames[0][0], 0f)
+        assertEquals(15f / 255f, luminance.frames[1][1 * 4 + 3], 0f)
     }
 
     @Test fun truncatedOrCorruptDataIsRejected() {
