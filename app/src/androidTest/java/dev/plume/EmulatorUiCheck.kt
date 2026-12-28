@@ -51,6 +51,7 @@ import dev.plume.home.prefersDark
 import dev.plume.home.swapChildren
 import dev.plume.home.value
 import dev.plume.settings.closeLauncherSettings
+import dev.plume.settings.renderSettings
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
 import dev.plume.theme.ThemeFile
@@ -132,6 +133,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 checkReorderConsistency(live!!)
                 checkGridPacks(live!!)
                 checkAppsReloadKeepsFocus(live!!)
+                checkSettingsPages(live!!)
             } finally {
                 runOnMainSync { live?.takeIf { !it.isDestroyed }?.finish() }
                 waitForIdleSync()
@@ -744,6 +746,43 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 focus.parent === activity.homeApps.host
         }
         awaitTileFocusLift(activity, "Apps reload")
+    }
+
+    /**
+     * The Channels count is asked of the TV provider only for the page that shows it. The Shows row's page must have it
+     * however it opens, and the other pages must still open without it. (It does not measure the work saved.)
+     */
+    private fun checkSettingsPages(live: MainActivity) {
+        runner.runOnMainSync { live.findViewById<View>(R.id.launcherSettings).performClick() }
+        await("Settings did not open for the pages check") { live.findViewById<View>(R.id.settingsScrim).isShown }
+        // Every text on the page, in order; the Channels row carries its title and then its count.
+        fun texts(): List<String> {
+            val found = ArrayList<String>()
+            walk(live.settingsList) { (it as? TextView)?.text?.toString()?.let(found::add) }
+            return found
+        }
+        fun title() = live.findViewById<TextView>(R.id.settingsTitle).text.toString()
+        val channels = live.getString(R.string.cw_channels)
+        val count = Regex(Regex.escape(live.getString(R.string.n_on, 7)).replace("7", "\\E\\d+\\Q"))
+        try {
+            for (at in listOf(R.string.row_name, R.string.cw_channels)) {
+                runner.runOnMainSync { live.renderSettings(at) }
+                await("Settings page for ${live.getString(at)} did not open the Shows row page") { title() == live.getString(R.string.bottom_row) }
+                var page = emptyList<String>()
+                runner.runOnMainSync { page = texts() }
+                val row = page.indexOf(channels)
+                check(row >= 0) { "Shows row page has no Channels row: $page" }
+                // Watch Next is on from the start, so a 0 means that the count was not asked.
+                check(page.getOrNull(row + 1)?.let { count.matches(it) && !it.startsWith("0 ") } == true) { "Channels row has no count: ${page.drop(row)}" }
+            }
+            for ((at, section) in listOf(0 to R.string.plume_settings, R.string.screensaver to R.string.section_screensaver)) {
+                runner.runOnMainSync { live.renderSettings(at) }
+                await("Settings did not open ${live.getString(section)}") { title() == live.getString(section) }
+            }
+        } finally {
+            runner.runOnMainSync { live.closeLauncherSettings() }
+            await("Settings did not close after the pages check") { !live.findViewById<View>(R.id.settingsScrim).isShown }
+        }
     }
 
     /** The focused app tile (or app line) has its final focus scale and rise once laid out. */
