@@ -558,6 +558,15 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
         invalidate()
     }
 
+    /** Whether a tile on screen is, or stands in, a view that passes [test]: only then does the layer have to follow it. */
+    fun has(test: (View) -> Boolean): Boolean {
+        for (t in tiles) {
+            val tile = t.view.get() ?: continue
+            if (tile.isShown && generateSequence(tile) { it.parent as? View }.any(test)) return true
+        }
+        return false
+    }
+
     fun remove(v: View) {
         tiles.removeAll { it.view.get().let { t -> t == null || t === v } }
         invalidate()
