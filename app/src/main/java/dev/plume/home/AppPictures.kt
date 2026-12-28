@@ -22,11 +22,24 @@ internal object AppPictures {
         return File(context.filesDir, "app-pictures/$pkg-${if (banner) "banner" else "icon"}.png")
     }
 
-    fun read(context: Context, pkg: String, banner: Boolean): BitmapDrawable? = try {
-        AtomicFile(file(context, pkg, banner)).openRead().use { input ->
-            BitmapFactory.decodeStream(input)?.let { BitmapDrawable(context.resources, it) }
+    /** [wide]: shown width in px to sample down to; 0 reads every pixel. */
+    fun read(context: Context, pkg: String, banner: Boolean, wide: Int = 0): BitmapDrawable? = try {
+        fun open() = AtomicFile(file(context, pkg, banner)).openRead()
+        val opts = BitmapFactory.Options()
+        if (wide > 0) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            open().use { BitmapFactory.decodeStream(it, null, bounds) }
+            opts.inSampleSize = pictureSample(bounds.outWidth, bounds.outHeight, wide, if (banner) wide * 9 / 16 else wide)
         }
+        open().use { input -> BitmapFactory.decodeStream(input, null, opts)?.let { BitmapDrawable(context.resources, it) } }
     } catch (_: IOException) { null }
+
+    /** Whether [read] has a picture to give: only the file's header is read. A broken file is none. */
+    fun has(context: Context, pkg: String, banner: Boolean) = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        AtomicFile(file(context, pkg, banner)).openRead().use { BitmapFactory.decodeStream(it, null, bounds) }
+        bounds.outWidth > 0
+    } catch (_: IOException) { false }
 
     fun reset(context: Context, pkg: String) {
         for (banner in listOf(false, true)) AtomicFile(file(context, pkg, banner)).delete()

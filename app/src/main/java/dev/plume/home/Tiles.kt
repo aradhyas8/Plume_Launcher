@@ -53,10 +53,10 @@ internal fun iconStyleOf(stored: String?, oldColour: Boolean) =
 
 /** [art] is a banner-shaped icon pack picture; it skips the size check, as packs ship small artwork. */
 internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
-    val banner = bannerSource(a, art) ?: return null
+    val w = homeApps.bannerWidth()
+    val banner = bannerSource(a, art, w?.let { bannerReadWidth(it) } ?: 0) ?: return null
     // Drawn once, centre-cropped, at the tile's exact size: a row of banners then costs ~80 KB each, not the
     // banner's own size, and the full-size banner isn't kept. An icon-size column's width isn't known until layout.
-    val w = homeApps.bannerWidth()
     val bmp = w?.let { bannerBitmap(banner, it) }
     // Monochrome banner: grey at rest, in colour while selected, as the marks brighten in dark mode.
     val grey = homeApps.iconStyle() == "bannermono"
@@ -102,21 +102,24 @@ internal fun MainActivity.bannerTile(a: App, art: Drawable? = null): View? {
 }
 
 /** The banner to draw for [a]: [art] when given, else the app's own, unless that is too small to stay sharp. Null for an input. */
-private fun MainActivity.bannerSource(a: App, art: Drawable?): Drawable? {
+private fun MainActivity.bannerSource(a: App, art: Drawable?, wide: Int = 0): Drawable? {
     if (a.pkg.startsWith(HDMI)) return null
-    val banner = art ?: homeApps.appBanner(a) ?: return null
-    if (art == null && banner.intrinsicWidth in 1 until homeApps.rowTileWidth(ROW_TILES)) return null
+    val own = if (art == null) AppPictures.read(this, a.pkg, banner = true, wide = wide) else null
+    val banner = art ?: own ?: homeApps.appBanner(a) ?: return null
+    if (art == null && own == null && banner.intrinsicWidth in 1 until homeApps.rowTileWidth(ROW_TILES)) return null
     return banner
 }
 
+private fun MainActivity.bannerReadWidth(w: Int) = kotlin.math.ceil(w * look.focus.lift).toInt()
+
 /** Banner-shaped art from the icon pack, unless the person uploaded a banner of their own. */
 private fun MainActivity.packBanner(a: App): Drawable? =
-    a.launch.component?.flattenToString()?.takeIf { !a.pkg.startsWith(HDMI) && AppPictures.read(this, a.pkg, banner = true) == null }
+    a.launch.component?.flattenToString()?.takeIf { !a.pkg.startsWith(HDMI) && !AppPictures.has(this, a.pkg, banner = true) }
         ?.let { iconPack?.banner(resources, it) }
 
 /** An item's banner for [a]: the same picture a banner tile shows, baked 16:9 at [w] px; null when the app has none. */
 internal fun MainActivity.appBannerDrawable(a: App, w: Int): Drawable? =
-    bannerSource(a, packBanner(a))?.let { bannerBitmap(it, w) }?.let { BitmapDrawable(resources, it) }
+    bannerSource(a, packBanner(a), bannerReadWidth(w))?.let { bannerBitmap(it, w) }?.let { BitmapDrawable(resources, it) }
 
 /** The banner centre-cropped into a 16:9 [w]-wide bitmap, or null when that leaves nothing to draw. */
 private fun bannerBitmap(banner: Drawable, w: Int): Bitmap? {
@@ -145,7 +148,7 @@ private fun MainActivity.appPicture(a: App, labeled: Boolean, bannerRow: Boolean
     val component = if (a.pkg.startsWith(HDMI)) null else a.launch.component?.flattenToString()
     component?.let { iconPack?.icon(resources, it) }?.let { packed ->
         // A person's uploaded icon keeps precedence over a globally selected pack.
-        if (labeled || bannerRow || AppPictures.read(this, a.pkg, banner = false) == null) {
+        if (labeled || bannerRow || !AppPictures.has(this, a.pkg, banner = false)) {
             val drawable = homeApps.customIcon(a.pkg) ?: packed
             val colour = homeApps.colourIcons()
             if (!colour) drawable.colorFilter = GREYSCALE
