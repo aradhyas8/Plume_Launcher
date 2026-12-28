@@ -227,10 +227,11 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // A negative `at` is a row of the theme's own settings page (see showThemeSettings).
     if (at < 0 && homePack.states.settings().isNotEmpty()) return showThemeSettings(at)
     val theme = prefs.getString("theme", "light")!!
-    // The bundled packs the Themes page lists; only a valid pack can be chosen, so a
-    // rejected pack never reaches the pref. The name shown is the pack actually loaded.
-    val packs = themePacks(themeAssets.ids(), themeVocab()) { id -> themeAssets.json(id) }
-    val packName = packs.firstOrNull { it.id == homePack.id }?.name ?: homePack.name
+    // The name shown is the pack actually loaded. The Themes page reads the bundled packs when it opens, and
+    // only a valid pack can be chosen, so a rejected pack never reaches the pref.
+    val packName = homePack.name
+    val bottomKeys = listOf(R.string.show_row, R.string.apps_when_hidden, R.string.row_name, R.string.show_icons, R.string.cw_apps,
+        R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)
     val sort = prefs.getString("sort", "manual")!!
     val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size
     val weather = prefs.getString("weather", "off")!!
@@ -238,7 +239,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val cwOff = prefs.getStringSet("cw_off", emptySet())!!.count { pkg -> apps.any { it.pkg == pkg } } // uninstalled ones don't count
     val rowHidden = homeApps.rowHiddenSet().let { set -> apps.count { !inRow(it.pkg, set, it.extra) } }
     val chFlip = prefs.getStringSet("ch_flip", emptySet())!!
-    val channelsOn = (if (WATCH_NEXT in chFlip) 0 else 1) + watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
+    // The TV provider is asked only for the page that shows the count; the row exists on every page, its value is not read elsewhere.
+    val channelsOn = if (at !in bottomKeys) 0 else (if (WATCH_NEXT in chFlip) 0 else 1) +
+        watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
     val names = homeApps.rowNames()
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
@@ -322,7 +325,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
         },
-        R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes(packs) },
+        R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes(themePacks(themeAssets.ids(), themeVocab()) { id -> themeAssets.json(id) }) },
         R.string.theme_settings to Triple(getString(R.string.theme_settings), "$packName  ›") { renderSettings(-1) },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
@@ -523,8 +526,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
                 R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()),
         // "When hidden" only means something once the row can hide.
-        Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", listOfNotNull(R.string.show_row, R.string.apps_when_hidden.takeIf { homeCards.rowShow() != "always" },
-            R.string.row_name, R.string.show_icons, R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)),
+        Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", bottomKeys.filter { it != R.string.apps_when_hidden || homeCards.rowShow() != "always" }),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
             listOfNotNull(R.string.clock_style, R.string.clock_size, R.string.date_format.takeIf { uses.formats() }, R.string.time_format.takeIf { uses.formats() }) +
                 (if (uses.weatherRows()) listOf(R.string.weather, R.string.weather_units, R.string.weather_location) else emptyList())),
