@@ -293,7 +293,8 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             }
             // The start value is not stored, as Plume settings does it.
             val key = themeSettingKey(pack.id, name)
-            a.prefs.edit().apply { if (value == state.values.first()) remove(key) else putString(key, value) }.apply()
+            val saved = a.prefs.edit().apply { if (value == state.values.first()) remove(key) else putString(key, value) }.commit()
+            if (!saved) return a.toast(a.getString(R.string.theme_setting_failed))
             return a.showPack(read.getOrThrow())
         }
         states[name] = value
@@ -358,6 +359,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings". */
     fun changed(vararg groups: String) {
+        if (a.parts !== this) return
         val names = data.changed(groups)
         // A list tests `empty` on its own items: another list of the same source may change while the shared numbers do not.
         if (styled) {
@@ -412,14 +414,14 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     /** Follows focus once it has settled: a row that is built again lets go of it and takes it back. */
     private fun queueFollow() {
-        if (following.isEmpty()) return
+        if (following.isEmpty() || a.parts !== this) return
         a.ui.removeCallbacks(refocused)
         a.ui.post(refocused)
     }
 
     /** The states that follow focus go to where it is. In none of their nodes, they stay. */
     private fun followFocus(pace: Pace) {
-        if (following.isEmpty() || a.apps.isEmpty()) return // before the first apps are read, focus only stands in for them
+        if (a.parts !== this || following.isEmpty() || a.apps.isEmpty()) return // before the first apps are read, focus only stands in for them
         followed = followed || areas.values.any { it.hasFocus() }
         val moved = following.values.filter { state ->
             val now = state.values.firstOrNull { areas[it]?.hasFocus() == true } ?: states[state.name]
@@ -481,7 +483,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val roots = nodes.map { it.view }.filter { groups[it]?.item != null }
         val seen = roots.map { it.visibility }
         refresh(nodes, pace)
-        a.followCards()
+        if (a.parts === this) a.followCards()
         if (republishing) return
         val moved = roots.filterIndexed { i, v -> v.visibility != seen[i] }.mapNotNull(::groupOf).toSet()
         if (moved.isEmpty()) return
@@ -591,9 +593,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private fun queueInk() {
         if (inkQueued) return
         inkQueued = true
+        val me = WeakReference(this)
         a.layout.root?.post { // after the layout
-            inkQueued = false
-            fitInk(fade = false)
+            val parts = me.get() ?: return@post
+            parts.inkQueued = false
+            if (parts.a.parts === parts) parts.fitInk(fade = false)
         }
     }
 
@@ -818,6 +822,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     }
 
     private fun arrived(key: String, uri: String?, bmp: Bitmap?, accent: Accent?, colour: Boolean) {
+        if (a.parts !== this) return
         asked -= key
         // Only what still wants this picture, and is not a far layer item: a late load must not refill what was let go.
         val wanted = all().filter { it.picture == key && !it.group.far }
@@ -897,7 +902,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     private fun askAccent(uri: String) {
         if (uri in failed || !asked.add("accent $uri")) return
         a.ui.post { // the images of this change know by then what they show
-            if (a.isDestroyed) return@post
+            if (a.isDestroyed || a.parts !== this) return@post
             if (pictures.hasAccent(uri) || uri in failed || all().any { it.uri == uri && !it.group.far && it.view.isShown }) {
                 asked -= "accent $uri"
                 return@post
@@ -918,6 +923,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     }
 
     private fun coloured(uri: String, accent: Accent?) {
+        if (a.parts !== this) return
         pictures.rememberAccent(uri, accent)
         for (b in all()) if (b.accent && accentUri(b) == uri) paint(b, Pace.OWN)
     }

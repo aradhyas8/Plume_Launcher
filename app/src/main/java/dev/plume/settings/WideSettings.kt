@@ -190,6 +190,11 @@ internal class WideHome(private val a: MainActivity) {
         if (move.isRunning) move.end()
     }
 
+    /** The Home tree was built again while this Home is small: place the new tree where the old one was. */
+    fun refresh() {
+        if (share > 0f) place(share)
+    }
+
     private fun place(at: Float) {
         share = at
         val root = a.layout.root ?: return
