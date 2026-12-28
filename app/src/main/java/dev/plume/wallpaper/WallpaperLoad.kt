@@ -413,6 +413,7 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
         sharpPixels = sharp
         applyGlass()
         view.setImageBitmap(shown)
+        if (shown != null) retainedWallpaper = null // a video or a slideshow keeps none: the photo before it can go
         if (shown != null && !video && !slideshow)
             retainedWallpaper = RetainedWallpaper(choice, glassSpec(), allowUhd, shown, uhd, screen, sharp, thumb,
                 wpFrost?.takeIf { it.screen === screen })
