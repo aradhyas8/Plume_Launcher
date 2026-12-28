@@ -63,6 +63,17 @@ class NavFlowTest {
         assertEquals("topBar.entry", nav.view)
     }
 
+    @Test fun aGridsLastTileLeavesFromTheGridsEnd() {
+        // One app under a bar that ends a little further than the grid does: Right stays, by the grid's own edge.
+        val grid = stop("apps", box = Box(64, 349, 1816, 645), edge = { v, _ -> v })
+        val src = onFirstTile.toEndOf(grid.box())
+        assertEquals("topBar.entry", navFlow(listOf(grid, topBar), "apps.0", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = onFirstTile).view)
+        assertEquals("apps.0", navFlow(listOf(grid, topBar), "apps.0", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = src).view)
+        // What stands beside the grid is still reached.
+        val side = stop("side", box = Box(1840, 349, 1900, 645))
+        assertEquals("side.entry", navFlow(listOf(grid, topBar, side), "apps.0", KeyEvent.KEYCODE_DPAD_RIGHT, srcBox = src).view)
+    }
+
     @Test fun ruleOneStepsAlongTheRowBeforeThatBar() {
         // The next card is beside it in the row but is not a box: the row's own step takes Right before the geometry.
         val cards = stop("cards", box = cardsBox, step = { _, key -> if (key == KeyEvent.KEYCODE_DPAD_RIGHT) "cards.2" else null })

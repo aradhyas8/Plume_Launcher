@@ -326,6 +326,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         return if (at < 0) null else appRow.getChildAt(at)
     }
 
+    /** Whether [v] is the last tile of a grid. */
+    internal fun endsGrid(v: View) = items == Items.GRID && host?.let { v.parent === it && it.indexOfChild(v) == it.childCount - 1 } == true
+
     /** How many tiles one row of a paged apps row holds: a full box, or as many of the theme's own fixed ones as fit. */
     private fun pageSize() = fixedWidth()?.let { fitAcross(gridWidth(), it, a.dp(a.look.space.gridGap), Int.MAX_VALUE) } ?: rowTiles()
 
@@ -369,7 +372,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         step = { v, key -> step(v, key) },
         edge = { v, key -> when (key) {
             KeyEvent.KEYCODE_DPAD_LEFT -> v // the first tile: focus stays
-            // No RIGHT arm: Right on the last tile stays in [step], so rule 1 takes it before any box can.
+            // A row's Right on the last tile stays in [step], so rule 1 takes it before any box can. A grid may have a box on its right.
+            KeyEvent.KEYCODE_DPAD_RIGHT -> v.takeIf { endsGrid(it) }
             KeyEvent.KEYCODE_DPAD_DOWN -> v // no row below the apps (no cards): focus stays
             else -> null
         } },

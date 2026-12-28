@@ -139,18 +139,19 @@ internal fun MainActivity.inkBehind(views: List<View>): Int {
     val at = IntArray(2)
     wall.getLocationInWindow(at)
     val (wx, wy) = at[0] to at[1]
+    val shown = shownScale(wall) // Home can stand small beside the settings: places on the screen are small then, sizes are not
     val r = Rect()
     for (v in views) if (v.isShown && v.width > 0) {
         v.getLocationInWindow(at)
-        r.union(at[0] - wx, at[1] - wy, at[0] - wx + v.width, at[1] - wy + v.height)
+        r.union(at[0] - wx, at[1] - wy, at[0] - wx + (v.width * shown).toInt(), at[1] - wy + (v.height * shown).toInt())
     }
     if (r.isEmpty || wall.width == 0) return fg
     val sw = meta?.width ?: t!!.width
     val sh = meta?.height ?: t!!.height
     // The wallpaper is centre-cropped: scaled to cover the screen, centred.
-    val s = maxOf(wall.width.toFloat() / sw, wall.height.toFloat() / sh)
-    val dx = (wall.width - sw * s) / 2
-    val dy = (wall.height - sh * s) / 2
+    val s = maxOf(wall.width * shown / sw, wall.height * shown / sh)
+    val dx = (wall.width * shown - sw * s) / 2
+    val dy = (wall.height * shown - sh * s) / 2
     fun tx(x: Int) = ((x - dx) / s).toInt().coerceIn(0, sw - 1)
     fun ty(y: Int) = ((y - dy) / s).toInt().coerceIn(0, sh - 1)
     if (meta != null) return inkFor(meta.frames.indices.map { f ->

@@ -4,6 +4,7 @@ import android.util.Log
 import dev.plume.MainActivity
 import dev.plume.MainActivity.RowStyle
 import dev.plume.R
+import dev.plume.home.ICONS
 import dev.plume.home.showsName
 import dev.plume.theme.Component
 import dev.plume.theme.Node
@@ -104,8 +105,8 @@ internal fun MainActivity.showThemeSettings(at: Int) {
         Triple(s.title!!, s.labels.getOrNull(s.values.indexOf(value)) ?: value) { step(i, 1) }
     } + Triple(getString(R.string.theme_reset), "") { changeSetting(emptyMap(), -1) }
     val steps = states.indices.map { i -> { d: Int -> step(i, d) } }
-    val styles = states.map { RowStyle(choices = it.choices()) } +
-        RowStyle(enabled = canReset(homePack.states, homePack.values))
+    val styles = states.map { RowStyle(it.icon?.let(ICONS::get), choices = it.choices().takeIf { !homePack.floatSettings }, help = it.help) } +
+        RowStyle(R.drawable.ms_restart_alt.takeIf { homePack.floatSettings }, enabled = canReset(homePack.states, homePack.values))
     showPage(getString(R.string.theme_settings), rows, -at - 1, steps = steps, styles = styles, crumb = getString(R.string.section_style)) {
         renderSettings(R.string.theme_settings)
     }

@@ -37,9 +37,9 @@ private fun letters(pattern: String) = pattern.replace(Regex("'[^']*'"), "")
 /** Whether the clock's [pattern] counts 24 hours. */
 internal fun hour24(pattern: String) = 'H' in letters(pattern)
 
-/** Digit [at] of [time] ("0941"); a 12 hour clock has no first one before 10. */
+/** Digit [at] of [time] ("0941"), 0 to 9 in every language so a theme can test it; a 12 hour clock has no first one before 10. */
 internal fun clockDigit(time: String, at: Int, h24: Boolean): String? =
-    time.getOrNull(at)?.takeUnless { at == 0 && !h24 && Character.getNumericValue(it) == 0 }?.toString()
+    time.getOrNull(at)?.let(Character::getNumericValue)?.takeUnless { at == 0 && !h24 && it == 0 }?.toString()
 
 /**
  * How long until something shown changes: the minute for a [clock], the second when it shows [seconds], or the next
@@ -228,4 +228,5 @@ internal val ICONS: Map<String, Int> = mapOf(
     "tv" to R.drawable.ic_settop, "check" to R.drawable.ms_check, "left" to R.drawable.ms_chevron_left,
     "right" to R.drawable.ms_chevron_right, "palette" to R.drawable.ms_palette, "cloud" to R.drawable.ms_cloud_fill,
     "globe" to R.drawable.ms_public, "music" to R.drawable.ic_music_note, "volume" to R.drawable.ms_volume_up,
+    "grid" to R.drawable.ms_apps, "carousel" to R.drawable.ms_view_carousel, "landscape" to R.drawable.ms_landscape,
 )

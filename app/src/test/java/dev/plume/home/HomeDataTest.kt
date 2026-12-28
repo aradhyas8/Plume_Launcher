@@ -32,6 +32,7 @@ class HomeDataTest {
         assertEquals("9", clockDigit("0941", 1, h24 = false))
         assertEquals("0", clockDigit("0900", 2, h24 = false)) // only the hour's first digit goes
         assertNull(clockDigit("٠٩٤١", 0, h24 = false)) // Arabic digits
+        assertEquals("9", clockDigit("٠٩٤١", 1, h24 = false))
     }
 
     @Test

@@ -34,11 +34,12 @@ class PanelScrollView(context: Context, attrs: AttributeSet?) : ScrollView(conte
     private val list get() = getChildAt(0) as? ViewGroup
 
     // ScrollView's own keeps the focused row a whole fade away from both ends, which moves the list at every step.
+    // The list's own bottom padding stays free under the focused row, wherever it is.
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int {
         val rows = list ?: return 0
         val at = (0 until rows.childCount).firstOrNull { rows.getChildAt(it).hasFocus() } ?: -1
         val title = rows.getChildAt(at - 1)?.takeIf { !it.hasFocusable() }
-        return listScroll(scrollY, height - paddingTop - paddingBottom, title?.top ?: rect.top, rect.top, rect.bottom, verticalFadingEdgeLength) - scrollY
+        return listScroll(scrollY, height - paddingTop - paddingBottom, title?.top ?: rect.top, rect.top, rect.bottom + rows.paddingBottom, verticalFadingEdgeLength) - scrollY
     }
 
     override fun getBottomFadingEdgeStrength(): Float {

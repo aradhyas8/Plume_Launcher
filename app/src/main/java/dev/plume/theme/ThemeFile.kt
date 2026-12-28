@@ -25,6 +25,10 @@ internal data class Pack(
     val wideSettings: Boolean = false,
     /** Only with [wideSettings]: the wallpaper, blurred, stands behind the small Home, not the plain ground. */
     val blurSettings: Boolean = false,
+    /** Only with [wideSettings]: the panel floats with round corners, and the row in focus is explained under the small Home. */
+    val floatSettings: Boolean = false,
+    /** The settings row in focus is a white plate with dark text, in dark mode too. */
+    val solidSettings: Boolean = false,
 ) {
     /** Any node has a part or an item. */
     val custom: Boolean = layout.custom
@@ -160,6 +164,9 @@ internal object ThemeFile {
         private val panels = HashSet<String>()
         /** Panels named by an action or a test, with the message when there is none: a panel may come later in the file. */
         private val panelRefs = ArrayList<Pair<String, String>>()
+        private val itemIds = HashSet<String>()
+        /** The ids `inkFrom` names, with what to say when there is none. */
+        private val inkRefs = ArrayList<Pair<String, String>>()
         /** The first thing that is about the shows of `cards`. */
         private var needsCards: String? = null
         /** Ids focus can start on. */
@@ -209,6 +216,7 @@ internal object ThemeFile {
             if (!focusable) fail("Theme needs at least one of apps, cards or topBar, an action or a list")
             needsCards?.let { if (Component.CARDS !in components) fail("$it needs the cards component") }
             panelRefs.firstOrNull { it.first !in panels }?.let { fail(it.second) }
+            inkRefs.firstOrNull { it.first !in ids || it.first in itemIds }?.let { fail(it.second) }
             for (state in states) if (state.focus) state.values.forEachIndexed { i, node ->
                 if (node !in focusIds) fail("states.${state.name}.values[$i]: no component, control, list, row, column or stack outside an item has the id \"$node\"")
             }
@@ -221,7 +229,10 @@ internal object ThemeFile {
             val wide = given(room, "view", "style.settings.view")?.let { choice(it, "style.settings.view", ThemeSchema.STYLE_SETTINGS_VIEWS) } == "wide"
             val blur = given(room, "ground", "style.settings.ground")?.let { choice(it, "style.settings.ground", ThemeSchema.STYLE_SETTINGS_GROUNDS) } == "blur"
             if (blur && !wide) fail("style.settings.ground: \"blur\" is only for view \"wide\"")
-            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur)
+            val float = given(room, "panel", "style.settings.panel")?.let { choice(it, "style.settings.panel", ThemeSchema.STYLE_SETTINGS_PANELS) } == "float"
+            if (float && !wide) fail("style.settings.panel: \"float\" is only for view \"wide\"")
+            val solid = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) } == "solid"
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid)
         }
 
         // ---- motion and looks ----
@@ -371,6 +382,8 @@ internal object ThemeFile {
                 result.add(State(
                     name, list, plain(required(setting, "title", "$path.setting.title"), "$path.setting.title"),
                     (0 until labels.length()).map { plain(labels.get(it), "$path.setting.labels[$it]") },
+                    help = given(setting, "help", "$path.setting.help")?.let { plain(it, "$path.setting.help") },
+                    icon = given(setting, "icon", "$path.setting.icon")?.let { string(it, "$path.setting.icon") }?.also { if (it !in vocab.icons) fail("$path.setting.icon: no icon \"$it\"") },
                 ))
             }
             return result
@@ -686,6 +699,7 @@ internal object ThemeFile {
             if (present(json, "id") || component != null) {
                 ids[name]?.let { first -> fail("id \"$name\" is used twice, at $first and at $path") }
                 ids[name] = path
+                if (inItem) itemIds.add(name)
             }
             val holds = type != NodeType.SPACER && type !in ThemeSchema.PARTS || type == NodeType.LIST || present(json, "action")
             if (!inItem && holds && (present(json, "id") || component != null)) focusIds.add(name)
@@ -754,6 +768,11 @@ internal object ThemeFile {
                 }
                 val radius = given(json, "radius", "${key}radius")?.let { integer(it, "${key}radius").also { v -> if (v !in 0..480) fail("${key}radius must be 0-480") } }
                 if (radius != null && inItem && itemNodes == 1) fail("${key}radius: an item's outermost node takes none")
+                val inkFrom = given(json, "inkFrom", "${key}inkFrom")?.let { string(it, "${key}inkFrom") }
+                if (inkFrom != null) {
+                    if (inItem) fail("${key}inkFrom is not allowed in an item")
+                    inkRefs.add(inkFrom to "${key}inkFrom: no node outside an item has the id \"$inkFrom\"")
+                }
                 val behindRaw = given(json, "behindWallpaper", "${key}behindWallpaper")
                 val behindFit = (behindRaw as? JSONObject)?.let { behindFit(it, "${key}behindWallpaper") }
                 val back = behindFit != null || behindRaw?.let { bool(it, "${key}behindWallpaper") } ?: false
@@ -764,9 +783,9 @@ internal object ThemeFile {
                 }
                 // Only a node that uses a part key gets a Part, so the shipped themes' trees stay as they were.
                 var part = if (type in ThemeSchema.PARTS || look != Change() || action != null || label != null || lives.isNotEmpty() ||
-                    motion != null || enter != null || exit != null || back || panel != null || radius != null
+                    motion != null || enter != null || exit != null || back || panel != null || radius != null || inkFrom != null
                 ) {
-                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, behindFit = behindFit, panel = panel)
+                    Part(base = look, whens = lives, action = action, label = label, motion = motion, enter = enter, exit = exit, radius = radius, behind = back, behindFit = behindFit, panel = panel, inkFrom = inkFrom)
                 } else {
                     null
                 }

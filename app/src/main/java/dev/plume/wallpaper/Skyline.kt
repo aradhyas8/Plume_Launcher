@@ -10,6 +10,7 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import dev.plume.MainActivity
+import dev.plume.home.shownScale
 import dev.plume.theme.BehindFit
 import dev.plume.ui.Backdrop
 import dev.plume.ui.GLASS_H
@@ -241,15 +242,15 @@ private const val FIT_LAND = 1f / 6
 private const val FIT_PART = .4f
 private const val FIT_STEPS = 24
 
-/** How a stack stands behind the land: its scale from its top, and how far it moved up. */
-internal data class LandPlace(val scale: Float = 1f, val up: Float = 0f)
+/** How a stack stands behind the land: its scale from its top, and how far it moved up; [front]: it cannot, so it stands in front. */
+internal data class LandPlace(val scale: Float = 1f, val up: Float = 0f, val front: Boolean = false)
 
 private val AS_LAID_OUT = LandPlace()
 
 /**
  * The biggest scale of [least]..[most] at which the box ([left] to [bottom], shares of the screen) can still be read behind
  * the land under [line]; when there is none, then a half or all of [rise] higher. It grows from its top, at [middle] across.
- * It stays as it is when the land does not reach it, or hides too much at any size.
+ * It stays as it is when the land does not reach it, and in front when the land hides too much at any size.
  */
 internal fun landPlace(
     line: FloatArray, left: Float, top: Float, right: Float, bottom: Float, middle: Float, least: Float, most: Float, rise: Float,
@@ -267,7 +268,7 @@ internal fun landPlace(
         val scale = most - (most - least) * i / FIT_STEPS
         if (land(scale, up) <= FIT_LAND && (0..3).all { land(scale, up, it / 4f, (it + 1) / 4f) <= FIT_PART }) return LandPlace(scale, up)
     }
-    return AS_LAID_OUT
+    return LandPlace(front = true)
 }
 
 /** The last wallpaper's line, by its pixels: a rebuilt Home gets it at once. UI thread only. */
@@ -371,23 +372,23 @@ internal class BehindStack(private val a: MainActivity, private val may: BehindF
         if (back.width == 0 || width == 0) return
         back.getLocationInWindow(wall)
         getLocationInWindow(at)
-        var scale = 1f
-        var v: View? = this
-        while (v != null) { scale *= v.scaleX; v = v.parent as? View }
+        val scale = shownScale(this)
         val size = ((back.width * 31 + back.height) * 31 + width) * 31 + height
         if (seen == size && seenX == at[0] - wall[0] && seenY == at[1] - wall[1] && seenScale == scale || scale == 0f) return
         seen = size
         seenX = at[0] - wall[0]
         seenY = at[1] - wall[1]
         seenScale = scale
-        val w = back.width.toFloat()
-        val h = back.height.toFloat()
+        // As it stands on the screen: Home can be small beside the settings.
+        val shown = shownScale(back)
+        val w = back.width * shown
+        val h = back.height * shown
         refit(line, back)
         fun across(px: Int) = (seenX + (middle + (px - middle) * fit.scale) * scale) / w
         fun down(px: Int) = (seenY + (paddingTop + (px - paddingTop) * fit.scale - fit.up) * scale) / h
         val land = landShare(line, across(paddingLeft), down(paddingTop), across(width - paddingRight), down(height - paddingBottom))
         val was = clipped
-        clipped = land > 0f && land <= MOST_LAND
+        clipped = !fit.front && land > 0f && land <= MOST_LAND
         if (clipped) {
             // Everything above the line, far past the screen's other sides: a lifted child may reach over the stack's own.
             fun x(px: Float) = (px - seenX) / scale
