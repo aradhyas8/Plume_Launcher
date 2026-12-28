@@ -37,12 +37,22 @@ internal class VideoWallpaper(
     private var preparing = false
     private var generation = 0
 
-    /** Something stands in front of the video: it does not play, whoever asks, until nothing does. */
+    /**
+     * Something stands in front of the video: it does not play, whoever asks, until nothing does. A video on screen waits
+     * where it is: taking its player down and making a new one holds up the UI thread, for 190 ms on a TV, in the middle of a move.
+     */
     var held = false
         set(v) {
             if (field == v) return
             field = v
-            if (v) release() else if (active && ready) start()
+            try {
+                player?.takeIf { rendered }?.let {
+                    if (v) it.pause() else { it.start(); onFrame() }
+                    return
+                }
+            } catch (_: IllegalStateException) {} // it failed a moment ago
+            release()
+            if (active && ready) start() // not while held
         }
 
     init { surface.holder.addCallback(this) }
