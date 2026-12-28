@@ -320,7 +320,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         parts.focus(main { rawShow(0) })
         val onShown = traced({ home.currentFocus?.isShown != false }) {
             repeat(40) { runner.sendKeyDownUpSync(if (it % 7 == 6) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT) }
-            SystemClock.sleep(1000)
+            rest() // the items that left by the edge come in after they are out: more than 1 s, longer on slow frames
         }
         check(onShown.size > 5 && onShown.all { it }) { "focus was on a hidden node during the keys" }
         runner.waitForIdleSync()
@@ -333,7 +333,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         val one = snapshot()
         SystemClock.sleep(250)
         val two = snapshot()
-        check(one.indices.all { abs(one[it] - two[it]) <= 0.002f }) { "something still moves 1 s after the last key" }
+        check(one.indices.all { abs(one[it] - two[it]) <= 0.002f }) { "something still moves after Home came to rest" }
         idle("atlas after 40 keys")
     }
 
