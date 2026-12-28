@@ -94,6 +94,7 @@ internal class WideHome(private val a: MainActivity) {
         finish()
         a.layout.root?.removeOnLayoutChangeListener(sized)
         undo?.invoke()
+        undo = null
     }
 
     /** The floating panel's places. They stay until [leave]. */

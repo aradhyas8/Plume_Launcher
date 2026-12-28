@@ -648,6 +648,7 @@ class MainActivity : Activity() {
         if (settingsScrim.visibility == View.VISIBLE && reopenAt == null) return false
         val sameTheme = next.id == homePack.id
         val pack = if (sameTheme) next.keepFocusStates { parts?.state(it) } else next
+        ThemeCrashGuard.running = pack.id // a crash while the new theme builds belongs to the one just chosen
         // The crash guard of onCreate. The count starts again: this theme has drawn before, or the user just chose it.
         val fails = themeGuard(pack.id, 0).fails
         if (fails != null) prefs.edit().putInt(THEME_FAILS, fails).commit()
@@ -679,7 +680,6 @@ class MainActivity : Activity() {
                 pictures.clearPictures() // posters are kept by address alone, and another theme can show them bigger
             }
             homePack = pack
-            ThemeCrashGuard.running = pack.id
             parts = own
             homeLayout = null
             cueView = null
@@ -721,6 +721,7 @@ class MainActivity : Activity() {
             if (fails != null) prefs.edit().putInt(THEME_FAILS, 0).commit() // the new Activity counts its own start
             return false
         }
+        brokenPlace = null
         return true
     }
 

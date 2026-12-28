@@ -914,7 +914,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                 var accent: Accent? = null
                 val read = attempt("Accent of $uri") { store.decodeUri(uri, 64)?.also { accent = accentOf(it) } } != null
                 ui.post {
-                    val parts = me.get()?.takeIf { !it.a.isDestroyed } ?: return@post
+                    val parts = me.get()?.takeIf { !it.a.isDestroyed && it.a.parts === it } ?: return@post
                     parts.asked -= "accent $uri"
                     if (read) parts.coloured(uri, accent) else parts.failed += uri
                 }

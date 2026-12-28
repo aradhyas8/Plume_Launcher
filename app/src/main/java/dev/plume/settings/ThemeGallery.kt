@@ -61,7 +61,13 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
                 if (pack.id != homePack.id) {
                     if (!prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
                     // Stored settings the file no longer reads with: a new start drops them (see onCreate).
-                    else readSettings(pack.id, themeSettings(prefs.all, pack.id)).getOrNull()?.let { showPack(it) } ?: recreate()
+                    else {
+                        val next = readSettings(pack.id, themeSettings(prefs.all, pack.id)).getOrNull()
+                        if (next != null) {
+                            closeLauncherSettings()
+                            showPack(next)
+                        } else recreate()
+                    }
                 }
             }
             cells += cell

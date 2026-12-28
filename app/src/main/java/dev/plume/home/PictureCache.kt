@@ -13,5 +13,8 @@ internal class PictureCache(memoryClass: Int) : LruCache<String, Bitmap>(picture
     val cachedBytes: Int get() = size()
     /** The accents read from show pictures, by uri; null: it has no colour. With the pictures: one from here brings none along. */
     val accents = HashMap<String, Accent?>()
-    fun clearPictures() = evictAll()
+    fun clearPictures() {
+        evictAll()
+        accents.clear()
+    }
 }
