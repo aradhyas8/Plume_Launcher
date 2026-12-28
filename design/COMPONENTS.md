@@ -211,7 +211,8 @@ the existing column behaviour.
   first. Row: Left/Right steps, stops at both ends;
   Up/Down leave via geometry. Column: Up/Down steps, stops at ends; Left/Right
   leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
-  geometry. Editing traps focus in the group, swaps grabbed tile with its
+  geometry; Right on the last tile leaves from the grid's right edge, however
+  short its row, and stays when nothing is there. Editing traps focus in the group, swaps grabbed tile with its
   LayoutParams, OK places/grabs, Back ends/saves order. The grabbed tile stays
   opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
   room above it ends (a Rail banner rises about 3 dp). Its name below the row

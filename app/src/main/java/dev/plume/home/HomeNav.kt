@@ -125,7 +125,8 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         return panelFlow(stops, v, key, src)
     }
     val cue = isl.cue
-    val (stops, src) = atGoal(homeStops(homeTop.stop()), v)
+    val (stops, at) = atGoal(homeStops(homeTop.stop()), v)
+    val src = if (key == KeyEvent.KEYCODE_DPAD_RIGHT && homeApps.endsGrid(v)) at?.toEndOf(stops[0].box()) else at
     val top = stops[2] // homeStops' order
     val cueStop = stops.firstOrNull { it.id == CUE_ID }
     val cards = stops[1].takeIf { homeCards.overlay && homeCards.rowShow() == "down" && homeCards.watchList.isNotEmpty() }
@@ -158,6 +159,9 @@ internal fun MainActivity.homeNav(v: View, key: Int): View? {
         else -> move.view
     }
 }
+
+/** Where Right leaves from on the last tile of a [grid], however short its row: the grid's end, so nothing above the grid is on its right. */
+internal fun Box.toEndOf(grid: Box?) = if (grid == null) this else maxOf(right, grid.right).let { copy(left = it, right = it) }
 
 /** This stop with its box fixed at [b], however far its view has moved since. */
 internal fun <T> Stop<T>.at(b: Box?) = Stop(id, { b }, entry, owns, step, edge)
@@ -234,6 +238,14 @@ internal fun viewBox(v: View?): Box? {
     val at = IntArray(2)
     v.getLocationInWindow(at)
     return Box(at[0], at[1], at[0] + v.width, at[1] + v.height)
+}
+
+/** How big [v] stands on the screen: its scale and that of everything it is in. */
+internal fun shownScale(v: View): Float {
+    var scale = 1f
+    var at: View? = v
+    while (at != null) { scale *= at.scaleX; at = at.parent as? View }
+    return scale
 }
 
 /**

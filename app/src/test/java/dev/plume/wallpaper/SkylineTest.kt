@@ -155,10 +155,10 @@ class SkylineTest {
         val risen = place(flat(.27f))
         assertTrue("higher still: it moves up, and is as big as it can be there $risen", risen.up == .05f && risen.scale in 0.63f..0.661f)
         assertEquals("only smaller sizes are allowed", LandPlace(.8f), place(flat(.45f), most = .8f)) // clear at .8, not as laid out
-        assertEquals("no size fits", LandPlace(), place(flat(.1f)))
+        assertEquals("no size fits: in front", LandPlace(front = true), place(flat(.1f)))
         // One peak over a quarter of the width hides a digit, however little of the whole that is.
         fun peak(at: Float) = FloatArray(100) { if (it in 32..38) at else .9f }
-        assertEquals(LandPlace(), place(peak(.2f), 1.1f, 1.1f, 0f))
+        assertEquals("a cut digit does not read", LandPlace(front = true), place(peak(.2f), 1.1f, 1.1f, 0f))
         assertEquals(LandPlace(1.1f), place(peak(.4f), 1.1f, 1.1f, 0f))
         // It grows from the side it stands on.
         assertEquals(place(flat(.4f)), landPlace(flat(.4f), .1f, .1f, .5f, .5f, .1f, .6f, 1.2f, .1f))

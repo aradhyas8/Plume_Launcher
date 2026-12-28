@@ -129,7 +129,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                     test("desk/hidden items leave the counts and places") { hiddenItems() }
                     test("desk/focus never hides the item it is on") { focusHides() }
                 } else {
-                    test("board/zero one and 25 apps") { appCounts() }
+                    test("board/zero one 12 and 25 apps") { appCounts() }
                     test("board/edit mode moves an item") { editMode() }
                     test("board/keys reach and leave Cue") { cueReach() }
                     test("board/mono icon style") { mono() }
@@ -477,23 +477,34 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         }
     }
 
-    /** Zero, one and 25 apps: the controls stay reachable, the last app takes focus and ends on screen. */
+    /** Zero, one, 12 and 25 apps: the controls stay reachable, the last app takes focus and ends on screen, and Right stays on it. */
     private fun appCounts() {
-        for (n in listOf(0, 1, 25)) {
-            runner.runOnMainSync { val apps = fixture(n); appCache.set(null, apps); home.apps = apps; home.homeApps.renderApps() }
-            await("$n apps did not show") {
-                val h = home.homeApps.host
-                (h?.childCount ?: 0) == n && (n == 0 || h!!.getChildAt(0).isLaidOut)
-            }
-            runner.waitForIdleSync()
+        for (n in listOf(0, 1, 12, 25)) {
+            showApps(n)
             val control = main { home.parts!!.controls.first { it.isShown } }
             focus(control)
-            if (n > 0) {
-                val last = main { home.homeApps.host!!.getChildAt(n - 1) }
-                focus(last)
-                check(main { insideScreen(last) }) { "$n apps: the last app is off screen" }
-            }
+            if (n > 0) rightStaysOnLast(n) // the network control is above and further right
         }
+    }
+
+    private fun showApps(n: Int) {
+        runner.runOnMainSync { val apps = fixture(n); appCache.set(null, apps); home.apps = apps; home.homeApps.renderApps() }
+        await("$n apps did not show") {
+            val h = home.homeApps.host
+            (h?.childCount ?: 0) == n && (n == 0 || h!!.getChildAt(0).isLaidOut)
+        }
+        runner.waitForIdleSync()
+    }
+
+    /** With [n] apps on a grid the last one is on screen, and Right stays on it, also below a top bar and in a short row. */
+    internal fun rightStaysOnLast(n: Int) {
+        if (home.homeApps.host?.childCount != n) showApps(n)
+        val last = main { home.homeApps.host!!.getChildAt(n - 1) }
+        focus(last)
+        check(main { insideScreen(last) }) { "$n apps: the last app is off screen" }
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        SystemClock.sleep(300)
+        check(main { last.isFocused }) { "$n apps: Right left the last app for ${main { home.currentFocus?.let(::name) }}" }
     }
 
     /** Board has no top bar: Up from an app reaches the Cue pill, and Down leaves it for another home view. */

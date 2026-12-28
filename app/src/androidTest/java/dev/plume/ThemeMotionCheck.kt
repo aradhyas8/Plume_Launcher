@@ -734,6 +734,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
             // The glass layer lights an activated view as focused; only a theme's own shapes may be one.
             check(main { parts.collect(home.window.decorView) { it.isActivated } }.isEmpty()) { "$pack has an activated view" }
             idle(pack)
+            if (pack == "wall") for (n in listOf(1, 8)) parts.rightStaysOnLast(n)
         }
     }
 }
