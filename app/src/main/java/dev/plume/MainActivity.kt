@@ -1143,7 +1143,7 @@ class MainActivity : Activity() {
         parts?.changed("network")
         val wifi = layout.topIcons[R.id.wifi] ?: return
         wifi.setImageResource(networkIcon(caps))
-        iconShadow(wifi) // the shadow takes the new picture's shape
+        iconShadow(wifi, force = true) // the shadow takes the new picture's shape
         // Dim only the icon: the focus ring is the background and should stay full strength.
         wifi.imageAlpha = if (caps == null) 90 else 255
         homeTop.showVpn(caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true)

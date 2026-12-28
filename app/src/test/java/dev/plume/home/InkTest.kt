@@ -37,4 +37,24 @@ class InkTest {
         }
         assertArrayEquals(before, frame, 0f)
     }
+
+    @Test
+    fun placesThatOverlapOrShareCornersEachGetTheirOwnAnswer() { // 6 x 4, bright on the left three columns, dark on the right three
+        val frame = FloatArray(24) { if (it % 6 < 3) 0.8f else 0.02f }
+        val samples = Luminance(6, 4, listOf(frame))
+        val places = listOf(listOf(0, 0, 2, 3), listOf(3, 0, 5, 3), listOf(2, 0, 3, 3), listOf(0, 0, 5, 3), listOf(2, 3, 3, 3), listOf(0, 0, 0, 0))
+        val asked = places.map { (l, t, r, b) -> samples.ink(l, t, r, b) }
+        assertEquals(listOf(dark, white, white, white, white, dark), asked)
+        assertEquals(asked, places.reversed().map { (l, t, r, b) -> samples.ink(l, t, r, b) }.reversed())
+    }
+
+    @Test
+    fun aRepeatedQuestionDoesNotReadTheSamplesAgain() {
+        val frame = FloatArray(24) { 0.8f }
+        val samples = Luminance(6, 4, listOf(frame))
+        assertEquals(dark, samples.ink(1, 1, 3, 2))
+        frame.fill(0.02f) // read again, this place would now be white
+        assertEquals(dark, samples.ink(1, 1, 3, 2))
+        assertEquals(white, samples.ink(0, 0, 1, 1)) // a place not asked before reads the samples
+    }
 }

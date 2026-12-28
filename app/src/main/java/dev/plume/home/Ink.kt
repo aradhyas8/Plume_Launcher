@@ -31,8 +31,16 @@ import dev.plume.wallpaper.glassLook
  * the UI thread, so that measuring a place on the wallpaper only reads numbers.
  */
 internal class Luminance(val width: Int, val height: Int, val frames: List<FloatArray>) {
+    // The samples never change, so a place keeps its answer. UI thread only; cleared when full, as views that move ask about many places.
+    private val seen = HashMap<List<Int>, Int>()
+
     /** The ink for text over this part of the samples, the last column and row included. */
     fun ink(left: Int, top: Int, right: Int, bottom: Int): Int {
+        if (seen.size >= 256) seen.clear()
+        return seen.getOrPut(listOf(left, top, right, bottom)) { measure(left, top, right, bottom) }
+    }
+
+    private fun measure(left: Int, top: Int, right: Int, bottom: Int): Int {
         val w = right - left + 1
         return inkFor(frames.map { f ->
             FloatArray(w * (bottom - top + 1)).also { for (y in top..bottom) f.copyInto(it, (y - top) * w, y * width + left, y * width + right + 1) }
@@ -129,12 +137,20 @@ internal fun MainActivity.solidBar() = component(Component.TOP_BAR)?.focus == "s
 /**
  * A tight contrast shadow under a top icon so it stays readable on busy photos.
  * Drawn once into a small bitmap in the icon's background, under its focus ring; none on a plain wallpaper.
+ * It is not drawn again while it fits: its level says which it is (0 none, 1 for light ink, 2 for dark ink). A caller
+ * that changed the icon's picture passes [force].
  */
-internal fun MainActivity.iconShadow(v: ImageView) {
+internal fun MainActivity.iconShadow(v: ImageView, force: Boolean = false) {
     val layers = v.background as? LayerDrawable ?: return
-    val icon = v.drawable?.constantState?.newDrawable(resources)?.mutate()
     val box = v.layoutParams.width - v.paddingLeft - v.paddingRight
-    if (wpThumb == null || icon == null || box <= 0) return layers.setDrawable(0, ColorDrawable(Color.TRANSPARENT))
+    val state = if (wpThumb == null || v.drawable?.constantState == null || box <= 0) 0 else if (iconInk == Color.WHITE) 1 else 2
+    val now = layers.getDrawable(0)
+    if (!force && now.level == state) {
+        if (state != 0) now.alpha = if (showsFocus(v)) 0 else 255
+        return
+    }
+    val icon = v.drawable?.constantState?.newDrawable(resources)?.mutate()
+    if (state == 0 || icon == null) return layers.setDrawable(0, ColorDrawable(Color.TRANSPARENT))
     val blur = dp(1).coerceAtLeast(1)
     val mask = Bitmap.createBitmap(box + blur * 2, box + blur * 2, Bitmap.Config.ARGB_8888)
     icon.setBounds(blur, blur, blur + box, blur + box)
@@ -146,7 +162,7 @@ internal fun MainActivity.iconShadow(v: ImageView) {
         maskFilter = BlurMaskFilter(blur.toFloat(), BlurMaskFilter.Blur.NORMAL)
     })
     shape.recycle()
-    layers.setDrawable(0, BitmapDrawable(resources, mask).apply { alpha = if (showsFocus(v)) 0 else 255 })
+    layers.setDrawable(0, BitmapDrawable(resources, mask).apply { level = state; alpha = if (showsFocus(v)) 0 else 255 })
     val inset = v.paddingLeft - blur
     layers.setLayerInset(0, inset, inset, inset, inset)
 }
