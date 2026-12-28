@@ -133,6 +133,7 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
 
 - `focus`: how the selected icon looks. `glass` is Plume's own disc. `solid` is a plain disc in the bar's text colour
   (white or near-black, by the wallpaper) with the icon in the opposite one, without frost or a shadow, on every Glass style.
+  Its icons at rest have no shadow either, so put a shape behind the bar.
 - `paged`: the box shows one row of apps. Left and Right run on; Up and Down turn to the row before or after, in one
   motion. The live value `apps.row` is the row on show, from 0; with `items: "grid"` it is the row of the app that has
   focus or had it last, and otherwise 0.
