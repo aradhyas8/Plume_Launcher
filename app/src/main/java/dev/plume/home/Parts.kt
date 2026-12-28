@@ -791,14 +791,14 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         // A theme's file alone stays as it is read; what cross-fades has to have the node's shape.
         val cut = uri != null || bake != null || part.motion != null
         val banner = if (uri == null && b.src == "item.banner") System.identityHashCode(b.group.banner) else 0 // one name for every app
-        val key = "${b.src} $w $h" + if (cut) " $fill $bake $banner" else ""
+        val theme = pack.id // two themes can have a file of the same name
+        val key = "$theme ${b.src} $w $h" + if (cut) " $fill $bake $banner" else ""
         if (key == b.picture) return
         b.picture = key
         val file = uri == null && banner == 0
         pictures.cached(key)?.let { return put(b, it) }
         if (a.isDestroyed || !asked.add(key)) return
         val ctx = a.applicationContext
-        val theme = pack.id
         val name = b.src
         val small = if (part.blur != null && w > BLUR_W * 2) BLUR_W * 2f / w else 1f // a blur needs few pixels: read no more
         val store = pictures

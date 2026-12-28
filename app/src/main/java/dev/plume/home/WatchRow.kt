@@ -281,6 +281,7 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
 
     /** Home is built again: this row starts with the cards of [old], which is gone. The next refresh brings what changed since. */
     internal fun takeOver(old: WatchRow) {
+        if (cardsNode?.cover == null && cardsNode?.covers.isNullOrEmpty()) a.coverWallpaper(null) // the theme before could have one
         if (old.watchKey == null) return // not read yet
         old.watchKey = null // it builds no more cards
         if (view is ThemeCards) selected = old.selected

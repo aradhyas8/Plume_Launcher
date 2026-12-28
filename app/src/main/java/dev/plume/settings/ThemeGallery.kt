@@ -56,11 +56,12 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
         for ((i, pack) in four.withIndex()) {
             val cell = themeCell(pack, w) {
                 dialog.dismiss()
-                // Commit before recreating so the new activity reads it, and clear the crash-guard count: picking a
+                // Committed first, so a start after a crash reads it, and with the crash-guard count cleared: picking a
                 // pack is a fresh start for it (§4.8). User prefs are untouched.
                 if (pack.id != homePack.id) {
-                    if (prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) recreate()
-                    else toast(getString(R.string.theme_pack_failed))
+                    if (!prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
+                    // Stored settings the file no longer reads with: a new start drops them (see onCreate).
+                    else readSettings(pack.id, themeSettings(prefs.all, pack.id)).getOrNull()?.let { showPack(it) } ?: recreate()
                 }
             }
             cells += cell

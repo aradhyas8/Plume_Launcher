@@ -15,6 +15,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -66,6 +67,10 @@ internal class WideHome(private val a: MainActivity) {
     private val pane = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, null).apply { cornerRadius = a.dp(30).toFloat(); setDither(true) }
     private val name = text(22f, Typeface.create("sans-serif-medium", Typeface.NORMAL))
     private val about = text(16f, Typeface.DEFAULT)
+    /** Gives the settings panel the places back that [float] changed. */
+    private var undo: (() -> Unit)? = null
+    // The first size, and a layer that comes later (a preview, another wallpaper's own view).
+    private val sized = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (share > 0f) place(share) }
     private val move = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = WIDE_MS
         interpolator = EASE
@@ -81,13 +86,24 @@ internal class WideHome(private val a: MainActivity) {
 
     init {
         ground?.let { float(it) }
-        // The first size, and a layer that comes later (a preview, another wallpaper's own view).
-        a.layout.root?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (share > 0f) place(share) }
+        a.layout.root?.addOnLayoutChangeListener(sized)
     }
 
-    /** The floating panel's places. They stay for the life of this Home: another theme builds another one. */
+    /** Another theme has other settings: the panel stands as the layout has it again. Only while the settings are closed. */
+    fun leave() {
+        finish()
+        a.layout.root?.removeOnLayoutChangeListener(sized)
+        undo?.invoke()
+    }
+
+    /** The floating panel's places. They stay until [leave]. */
     private fun float(ground: HomeGround) {
         val scrim = a.settingsScrim as FrameLayout
+        val title = a.findViewById<TextView>(R.id.settingsTitle)
+        val help = a.findViewById<View>(R.id.settingsHelp)
+        val pads = listOf(panel, a.settingsList, title).associateWith { listOf(it.paddingStart, it.paddingTop, it.paddingEnd, it.paddingBottom) }
+        val place = panel.layoutParams
+        val size = title.textSize
         a.layout.root?.run { addView(ground, indexOfChild(scrim), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         panel.layoutParams = FrameLayout.LayoutParams(a.dp(PANEL_W), MATCH_PARENT, Gravity.END).apply { topMargin = a.dp(PANEL_Y); bottomMargin = a.dp(PANEL_Y); marginEnd = a.dp(HOME_X) }
         panel.setPaddingRelative(a.dp(4), a.dp(24), a.dp(4), a.dp(8))
@@ -96,14 +112,27 @@ internal class WideHome(private val a: MainActivity) {
             clipToPadding = false
             clipChildren = false
         }
-        a.findViewById<TextView>(R.id.settingsTitle).run { setPaddingRelative(a.dp(28), 0, 0, 0); textSize = 28f }
-        a.findViewById<View>(R.id.settingsHelp).visibility = View.GONE
+        title.run { setPaddingRelative(a.dp(28), 0, 0, 0); textSize = 28f }
+        help.visibility = View.GONE
         val said = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             addView(name)
             addView(about, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = a.dp(4) })
         }
         scrim.addView(said, FrameLayout.LayoutParams(a.dp(HOME_W), WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = a.dp(HOME_Y + HOME_W * 9 / 16 + 22); marginStart = a.dp(HOME_X) })
+        undo = {
+            a.layout.root?.removeView(ground)
+            scrim.removeView(said)
+            panel.animate().cancel()
+            panel.alpha = 1f
+            panel.translationX = 0f
+            panel.layoutParams = place
+            for ((v, p) in pads) v.setPaddingRelative(p[0], p[1], p[2], p[3])
+            a.settingsList.clipToPadding = true
+            a.settingsList.clipChildren = true
+            title.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+            help.visibility = View.VISIBLE
+        }
     }
 
     /** The settings row in focus and what it is for. */
