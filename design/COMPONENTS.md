@@ -469,7 +469,8 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
   `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp, blurred or (`coverCrop: "fit"`)
   whole over its own blur, or blurs the wallpaper itself; text colours and frost follow. A `when` on `cards` may switch it live.
-- **Pictures.** `blur`, `fade` and `mask` are drawn into the picture once, off the UI thread; `accent` is the strongest
+- **Pictures.** `blur`, `fade` and `mask` are drawn into the picture once, off the UI thread; a mask cuts by its
+  alpha and multiplies by its colour, so white leaves the picture's colours as they are; `accent` is the strongest
   colour of the show's picture or the app's icon, kept readable, else ink. Theme files, show pictures and baked
   banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.
 - **Foreground.** Put a cut-out picture over a node in a `stack`, or set `behindWallpaper` on a stack: its content ends at
