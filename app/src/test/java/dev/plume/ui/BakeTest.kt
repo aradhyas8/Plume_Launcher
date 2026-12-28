@@ -1,6 +1,7 @@
 package dev.plume.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +19,17 @@ class BakeTest {
         assertEquals("fit makes it smaller", Cut(0, 0, 200, 300, 60, 90), cutFor(200, 300, 960, 90, fill = false))
         assertEquals("a side the picture decides", Cut(0, 0, 200, 300, 100, 150), cutFor(200, 300, 100, 0, fill = true))
         assertEquals("a blur needs few pixels", Cut(0, 0, 1920, 1080, 320, 180), cutFor(1920, 1080, 1920, 1080, fill = true, most = BLUR_W))
+    }
+
+    @Test fun aBlurredPictureKeepsItsSizeOnlyUnderAMaskWithNoMoreDetail() {
+        assertTrue("a small smooth mask", keepsBlurSize(1000, 500, 320, 160, 240 to 150))
+        assertTrue("a mask as big as the blurred picture", keepsBlurSize(1000, 500, 320, 160, 320 to 160))
+        assertFalse("a mask as big as the node", keepsBlurSize(1000, 500, 320, 160, 1000 to 500))
+        assertFalse("a mask taller than the picture", keepsBlurSize(1000, 500, 320, 160, 240 to 200))
+        assertFalse("a mask wider than the picture", keepsBlurSize(1000, 500, 320, 160, 400 to 100))
+        assertFalse("a mask that cannot be read", keepsBlurSize(1000, 500, 320, 160, null))
+        assertFalse("a width the picture decides", keepsBlurSize(0, 500, 320, 160, 240 to 150))
+        assertFalse("a height the picture decides", keepsBlurSize(1000, 0, 320, 160, 240 to 150))
     }
 
     @Test fun eachSideFadesOverItsOwnShare() {
