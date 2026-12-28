@@ -92,7 +92,8 @@ Bundled pack reference geometry at 960×540 dp:
   (`vpnIndicator`, 16×36 dp view, 12 dp glyph, 2 dp side padding) sits
   immediately after the Wi-Fi/Ethernet icon when the default network reports
   `TRANSPORT_VPN`; it is `GONE` otherwise and when the network icon is not on
-  the bar. It follows the bar's adaptive ink and wallpaper shadow, is not a
+  the bar. It follows the bar's adaptive ink and wallpaper shadow
+  (no shadow with `topBar.focus: "solid"`), is not a
   top-bar key, and is not focusable or editable.
 - **Implementation and source:** `HomeBuilder.kt:170-176`,
   `home/TopRow.kt:39-561`, `home/TopBar.kt:7-44`,
@@ -122,7 +123,7 @@ Bundled pack reference geometry at 960×540 dp:
 | Property | Values | Default | Pref | Lockable |
 |---|---|---|---|---|
 | `topBar.order` | Array of `wifi`, `sources`, `apps`, `system`, `plume`, `timer`, `power`, `recents`, `screensaver`; must include `plume`; no repeats | `wifi,sources,apps,system,plume,timer` (power/recents/screensaver opt-in) | `top_bar` | Yes |
-| `topBar.focus` | `glass`, `solid`: a plain disc in the bar's ink, 1.22×, the icon in the opposite colour | `glass` | — | — |
+| `topBar.focus` | `glass`, `solid`: a plain disc in the bar's ink, 1.22×, the icon in the opposite colour; icons at rest have no shadow, so the theme must put a shape behind the bar | `glass` | — | — |
 
 - **Dependencies and limitations:** **Limited** — 36 dp cells are below the
   48 dp new-component target; focus scale/duration hardcoded; max 5 icons; no
