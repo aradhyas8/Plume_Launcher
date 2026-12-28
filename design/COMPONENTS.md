@@ -472,7 +472,9 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   colour of the show's picture or the app's icon, kept readable, else ink. Theme files, show pictures and baked
   banners share a 4–12 MB image cache. A memory trim clears the cache and keeps visible images on screen.
 - **Foreground.** Put a cut-out picture over a node in a `stack`, or set `behindWallpaper` on a stack: its content ends at
-  the skyline of a still wallpaper. Plume finds a line only where dark land meets a calmer sky; else nothing is cut.
+  the skyline of a still wallpaper. Plume looks for dark land under a calmer sky, all across the picture. If there is none,
+  it looks for land of any brightness in the middle half of the width; a stack that reaches outside that half stays in front.
+  When the line is in doubt, nothing is cut. A line cannot follow a person, or sky under the branches of a tree.
   With `scale` and `rise` the stack also takes the size and height at which it still reads there. That is drawn, not laid
   out: focus, glass and the measured text colour inside keep the place of the layout.
 - **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,

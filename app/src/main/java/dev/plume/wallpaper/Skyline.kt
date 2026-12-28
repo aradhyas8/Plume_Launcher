@@ -43,8 +43,7 @@ private const val BARE = .07f
  *
  * It is the path from left to right along the strongest steps from light to dark (dynamic programming), then tested. The
  * numbers were tuned on real landscapes: a line in the wrong place cuts a clock in half, so a doubtful one is none.
- * ponytail: only land darker than its sky; snow under a night sky gives none. A second pass for light land would find it,
- * with more false lines to refuse.
+ * It finds only land darker than its sky, all across the picture; [middleSkyline] looks for the rest.
  */
 internal fun skyline(px: IntArray, w: Int, h: Int): FloatArray? {
     val down = steps(px, w, h, across = false)
@@ -73,13 +72,15 @@ internal fun skyline(px: IntArray, w: Int, h: Int): FloatArray? {
     for (x in w - 1 downTo 1) rows[x - 1] = from[rows[x] * w + x]
     if (!clear(down, across, rows, w, h)) return null
     return FloatArray(w) { x ->
-        // Between two rows: where the step would peak, from its neighbours.
         val y = rows[x]
-        val up = down[(y - 1) * w + x]
-        val under = if (y + 1 < h) down[(y + 1) * w + x] else 0f
-        val bend = up - 2 * down[y * w + x] + under
-        (y + if (bend < 0f) ((up - under) / (2 * bend)).coerceIn(-.5f, .5f) else 0f) / h
+        (y + peak(down[(y - 1) * w + x], down[y * w + x], if (y + 1 < h) down[(y + 1) * w + x] else 0f)) / h
     }
+}
+
+/** Between two rows: where the step would peak, from the one at a row and its neighbours. */
+private fun peak(up: Float, here: Float, under: Float): Float {
+    val bend = up - 2 * here + under
+    return if (bend < 0f) ((up - under) / (2 * bend)).coerceIn(-.5f, .5f) else 0f
 }
 
 /** For each pixel how much the colour changes from those above it (or left of it, [across]) to it and on; below 0: it gets lighter. */
@@ -124,7 +125,105 @@ private fun clear(down: FloatArray, across: FloatArray, rows: IntArray, w: Int, 
         skyCount > w * h * .06f && line > sky / skyCount * CLEAR_TIMES
 }
 
-/** How much of the box from ([left], [top]) to ([right], [bottom]) (shares of the screen) is under [line], 0-1. */
+/** The land's line in [px]: the one all across the picture, or else the one in its middle. */
+internal fun landLine(px: IntArray, w: Int, h: Int): FloatArray? = skyline(px, w, h) ?: middleSkyline(px, w, h)
+
+/** How many rows the second line may climb or fall from one column to the next. */
+private const val SLOPE = 4
+/** The second line's mean step, at least, and the step under which a column of it is weak. */
+private const val MIDDLE_STEP = 32f
+private const val MIDDLE_FAINT = 9f
+/** The mean step in the sky over it, at most: leaves, reefs and towns have edges everywhere. */
+private const val MIDDLE_SKY = 2.6f
+/** The mean step in the land under it, at least: a cloud has a sharp top too, but it is smooth inside. */
+private const val MIDDLE_LAND = 5.5f
+/** The same when the land is lighter than its sky, as most clouds are: only snow or rock has this much in it. */
+private const val MIDDLE_LIGHT_LAND = 14f
+/** The columns, as a share, where the colour a little under the line may be the one over it: a wire has it on both sides. */
+private const val MIDDLE_SAME = .13f
+/** The most rows it climbs in 8 columns: more is a jump from one thing to another. */
+private const val MIDDLE_JUMP = 16
+
+/**
+ * A second look, for a picture that has no [skyline]: land that is lighter than its sky (snow at night, a sunlit dune),
+ * or that has a clear line only in the middle. It looks at the middle half of the width, and not near the top or the
+ * bottom. The line has a sharp step of either sign, a calm sky over it and a busier land under it. It is NaN in the
+ * columns it does not cover: no box that reaches into them is cut or fitted. More pictures have such a line than have
+ * land, so a doubtful one is none.
+ */
+internal fun middleSkyline(px: IntArray, w: Int, h: Int): FloatArray? {
+    val n = w / 2
+    val left = w / 4
+    // Sums down each column, so the mean of any run of pixels is one subtraction.
+    val sums = Array(3) { IntArray((h + 1) * n) }
+    for (y in 0 until h) for (x in 0 until n) for (c in 0..2)
+        sums[c][(y + 1) * n + x] = sums[c][y * n + x] + (px[y * w + left + x] shr (16 - 8 * c) and 0xFF)
+    /** How much the [k] pixels from (x, y) down differ from the [k] over them. */
+    fun step(x: Int, y: Int, k: Int): Float {
+        if (y < k || y > h - k) return 0f
+        var d = 0
+        for (s in sums) d += abs(s[(y + k) * n + x] - 2 * s[y * n + x] + s[(y - k) * n + x])
+        return d / (3f * k)
+    }
+    val fine = FloatArray(h * n) { if (it < n) 0f else step(it % n, it / n, 1) }
+    val sharp = FloatArray(h * n) // the sharp steps down to a row, added up
+    val all = FloatArray(h * n) // all steps down to a row, added up
+    for (i in n until h * n) {
+        sharp[i] = sharp[i - n] + maxOf(0f, fine[i] - MIDDLE_FAINT)
+        all[i] = all[i - n] + minOf(45f, fine[i])
+    }
+    fun worth(x: Int, y: Int): Float {
+        val i = y * n + x
+        return ((fine[i] - 4) * 1.33f).coerceIn(0f, 40f) + minOf(40f, step(x, y, 3)) / 2 -
+            minOf(30f, sharp[i - 3 * n] * .12f) + (all[i + 8 * n] - all[i + n]) * .067f
+    }
+    val top = h * 3 / 20
+    val rows = h * 3 / 5 - top
+    val from = Array(n) { ByteArray(rows) }
+    var best = FloatArray(rows) { worth(0, top + it) }
+    for (x in 1 until n) {
+        val next = FloatArray(rows)
+        for (y in 0 until rows) {
+            var most = Float.NEGATIVE_INFINITY
+            for (d in maxOf(-SLOPE, -y)..minOf(SLOPE, rows - 1 - y)) {
+                val v = best[y + d] - d * d * 1.5f
+                if (v > most) { most = v; from[x][y] = d.toByte() }
+            }
+            next[y] = most + worth(x, top + y)
+        }
+        best = next
+    }
+    val line = IntArray(n)
+    line[n - 1] = top + best.indices.maxByOrNull { best[it] }!!
+    for (x in n - 1 downTo 1) line[x - 1] = line[x] + from[x][line[x] - top]
+
+    fun at(x: Int, down: Int = 0) = fine[(line[x] + down) * n + x]
+    if ((0 until n).count { at(it) < MIDDLE_FAINT } > n * .04f) return null
+    if ((0 until n).sumOf { at(it).toDouble() } < MIDDLE_STEP * n) return null
+    if ((8 until n).any { abs(line[it] - line[it - 8]) > MIDDLE_JUMP }) return null
+    val land = (0 until n).sumOf { x -> ((all[(line[x] + 19) * n + x] - all[(line[x] + 3) * n + x]) / 16).toDouble() } / n
+    var same = 0
+    var light = 0
+    for (x in 0 until n) {
+        var size = 0
+        var lighter = 0
+        for (s in sums) {
+            fun run(from: Int) = s[(line[x] + from + 8) * n + x] - s[(line[x] + from) * n + x]
+            val d = run(2) - run(-10)
+            size += abs(d)
+            lighter += d
+        }
+        if (size < 3 * 8 * 8) same++
+        if (lighter > 0) light++
+    }
+    if (same > n * MIDDLE_SAME || land < if (light * 2 > n) MIDDLE_LIGHT_LAND else MIDDLE_LAND) return null
+    val sky = FloatArray(n) { x -> (h / 9 until line[x] - 3).sumOf { maxOf(0f, fine[it * n + x] - 3).toDouble() }.toFloat() / maxOf(1, line[x] - 3 - h / 9) }
+    sky.sort()
+    if (sky[n / 2] > MIDDLE_SKY) return null
+    return FloatArray(w) { x -> if (x - left !in 0 until n) Float.NaN else (line[x - left] + peak(at(x - left, -1), at(x - left), at(x - left, 1))) / h }
+}
+
+/** How much of the box from ([left], [top]) to ([right], [bottom]) (shares of the screen) is under [line], 0-1; NaN when it reaches where [line] is not known. */
 internal fun landShare(line: FloatArray, left: Float, top: Float, right: Float, bottom: Float): Float {
     if (bottom <= top || right <= left) return 0f
     val from = (left * line.size).toInt().coerceIn(0, line.size - 1)
@@ -160,7 +259,10 @@ internal fun landPlace(
         val wide = (right - left) * scale
         return landShare(line, from + wide * a, top - up, from + wide * b, top - up + (bottom - top) * scale)
     }
-    if (land(maxOf(most, 1f), 0f) == 0f) return AS_LAID_OUT
+    // At the biggest size whose whole place has a known line; none, not even as laid out: it stays in front.
+    val big = maxOf(most, 1f)
+    val reach = (0..FIT_STEPS).asSequence().map { land(big - (big - 1) * it / FIT_STEPS, 0f) }.firstOrNull { !it.isNaN() }
+    if (reach == null || reach == 0f) return AS_LAID_OUT
     for (up in floatArrayOf(0f, rise / 2, rise)) for (i in 0..FIT_STEPS) {
         val scale = most - (most - least) * i / FIT_STEPS
         if (land(scale, up) <= FIT_LAND && (0..3).all { land(scale, up, it / 4f, (it + 1) / 4f) <= FIT_PART }) return LandPlace(scale, up)
@@ -222,7 +324,7 @@ internal class BehindStack(private val a: MainActivity, private val may: BehindF
         if (a.isDestroyed || reading === px) return
         reading = px
         a.io.execute {
-            val found = skyline(px, GLASS_W, GLASS_H)
+            val found = landLine(px, GLASS_W, GLASS_H)
             a.ui.post {
                 if (reading === px) reading = null
                 if (a.glassPixels !== px) return@post // a newer wallpaper started its own read
@@ -292,9 +394,10 @@ internal class BehindStack(private val a: MainActivity, private val may: BehindF
             fun y(px: Float) = (px - seenY) / scale
             path.rewind()
             path.moveTo(x(-w), y(-h))
-            path.lineTo(x(-w), y(line[0] * h))
-            for (i in line.indices) path.lineTo(x((i + .5f) / line.size * w), y(line[i] * h))
-            path.lineTo(x(2 * w), y(line.last() * h))
+            fun row(i: Int) = y(if (line[i].isNaN()) 2 * h else line[i] * h) // where it is not known, nothing is cut
+            path.lineTo(x(-w), row(0))
+            for (i in line.indices) path.lineTo(x((i + .5f) / line.size * w), row(i))
+            path.lineTo(x(2 * w), row(line.lastIndex))
             path.lineTo(x(2 * w), y(-h))
             path.close()
         }
