@@ -46,11 +46,12 @@ class BakeTest {
         assertEquals("the colour stays", px(10, 20, 30), pic[5] or (0xFF shl 24))
     }
 
-    @Test fun aMaskCutsByItsAlphaOnly() {
-        val pic = intArrayOf(px(1, 2, 3), px(1, 2, 3), px(1, 2, 3, 128))
-        cutBy(pic, intArrayOf(px(255, 0, 0, 0), px(0, 0, 0), px(9, 9, 9, 128)))
-        assertEquals(listOf(0, 255, 64), pic.map(::alpha))
+    @Test fun aMaskCutsByItsAlphaAndShadesByItsColour() {
+        val pic = intArrayOf(px(1, 2, 3), px(1, 2, 3), px(1, 2, 3, 128), px(200, 100, 50))
+        cutBy(pic, intArrayOf(px(255, 0, 0, 0), px(255, 255, 255), px(9, 9, 9, 128), px(51, 51, 51)))
+        assertEquals(listOf(0, 255, 64, 255), pic.map(::alpha))
         assertEquals(px(1, 2, 3), pic[1])
+        assertEquals(px(40, 20, 10), pic[3])
     }
 
     @Test fun blurringASeeThroughPictureDoesNotDarkenItsEdge() {

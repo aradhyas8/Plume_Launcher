@@ -53,9 +53,14 @@ internal fun fadeSides(px: IntArray, w: Int, h: Int, left: Float, top: Float, ri
     }
 }
 
-/** Cuts [px] by [mask], as many pixels: only the alpha of the mask counts. */
+/** Cuts [px] by the alpha of [mask], as many pixels, and multiplies them by its colour: white leaves them as they are. */
 internal fun cutBy(px: IntArray, mask: IntArray) {
-    for (i in px.indices) px[i] = strength(px[i], (mask[i] ushr 24) / 255f)
+    for (i in px.indices) {
+        val p = px[i]
+        val m = mask[i]
+        fun part(shift: Int) = ((p shr shift and 0xFF) * (m shr shift and 0xFF) + 127) / 255 shl shift
+        px[i] = strength((p ushr 24 shl 24) or part(16) or part(8) or part(0), (m ushr 24) / 255f)
+    }
 }
 
 private fun strength(p: Int, share: Float) = (p and 0xFFFFFF) or (((p ushr 24) * share + .5f).toInt() shl 24)

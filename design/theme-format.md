@@ -472,7 +472,7 @@ A picture can be changed once, before it is shown, so it costs nothing while Hom
 |---|---|
 | `blur` | 1–25, the strength |
 | `fade` | `[top, start, bottom, end]`, each 0–1: how far each side fades to nothing |
-| `mask` | a file of the theme: its alpha, stretched over the node, cuts the picture |
+| `mask` | a file of the theme: its alpha, stretched over the node, cuts the picture, and its colour multiplies it (white changes nothing, grey darkens) |
 
 They need a picture (a file, `item.picture`, `show.picture` or `item.banner`) in every `src` the node can have; an icon
 is refused.
