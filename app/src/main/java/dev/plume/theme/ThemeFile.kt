@@ -94,7 +94,7 @@ internal object ThemeFile {
     private val LANG = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
     private val LIVE_REF = Regex("\\{([^{}]*)\\}")
     private val PARAM_REF = Regex("\\{param\\.([^{}]*)\\}")
-    private val FILE = Regex("[a-z0-9_-]{1,64}\\.(webp|png)")
+    internal val FILE = Regex("[a-z0-9_-]{1,64}\\.(webp|png)")
     private val HEX = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 
     fun parse(bytes: ByteArray, folder: String, vocab: Vocab, settings: Map<String, String> = emptyMap(), locale: String = "en"): Pack {

@@ -29,6 +29,9 @@ android {
         resValue("string", "whats_new", notes.joinToString("\\n") { it.replace("'", "\\'").replace("\"", "\\\"") })
     }
 
+    // The theme package builder of the JVM and device tests.
+    sourceSets.matching { it.name == "test" || it.name == "androidTest" }.configureEach { kotlin.directories.add("src/sharedTest/java") }
+
     buildFeatures {
         resValues = true
     }
