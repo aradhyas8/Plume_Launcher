@@ -37,4 +37,11 @@ class ThemePickerTest {
         assertTrue(packs[0].valid.not())
         assertTrue(packs[0].reason.orEmpty(), "test read failure" in packs[0].reason.orEmpty())
     }
+
+    @Test fun aThemeThatDoesNotReadIsListedFromItsOlderRelease() {
+        val releases = mutableListOf("broken".encodeToByteArray(), "{}".encodeToByteArray(), railBytes)
+        val pack = themePacks(listOf("rail"), vocab, { releases.removeAt(0); true }) { releases[0] }.single()
+        assertTrue(pack.reason.orEmpty(), pack.valid)
+        assertEquals("Rail", pack.name)
+    }
 }

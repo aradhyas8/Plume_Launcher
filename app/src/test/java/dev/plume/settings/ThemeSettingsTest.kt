@@ -110,9 +110,16 @@ class ThemeSettingsTest {
     }
 
     @Test fun settingChangeStartsFromTheStoredChoices() {
-        assertTrue(settingsFor(states, emptyMap<String, String>(), "sample", "size", "big").isEmpty())
-        val all = mapOf("theme_set.sample.size" to "small", "theme_set.sample.tab" to "b")
-        assertEquals(mapOf("size" to "tiny", "tab" to "b"), settingsFor(states, all, "sample", "size", "tiny"))
-        assertEquals(mapOf("size" to "small"), settingsFor(states, all, "sample", "tab", "a"))
+        val chosen = themeSettings(mapOf("theme_set.sample.size" to "small", "theme_set.sample.tab" to "b"), "sample")
+        assertEquals(mapOf("size" to "tiny", "tab" to "b"), settingsAfter(states, chosen, "size", "tiny"))
+        assertEquals(mapOf("size" to "small"), settingsAfter(states, chosen, "tab", "a"))
+    }
+
+    @Test fun storedValuesThatAreNotShownDoNotReachTheNextChange() {
+        val stored = mapOf("size" to "small", "tab" to "b", "later" to "x")
+        assertEquals(stored, shownSettings(states, mapOf("size" to "small", "tab" to "b"), stored))
+        assertEquals(mapOf("later" to "x"), shownSettings(states, mapOf("size" to "big", "tab" to "a"), stored))
+        val newer = mapOf("size" to "huge") // a value of another release
+        assertEquals(newer, shownSettings(states, mapOf("size" to "big"), newer))
     }
 }

@@ -245,7 +245,13 @@ reachable:
 2. With nothing on Home to focus, **OK** opens Plume settings.
 3. The Settings panel is not part of a theme. Its Themes row returns to Classic.
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
-   while a non-Classic pack builds store Classic and show a toast. Classic itself is not guarded.
+   while a non-Classic pack builds, or two crashes within ten minutes, store Classic and show a toast. Classic itself is not guarded.
+5. An installed theme goes back to its older release before Classic: at once when the newer one does not parse or build, at the
+   next start after two deaths or crashes. The failed release is marked for this version of Plume (`<release>.bad`), is refused
+   when it is installed again, and is tried again by another version of Plume. Crashes count for one release only. The only
+   release of a theme is never marked, so the theme can always be chosen again.
+6. When none of an installed theme's files read, for example on a new TV after a restored backup, Classic is shown with one
+   message. The stored choice and settings stay, and are used when the theme is installed.
 
 The top bar always keeps its Plume icon, so the three bundled packs never reach rule 2; it exists for
 packs without a `topBar`.
@@ -373,6 +379,8 @@ hidden because the cards' parent is a `stack`.
 - A setting is decided while the file is read, so it can change any size or swap whole parts (§15). A plain state
   changes the built views.
 - An unknown stored value falls back to the start value.
+- Stored values that read alone and not together leave the theme at its start values. They are deleted for a theme in the APK
+  and kept for an installed one, until the user changes a setting: its next release may read with them.
 - With `"focus": true` the state follows focus: `"area": { "values": ["content", "sidebar"], "focus": true }`. Each value is the id of a node outside items (a component, a `list`, a control, a row, a column or a stack), also one that a setting leaves out. The state is the first value that has focus inside it, and keeps its last value when none has, so it holds while Settings or a hold menu is open. It starts at the first value. It is refused with `setting`, and `set:` and `next:` on it are refused (§16). A node that tests this state is never hidden while focus is inside it; it hides once focus has left. So two nodes that hide each other on focus do not loop.
 
 ## 12. Components and `use`

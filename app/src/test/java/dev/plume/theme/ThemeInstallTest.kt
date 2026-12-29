@@ -18,6 +18,7 @@ import java.io.SequenceInputStream
 class ThemeInstallTest {
     @get:Rule val folder = TemporaryFolder()
 
+    private var app = 11
     private val key = PackageBuilder.keys()
     private val root by lazy { File(folder.root, "themes") }
     private val dir by lazy { File(root, "sample") }
@@ -36,7 +37,7 @@ class ThemeInstallTest {
     private fun packed(release: Int, states: String = size) = PackageBuilder.sign(PackageBuilder.zip(files(release, states)), key.private)
 
     private fun install(input: InputStream, saved: Map<String, String> = emptyMap()) =
-        ThemePackage.install(input, root, listOf(key.public), setOf("classic"), 11, ThemeFileTest.VOCAB, { id -> if (id == "sample") saved else error(id) }) { 8 to 8 }
+        ThemePackage.install(input, root, listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { id -> if (id == "sample") saved else error(id) }) { 8 to 8 }
 
     private fun install(release: Int, states: String = size) = install(packed(release, states).inputStream())
 
@@ -46,7 +47,13 @@ class ThemeInstallTest {
         File(dir, "$release.zip").writeBytes(bytes)
     }
 
-    private fun inUse(): String? = ThemePackage.installed(dir)?.let { zip -> ThemePackage.open(zip, "bg.png")!!.use { it.readBytes() }.decodeToString() }
+    private fun inUse(): String? = ThemePackage.installed(dir, app)?.let { zip -> ThemePackage.open(zip, "bg.png")!!.use { it.readBytes() }.decodeToString() }
+
+    /** The release in use was on screen. */
+    private fun shown() = ThemePackage.shown(ThemePackage.installed(dir, app)!!)
+
+    /** The release in use failed; gives the one that takes over. */
+    private fun fails(): String? = ThemePackage.fallBack(ThemePackage.installed(dir, app)!!, app, ThemeFileTest.VOCAB)?.name
 
     private fun there() = root.walk().filter { it.isFile }.map { it.name }.toSet()
 
@@ -140,10 +147,72 @@ class ThemeInstallTest {
         assertEquals("1", inUse())
     }
 
+    @Test fun theReleaseThatWasOnScreenStaysThroughTwoUpdates() {
+        install(1)
+        shown() // and Home stays open
+        install(2)
+        install(3)
+        assertEquals(setOf("1.zip", "1.ok", "3.zip"), there())
+        shown()
+        install(4)
+        assertEquals(setOf("3.zip", "3.ok", "4.zip"), there())
+    }
+
+    @Test fun aFailedReleaseGivesWayUntilTheNextReleaseOrTheNextPlume() {
+        install(1)
+        shown()
+        install(2)
+        assertEquals("1.zip", fails())
+        assertEquals("1", inUse())
+        install(1) // there already
+        refused("failed on this Plume") { install(2) }
+        assertEquals(setOf("1.zip", "1.ok", "2.zip", "2.bad"), there())
+        app = 12
+        assertEquals("2", inUse())
+        app = 11
+        install(3)
+        assertEquals("3", inUse())
+        assertEquals(setOf("1.zip", "1.ok", "3.zip"), there())
+        assertEquals("1.zip", fails())
+        refused("failed on this Plume") { install(2) } // its own mark is gone, but 3 is known
+        assertEquals("1", inUse())
+    }
+
+    @Test fun theOnlyReleaseThatWorksIsNeverMarked() {
+        install(1)
+        assertNull(fails())
+        put(2)
+        put(1, "broken".toByteArray())
+        assertNull(fails())
+        assertEquals("2", inUse())
+        assertEquals(setOf("1.zip", "2.zip"), there())
+    }
+
+    @Test fun aFailedReleaseIsUsedAgainWhenNothingElseIsLeft() {
+        install(1)
+        install(2)
+        assertEquals("1.zip", fails())
+        assertTrue(File(dir, "1.zip").delete())
+        assertEquals("2", inUse())
+        assertNull(fails())
+    }
+
+    @Test fun aDamagedReleaseGivesWayAndIsInstalledAgain() {
+        install(1)
+        install(2)
+        put(2, "broken".toByteArray())
+        assertEquals("1.zip", fails())
+        install(2)
+        assertEquals("2", inUse())
+        assertEquals(setOf("1.zip", "2.zip"), there())
+        File(dir, "2.bad").writeText("") // cut off while it was written
+        assertEquals("2", inUse())
+    }
+
     @Test fun otherFilesAreNoReleases() {
         install(1)
         for (name in listOf("0.zip", "02.zip", "x.zip", "3.zip.tmp", "99999999999.zip", "4294967297.zip")) File(dir, name).writeText("x")
         assertEquals("1", inUse())
-        assertNull(ThemePackage.open(ThemePackage.installed(dir)!!, "none.png"))
+        assertNull(ThemePackage.open(ThemePackage.installed(dir, app)!!, "none.png"))
     }
 }

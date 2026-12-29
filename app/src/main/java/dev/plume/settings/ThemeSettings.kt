@@ -36,9 +36,12 @@ internal fun settingsAfter(states: List<State>, chosen: Map<String, String>, nam
     return chosen - name + (if (value == state.values.first()) emptyMap() else mapOf(name to value))
 }
 
-/** The stored settings of pack [id] after [name] becomes [value]. */
-internal fun settingsFor(states: List<State>, all: Map<String, *>, id: String, name: String, value: String): Map<String, String> =
-    settingsAfter(states, themeSettings(all, id), name, value)
+/**
+ * [stored] without the values that the theme knows and does not show ([values] is what it shows): together they left its file
+ * unreadable, and the next change starts from what the user sees. A value of another release stays.
+ */
+internal fun shownSettings(states: List<State>, values: Map<String, String>, stored: Map<String, String>): Map<String, String> =
+    stored.filter { (name, value) -> states.none { it.name == name && value in it.values && values[name] != value } }
 
 /** The value [dir] steps from [current], round. */
 internal fun State.stepped(current: String, dir: Int): String =
@@ -117,7 +120,15 @@ internal fun MainActivity.showThemeSettings(at: Int) {
 internal fun Pack.keepFocusStates(now: (String) -> String?): Pack =
     copy(values = values + states.filter { it.focus }.mapNotNull { s -> now(s.name)?.let { s.name to it } })
 
-private fun MainActivity.chosenSettings() = themeSettings(prefs.all, homePack.id)
+internal fun MainActivity.chosenSettings() = shownSettings(homePack.states, homePack.values, themeSettings(prefs.all, homePack.id))
+
+/** Stores [next] as the settings of the theme on screen; the start value is not stored. */
+internal fun MainActivity.storeSettings(next: Map<String, String>): Boolean = prefs.edit().apply {
+    for (s in homePack.states.settings()) {
+        val key = themeSettingKey(homePack.id, s.name)
+        next[s.name]?.let { putString(key, it) } ?: remove(key)
+    }
+}.commit()
 
 /** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
 internal fun MainActivity.readSettings(id: String, settings: Map<String, String>) = runCatching {
@@ -138,7 +149,5 @@ private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int)
         Log.w("PlumeTheme", "Setting not stored for \"$id\": ${read.exceptionOrNull()?.message}")
         return toast(getString(R.string.theme_setting_failed))
     }
-    val edit = prefs.edit()
-    for (s in homePack.states.settings()) next[s.name]?.let { edit.putString(themeSettingKey(id, s.name), it) } ?: edit.remove(themeSettingKey(id, s.name))
-    if (edit.commit()) showPack(read.getOrThrow(), reopenAt) else toast(getString(R.string.theme_setting_failed))
+    if (storeSettings(next)) showPack(read.getOrThrow(), reopenAt) else toast(getString(R.string.theme_setting_failed))
 }

@@ -24,7 +24,9 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.settings.readSettings
-import dev.plume.settings.settingsFor
+import dev.plume.settings.chosenSettings
+import dev.plume.settings.settingsAfter
+import dev.plume.settings.storeSettings
 import dev.plume.theme.Change
 import dev.plume.theme.Fill
 import dev.plume.theme.Motion
@@ -285,16 +287,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val state = pack.states.firstOrNull { it.name == name } ?: return
         if (value !in state.values || states[name] == value) return
         if (state.title != null) {
-            val next = settingsFor(pack.states, a.prefs.all, pack.id, name, value)
+            val next = settingsAfter(pack.states, a.chosenSettings(), name, value)
             val read = a.readSettings(pack.id, next)
             if (read.isFailure) {
                 android.util.Log.w("PlumeTheme", "Setting not stored for \"${pack.id}\": ${read.exceptionOrNull()?.message}")
                 return a.toast(a.getString(R.string.theme_setting_failed))
             }
-            // The start value is not stored, as Plume settings does it.
-            val key = themeSettingKey(pack.id, name)
-            val saved = a.prefs.edit().apply { if (value == state.values.first()) remove(key) else putString(key, value) }.commit()
-            if (!saved) return a.toast(a.getString(R.string.theme_setting_failed))
+            if (!a.storeSettings(next)) return a.toast(a.getString(R.string.theme_setting_failed))
             return a.showPack(read.getOrThrow())
         }
         states[name] = value

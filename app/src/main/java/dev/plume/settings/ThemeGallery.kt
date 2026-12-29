@@ -45,9 +45,11 @@ internal fun MainActivity.openThemes() {
     readingThemes = true
     val from = currentFocus
     val vocab = themeVocab()
-    themeAssets.lookAgain(inUse = homePack.id)
+    val inUse = homePack.id
+    themeAssets.lookAgain(inUse)
     Thread {
-        val packs = themePacks(themeAssets.ids(), vocab, themeAssets::json)
+        // The theme on screen never changes its release under it.
+        val packs = themePacks(themeAssets.ids(), vocab, { it != inUse && themeAssets.fallBack(it, vocab) }, themeAssets::json)
         ui.post {
             readingThemes = false
             if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE && currentFocus === from) openThemes(packs)
@@ -86,7 +88,7 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
                     else if (next != null) {
                         closeLauncherSettings()
                         showPack(next)
-                    } else recreate() // stored settings the file no longer reads with: a new start drops them (see onCreate)
+                    } else recreate() // stored settings the file no longer reads with: a new start leaves them out (see loadHome)
                 }
             }
             cells += cell
