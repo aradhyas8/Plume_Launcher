@@ -11,6 +11,12 @@ internal const val THEME_FAILS = "theme_fails"
 internal const val THEME_FAIL_LIMIT = 2
 
 /**
+ * The release of an installed theme that started last, as `id/file`: [THEME_FAILS] and [THEME_CRASH] are about this one.
+ * `id/` when none of the theme's files read and the user was told. Never written for a theme in the APK.
+ */
+internal const val THEME_RELEASE = "theme_release"
+
+/**
  * One crash-guard decision (§4.8): the pack to load, the fail count to commit before building (null =
  * write nothing, Classic is never counted), and whether a repeatedly failing pack fell back to Classic.
  */

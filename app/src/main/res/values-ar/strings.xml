@@ -177,6 +177,7 @@
     <string name="continue_watching">متابعة المشاهدة</string>
     <!-- Shown in Android's Accessibility list. The two "Turn on/off" hints quote it, so keep them the same. -->
     <string name="home_service_label">Plume: زر الرئيسية</string>
+    <string name="theme_files_missing">لا يستطيع Plume قراءة المظهر على هذا التلفاز، لذلك يعرض Classic. تبقى إعداداتك كما هي.</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
     <string name="theme_auto">تلقائي</string>

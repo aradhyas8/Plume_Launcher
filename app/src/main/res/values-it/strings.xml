@@ -186,6 +186,7 @@
     <string name="continue_watching">Continua a guardare</string>
     <!-- Mostrata nell\'elenco Accessibilità di Android. Le due indicazioni Attiva/Disattiva la citano, quindi devono coincidere. -->
     <string name="home_service_label">Plume: pulsante Home</string>
+    <string name="theme_files_missing">Plume non può leggere il tuo tema su questa TV, quindi mostra Classic. Le tue impostazioni restano.</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
     <string name="theme_auto">Auto</string>

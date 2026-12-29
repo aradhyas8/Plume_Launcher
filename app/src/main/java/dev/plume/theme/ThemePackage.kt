@@ -27,8 +27,9 @@ internal data class ThemeManifest(val id: String, val release: Int, val minApp: 
  * The ZIP is flat: manifest.json, theme.json and pictures. It is read with [ZipFile] only, so what is checked here is
  * what is read later.
  *
- * Installed, only the ZIP stays, as `<id>/<release>.zip`. The highest release of a theme is the one in use: there is no
- * other record, so the rename that puts a release there also makes it active.
+ * Installed, only the ZIP stays, as `<id>/<release>.zip`. The highest release of a theme is the one in use, so the rename
+ * that puts a release there also makes it active. Two marks can stand beside it: `<release>.ok` once it was on screen, and
+ * `<release>.bad` with the version code of the Plume it failed on. That Plume uses it only when no other release is left.
  */
 internal object ThemePackage {
     const val MAX_PACKAGE = 5 * 1024 * 1024
@@ -44,8 +45,9 @@ internal object ThemePackage {
      * Installs the package in [input] below [root] and returns what it says of itself. A refusal ([ThemeException]) or a
      * failed read or write (IOException) leaves the installed releases as they are. An update must keep every setting,
      * value and start value, because a start value the user chose is not stored; [settings] gives the stored ones of a theme.
-     * The release that was in use stays, for a Home that still shows it and as the one to go back to. Only that one: a Home
-     * left open through two updates has no files left and leaves out the pictures it reads after that.
+     * It must read with those too, unless the release in use does not either: then the user has the start values already.
+     * One older release stays, for a Home that still shows it and as the one to go back to: the newest that was on screen.
+     * A release that failed on this [app] is refused while an older one works.
      * Slow: never on the UI thread. For the rest see [check].
      */
     @Synchronized
@@ -58,26 +60,60 @@ internal object ThemePackage {
         try {
             val manifest = check(input, part, keys, bundled, app, vocab, imageSize)
             val dir = File(root, manifest.id)
-            val there = releases(dir)
+            val there = releases(dir, app)
             // One that does not read counts as not there: it must not keep a good one out.
             val good = there.mapNotNull { release -> pack(file(dir, release), manifest.id, vocab)?.let { release to it } }
             good.firstOrNull()?.let { (release, old) ->
                 if (manifest.release == release && release == there.first()) return manifest // in use already: nothing changes
+                val failed = good.map { it.first }.filter { isBad(dir, it, app) }.maxOrNull()
+                if (failed != null && !isBad(dir, release, app) && manifest.release <= failed) fail("Theme release $failed failed on this Plume, ${manifest.release} is not newer")
                 if (manifest.release < release) fail("Theme release ${manifest.release} is older than the installed $release")
-                keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, settings(manifest.id)))
+                val saved = settings(manifest.id).takeIf { pack(file(dir, release), manifest.id, vocab, it) != null }.orEmpty()
+                keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, saved))
             }
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
+            bad(dir, manifest.release).delete() // it stood for a file that no longer reads
             Files.move(part.toPath(), file(dir, manifest.release).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            val before = good.firstOrNull { it.first < manifest.release }?.first
-            for (release in there) if (release != manifest.release && release != before) file(dir, release).delete()
+            val older = good.map { it.first }.filter { it < manifest.release }
+            val before = older.firstOrNull { ok(dir, it).exists() && !isBad(dir, it, app) } ?: older.firstOrNull()
+            for (release in there) if (release != manifest.release && release != before) {
+                file(dir, release).delete() // before its marks: without them it would be in use again
+                ok(dir, release).delete()
+                bad(dir, release).delete()
+            }
             return manifest
         } finally {
             part.delete()
         }
     }
 
-    /** The release in use in the folder [dir] of a theme; null when it is not installed. */
-    fun installed(dir: File): File? = releases(dir).firstOrNull()?.let { file(dir, it) }
+    /** The release that Plume [app] uses in the folder [dir] of a theme; null when it is not installed. */
+    fun installed(dir: File, app: Int): File? = releases(dir, app).firstOrNull()?.let { file(dir, it) }
+
+    /**
+     * Marks the release [zip], which failed on Plume [app], and gives the older one to use from now on. Null, and no mark, when
+     * no older one works: the only release of a theme must stay usable.
+     */
+    fun fallBack(zip: File, app: Int, vocab: Vocab): File? {
+        val dir = zip.parentFile!!
+        val failed = zip.nameWithoutExtension.toInt()
+        if (isBad(dir, failed, app)) return null
+        val older = releases(dir, app).firstOrNull { it < failed && !isBad(dir, it, app) && pack(file(dir, it), dir.name, vocab) != null } ?: return null
+        return try {
+            bad(dir, failed).outputStream().use { it.write("$app".toByteArray()); it.fd.sync() }
+            file(dir, older)
+        } catch (e: IOException) { // without the mark the next start would try it again
+            null
+        }
+    }
+
+    /** The release [zip] was on screen: an update keeps it. */
+    fun shown(zip: File) {
+        try {
+            ok(zip.parentFile!!, zip.nameWithoutExtension.toInt()).createNewFile()
+        } catch (e: IOException) { // the next start does it
+        }
+    }
 
     /** The file [name] of the installed [zip], null when it has none. It is in memory: no ZIP stays open, and the stream can be reset. */
     fun open(zip: File, name: String): InputStream? = ZipFile(zip).use { file ->
@@ -86,14 +122,25 @@ internal object ThemePackage {
 
     private fun file(dir: File, release: Int) = File(dir, "$release.zip")
 
-    /** Newest first, as numbers: 10 comes before 9. */
-    private fun releases(dir: File): List<Int> =
+    private fun ok(dir: File, release: Int) = File(dir, "$release.ok")
+    private fun bad(dir: File, release: Int) = File(dir, "$release.bad")
+
+    /** Another Plume may have fixed what made it fail. */
+    private fun isBad(dir: File, release: Int, app: Int) = try {
+        bad(dir, release).readText() == "$app"
+    } catch (e: IOException) {
+        false
+    }
+
+    /** Newest first, as numbers (10 comes before 9), but those that failed on [app] last. */
+    private fun releases(dir: File, app: Int): List<Int> =
         dir.list().orEmpty().mapNotNull { RELEASE.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }.sortedDescending()
+            .partition { !isBad(dir, it, app) }.let { (good, bad) -> good + bad }
 
     private fun json(zip: File): ByteArray = open(zip, "theme.json")?.use { it.readBytes() } ?: throw IOException("$zip has no theme.json")
 
-    private fun pack(zip: File, id: String, vocab: Vocab): Pack? = try {
-        ThemeFile.parse(json(zip), id, vocab)
+    private fun pack(zip: File, id: String, vocab: Vocab, settings: Map<String, String> = emptyMap()): Pack? = try {
+        ThemeFile.parse(json(zip), id, vocab, settings)
     } catch (e: IOException) {
         null
     } catch (e: IllegalArgumentException) { // a ThemeException, or a broken name in the ZIP on older Android

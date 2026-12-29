@@ -250,6 +250,7 @@
     <string name="theme_pack">Theme pack</string>
     <string name="theme_pack_failed">That theme did not work. Nothing changed.</string>
     <string name="theme_pack_fallback">That theme kept failing, so Plume went back to Classic</string>
+    <string name="theme_files_missing">Plume cannot read your theme on this TV, so it shows Classic. Your settings stay.</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_auto">Auto</string>

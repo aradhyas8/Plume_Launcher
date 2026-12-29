@@ -1,10 +1,15 @@
 package dev.plume
 
+import android.app.Activity
+import android.app.Application
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Bundle
+import android.util.AttributeSet
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -16,6 +21,11 @@ import dev.plume.settings.openThemes
 import dev.plume.settings.readSettings
 import dev.plume.settings.themesPage
 import dev.plume.theme.PackageBuilder
+import dev.plume.theme.THEME_CRASH
+import dev.plume.theme.THEME_FAILS
+import dev.plume.theme.THEME_FAIL_LIMIT
+import dev.plume.theme.THEME_PACK
+import dev.plume.theme.THEME_RELEASE
 import dev.plume.theme.ThemeAssets
 import dev.plume.theme.ThemeException
 import dev.plume.theme.ThemePackage
@@ -37,6 +47,9 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
     private val zip = File(context.cacheDir, "installed-theme.zip")
     private val key = PackageBuilder.keys()
 
+    @Suppress("DEPRECATION") // longVersionCode needs Android 9
+    private val app = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+
     /** The value sets of MainActivity.themeVocab, without starting Home. */
     private val vocab = Vocab(
         topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = MainActivity.ROW_SIZES.keys, rowAligns = MainActivity.ROW_ALIGN.keys,
@@ -52,6 +65,8 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
             test("aNameThatIsNotUtf8IsRefused", ::badName)
             test("anInstalledThemeStartsHomeAndUpdates", ::home)
             test("theThemesPageUsesAnInstalledTheme", ::gallery)
+            test("aFailedUpdateGoesBackToTheOlderRelease", ::rollback)
+            test("restoredSettingsNeverKeepAThemeOut", ::restored)
         } finally {
             zip.delete()
         }
@@ -121,7 +136,7 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
     private fun install(release: String, picture: String, more: Map<String, ByteArray> = emptyMap()) {
         val content = entries(release).let { it + ("front.webp" to it.getValue(picture)) + more }
         PackageBuilder.sign(PackageBuilder.zip(content), key.private).inputStream().use { input ->
-            ThemePackage.install(input, ThemeAssets.folder(context), listOf(key.public), setOf("atlas"), 1, vocab, { emptyMap() }, ::imageSize)
+            ThemePackage.install(input, ThemeAssets.folder(context), listOf(key.public), setOf("atlas"), app, vocab, { emptyMap() }, ::imageSize)
         }
     }
 
@@ -267,6 +282,203 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
             }
         } finally {
             for (id in listOf("installed", "atlas")) File(root, id).deleteRecursively()
+        }
+    }
+
+    /** The theme.json of [release] with [from] replaced. */
+    private fun edited(release: String, from: String, to: String): Map<String, ByteArray> {
+        val theme = entries(release).getValue("theme.json").decodeToString()
+        check(theme.split(from).size == 2) { "atlas has not one \"$from\"" }
+        return mapOf("theme.json" to theme.replace(from, to).toByteArray())
+    }
+
+    private fun ThemePartsCheck.start(pack: String = "installed") {
+        home = runner.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        awaitHome()
+        if (pack == "classic") check(home.homePack.id == "classic") { "Home shows ${home.homePack.id}" } else builds(pack)
+        await("The first frame did not clear the count") { home.prefs.getInt(THEME_FAILS, -1) == 0 }
+    }
+
+    /**
+     * An update that throws while Home is built, and one that crashed twice, give way to the release that was on screen. Settings and
+     * choice stay, crashes count for their own release, and the only release of a theme can always be chosen again.
+     */
+    private fun rollback() {
+        val dir = File(ThemeAssets.folder(context), "installed")
+        val parts = ThemePartsCheck(runner)
+        val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+        val setting = themeSettingKey("installed", "feel")
+        fun uses(release: Int) {
+            check(parts.home.themeAssets.release("installed")!!.name == "$release.zip") { "Home uses ${parts.home.themeAssets.release("installed")}, not $release" }
+            check(File(dir, "$release.ok").exists()) { "Release $release has no mark" }
+            check(prefs.getString(THEME_RELEASE, null) == "installed/$release.zip") { "The count is about ${prefs.getString(THEME_RELEASE, null)}" }
+            check(prefs.getString(THEME_PACK, null) == "installed" && prefs.getString(setting, null) == "quick") { "The choice or the setting is lost" }
+            check(parts.home.homePack.values["feel"] == "quick") { "The setting is not used" }
+        }
+        /** What the crash handler leaves after the second crash of the release in use. */
+        fun crashedTwice() { check(prefs.edit().putInt(THEME_FAILS, THEME_FAIL_LIMIT).remove(THEME_CRASH).commit()) }
+        // The sample has no top bar: only the release that adds one fails, while HomeBuilder inflates it.
+        val bar = object : Application.ActivityLifecycleCallbacks {
+            var thrown = 0
+            override fun onActivityCreated(a: Activity, state: Bundle?) {
+                if (a is MainActivity) a.layoutInflater.factory2 = object : LayoutInflater.Factory2 {
+                    override fun onCreateView(name: String, c: Context, attrs: AttributeSet): View? = null
+                    override fun onCreateView(parent: View?, name: String, c: Context, attrs: AttributeSet): View? {
+                        if (Throwable().stackTrace.none { it.className == "dev.plume.home.HomeBuilder" }) return null
+                        thrown++
+                        error("test build failure")
+                    }
+                }
+            }
+            override fun onActivityStarted(a: Activity) {}
+            override fun onActivityResumed(a: Activity) {}
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityStopped(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, out: Bundle) {}
+            override fun onActivityDestroyed(a: Activity) {}
+        }
+        val application = context.applicationContext as Application
+        dir.deleteRecursively()
+        try {
+            parts.session {
+                install("1", "front.webp")
+                parts.open("installed", "dark")
+                parts.await("The release on screen has no mark") { File(dir, "1.ok").exists() }
+                parts.finish()
+                check(prefs.edit().putString(setting, "quick").commit())
+
+                val apps = "{ \"component\": \"apps\","
+                val withBar = edited("2", apps, "{ \"component\": \"topBar\" }, $apps")
+                install("2", "bg.webp", withBar)
+                application.registerActivityLifecycleCallbacks(bar)
+                try {
+                    parts.start()
+                    check(bar.thrown == 1) { "Release 2 did not fail once: ${bar.thrown}" }
+                    uses(1)
+                    check(File(dir, "2.bad").readText() == "$app") { "Release 2 is not marked" }
+                    val again = runCatching { install("2", "bg.webp", withBar) }.exceptionOrNull()
+                    check(again is ThemeException && "failed on this Plume" in again.message!!) { "The failed release was installed again: $again" }
+                    parts.finish()
+                    parts.start()
+                    check(bar.thrown == 1) { "The failed release was tried again" }
+                    uses(1)
+                    parts.finish()
+
+                    // The only release, and one stored setting makes it throw: its start values, not Classic, and the setting stays.
+                    dir.deleteRecursively()
+                    install("1", "front.webp", edited("1", apps,
+                        "{ \"component\": \"topBar\", \"when\": [ { \"if\": { \"feel\": \"soft\" }, \"set\": { \"visible\": false } } ] }, $apps"))
+                    parts.start()
+                    check(bar.thrown == 2 && parts.home.homePack.values["feel"] == "soft") { "Not built with its start values" }
+                    check(prefs.getString(THEME_PACK, null) == "installed" && prefs.getString(setting, null) == "quick") { "The choice or the setting is lost" }
+                    parts.finish()
+                    dir.deleteRecursively()
+                    install("1", "front.webp")
+                    parts.start()
+                    uses(1)
+                    parts.finish()
+                } finally {
+                    application.unregisterActivityLifecycleCallbacks(bar)
+                }
+
+                install("3", "front.webp")
+                parts.start()
+                uses(3)
+                parts.finish()
+                crashedTwice()
+                parts.start()
+                uses(1)
+                check(File(dir, "3.bad").exists()) { "Release 3 is not marked" }
+                parts.finish()
+
+                // Two crashes of release 1, then an update before the next start: they are not about release 4.
+                crashedTwice()
+                install("4", "bg.webp")
+                parts.start()
+                uses(4)
+                check(!File(dir, "4.bad").exists())
+                parts.finish()
+
+                // The only release there: Classic, as for any theme, and it can be chosen again.
+                for (name in listOf("1.zip", "1.ok")) File(dir, name).delete()
+                crashedTwice()
+                parts.start("classic")
+                check(prefs.getString(THEME_PACK, null) == "classic" && prefs.getString(setting, null) == "quick")
+                check(!File(dir, "4.bad").exists()) { "The only release is marked" }
+                parts.finish()
+                check(prefs.edit().putString(THEME_PACK, "installed").commit())
+                parts.start()
+                uses(4)
+                parts.finish()
+
+                // An update that is damaged in storage.
+                install("5", "front.webp")
+                File(dir, "5.zip").writeText("damaged")
+                parts.start()
+                uses(4)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * A backup brings the choice and the settings of a theme to a TV without its files. Home says so and keeps both. The settings
+     * read alone and not together: the first install shows the theme with its start values and still keeps them.
+     */
+    private fun restored() {
+        val dir = File(ThemeAssets.folder(context), "installed")
+        val parts = ThemePartsCheck(runner)
+        val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+        val both = mapOf(themeSettingKey("installed", "feel") to "quick", themeSettingKey("installed", "back") to "show")
+        fun kept() = check(prefs.getString(THEME_PACK, null) == "installed" && both.all { (key, value) -> prefs.getString(key, null) == value }) {
+            "The choice or the settings are lost: ${prefs.all.filterKeys { it.startsWith("theme") }}"
+        }
+        fun shows(feel: String, back: String) = parts.home.homePack.values.let { check(it["feel"] == feel && it["back"] == back) { "Home shows $it" } }
+        // With both values nothing is left that takes focus, which the file reader refuses.
+        val hide = "{ \"if\": { \"feel\": \"quick\", \"back\": \"show\" }, \"set\": { \"visible\": false } }"
+        val first = edited("1", "{ \"component\": \"apps\",", "{ \"component\": \"apps\", \"when\": [ $hide ],").getValue("theme.json").decodeToString()
+        val quick = "{ \"if\": { \"feel\": \"quick\" }, \"set\": { \"motion\": \"quick\" } },"
+        check(first.split(quick).size == 2)
+        val apart = mapOf("theme.json" to first.replace(quick, "$quick $hide,").toByteArray())
+        dir.deleteRecursively()
+        try {
+            parts.session {
+                parts.open("classic", "dark")
+                parts.finish()
+                check(prefs.edit().putString(THEME_PACK, "installed").apply { both.forEach { (key, value) -> putString(key, value) } }.commit())
+                repeat(2) {
+                    parts.start("classic")
+                    kept()
+                    check(prefs.getString(THEME_RELEASE, null) == "installed/") { "The message would come again" }
+                    parts.finish()
+                }
+                install("1", "front.webp", apart)
+                repeat(2) {
+                    parts.start()
+                    shows("soft", "wallpaper")
+                    kept()
+                    parts.finish()
+                }
+                install("2", "bg.webp")
+                parts.start()
+                shows("quick", "show")
+                kept()
+                parts.finish()
+
+                // A change starts from what is on screen, so the kept values do not block it.
+                dir.deleteRecursively()
+                install("1", "front.webp", apart)
+                parts.start()
+                parts.inPlace { parts.home.parts!!.setState("back", "show") }
+                shows("soft", "show")
+                parts.finish()
+                parts.start()
+                shows("soft", "show")
+            }
+        } finally {
+            dir.deleteRecursively()
         }
     }
 }

@@ -54,6 +54,8 @@ import dev.plume.theme.THEME_CRASH
 import dev.plume.theme.THEME_FAILS
 import dev.plume.theme.themeCrashFor
 import dev.plume.theme.THEME_PACK
+import dev.plume.theme.THEME_RELEASE
+import dev.plume.theme.ThemeLoad
 import dev.plume.theme.Vocab
 import dev.plume.theme.loadThemePack
 import dev.plume.theme.themeGuard
@@ -231,7 +233,10 @@ class MainActivity : Activity() {
             decor.post {
                 if (failsDrawListener !== this) return@post
                 // Not after a crash: the handler may have written a limit that must stay.
-                if (!ThemeCrashGuard.crashed) prefs.edit().putInt(THEME_FAILS, 0).apply()
+                if (!ThemeCrashGuard.crashed) {
+                    prefs.edit().putInt(THEME_FAILS, 0).apply()
+                    themeAssets.shown(homePack.id)
+                }
                 failsDrawListener = null
                 decor.viewTreeObserver.removeOnDrawListener(this)
             }
@@ -385,47 +390,39 @@ class MainActivity : Activity() {
         readPlace(state)
         // Crash guard (§4.8): a non-Classic pack counts this start synchronously, so dying during the
         // build leaves the count behind; two such deaths store Classic. Classic itself is never counted.
-        val guard = themeGuard(prefs.getString(THEME_PACK, null), prefs.getInt(THEME_FAILS, 0))
+        val chosen = prefs.getString(THEME_PACK, null)
+        val lastRelease = prefs.getString(THEME_RELEASE, null)
+        var guard = themeGuard(chosen, prefs.getInt(THEME_FAILS, 0))
+        // The count of an installed theme is about one release: another one starts at zero, and an older one is used before Classic.
+        if (chosen != null && guard.fails != null) releaseOf(chosen)?.let {
+            if (it != lastRelease || guard.fellBack && themeAssets.fallBack(chosen, themeVocab())) guard = themeGuard(chosen, 0)
+        }
         if (guard.fellBack) {
             prefs.edit().putString(THEME_PACK, CLASSIC_PACK).putInt(THEME_FAILS, 0).remove(THEME_CRASH).commit()
             toast(getString(R.string.theme_pack_fallback), long = true, system = true)
         } else if (guard.fails != null) {
-            prefs.edit().putInt(THEME_FAILS, guard.fails).commit()
+            countStart(guard.pack, guard.fails)
         }
         dropStaleCrash()
         ThemeCrashGuard.install(this)
-        val readPackAsset = { id: String -> themeAssets.json(id) }
         // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
         // is a release bug caught by tests, surfaced here instead of building a broken Home.
-        val all = prefs.all
-        var load = loadThemePack(guard.pack, themeVocab(), readPackAsset, { themeSettings(all, it) }, themeLocale())
-        // The user's settings made the pack unreadable: try its start values before Classic stands in.
-        if (load.pack != guard.pack && themeSettings(all, guard.pack).isNotEmpty()) {
-            val start = loadThemePack(guard.pack, themeVocab(), readPackAsset, { emptyMap() }, themeLocale())
-            if (start.reason == null) {
-                android.util.Log.e("PlumeTheme", "Settings of \"${guard.pack}\" ignored: ${load.reason}")
-                prefs.edit().apply { for (key in themeSettingKeys(all, guard.pack)) remove(key) }.apply()
-                load = start
-            }
-        }
+        val load = loadHome(guard.pack)
         if (load.reason != null) {
             android.util.Log.e("PlumeTheme", load.reason)
             // System toast: the pill path resolves the lazy HomeLayout, which would cache nulls for
             // the not-yet-inserted built Home.
-            toast(load.reason, long = true, system = true)
+            if (themeAssets.bundled(guard.pack)) toast(load.reason, long = true, system = true)
+            else { // not on this TV, for example after a restored backup: the choice and the settings stay, and the user is told once
+                if (lastRelease != "${guard.pack}/") toast(getString(R.string.theme_files_missing), long = true, system = true)
+                prefs.edit().putString(THEME_RELEASE, "${guard.pack}/").apply()
+            }
         }
         homePack = checkNotNull(load.theme) { load.reason.orEmpty() }
         ThemeCrashGuard.running = homePack.id
-        // A pack that parses but throws while building is built again as Classic in this same onCreate;
+        // A pack that parses but throws while building is built again in this same onCreate, from its older release or as Classic;
         // the stored id is kept and the fail count clears at the first frame. Classic throwing propagates.
-        val builtHome = try {
-            parts = if (homePack.custom) Parts(this, homePack) else null
-            HomeBuilder.buildHome(this, homePack, parts)
-        } catch (e: Exception) {
-            buildClassicHome(e, readPackAsset)
-        } catch (e: StackOverflowError) {
-            buildClassicHome(e, readPackAsset)
-        }
+        val builtHome = buildHome()
         ThemeCrashGuard.running = homePack.id // Classic when it stood in for a pack that failed to build
         // No saved view state crosses layouts (§2.6): the same id is a horizontal scroller in one pack
         // and a vertical one in another, and Android's restore would cast and throw. Focus/scroll are ours.
@@ -574,6 +571,18 @@ class MainActivity : Activity() {
         isl.setUp()
     }
 
+    /** What [THEME_RELEASE] says for the release of [id] in use; null for a theme in the APK or without files. */
+    private fun releaseOf(id: String) = themeAssets.release(id)?.let { "$id/${it.name}" }
+
+    /** Commits that theme [id] is about to build. When it is another release than at the last start, a crash of that one no longer counts. */
+    private fun countStart(id: String, fails: Int) {
+        val release = releaseOf(id)
+        prefs.edit().apply {
+            putInt(THEME_FAILS, fails)
+            if (release != null && release != prefs.getString(THEME_RELEASE, null)) putString(THEME_RELEASE, release).remove(THEME_CRASH)
+        }.commit()
+    }
+
     /** Crashes after the first frame: a record of another pack than the chosen one is stale. */
     private fun dropStaleCrash() {
         val crash = prefs.getString(THEME_CRASH, null)
@@ -655,7 +664,7 @@ class MainActivity : Activity() {
         ThemeCrashGuard.running = pack.id // a crash while the new theme builds belongs to the one just chosen
         // The crash guard of onCreate. The count starts again: this theme has drawn before, or the user just chose it.
         val fails = themeGuard(pack.id, 0).fails
-        if (fails != null) prefs.edit().putInt(THEME_FAILS, fails).commit()
+        if (fails != null) countStart(pack.id, fails)
         val (own, home) = orNull(pack) {
             val own = if (pack.custom) Parts(this, pack) else null
             own to HomeBuilder.buildHome(this, pack, own)
@@ -1004,12 +1013,62 @@ class MainActivity : Activity() {
         clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
         names = setOf("focus", "always", "never"), icons = ICONS.keys)
 
+    /**
+     * The theme [id] with the user's settings, else with its start values, else from its older release, else Classic. Settings that
+     * do not read together are deleted for a theme in the APK. An installed theme keeps them: its next release may read with them.
+     */
+    private fun loadHome(id: String): ThemeLoad {
+        val all = prefs.all
+        val load = loadThemePack(id, themeVocab(), themeAssets::json, { themeSettings(all, it) }, themeLocale())
+        if (load.pack == id) return load
+        if (themeSettings(all, id).isNotEmpty()) {
+            val start = loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale())
+            if (start.reason == null) {
+                android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored: ${load.reason}")
+                if (themeAssets.bundled(id)) prefs.edit().apply { for (key in themeSettingKeys(all, id)) remove(key) }.apply()
+                return start
+            }
+        }
+        return if (olderRelease(id, load.reason)) loadHome(id) else load
+    }
+
+    /** True when an older release of the installed theme [id] takes over from the one that failed; it is counted as a new start. */
+    private fun olderRelease(id: String, reason: String?): Boolean {
+        val failed = releaseOf(id)
+        if (!themeAssets.fallBack(id, themeVocab())) return false
+        android.util.Log.e("PlumeTheme", "$failed failed, using ${releaseOf(id)}: $reason")
+        countStart(id, 1)
+        return true
+    }
+
+    /**
+     * Builds [homePack]. An installed theme that throws gives way to its older release, then to its own [startValues], or a setting
+     * that cannot be reached from Classic would keep the user out. Then Classic.
+     */
+    private fun buildHome(startValues: Boolean = false): ViewGroup {
+        val e = try {
+            parts = if (homePack.custom) Parts(this, homePack) else null
+            return HomeBuilder.buildHome(this, homePack, parts)
+        } catch (e: Exception) { e } catch (e: StackOverflowError) { e }
+        val id = homePack.id
+        if (olderRelease(id, e.toString())) {
+            homePack = checkNotNull(loadHome(id).theme)
+            return buildHome()
+        }
+        if (!startValues && !themeAssets.bundled(id) && themeSettings(prefs.all, id).isNotEmpty()) {
+            android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored", e)
+            homePack = checkNotNull(loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale()).theme)
+            return buildHome(startValues = true)
+        }
+        return buildClassicHome(e)
+    }
+
     /** Builds Classic after the chosen pack threw while building (§4.8); a Classic failure itself propagates. */
-    private fun buildClassicHome(e: Throwable, readPackAsset: (String) -> ByteArray?): ViewGroup {
+    private fun buildClassicHome(e: Throwable): ViewGroup {
         if (homePack.id == CLASSIC_PACK) throw e
         android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)
         toast(getString(R.string.theme_pack_fallback), long = true, system = true)
-        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), readPackAsset).theme)
+        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), themeAssets::json).theme)
         parts = null
         return HomeBuilder.buildHome(this, homePack)
     }

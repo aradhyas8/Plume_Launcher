@@ -164,6 +164,7 @@
     <string name="settings">Ayarlar</string>
     <string name="continue_watching">İzlemeye Devam Et</string>
     <string name="home_service_label">Plume: Ana Ekran tuşu</string>
+    <string name="theme_files_missing">Plume bu TV\'de temanızı okuyamıyor, bu yüzden Classic gösteriliyor. Ayarlarınız korunur.</string>
     <string name="theme_light">Aydınlık</string>
     <string name="theme_dark">Karanlık</string>
     <string name="theme_auto">Otomatik</string>

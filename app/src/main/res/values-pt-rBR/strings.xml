@@ -198,6 +198,7 @@
     <string name="continue_watching">Continuar assistindo</string>
     <!-- Aparece na lista de Acessibilidade do Android. As duas dicas "Ligue/Desligue" citam isto, mantenha igual. -->
     <string name="home_service_label">Plume: botão Início</string>
+    <string name="theme_files_missing">O Plume não consegue ler seu tema nesta TV, por isso mostra o Classic. Suas configurações continuam salvas.</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
     <string name="theme_auto">Automático</string>

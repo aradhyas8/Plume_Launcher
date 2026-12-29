@@ -12,6 +12,8 @@ import java.io.InputStream
  */
 internal class ThemeAssets(private val context: Context) {
     private val releases = HashMap<String, File>()
+    @Suppress("DEPRECATION") // longVersionCode needs Android 9
+    private val app by lazy { context.packageManager.getPackageInfo(context.packageName, 0).versionCode }
 
     /** Every folder name, in the APK and installed; folders without a theme file are filtered by the caller. Not on the UI thread. */
     fun ids(): List<String> = (context.assets.list(THEMES)?.toList().orEmpty() + folder(context).list()?.toList().orEmpty()).distinct()
@@ -31,14 +33,22 @@ internal class ThemeAssets(private val context: Context) {
     }
 
     /** Null for a theme in the APK, also when an installed one has its id: a theme never takes files from both. Several threads ask. */
-    private fun release(id: String): File? = synchronized(releases) {
+    fun release(id: String): File? = synchronized(releases) {
         releases[id] ?: when {
             !ThemeFile.ID.matches(id) || bundled(id) -> null // an id can come from imported settings, and becomes a path here
-            else -> ThemePackage.installed(File(folder(context), id))?.also { releases[id] = it }
+            else -> ThemePackage.installed(File(folder(context), id), app)?.also { releases[id] = it }
         }
     }
 
-    private fun bundled(id: String) = try {
+    /** The release of [id] in use failed: true when an older one takes its place, false when there is none or the theme is in the APK. */
+    fun fallBack(id: String, vocab: Vocab): Boolean = synchronized(releases) {
+        release(id)?.let { ThemePackage.fallBack(it, app, vocab) }?.also { releases[id] = it } != null
+    }
+
+    /** Theme [id] is on screen. */
+    fun shown(id: String) { release(id)?.let(ThemePackage::shown) }
+
+    fun bundled(id: String) = try {
         context.assets.open("$THEMES/$id/theme.json").close()
         true
     } catch (_: FileNotFoundException) {
