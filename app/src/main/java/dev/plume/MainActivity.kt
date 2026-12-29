@@ -389,9 +389,7 @@ class MainActivity : Activity() {
         } else if (guard.fails != null) {
             prefs.edit().putInt(THEME_FAILS, guard.fails).commit()
         }
-        // Crashes after the first frame: a record of another pack is stale, then count crashes of this one.
-        val crash = prefs.getString(THEME_CRASH, null)
-        if (themeCrashFor(crash, prefs.getString(THEME_PACK, null)) != crash) prefs.edit().remove(THEME_CRASH).apply()
+        dropStaleCrash()
         ThemeCrashGuard.install(this)
         val readPackAsset = { id: String -> themeAssets.json(id) }
         // A rejected selected pack falls back to Classic once, prefs untouched; Classic itself failing
@@ -573,6 +571,12 @@ class MainActivity : Activity() {
         isl.setUp()
     }
 
+    /** Crashes after the first frame: a record of another pack than the chosen one is stale. */
+    private fun dropStaleCrash() {
+        val crash = prefs.getString(THEME_CRASH, null)
+        if (themeCrashFor(crash, prefs.getString(THEME_PACK, null)) != crash) prefs.edit().remove(THEME_CRASH).apply()
+    }
+
     /** The first frame that is drawn clears the crash guard's count: this theme can be shown. */
     private fun clearFailsAtFirstFrame() {
         val current = failsDrawListener
@@ -626,9 +630,9 @@ class MainActivity : Activity() {
     private var brokenPlace: Bundle? = null
 
     /**
-     * Shows [next], as it was just read from the theme in use and its stored settings. Only the Home tree is built again: the
-     * wallpaper, the glass and the panels stay as they are. [reopenAt]: the settings row to come back to. When that does not
-     * work, a new Activity reads the stored choice, as at any start.
+     * Shows [next], the stored theme as it was just read with its settings. Only the Home tree is built again: the wallpaper,
+     * the glass and the panels stay as they are. [reopenAt]: the settings row to come back to; null closes the settings. When
+     * that does not work, a new Activity reads the stored choice, as at any start.
      */
     internal fun showPack(next: Pack, reopenAt: Int? = null) {
         if (swapHome(next, reopenAt)) return
@@ -642,8 +646,10 @@ class MainActivity : Activity() {
         val old = layout.content ?: return false
         if (!resumed || !root.isLaidOut || wantDark() != dark || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) return false
         if (settingsScrim.visibility == View.VISIBLE && reopenAt == null) return false
-        val pack = next.keepFocusStates { parts?.state(it) }
-        // The crash guard of onCreate. This theme has drawn before, so its count starts again: quick steps never add up.
+        val sameTheme = next.id == homePack.id
+        val pack = if (sameTheme) next.keepFocusStates { parts?.state(it) } else next
+        ThemeCrashGuard.running = pack.id // a crash while the new theme builds belongs to the one just chosen
+        // The crash guard of onCreate. The count starts again: this theme has drawn before, or the user just chose it.
         val fails = themeGuard(pack.id, 0).fails
         if (fails != null) prefs.edit().putInt(THEME_FAILS, fails).commit()
         val (own, home) = orNull(pack) {
@@ -664,6 +670,15 @@ class MainActivity : Activity() {
             val at = root.indexOfChild(old)
             root.removeView(old)
             glass.clearTiles()
+            // The settings beside a small Home have their own places on the screen: they stay while the next theme has the same.
+            if (pack.wideSettings != homePack.wideSettings || pack.floatSettings != homePack.floatSettings) {
+                wide?.leave()
+                wide = null
+            }
+            if (!sameTheme) {
+                dropStaleCrash()
+                pictures.clearPictures() // posters are kept by address alone, and another theme can show them bigger
+            }
             homePack = pack
             parts = own
             homeLayout = null
@@ -673,10 +688,12 @@ class MainActivity : Activity() {
             root.addView(home, at, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             if (fails != null) clearFailsAtFirstFrame()
             setUpRows()
+            if (pack.wideSettings && wide == null) wide = WideHome(this)
             readPlace(place)
             startWaits = pack.start != null && pendingHomeRef == null
             homeTop.applyTopBar()
             applyTheme()
+            glassShown = glassShown?.let { look to it.second } // a theme does not change the glass itself, and the tiles are built for this look
             homeCards.setUpTitle()
             wireRows()
             isl.start()
@@ -704,6 +721,7 @@ class MainActivity : Activity() {
             if (fails != null) prefs.edit().putInt(THEME_FAILS, 0).commit() // the new Activity counts its own start
             return false
         }
+        brokenPlace = null
         return true
     }
 

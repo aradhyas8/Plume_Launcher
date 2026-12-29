@@ -522,7 +522,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             }
         }
         // The real picker path: Settings -> Style -> Themes row -> OK -> move to a theme -> OK. The pref is read from
-        // disk in the change listener, which runs inside the click before recreate(): commit() has written the file by
+        // disk in the change listener, which runs inside the click before Home changes: commit() has written the file by
         // then and apply() has only queued the write, so a commit-to-apply mutation fails the disk assert.
         fun switchViaPicker(expectedPack: String): MainActivity {
             val ids = runner.targetContext.assets.list("themes")?.toList().orEmpty()
@@ -583,7 +583,6 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             }
             // Now pick another one.
             openPage(inUse)
-            val monitor = runner.addMonitor(MainActivity::class.java.name, null, false)
             val began = SystemClock.uptimeMillis()
             val diskPack = AtomicReference<String?>()
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -598,24 +597,17 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 repeat(index % 4) { runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT); SystemClock.sleep(250) }
                 check(focusedTheme() == target) { "Could not reach $target, focus is ${focusedTheme()}" }
                 runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-                var next: MainActivity? = null
-                val until = SystemClock.uptimeMillis() + 10_000
-                do {
-                    next = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis())) as? MainActivity
-                } while (next === live && SystemClock.uptimeMillis() < until)
+                await("Picker switch to $expectedPack did not show it on the same screen") {
+                    live.homePack.id == expectedPack && live.hasWindowFocus() && !live.settingsScrim.isShown && live.currentFocus != null
+                }
                 check(diskPack.get() == expectedPack) {
-                    "Picker did not persist theme_pack=$expectedPack to disk prefs before recreating (read ${diskPack.get()})"
+                    "Picker did not persist theme_pack=$expectedPack to disk prefs before changing Home (read ${diskPack.get()})"
                 }
-                val rebuilt = checkNotNull(next) { "Picker switch to $expectedPack did not recreate the activity" }
-                await("Picker-switched activity ($expectedPack) did not regain focus") {
-                    rebuilt.hasWindowFocus() && !rebuilt.isDestroyed
-                }
-                runner.runOnMainSync { runCatching { before.prefs.unregisterOnSharedPreferenceChangeListener(listener) } }
-                live = rebuilt
+                check(live === before && !before.isDestroyed && !before.isChangingConfigurations) { "Picker switch to $expectedPack made a new Activity" }
                 switchMs += SystemClock.uptimeMillis() - began
-                return rebuilt
+                return live
             } finally {
-                runner.removeMonitor(monitor)
+                runner.runOnMainSync { before.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
             }
         }
 
