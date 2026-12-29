@@ -268,4 +268,18 @@
     <string name="next_show_list">قائمة العروض التالية</string>
     <string name="theme_reset">إعادة ضبط</string>
     <string name="theme_setting_failed">لم ينجح هذا الإعداد. لم يتغير شيء.</string>
+    <string name="premium">بريميوم</string>
+    <string name="premium_scan">امسح الرمز أو افتح العنوان على الهاتف.</string>
+    <string name="premium_new_code">اضغط OK لرمز جديد</string>
+    <string name="premium_connected_to">متصل بـ %1$s</string>
+    <string name="premium_installing">تثبيت %1$d من %2$d</string>
+    <string name="premium_installed">تم تثبيت %1$d من %2$d.</string>
+    <string name="premium_choose_theme">اختر سمة</string>
+    <string name="premium_check_themes">التحقق من سمات جديدة</string>
+    <string name="premium_no_internet">يحتاج Plume إلى الإنترنت مرة. تحقق من التاريخ والاتصال.</string>
+    <string name="premium_server_problem">مشكلة في الخادم. حاول لاحقًا.</string>
+    <string name="premium_no_premium">هذا الحساب لا يملك Premium.</string>
+    <string name="premium_storage_full">التخزين ممتلئ. وفّر مساحة وحاول مجددًا.</string>
+    <string name="premium_needs_update">يحتاج الحساب إلى Plume أحدث.</string>
+    <string name="premium_nothing_new">لا سمات جديدة.</string>
 </resources>

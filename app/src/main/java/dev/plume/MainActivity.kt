@@ -308,7 +308,7 @@ class MainActivity : Activity() {
     internal fun glassReady() = ::glass.isInitialized // false until the screen is built
     internal lateinit var videoWallpaper: VideoWallpaper
 
-    internal var resumed = false
+    @Volatile internal var resumed = false
     private var ready = false // false while the user is still locked: no prefs, files or cache yet
     private var recreating = false
     private val unlockReceiver = object : BroadcastReceiver() {

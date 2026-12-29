@@ -193,6 +193,7 @@ internal fun MainActivity.showPanelGlass() {
 }
 
 internal fun MainActivity.closeLauncherSettings() {
+    premiumPage?.dismiss()
     themesPage?.dismiss() // Home closes the Themes page with the panel
     finishPhotoPreview(false, returnToPicker = false)
     wallPreview = null

@@ -472,7 +472,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             val found = ArrayList<View>()
             onMain {
                 (themesPage?.window?.decorView as? ViewGroup)?.let { root ->
-                    walk(root) { if (it.isFocusable && it.contentDescription != null) found += it }
+                    walk(root) { if (it is ImageView && it.isFocusable && it.contentDescription != null) found += it }
                 }
             }
             return found
@@ -566,6 +566,17 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 SystemClock.sleep(250)
                 checkNotNull(focusedTheme()) { "Focus left the Themes page on Left" }
             }
+            // The heading of a debug build ends with Premium: Up from the first row goes there, Down comes back.
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+            await("Up from the first row did not reach Premium") { (themesPage?.currentFocus as? TextView)?.text?.toString() == live.getString(R.string.premium) }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            await("Down from Premium did not return to a theme") { themesPage?.currentFocus is ImageView }
+            repeat(names.size) {
+                if (focusedTheme() == inUse) return@repeat
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+                SystemClock.sleep(250)
+            }
+            check(focusedTheme() == inUse) { "Could not move Left from Premium to $inUse, focus is ${focusedTheme()}" }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             SystemClock.sleep(250)
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP) // back in the first row

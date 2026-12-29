@@ -34,6 +34,7 @@ android {
 
     buildFeatures {
         resValues = true
+        buildConfig = true
     }
 
     // CI fails on new lint errors only; the ones already here are listed in lint-baseline.xml
@@ -69,6 +70,14 @@ android {
     }
 
     buildTypes {
+        // The Premium server and its public keys (Base64, commas between). Without both a release build has no Premium page.
+        configureEach {
+            val url = providers.gradleProperty("premiumUrl").getOrElse(if (name == "debug") "http://10.0.2.2:8787" else "")
+            val keys = providers.gradleProperty("premiumKeys").getOrElse("")
+            val on = name == "debug" || url.startsWith("https://") && keys.isNotBlank()
+            buildConfigField("String", "PREMIUM_URL", "\"${if (on) url else ""}\"")
+            buildConfigField("String", "PREMIUM_KEYS", "\"${if (on) keys else ""}\"")
+        }
         release {
             vcsInfo.include = false
             isMinifyEnabled = true

@@ -385,4 +385,18 @@
     <string name="next_show_list">Próxima lista de programas</string>
     <string name="theme_reset">Redefinir</string>
     <string name="theme_setting_failed">Esse ajuste não funcionou. Nada foi alterado.</string>
+    <string name="premium">Premium</string>
+    <string name="premium_scan">Escaneie o código ou abra o endereço num telefone.</string>
+    <string name="premium_new_code">Pressione OK para novo código</string>
+    <string name="premium_connected_to">Conectado a %1$s</string>
+    <string name="premium_installing">Instalando %1$d de %2$d</string>
+    <string name="premium_installed">%1$d de %2$d instalados.</string>
+    <string name="premium_choose_theme">Escolher um tema</string>
+    <string name="premium_check_themes">Verificar novos temas</string>
+    <string name="premium_no_internet">O Plume precisa de internet uma vez. Verifique data e conexão.</string>
+    <string name="premium_server_problem">Problema no servidor. Tente mais tarde.</string>
+    <string name="premium_no_premium">Esta conta não tem Premium.</string>
+    <string name="premium_storage_full">Armazenamento cheio. Libere espaço e tente.</string>
+    <string name="premium_needs_update">A conta precisa de um Plume mais novo.</string>
+    <string name="premium_nothing_new">Sem temas novos.</string>
 </resources>

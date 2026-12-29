@@ -7,7 +7,7 @@ is the bug.
 
 ## 1. Where a theme lives
 
-- One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. An installed theme has the same files in one signed package (`theme/ThemePackage.kt`); no build can install one yet.
+- One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. An installed theme has the same files in one signed package (`theme/ThemePackage.kt`), installed by the Premium page from the configured server. Bundled packs are always read from the APK.
 - The file is UTF-8 JSON, one object, at most 64 KB.
 - The `id` inside the file must equal the folder name.
 - Pictures a theme uses sit in the same folder (§13). Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),

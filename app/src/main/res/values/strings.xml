@@ -508,4 +508,18 @@
     <string name="help_theme_settings">Choices that belong to this theme.</string>
     <string name="theme_reset">Reset</string>
     <string name="theme_setting_failed">That setting did not work. Nothing changed.</string>
+    <string name="premium">Premium</string>
+    <string name="premium_scan">Scan the code or open the address on a phone.</string>
+    <string name="premium_new_code">Press OK for a new code</string>
+    <string name="premium_connected_to">Connected to %1$s</string>
+    <string name="premium_installing">Installing %1$d of %2$d</string>
+    <string name="premium_installed">%1$d of %2$d installed.</string>
+    <string name="premium_choose_theme">Choose a theme</string>
+    <string name="premium_check_themes">Check for new themes</string>
+    <string name="premium_no_internet">Plume needs the internet once. Check the date and connection.</string>
+    <string name="premium_server_problem">The server is having a problem. Try again later.</string>
+    <string name="premium_no_premium">This account does not have Premium.</string>
+    <string name="premium_storage_full">Storage is full. Free some space and try again.</string>
+    <string name="premium_needs_update">This account needs a newer Plume.</string>
+    <string name="premium_nothing_new">No new themes.</string>
 </resources>
