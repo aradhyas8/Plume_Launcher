@@ -34,7 +34,7 @@ Not sure if an idea fits? Open a feature request first and ask. That's much chea
 
 ## Pull requests
 
-Every pull request runs the CI tiers described in [docs/TESTING-POLICY.md](docs/TESTING-POLICY.md); before a push, run `./gradlew testDebugUnitTest` and the device checks your change affects, and check the policy before scheduling physical TV testing.
+Every pull request runs the CI tiers described in [docs/TESTING-POLICY.md](docs/TESTING-POLICY.md); before a push, run `./gradlew testDebugUnitTest`, leave the device checks to CI, and check the policy before scheduling physical TV testing.
 
 - **One change per pull request.** A translation, a bug fix and a new menu are three pull requests. Mixed pull requests are hard to review and will be asked to split.
 - **Keep the diff small.** Match the style of the code around your change. Don't reformat or reorganise code you aren't changing.

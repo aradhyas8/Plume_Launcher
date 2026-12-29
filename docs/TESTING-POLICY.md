@@ -12,7 +12,7 @@ The UI integration classifier is `tools/ci/ui/pr-mode.sh`. It reads the pull req
 
 Before a release, run release.yml by hand on the release commit and tag only when it is green. CI cannot test HDMI and tuner inputs, the Home button or mute from the remote. Check those on a TV with `ActivityTest`, once without a class name and once with `-e class dev.plume.ActivityTest#homePopupHomeSequence`.
 
-Before a push, run the unit tests (`./gradlew testDebugUnitTest`) and the device checks your change affects (see [Local emulator checks](#local-emulator-checks)). Leave the full emulator suite to CI. `sh tools/gate.sh` (unit tests, lint, release build, pr-rules) is optional: the required CI jobs `checks` and `build` run the same four and block the merge when one fails.
+Before a push, run the unit tests (`./gradlew testDebugUnitTest`). Leave the device checks that `tools/ci/ui/run-checks.sh` lists to CI, and mark the pull request ready so they start. Run a check locally only while you write it, when CI does not list it, or when CI shows a failure (see [Local emulator checks](#local-emulator-checks)). After a green run, read the emulator logs for `ADVISORY failures`: an advisory check does not turn the run red. `sh tools/gate.sh` (unit tests, lint, release build, pr-rules) is optional: the required CI jobs `checks` and `build` run the same four and block the merge when one fails.
 
 Physical TV testing is required only when a change touches: D-pad/focus remapping behaviour, HDMI/tuner inputs, screensaver, app launch intents, boot/home intent handling, or anything the emulator cannot exercise (Fire OS quirks, real TvInputManager). Also spot-check on the TV before a release when tier 2 or 3 flagged anything. Pixel-perfect visual comparison stays manual and only for wallpaper/glass rendering changes. Never weaken a CI check to make a PR pass; discuss the check in an issue instead.
 
@@ -20,7 +20,7 @@ Physical TV testing is required only when a change touches: D-pad/focus remappin
 
 `sh tools/tv-check.sh <Check> ["test name"]` runs one device check on the `plume-tv1080` emulator. With a test name it runs only the tests whose name contains that text; no match is a failure. It stops at the first failure and `--reset` removes Plume and its data first.
 
-| Change | Checks before a push |
+| Change | Check that covers it |
 |---|---|
 | Focus, D-pad, Home, theme switch | `EmulatorUiCheck` (with `--reset`) |
 | Back | `BackCheck` |
