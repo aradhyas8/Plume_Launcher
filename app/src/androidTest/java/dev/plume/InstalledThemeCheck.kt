@@ -13,6 +13,7 @@ import dev.plume.home.ThemePictures
 import dev.plume.home.TopRow
 import dev.plume.settings.openLauncherSettings
 import dev.plume.settings.openThemes
+import dev.plume.settings.readSettings
 import dev.plume.settings.themesPage
 import dev.plume.theme.PackageBuilder
 import dev.plume.theme.ThemeAssets
@@ -126,7 +127,7 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
 
     /**
      * An installed theme is listed, chosen, set, left and chosen again on one screen. Pictures that wait while the user goes
-     * away and an update arrives do not show the old release, and a theme that no longer reads changes nothing.
+     * away and an update arrives are not shown, an update shows when the theme is chosen again, and a theme that no longer reads changes nothing.
      */
     private fun gallery() {
         val dir = File(ThemeAssets.folder(context), "installed")
@@ -179,19 +180,25 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
                 parts.inPlace { parts.home.parts!!.setState("feel", "quick") }
                 choose("classic")
 
-                // Pictures wait: release 1 is asked for, left, updated and chosen again before one is read.
-                val gate = CountDownLatch(1)
-                parts.home.io.execute { gate.await() }
+                // Release 1 is read but not shown yet when the user goes away, an update arrives and the user comes back.
+                val reads = List(2) { CountDownLatch(1) }
                 try {
-                    choose("installed")
-                    choose("classic")
-                    install("2", "bg.webp")
-                    choose("installed")
+                    same.io.execute { reads[0].await() }
+                    choose("installed") // also while io is busy
+                    parts.main {
+                        reads[0].countDown()
+                        same.io.submit {}.get() // what was read waits for this thread
+                        same.io.execute { reads[1].await() }
+                        install("2", "bg.webp")
+                        same.showPack(same.readSettings("classic", emptyMap()).getOrThrow())
+                        same.themeAssets.lookAgain(inUse = "classic")
+                        same.showPack(same.readSettings("installed", mapOf("feel" to "quick")).getOrThrow())
+                    }
+                    check(front().isEmpty()) { "A late picture of the old release was kept" }
                 } finally {
-                    gate.countDown()
+                    reads.forEach { it.countDown() }
                 }
-                parts.home.io.submit {}.get()
-                parts.main {}
+                same.io.submit {}.get()
                 shows(second)
                 check(parts.home.homePack.values["feel"] == "quick") { "The setting is lost" }
                 check(prefs.getString("theme_pack", null) == "installed") { "The choice is not stored" }
@@ -203,6 +210,9 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
                 check(parts.home.themeAssets.open("installed", "front.webp")!!.use { it.readBytes() }.contentEquals(second)) { "The open Home took the update" }
                 parts.await("The Themes page did not close") { themesPage == null }
 
+                choose("classic")
+                choose("installed")
+                shows(first) // release 3 has the picture of release 1 again
                 choose("classic")
                 openPage()
                 check(dir.deleteRecursively())

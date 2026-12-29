@@ -41,12 +41,15 @@ private const val GAP = 22
  * the user has left the row that asked for it by then.
  */
 internal fun MainActivity.openThemes() {
+    if (readingThemes) return // a second OK must not open the page again after it was closed
+    readingThemes = true
     val from = currentFocus
     val vocab = themeVocab()
     themeAssets.lookAgain(inUse = homePack.id)
     Thread {
         val packs = themePacks(themeAssets.ids(), vocab, themeAssets::json)
         ui.post {
+            readingThemes = false
             if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE && currentFocus === from) openThemes(packs)
         }
     }.start()
@@ -119,6 +122,7 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     // One thread of its own, so the pictures do not wait behind the apps and icons on io.
     Thread {
         for (cell in cells) {
+            if (!dialog.isShowing) break
             val art = attempt("Preview of ${cell.tag}") { decodeTheme(themeAssets, cell.tag.toString(), "preview.webp", w, w * 9 / 16) } // it is only its name then
             if (art != null) ui.post { if (dialog.isShowing) (cell.getChildAt(0) as ImageView).setImageBitmap(art) } // not after the page closed
         }
