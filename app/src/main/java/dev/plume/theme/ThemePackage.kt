@@ -33,9 +33,9 @@ internal object ThemePackage {
     private const val FORMAT = 1
 
     /**
-     * Copies the ZIP of the package in [input] to [zip] and checks it. A refusal throws [ThemeException]; on every
-     * failure [zip] is deleted. The caller closes [input]. [imageSize] gives a picture's width and height, null when it
-     * is not a picture.
+     * Copies the ZIP of the package in [input] to [zip] and checks it. A refusal throws [ThemeException], a failed
+     * read or write an IOException; on every failure [zip] is deleted. The caller closes [input]. [imageSize] gives a
+     * picture's width and height, null when it is not a picture.
      */
     fun check(
         input: InputStream, zip: File, keys: List<PublicKey>, bundled: Set<String>, app: Int, vocab: Vocab,
@@ -49,9 +49,6 @@ internal object ThemePackage {
                 ZipFile(zip).use { read(it, bundled, app, vocab, imageSize) }
             } catch (e: ZipException) {
                 fail("Theme package ZIP is broken: ${e.message}")
-            } catch (e: IllegalArgumentException) {
-                // Older Android throws this for a file name that is not UTF-8.
-                throw e as? ThemeException ?: ThemeException("Theme package ZIP is broken: ${e.message}")
             }
             passed = true
             return manifest
@@ -104,7 +101,11 @@ internal object ThemePackage {
 
     private fun read(file: ZipFile, bundled: Set<String>, app: Int, vocab: Vocab, imageSize: (InputStream) -> Pair<Int, Int>?): ThemeManifest {
         if (file.size() > MAX_ENTRIES) fail("Theme package has more than $MAX_ENTRIES files")
-        val entries = file.entries().toList()
+        val entries = try {
+            file.entries().toList()
+        } catch (e: IllegalArgumentException) { // older Android, for a name that is not UTF-8
+            fail("Theme package ZIP is broken: ${e.message}")
+        }
         val limits = mapOf("manifest.json" to MAX_MANIFEST, "theme.json" to ThemeFile.MAX_FILE)
         val names = HashSet<String>()
         for (entry in entries) {

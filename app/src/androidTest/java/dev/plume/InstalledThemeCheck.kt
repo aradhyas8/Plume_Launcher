@@ -3,6 +3,7 @@ package dev.plume
 import android.app.Instrumentation
 import android.graphics.BitmapFactory
 import dev.plume.home.ICONS
+import dev.plume.home.TopRow
 import dev.plume.theme.PackageBuilder
 import dev.plume.theme.ThemeException
 import dev.plume.theme.ThemePackage
@@ -22,10 +23,9 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
 
     /** The value sets of MainActivity.themeVocab, without starting Home. */
     private val vocab = Vocab(
-        topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
-        rowSizes = setOf("standard", "large", "largest"), rowAligns = setOf("left", "centre", "right"),
-        clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
-        cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"), icons = ICONS.keys)
+        topBarKeys = TopRow.TOP_KEYS.values.toSet(), rowSizes = MainActivity.ROW_SIZES.keys, rowAligns = MainActivity.ROW_ALIGN.keys,
+        clockSizes = MainActivity.CLOCK_SIZES.keys, clockFaces = MainActivity.CLOCK_STYLES.keys, cardsRows = MainActivity.CARDS_ROWS.keys,
+        names = setOf("focus", "always", "never"), icons = ICONS.keys)
 
     fun run(test: (String, () -> Unit) -> Unit) {
         try {
@@ -33,6 +33,7 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
             test("aChangedByteIsRefused", ::changed)
             test("aSignatureThatIsNotDerIsRefused", ::garbled)
             test("aNameTwiceIsRefused", ::twice)
+            test("aNameThatIsNotUtf8IsRefused", ::badName)
         } finally {
             zip.delete()
         }
@@ -88,5 +89,11 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
         val zipped = PackageBuilder.zip(content + ("bh.webp" to content.getValue("bg.webp")))
         // Some Android versions refuse the ZIP itself before Plume sees the name.
         refused(PackageBuilder.sign(PackageBuilder.rename(zipped, "bh.webp", "bg.webp"), key.private), "twice", "ZIP is broken")
+    }
+
+    private fun badName() {
+        val content = entries()
+        val zipped = PackageBuilder.zip(content + ("bh.webp" to content.getValue("bg.webp")))
+        refused(PackageBuilder.sign(PackageBuilder.rename(zipped, "bh.webp", "b\u00ff.webp"), key.private), "may not have", "ZIP is broken")
     }
 }

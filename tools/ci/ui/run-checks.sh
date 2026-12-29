@@ -80,7 +80,7 @@ failed=""
 advisory_failed=""
 
 # New checks are advisory until each has three clean CI runs, then remove it from this list.
-advisory_checks="CueFocus InputFocus FocusState ColumnActions"
+advisory_checks="CueFocus InputFocus FocusState ColumnActions InstalledTheme"
 advisory() {
     case " $advisory_checks " in *" $1 "*) return 0 ;; esac
     return 1
