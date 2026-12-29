@@ -7,7 +7,11 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.PublicKey
 import java.security.Signature
 import java.security.SignatureException
@@ -22,6 +26,9 @@ internal data class ThemeManifest(val id: String, val release: Int, val minApp: 
  * signature (DER, SHA-256), then a ZIP to the end. The signature covers the marker, the format and the ZIP.
  * The ZIP is flat: manifest.json, theme.json and pictures. It is read with [ZipFile] only, so what is checked here is
  * what is read later.
+ *
+ * Installed, only the ZIP stays, as `<id>/<release>.zip`. The highest release of a theme is the one in use: there is no
+ * other record, so the rename that puts a release there also makes it active.
  */
 internal object ThemePackage {
     const val MAX_PACKAGE = 5 * 1024 * 1024
@@ -31,9 +38,79 @@ internal object ThemePackage {
     private const val MAX_SIGNATURE = 256
     private const val MARKER = "PLTH"
     private const val FORMAT = 1
+    private val RELEASE = Regex("([1-9][0-9]{0,9})\\.zip")
 
     /**
-     * Copies the ZIP of the package in [input] to [zip] and checks it. A refusal throws [ThemeException], a failed
+     * Installs the package in [input] below [root] and returns what it says of itself. A refusal ([ThemeException]) or a
+     * failed read or write (IOException) leaves the installed releases as they are. An update must keep every setting,
+     * value and start value, because a start value the user chose is not stored; [settings] gives the stored ones of a theme.
+     * The release that was in use stays, for a Home that still shows it and as the one to go back to. Only that one: a Home
+     * left open through two updates has no files left and leaves out the pictures it reads after that.
+     * Slow: never on the UI thread. For the rest see [check].
+     */
+    @Synchronized
+    fun install(
+        input: InputStream, root: File, keys: List<PublicKey>, bundled: Set<String>, app: Int, vocab: Vocab,
+        settings: (String) -> Map<String, String>, imageSize: (InputStream) -> Pair<Int, Int>?,
+    ): ThemeManifest {
+        if (!root.isDirectory && !root.mkdirs()) throw IOException("Cannot create $root")
+        val part = File(root, "package.part") // always this name: what a power cut left is written over
+        try {
+            val manifest = check(input, part, keys, bundled, app, vocab, imageSize)
+            val dir = File(root, manifest.id)
+            val there = releases(dir)
+            // One that does not read counts as not there: it must not keep a good one out.
+            val good = there.mapNotNull { release -> pack(file(dir, release), manifest.id, vocab)?.let { release to it } }
+            good.firstOrNull()?.let { (release, old) ->
+                if (manifest.release == release && release == there.first()) return manifest // in use already: nothing changes
+                if (manifest.release < release) fail("Theme release ${manifest.release} is older than the installed $release")
+                keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, settings(manifest.id)))
+            }
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
+            Files.move(part.toPath(), file(dir, manifest.release).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            val before = good.firstOrNull { it.first < manifest.release }?.first
+            for (release in there) if (release != manifest.release && release != before) file(dir, release).delete()
+            return manifest
+        } finally {
+            part.delete()
+        }
+    }
+
+    /** The release in use in the folder [dir] of a theme; null when it is not installed. */
+    fun installed(dir: File): File? = releases(dir).firstOrNull()?.let { file(dir, it) }
+
+    /** The file [name] of the installed [zip], null when it has none. It is in memory: no ZIP stays open, and the stream can be reset. */
+    fun open(zip: File, name: String): InputStream? = ZipFile(zip).use { file ->
+        file.getEntry(name)?.let { entry -> file.getInputStream(entry).use { it.readBytes() }.inputStream() }
+    }
+
+    private fun file(dir: File, release: Int) = File(dir, "$release.zip")
+
+    /** Newest first, as numbers: 10 comes before 9. */
+    private fun releases(dir: File): List<Int> =
+        dir.list().orEmpty().mapNotNull { RELEASE.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }.sortedDescending()
+
+    private fun json(zip: File): ByteArray = open(zip, "theme.json")?.use { it.readBytes() } ?: throw IOException("$zip has no theme.json")
+
+    private fun pack(zip: File, id: String, vocab: Vocab): Pack? = try {
+        ThemeFile.parse(json(zip), id, vocab)
+    } catch (e: IOException) {
+        null
+    } catch (e: IllegalArgumentException) { // a ThemeException, or a broken name in the ZIP on older Android
+        null
+    }
+
+    private fun keepsSettings(old: Pack, new: Pack) {
+        for (was in old.states) {
+            if (was.title == null) continue
+            val now = new.states.find { it.name == was.name && it.title != null } ?: fail("Theme update drops the setting ${was.name}")
+            (was.values - now.values.toSet()).firstOrNull()?.let { fail("Theme update drops the value $it of the setting ${was.name}") }
+            if (now.values[0] != was.values[0]) fail("Theme update changes the start value of the setting ${was.name}")
+        }
+    }
+
+    /**
+     * Copies the ZIP of the package in [input] to [zip], flushed to storage, and checks it. A refusal throws [ThemeException], a failed
      * read or write an IOException; on every failure [zip] is deleted. The caller closes [input]. [imageSize] gives a
      * picture's width and height, null when it is not a picture.
      */
@@ -88,6 +165,7 @@ internal object ThemePackage {
                 verifiers.forEach { it.update(buffer, 0, n) }
                 out.write(buffer, 0, n)
             }
+            out.fd.sync() // before any rename, or a power cut could leave a named file without its bytes
         }
         val trusted = verifiers.any {
             try {
