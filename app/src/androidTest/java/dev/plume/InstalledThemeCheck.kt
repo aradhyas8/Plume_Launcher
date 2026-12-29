@@ -1,19 +1,25 @@
 package dev.plume
 
 import android.app.Instrumentation
+import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
 import dev.plume.home.ICONS
+import dev.plume.home.ThemePictures
 import dev.plume.home.TopRow
 import dev.plume.theme.PackageBuilder
+import dev.plume.theme.ThemeAssets
 import dev.plume.theme.ThemeException
 import dev.plume.theme.ThemePackage
 import dev.plume.theme.Vocab
+import dev.plume.theme.themeSettingKey
 import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipFile
 
 /**
  * Theme packages with Android's own ZIP, signature and picture code, which differ from the JVM's; the full table of
- * refusals is ThemePackageTest. The package is the debug build's sample theme atlas under another id.
+ * refusals is ThemePackageTest. Then an install, a start of Home with it and an update. The package is the debug build's sample theme atlas under another id.
  * -e class dev.plume.InstalledThemeCheck.
  */
 class InstalledThemeCheck(private val runner: Instrumentation) {
@@ -34,26 +40,29 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
             test("aSignatureThatIsNotDerIsRefused", ::garbled)
             test("aNameTwiceIsRefused", ::twice)
             test("aNameThatIsNotUtf8IsRefused", ::badName)
+            test("anInstalledThemeStartsHomeAndUpdates", ::home)
         } finally {
             zip.delete()
         }
     }
 
-    private fun entries(): Map<String, ByteArray> {
+    private fun entries(release: String = "1"): Map<String, ByteArray> {
         val assets = context.assets
         val files = assets.list("themes/atlas")!!.associateWith { name -> assets.open("themes/atlas/$name").use { it.readBytes() } }
         val theme = files.getValue("theme.json").toString(Charsets.UTF_8)
         val renamed = theme.replaceFirst("\"id\": \"atlas\"", "\"id\": \"installed\"")
         check(renamed != theme) { "atlas has no id to replace" }
-        return files + ("theme.json" to renamed.toByteArray()) + ("manifest.json" to PackageBuilder.manifest("installed"))
+        return files + ("theme.json" to renamed.toByteArray()) + ("manifest.json" to PackageBuilder.manifest("installed", release))
     }
 
     private fun read(bytes: ByteArray) = bytes.inputStream().use { input ->
-        ThemePackage.check(input, zip, listOf(key.public), setOf("atlas"), 1, vocab) { stream ->
-            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeStream(stream, null, o)
-            if (o.outWidth > 0) o.outWidth to o.outHeight else null
-        }
+        ThemePackage.check(input, zip, listOf(key.public), setOf("atlas"), 1, vocab, ::imageSize)
+    }
+
+    private fun imageSize(stream: InputStream): Pair<Int, Int>? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(stream, null, o)
+        return if (o.outWidth > 0) o.outWidth to o.outHeight else null
     }
 
     private fun refused(bytes: ByteArray, vararg reasons: String) {
@@ -95,5 +104,56 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
         val content = entries()
         val zipped = PackageBuilder.zip(content + ("bh.webp" to content.getValue("bg.webp")))
         refused(PackageBuilder.sign(PackageBuilder.rename(zipped, "bh.webp", "b\u00ff.webp"), key.private), "may not have", "ZIP is broken")
+    }
+
+    /** Home starts with release 1, keeps it through an update, and shows release 2, with the user's setting, when it starts again. */
+    private fun home() {
+        val root = ThemeAssets.folder(context)
+        val parts = ThemePartsCheck(runner)
+        val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+        fun install(release: String, picture: String) {
+            // front.webp is another picture in each release.
+            val content = entries(release).let { it + ("front.webp" to it.getValue(picture)) }
+            PackageBuilder.sign(PackageBuilder.zip(content), key.private).inputStream().use { input ->
+                ThemePackage.install(input, root, listOf(key.public), setOf("atlas"), 1, vocab, { emptyMap() }, ::imageSize)
+            }
+        }
+        fun front() = parts.home.themeAssets.open("installed", "front.webp")!!.use { it.readBytes() }
+        fun start() {
+            parts.home = runner.startActivitySync(
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+            parts.awaitHome()
+            parts.builds("installed")
+        }
+        val first = entries().getValue("front.webp")
+        val second = entries().getValue("bg.webp")
+        check(!first.contentEquals(second)) { "The two pictures are the same" }
+        File(root, "installed").deleteRecursively()
+        try {
+            parts.session {
+                install("1", "front.webp")
+                parts.open("installed", "dark")
+                parts.builds("installed")
+                install("2", "bg.webp")
+                check(front().contentEquals(first)) { "The open Home took a picture of the update" }
+                // A theme in the APK never takes a file from an installed one with its id.
+                File(root, "atlas").mkdirs()
+                File(root, "atlas/1.zip").writeBytes(PackageBuilder.zip(mapOf("other.webp" to first)))
+                check(parts.home.themeAssets.open("atlas", "other.webp") == null) { "atlas took a file from storage" }
+                val picture = ThemePictures(context, parts.home.themeAssets, parts.home.pictures, parts.home.io, parts.home.posterIo, parts.home.ui)
+                for (theme in listOf("installed", "atlas")) {
+                    val size = checkNotNull(picture.themeSize(theme, "front.webp"))
+                    val whole = checkNotNull(picture.themeFile(theme, "front.webp", 0, 0)) { "$theme: front.webp is not decoded" }
+                    check(whole.width to whole.height == size) { "$theme: front.webp is ${whole.width}x${whole.height}, not $size" }
+                }
+                parts.finish()
+                prefs.edit().putString(themeSettingKey("installed", "feel"), "quick").commit()
+                start()
+                check(front().contentEquals(second)) { "Home did not start with the update" }
+                check(parts.home.homePack.values["feel"] == "quick") { "The setting is lost" }
+            }
+        } finally {
+            for (id in listOf("installed", "atlas")) File(root, id).deleteRecursively()
+        }
     }
 }

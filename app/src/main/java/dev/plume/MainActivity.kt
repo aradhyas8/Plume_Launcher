@@ -243,8 +243,8 @@ class MainActivity : Activity() {
     internal val layout get() = homeLayout ?: HomeLayout(this).also { homeLayout = it }
     internal val prefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
     internal val watchData by lazy { Watch(applicationContext, prefs) }
-    /** The single entry point for bundled theme files, pictures and previews. */
-    internal val themeAssets by lazy { ThemeAssets(applicationContext.assets) }
+    /** The single entry point for theme files, pictures and previews, bundled and installed. */
+    internal val themeAssets by lazy { ThemeAssets(applicationContext) }
     internal lateinit var homePack: Pack
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
     internal var parts: Parts? = null
