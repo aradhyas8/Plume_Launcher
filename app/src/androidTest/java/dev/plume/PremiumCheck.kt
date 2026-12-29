@@ -38,7 +38,8 @@ class PremiumCheck(private val runner: Instrumentation) {
 
     fun run(test: (String, () -> Unit) -> Unit) = parts.session {
         test("pairing installs two themes and one fails, then Choose a theme", ::installFlow)
-        test("a 401 gives a new secret", ::rekey)
+        test("a stored 401 gives a new secret and pairs again", ::rekey)
+        test("a new TV that gets a 401 shows the error and does not loop", ::newTv401)
         test("the secret file is encrypted and the plain fallback reads back", ::secretFiles)
     }
 
@@ -282,20 +283,21 @@ class PremiumCheck(private val runner: Instrumentation) {
     }
 
     private fun rekey() {
-        val secrets = Collections.synchronizedList(ArrayList<String>())
-        var themesCalls = 0
+        val before = newSecret()
+        val paired = Collections.synchronizedList(ArrayList<String>())
+        val themesSecrets = Collections.synchronizedList(ArrayList<String>())
         var pairs = 0
         TestServer { request ->
             val auth = request.headers["authorization"].orEmpty().removePrefix("Bearer ")
             when {
                 request.method == "POST" && request.path == "/v1/pair" -> {
-                    secrets += auth
+                    paired += auth
                     pairs++
                     Reply(200, """{"status":"waiting","code":"REKEY$pairs","expiresIn":900}""")
                 }
                 request.path.startsWith("/v1/themes?app=") -> {
-                    themesCalls++
-                    if (themesCalls == 1) Reply(401, "{}") else Reply(202, "")
+                    themesSecrets += auth
+                    if (auth == before) Reply(401, "{}") else Reply(202, "")
                 }
                 else -> Reply(404, "{}")
             }
@@ -303,11 +305,42 @@ class PremiumCheck(private val runner: Instrumentation) {
             withHome {
                 premiumUrl = server.base
                 premiumKeys = keyText
+                TvSecret.store(context, before)
                 openPremiumViaThemes()
-                await("A 401 did not make a new secret and pair again", timeoutMs = 10_000) { secrets.size >= 2 }
-                check(secrets[0] != secrets[1]) { "The secret did not change after 401" }
-                check(TvSecret.read(context) == secrets[1]) { "The new secret is not stored" }
-                await("The new pairing code is not on the page") { hasText(premiumPage, "REKEY2") }
+                await("A 401 did not make a new secret and pair again", timeoutMs = 10_000) { paired.isNotEmpty() }
+                check(themesSecrets.firstOrNull() == before) { "The stored secret was not tried first" }
+                val fresh = paired[0]
+                check(fresh != before) { "The secret did not change after 401" }
+                check(TvSecret.read(context) == fresh) { "The new secret is not stored" }
+                await("The new pairing code is not on the page") { hasText(premiumPage, "REKEY1") }
+            }
+        }
+    }
+
+    private fun newTv401() {
+        val paired = Collections.synchronizedList(ArrayList<String>())
+        var pairs = 0
+        TestServer { request ->
+            val auth = request.headers["authorization"].orEmpty().removePrefix("Bearer ")
+            when {
+                request.method == "POST" && request.path == "/v1/pair" -> {
+                    paired += auth
+                    pairs++
+                    Reply(200, """{"status":"waiting","code":"NEWTV$pairs","expiresIn":900}""")
+                }
+                request.path.startsWith("/v1/themes?app=") -> Reply(401, "{}")
+                else -> Reply(404, "{}")
+            }
+        }.use { server ->
+            withHome {
+                premiumUrl = server.base
+                premiumKeys = keyText
+                openPremiumViaThemes()
+                await("A new TV that gets a 401 did not show the error") {
+                    hasText(premiumPage, context.getString(R.string.premium_server_problem))
+                }
+                check(pairs == 1 && paired.size == 1) { "A new TV paired $pairs times after a 401" }
+                check(TvSecret.read(context) == paired[0]) { "A new TV changed its secret after a 401" }
             }
         }
     }
