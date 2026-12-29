@@ -57,6 +57,7 @@ class ActivityTest : Instrumentation() {
     private var taskRetentionOnly = false
     private var layoutFitOnly = false
     private var partsOnly = false
+    private var installedOnly = false
     private var motionOnly = false
     private var focusThemeOnly = false
     private var only: String? = null
@@ -88,6 +89,7 @@ class ActivityTest : Instrumentation() {
         taskRetentionOnly = arguments?.getString("class") == BackgroundTaskRetentionCheck::class.java.name
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         partsOnly = arguments?.getString("class") == ThemePartsCheck::class.java.name
+        installedOnly = arguments?.getString("class") == InstalledThemeCheck::class.java.name
         motionOnly = arguments?.getString("class") == ThemeMotionCheck::class.java.name
         focusThemeOnly = arguments?.getString("class") == ThemeFocusCheck::class.java.name
         start()
@@ -162,6 +164,11 @@ class ActivityTest : Instrumentation() {
         }
         if (partsOnly) {
             ThemePartsCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (installedOnly) {
+            InstalledThemeCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }
@@ -390,6 +397,7 @@ class ActivityTest : Instrumentation() {
         }
         if (cueOnly) result.putInt("numtests", 1)
         if (cueFocusOnly) result.putInt("numtests", 9)
+        if (installedOnly) result.putInt("numtests", 5)
         if (inputOnly) result.putInt("numtests", 9)
         if (focusStateOnly) result.putInt("numtests", 11)
         sendStatus(1, result)

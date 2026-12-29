@@ -31,6 +31,7 @@ Physical TV testing is required only when a change touches: D-pad/focus remappin
 | Theme parts, theme settings | `ThemePartsCheck` |
 | Theme motion, layers, panels | `ThemeMotionCheck` |
 | Theme states that follow focus | `ThemeFocusCheck` |
+| Theme packages | `InstalledThemeCheck` |
 | Sizes, rows, layout | `LayoutFitCheck` |
 | Cue settings and requests | `CueSettingsCheck` |
 | Cue focus, keys, alerts over apps | `CueFocusCheck` |

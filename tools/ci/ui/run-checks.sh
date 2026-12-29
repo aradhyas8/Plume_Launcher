@@ -80,15 +80,15 @@ failed=""
 advisory_failed=""
 
 # New checks are advisory until each has three clean CI runs, then remove it from this list.
-advisory_checks="CueFocus InputFocus FocusState ColumnActions"
+advisory_checks="CueFocus InputFocus FocusState ColumnActions InstalledTheme"
 advisory() {
     case " $advisory_checks " in *" $1 "*) return 0 ;; esac
     return 1
 }
 
-# Group membership by check name: themes are the four theme checks, home is the rest,
+# Group membership by check name: themes are the five theme checks, home is the rest,
 # smoke is what has broken on Android 12 only.
-theme_checks="ThemeParts ThemeMotion ThemeFocus LayoutFit"
+theme_checks="ThemeParts ThemeMotion ThemeFocus InstalledTheme LayoutFit"
 wanted() {
     case $group in
         all) return 0 ;;
@@ -162,6 +162,8 @@ run_check ThemeParts dev.plume.ThemePartsCheck "$t_instrument_parts"
 run_check ThemeMotion dev.plume.ThemeMotionCheck "$t_instrument_motion"
 # Theme refinements: focus states, pages, two-size titles, power, own icons, 960 and 1280 dp (Harbor).
 run_check ThemeFocus dev.plume.ThemeFocusCheck "$t_instrument_focus"
+# A signed theme package read with Android's own ZIP, signature and picture code.
+run_check InstalledTheme dev.plume.InstalledThemeCheck
 run_check AppPictures dev.plume.AppPicturesCheck
 run_check GalleryPreview dev.plume.GalleryPreviewTest
 # It lets Plume draw over other apps, and that stays on: after the other Home checks.

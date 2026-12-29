@@ -26,8 +26,8 @@ internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = 
 internal const val SHOW_PICTURE = "show.picture"
 
 /** The biggest picture file a theme may bring, in px. */
-private const val MAX_PICTURE_W = 1920
-private const val MAX_PICTURE_H = 1080
+internal const val MAX_PICTURE_W = 1920
+internal const val MAX_PICTURE_H = 1080
 
 /** How far a [w] x [h] picture can be halved and still cover [toW] x [toH]; 0 is a side that takes the picture's own size. */
 internal fun pictureSample(w: Int, h: Int, toW: Int, toH: Int): Int {
