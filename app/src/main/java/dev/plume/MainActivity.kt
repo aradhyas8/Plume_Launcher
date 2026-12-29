@@ -246,6 +246,8 @@ class MainActivity : Activity() {
     /** The single entry point for theme files, pictures and previews, bundled and installed. */
     internal val themeAssets by lazy { ThemeAssets(applicationContext) }
     internal lateinit var homePack: Pack
+    /** The Themes page was asked for and its list is being read. */
+    internal var readingThemes = false
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
     internal var parts: Parts? = null
         private set

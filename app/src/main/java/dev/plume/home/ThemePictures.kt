@@ -60,7 +60,7 @@ private fun boundsOf(stream: InputStream): BitmapFactory.Options {
 }
 
 /** [file] of the theme [id], at least [w] x [h] px where it has them. Opened once: opening an installed one reads it whole. */
-private fun decodeTheme(assets: ThemeAssets, id: String, file: String, w: Int, h: Int): Bitmap? = opened(assets, id, file).use { stream ->
+internal fun decodeTheme(assets: ThemeAssets, id: String, file: String, w: Int, h: Int): Bitmap? = opened(assets, id, file).use { stream ->
     stream.mark(Int.MAX_VALUE)
     val o = boundsOf(stream)
     stream.reset()

@@ -8,13 +8,18 @@ import java.io.InputStream
 /**
  * The one place that knows where a theme's files live: `themes/<id>/...` in the APK, else the installed release
  * ([ThemePackage]). Storage is not touched for a file that is in the APK. An installed theme stays on the release it was
- * first read from for the life of this object, one screen, so an update never mixes the files of two releases.
+ * first read from, so an update never mixes the files of two releases; see [lookAgain].
  */
 internal class ThemeAssets(private val context: Context) {
     private val releases = HashMap<String, File>()
 
-    /** Every bundled folder name; folders without a theme file are filtered by the caller. */
-    fun ids(): List<String> = context.assets.list(THEMES)?.toList().orEmpty()
+    /** Every folder name, in the APK and installed; folders without a theme file are filtered by the caller. Not on the UI thread. */
+    fun ids(): List<String> = (context.assets.list(THEMES)?.toList().orEmpty() + folder(context).list()?.toList().orEmpty()).distinct()
+
+    /** Every theme but [inUse], the one on screen, is read from its newest release from now on. */
+    fun lookAgain(inUse: String) {
+        synchronized(releases) { releases.keys.retainAll(setOf(inUse)) }
+    }
 
     fun json(id: String): ByteArray? = open(id, "theme.json")?.use { it.readBytes() }
 

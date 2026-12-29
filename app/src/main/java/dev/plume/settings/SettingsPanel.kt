@@ -58,7 +58,6 @@ import dev.plume.home.clockStyle
 import dev.plume.home.setValue
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
-import dev.plume.theme.themePacks
 import dev.plume.home.component
 import dev.plume.home.clockSize
 import dev.plume.home.fitInk
@@ -324,7 +323,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
         },
-        R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes(themePacks(themeAssets.ids(), themeVocab()) { id -> themeAssets.json(id) }) },
+        R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes() },
         R.string.theme_settings to Triple(getString(R.string.theme_settings), "$packName  ›") { renderSettings(-1) },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
         R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
