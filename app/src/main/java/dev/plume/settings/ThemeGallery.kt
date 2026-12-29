@@ -3,7 +3,6 @@ package dev.plume.settings
 import android.app.Activity
 import android.app.Application
 import android.app.Dialog
-import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
@@ -21,10 +20,13 @@ import android.widget.TextView
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.R
+import dev.plume.home.attempt
+import dev.plume.home.decodeTheme
 import dev.plume.theme.CLASSIC_PACK
 import dev.plume.theme.THEME_FAILS
 import dev.plume.theme.THEME_PACK
 import dev.plume.theme.ThemePack
+import dev.plume.theme.themePacks
 import dev.plume.ui.dp
 import dev.plume.ui.label
 
@@ -33,6 +35,22 @@ internal var themesPage: Dialog? = null
 
 private const val ACROSS = 4
 private const val GAP = 22
+
+/**
+ * Reads the themes on a thread of its own (io can be busy with the wallpaper), then opens the page. It stays closed when
+ * the user has left the row that asked for it by then.
+ */
+internal fun MainActivity.openThemes() {
+    val from = currentFocus
+    val vocab = themeVocab()
+    themeAssets.lookAgain(inUse = homePack.id)
+    Thread {
+        val packs = themePacks(themeAssets.ids(), vocab, themeAssets::json)
+        ui.post {
+            if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE && currentFocus === from) openThemes(packs)
+        }
+    }.start()
+}
 
 /** Every theme with its picture (`themes/<id>/preview.webp`), on one screen. OK uses the one in focus; Back changes nothing. */
 internal fun MainActivity.openThemes(packs: List<ThemePack>) {
@@ -56,18 +74,16 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
         for ((i, pack) in four.withIndex()) {
             val cell = themeCell(pack, w) {
                 dialog.dismiss()
-                // Committed first, so a start after a crash reads it, and with the crash-guard count cleared: picking a
-                // pack is a fresh start for it (§4.8). User prefs are untouched.
                 if (pack.id != homePack.id) {
-                    if (!prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
-                    // Stored settings the file no longer reads with: a new start drops them (see onCreate).
-                    else {
-                        val next = readSettings(pack.id, themeSettings(prefs.all, pack.id)).getOrNull()
-                        if (next != null) {
-                            closeLauncherSettings()
-                            showPack(next)
-                        } else recreate()
-                    }
+                    val next = readSettings(pack.id, themeSettings(prefs.all, pack.id)).getOrNull()
+                    // One that no longer reads is not stored. Else it is committed first, so a start after a crash reads it, and
+                    // with the crash-guard count cleared: picking a pack is a fresh start for it (§4.8). User prefs are untouched.
+                    if (next == null && readSettings(pack.id, emptyMap()).isFailure ||
+                        !prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
+                    else if (next != null) {
+                        closeLauncherSettings()
+                        showPack(next)
+                    } else recreate() // stored settings the file no longer reads with: a new start drops them (see onCreate)
                 }
             }
             cells += cell
@@ -103,7 +119,7 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     // One thread of its own, so the pictures do not wait behind the apps and icons on io.
     Thread {
         for (cell in cells) {
-            val art = try { themeAssets.open(cell.tag.toString(), "preview.webp")?.use(BitmapFactory::decodeStream) } catch (_: Exception) { null } // it is only its name then
+            val art = attempt("Preview of ${cell.tag}") { decodeTheme(themeAssets, cell.tag.toString(), "preview.webp", w, w * 9 / 16) } // it is only its name then
             if (art != null) ui.post { if (dialog.isShowing) (cell.getChildAt(0) as ImageView).setImageBitmap(art) } // not after the page closed
         }
     }.start()

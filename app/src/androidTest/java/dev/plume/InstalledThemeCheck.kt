@@ -3,23 +3,32 @@ package dev.plume
 import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
 import dev.plume.home.ICONS
 import dev.plume.home.ThemePictures
 import dev.plume.home.TopRow
+import dev.plume.settings.openLauncherSettings
+import dev.plume.settings.openThemes
+import dev.plume.settings.themesPage
 import dev.plume.theme.PackageBuilder
 import dev.plume.theme.ThemeAssets
 import dev.plume.theme.ThemeException
 import dev.plume.theme.ThemePackage
 import dev.plume.theme.Vocab
 import dev.plume.theme.themeSettingKey
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.CountDownLatch
 import java.util.zip.ZipFile
 
 /**
  * Theme packages with Android's own ZIP, signature and picture code, which differ from the JVM's; the full table of
- * refusals is ThemePackageTest. Then an install, a start of Home with it and an update. The package is the debug build's sample theme atlas under another id.
+ * refusals is ThemePackageTest. Then an install, a start of Home with it, an update, and the Themes page with it. The package is the debug build's sample theme atlas under another id.
  * -e class dev.plume.InstalledThemeCheck.
  */
 class InstalledThemeCheck(private val runner: Instrumentation) {
@@ -41,6 +50,7 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
             test("aNameTwiceIsRefused", ::twice)
             test("aNameThatIsNotUtf8IsRefused", ::badName)
             test("anInstalledThemeStartsHomeAndUpdates", ::home)
+            test("theThemesPageUsesAnInstalledTheme", ::gallery)
         } finally {
             zip.delete()
         }
@@ -106,18 +116,111 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
         refused(PackageBuilder.sign(PackageBuilder.rename(zipped, "bh.webp", "b\u00ff.webp"), key.private), "may not have", "ZIP is broken")
     }
 
+    /** front.webp is another picture in each release: [picture] of the sample. */
+    private fun install(release: String, picture: String, more: Map<String, ByteArray> = emptyMap()) {
+        val content = entries(release).let { it + ("front.webp" to it.getValue(picture)) + more }
+        PackageBuilder.sign(PackageBuilder.zip(content), key.private).inputStream().use { input ->
+            ThemePackage.install(input, ThemeAssets.folder(context), listOf(key.public), setOf("atlas"), 1, vocab, { emptyMap() }, ::imageSize)
+        }
+    }
+
+    /**
+     * An installed theme is listed, chosen, set, left and chosen again on one screen. Pictures that wait while the user goes
+     * away and an update arrives do not show the old release, and a theme that no longer reads changes nothing.
+     */
+    private fun gallery() {
+        val dir = File(ThemeAssets.folder(context), "installed")
+        val parts = ThemePartsCheck(runner)
+        val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+        val large = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        fun cells(): List<ImageView> = ArrayList<ImageView>().also { found ->
+            fun walk(v: View) { if (v is ImageView) found += v else if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+            themesPage?.window?.decorView?.let(::walk)
+        }
+        fun id(v: View) = (v.parent as View).tag
+        fun openPage() {
+            parts.main { parts.home.openLauncherSettings(R.string.theme_pack) }
+            parts.await("Settings did not open") { parts.home.currentFocus?.parent === parts.home.settingsList }
+            parts.main { parts.home.openThemes() }
+            val inUse = parts.main { parts.home.homePack.id }
+            parts.await("The Themes page did not open on $inUse") { themesPage?.currentFocus?.let(::id) == inUse }
+        }
+        fun pick(theme: String) = parts.main { cells().single { id(it) == theme }.performClick() }
+        fun choose(theme: String) {
+            openPage()
+            pick(theme)
+            parts.await("$theme is not on screen") { parts.home.homePack.id == theme && themesPage == null && parts.home.currentFocus != null }
+        }
+        fun front() = parts.main { parts.home.pictures.snapshot().filterKeys { it.startsWith("installed front.webp ") }.values.toList() }
+        fun shows(bytes: ByteArray) {
+            parts.await("front.webp is not read") { parts.home.pictures.snapshot().keys.any { it.startsWith("installed front.webp ") } }
+            val wanted = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            check(front().all { it.sameAs(wanted) }) { "front.webp is of another release" }
+        }
+        val first = entries().getValue("front.webp")
+        val second = entries().getValue("bg.webp")
+        dir.deleteRecursively()
+        try {
+            parts.session {
+                install("1", "front.webp", mapOf("preview.webp" to large))
+                parts.open("classic", "dark")
+                val same = parts.home
+                openPage()
+                parts.await("The preview is not shown") { cells().single { id(it) == "installed" }.drawable != null }
+                parts.main {
+                    val cell = cells().single { id(it) == "installed" }
+                    check(cell.drawable.intrinsicWidth in cell.width until 2 * cell.width) { "The preview is ${cell.drawable.intrinsicWidth} px for ${cell.width}" }
+                }
+                pick("installed")
+                parts.await("The installed theme is not on screen") { parts.home.homePack.id == "installed" }
+                shows(first)
+                parts.inPlace { parts.home.parts!!.setState("feel", "quick") }
+                choose("classic")
+
+                // Pictures wait: release 1 is asked for, left, updated and chosen again before one is read.
+                val gate = CountDownLatch(1)
+                parts.home.io.execute { gate.await() }
+                try {
+                    choose("installed")
+                    choose("classic")
+                    install("2", "bg.webp")
+                    choose("installed")
+                } finally {
+                    gate.countDown()
+                }
+                parts.home.io.submit {}.get()
+                parts.main {}
+                shows(second)
+                check(parts.home.homePack.values["feel"] == "quick") { "The setting is lost" }
+                check(prefs.getString("theme_pack", null) == "installed") { "The choice is not stored" }
+
+                // An update of the theme on screen waits for the next Home.
+                install("3", "front.webp")
+                openPage()
+                pick("installed")
+                check(parts.home.themeAssets.open("installed", "front.webp")!!.use { it.readBytes() }.contentEquals(second)) { "The open Home took the update" }
+                parts.await("The Themes page did not close") { themesPage == null }
+
+                choose("classic")
+                openPage()
+                check(dir.deleteRecursively())
+                pick("installed")
+                parts.await("The Themes page did not close") { themesPage == null && parts.home.hasWindowFocus() }
+                check(parts.main { parts.home.homePack.id } == "classic" && prefs.getString("theme_pack", null) == "classic") { "A theme that does not read was chosen" }
+                check(parts.home === same && !same.isDestroyed) { "A new screen was started" }
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     /** Home starts with release 1, keeps it through an update, and shows release 2, with the user's setting, when it starts again. */
     private fun home() {
         val root = ThemeAssets.folder(context)
         val parts = ThemePartsCheck(runner)
         val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
-        fun install(release: String, picture: String) {
-            // front.webp is another picture in each release.
-            val content = entries(release).let { it + ("front.webp" to it.getValue(picture)) }
-            PackageBuilder.sign(PackageBuilder.zip(content), key.private).inputStream().use { input ->
-                ThemePackage.install(input, root, listOf(key.public), setOf("atlas"), 1, vocab, { emptyMap() }, ::imageSize)
-            }
-        }
         fun front() = parts.home.themeAssets.open("installed", "front.webp")!!.use { it.readBytes() }
         fun start() {
             parts.home = runner.startActivitySync(
