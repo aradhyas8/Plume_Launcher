@@ -364,6 +364,20 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
                     check(bar.thrown == 1) { "The failed release was tried again" }
                     uses(1)
                     parts.finish()
+
+                    // The only release, and one stored setting makes it throw: its start values, not Classic, and the setting stays.
+                    dir.deleteRecursively()
+                    install("1", "front.webp", edited("1", apps,
+                        "{ \"component\": \"topBar\", \"when\": [ { \"if\": { \"feel\": \"soft\" }, \"set\": { \"visible\": false } } ] }, $apps"))
+                    parts.start()
+                    check(bar.thrown == 2 && parts.home.homePack.values["feel"] == "soft") { "Not built with its start values" }
+                    check(prefs.getString(THEME_PACK, null) == "installed" && prefs.getString(setting, null) == "quick") { "The choice or the setting is lost" }
+                    parts.finish()
+                    dir.deleteRecursively()
+                    install("1", "front.webp")
+                    parts.start()
+                    uses(1)
+                    parts.finish()
                 } finally {
                     application.unregisterActivityLifecycleCallbacks(bar)
                 }

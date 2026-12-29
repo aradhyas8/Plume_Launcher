@@ -45,6 +45,7 @@ internal object ThemePackage {
      * Installs the package in [input] below [root] and returns what it says of itself. A refusal ([ThemeException]) or a
      * failed read or write (IOException) leaves the installed releases as they are. An update must keep every setting,
      * value and start value, because a start value the user chose is not stored; [settings] gives the stored ones of a theme.
+     * It must read with those too, unless the release in use does not either: then the user has the start values already.
      * One older release stays, for a Home that still shows it and as the one to go back to: the newest that was on screen.
      * A release that failed on this [app] is refused while an older one works.
      * Slow: never on the UI thread. For the rest see [check].
@@ -67,7 +68,8 @@ internal object ThemePackage {
                 val failed = good.map { it.first }.filter { isBad(dir, it, app) }.maxOrNull()
                 if (failed != null && !isBad(dir, release, app) && manifest.release <= failed) fail("Theme release $failed failed on this Plume, ${manifest.release} is not newer")
                 if (manifest.release < release) fail("Theme release ${manifest.release} is older than the installed $release")
-                keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, settings(manifest.id)))
+                val saved = settings(manifest.id).takeIf { pack(file(dir, release), manifest.id, vocab, it) != null }.orEmpty()
+                keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, saved))
             }
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
             bad(dir, manifest.release).delete() // it stood for a file that no longer reads
@@ -137,8 +139,8 @@ internal object ThemePackage {
 
     private fun json(zip: File): ByteArray = open(zip, "theme.json")?.use { it.readBytes() } ?: throw IOException("$zip has no theme.json")
 
-    private fun pack(zip: File, id: String, vocab: Vocab): Pack? = try {
-        ThemeFile.parse(json(zip), id, vocab)
+    private fun pack(zip: File, id: String, vocab: Vocab, settings: Map<String, String> = emptyMap()): Pack? = try {
+        ThemeFile.parse(json(zip), id, vocab, settings)
     } catch (e: IOException) {
         null
     } catch (e: IllegalArgumentException) { // a ThemeException, or a broken name in the ZIP on older Android

@@ -247,7 +247,8 @@ reachable:
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
    while a non-Classic pack builds, or two crashes within ten minutes, store Classic and show a toast. Classic itself is not guarded.
 5. An installed theme goes back to its older release before Classic: at once when the newer one does not parse or build, at the
-   next start after two deaths or crashes. The failed release is marked for this version of Plume (`<release>.bad`), is refused
+   next start after two deaths or crashes. With no older release, one that does not build with the stored settings is built with
+   its start values. The failed release is marked for this version of Plume (`<release>.bad`), is refused
    when it is installed again, and is tried again by another version of Plume. Crashes count for one release only. The only
    release of a theme is never marked, so the theme can always be chosen again.
 6. When none of an installed theme's files read, for example on a new TV after a restored backup, Classic is shown with one

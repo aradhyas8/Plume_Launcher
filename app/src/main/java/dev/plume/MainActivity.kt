@@ -1013,7 +1013,6 @@ class MainActivity : Activity() {
         clockSizes = CLOCK_SIZES.keys, clockFaces = CLOCK_STYLES.keys, cardsRows = CARDS_ROWS.keys,
         names = setOf("focus", "always", "never"), icons = ICONS.keys)
 
-    /** Builds Classic after the chosen pack threw while building (§4.8); a Classic failure itself propagates. */
     /**
      * The theme [id] with the user's settings, else with its start values, else from its older release, else Classic. Settings that
      * do not read together are deleted for a theme in the APK. An installed theme keeps them: its next release may read with them.
@@ -1042,19 +1041,29 @@ class MainActivity : Activity() {
         return true
     }
 
-    /** Builds [homePack]; one that throws gives way to its older release, then to Classic. */
-    private fun buildHome(): ViewGroup {
+    /**
+     * Builds [homePack]. An installed theme that throws gives way to its older release, then to its own [startValues], or a setting
+     * that cannot be reached from Classic would keep the user out. Then Classic.
+     */
+    private fun buildHome(startValues: Boolean = false): ViewGroup {
         val e = try {
             parts = if (homePack.custom) Parts(this, homePack) else null
             return HomeBuilder.buildHome(this, homePack, parts)
         } catch (e: Exception) { e } catch (e: StackOverflowError) { e }
-        if (homePack.id != CLASSIC_PACK && olderRelease(homePack.id, e.toString())) {
-            homePack = checkNotNull(loadHome(homePack.id).theme)
+        val id = homePack.id
+        if (olderRelease(id, e.toString())) {
+            homePack = checkNotNull(loadHome(id).theme)
             return buildHome()
+        }
+        if (!startValues && !themeAssets.bundled(id) && themeSettings(prefs.all, id).isNotEmpty()) {
+            android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored", e)
+            homePack = checkNotNull(loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale()).theme)
+            return buildHome(startValues = true)
         }
         return buildClassicHome(e)
     }
 
+    /** Builds Classic after the chosen pack threw while building (§4.8); a Classic failure itself propagates. */
     private fun buildClassicHome(e: Throwable): ViewGroup {
         if (homePack.id == CLASSIC_PACK) throw e
         android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)

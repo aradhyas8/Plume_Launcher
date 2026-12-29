@@ -142,9 +142,14 @@ class ThemeInstallTest {
             "layout":{"type":"column","children":[{"component":"apps","width":"fill","when":[$when2]}]}}""".toByteArray()
         fun packed(release: Int, when2: String) = PackageBuilder.sign(PackageBuilder.zip(files(release) + ("theme.json" to pair(when2))), key.private).inputStream()
         val both = mapOf("a" to "off", "b" to "off")
+        val apart = """{"if":{"a":"off","b":"off"},"set":{"visible":false}}"""
         install(packed(1, ""), both)
-        refused("at least one") { install(packed(2, """{"if":{"a":"off","b":"off"},"set":{"visible":false}}"""), both) }
+        refused("at least one") { install(packed(2, apart), both) }
         assertEquals("1", inUse())
+        // Restored settings that the release in use does not read with either must not keep its updates out.
+        dir.deleteRecursively()
+        for (release in 1..2) install(packed(release, apart), both)
+        assertEquals("2", inUse())
     }
 
     @Test fun theReleaseThatWasOnScreenStaysThroughTwoUpdates() {
