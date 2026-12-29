@@ -95,7 +95,7 @@ jobs:
             timeout -k 5 120 adb install -r app/build/outputs/apk/debug/app-debug.apk
             timeout -k 5 360 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || { echo "::error::Emulator did not report boot_completed within 360s."; exit 1; }
             sleep 10
-            sh tools/ci/perf/measure.sh dev.plume dev.plume.MainActivity | tee metrics.env
+            sh tools/ci/perf/measure.sh dev.plume dev.plume.MainActivity > metrics.env; rc=$?; cat metrics.env; exit $rc
 
       - name: Summary
         if: always()

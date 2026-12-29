@@ -10,10 +10,16 @@ demand via `workflow_dispatch`.
   gate** in this workflow: release APK growth over **100 KB** fails the job.
 - **device-metrics** — Android TV API 30 emulator (KVM, x86). Installs the
   debug APK and measures with adb (`tools/ci/perf/measure.sh`):
-  - cold start: `am start -W` TotalTime, 3 runs, median
-  - frames: `dumpsys gfxinfo` after a scripted KEYCODE_DPAD_* navigation
-  - memory: `dumpsys meminfo` TOTAL PSS after navigation and after theme
-    switches, 3 runs, median
+  - cold start: `am start -W` TotalTime, 3 runs (`RUNS` changes it): every
+    reading, the median and the worst
+  - frames: `dumpsys gfxinfo` over a scripted KEYCODE_DPAD_* navigation, counted
+    from after the launch
+  - memory: `dumpsys meminfo` TOTAL PSS after navigation
+
+A reading that adb did not give is `failed` and stays out of the median. Do not
+compare with reports that still have `cold_start_ms_total`: they show the average
+as the median, count a missing reading as 0, and their theme-switch figure never
+switched a theme.
 
 All thresholds are **report-only** except the APK size gate. A markdown table
 goes to the step summary; raw key=value metrics upload as the
