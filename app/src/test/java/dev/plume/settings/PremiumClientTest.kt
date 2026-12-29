@@ -78,7 +78,7 @@ class PremiumClientTest {
         for (status in listOf(401, 403, 404, 500, 503)) assertEquals(status, refused(Reply(status, "{}")) { themes() }.status)
         for (broken in listOf("{", "[]", "", "{}", """{"owner":null,"themes":[{"id":"../evil","release":1}],"needsUpdate":false}""", " ".repeat(PremiumClient.MAX_ANSWER)))
             refused(Reply(200, broken)) { themes() }
-        for (broken in listOf("{", "{}", """{"status":"waiting"}""")) refused(Reply(200, broken)) { pair("TV") }
+        for (broken in listOf("{", "{}", """{"status":"waiting"}""", """{"status":"waiting","code":"${"A".repeat(200)}","expiresIn":900}""")) refused(Reply(200, broken)) { pair("TV") }
         val gone = TestServer { Reply(200) }.apply { close() }
         assertFalse(assertThrows(IOException::class.java) { PremiumClient(gone.base, secret, app).themes() } is PremiumException)
     }
@@ -111,7 +111,7 @@ class PremiumClientTest {
 
     @Test fun aRefusedTvAFullStorageAndAClosedPageStopTheDownloads() {
         val root = folder.newFolder("themes")
-        for (status in listOf(401, 403)) TestServer { Reply(status, "{}") }.use { server ->
+        for (status in listOf(401, 403, 429)) TestServer { Reply(status, "{}") }.use { server ->
             assertEquals(status, assertThrows(PremiumException::class.java) { PremiumClient(server.base, secret, app).install(root, "a" to 1, "b" to 1) }.status)
             assertEquals(1, server.requests.size)
         }
@@ -129,6 +129,18 @@ class PremiumClientTest {
             assertEquals(0, done)
             assertEquals(1, server.requests.size)
             assertNull(ThemePackage.installed(File(root, "a"), app))
+        }
+    }
+
+    @Test fun aClosedPageAsksNothingMore() {
+        TestServer { Reply(200, "{}") }.use { server ->
+            Thread.currentThread().interrupt() // as closing the page does
+            try {
+                assertThrows(InterruptedException::class.java) { PremiumClient(server.base, secret, app).pair("TV") }
+            } finally {
+                Thread.interrupted()
+            }
+            assertTrue(server.requests.isEmpty())
         }
     }
 

@@ -38,8 +38,10 @@ class PremiumCheck(private val runner: Instrumentation) {
 
     fun run(test: (String, () -> Unit) -> Unit) = parts.session {
         test("pairing installs two themes and one fails, then Choose a theme", ::installFlow)
+        test("Back after an install lists the new theme", ::backAfterInstall)
         test("a stored 401 gives a new secret and pairs again", ::rekey)
         test("a new TV that gets a 401 shows the error and does not loop", ::newTv401)
+        test("an answer nested too deep shows the error", ::nestedAnswer)
         test("the secret file is encrypted and the plain fallback reads back", ::secretFiles)
     }
 
@@ -101,6 +103,18 @@ class PremiumCheck(private val runner: Instrumentation) {
     }
 
     private fun hasText(dialog: Dialog?, text: String) = texts(dialog).any { it == text || it.contains(text) }
+
+    private fun listedThemes(): Set<String> {
+        val found = HashSet<String>()
+        fun walk(v: View) {
+            if (v is ImageView && v.isFocusable && v.contentDescription != null) {
+                (v.parent as? View)?.tag?.toString()?.let(found::add)
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        themesPage?.window?.decorView?.let(::walk)
+        return found
+    }
 
     private fun cleanFiles() {
         TvSecret.file(context).delete()
@@ -262,21 +276,38 @@ class PremiumCheck(private val runner: Instrumentation) {
                 }
                 await("The Themes page did not reopen") { themesPage != null && premiumPage == null }
                 await("The Themes page does not list the installed themes") {
-                    val found = HashSet<String>()
-                    fun walk(v: View) {
-                        if (v is ImageView && v.isFocusable && v.contentDescription != null) {
-                            (v.parent as? View)?.tag?.toString()?.let(found::add)
-                        }
-                        if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
-                    }
-                    themesPage?.window?.decorView?.let(::walk)
-                    found.containsAll(ids)
+                    listedThemes().containsAll(ids)
                 }
                 // Home closes the Premium page with the settings panel.
                 openPremiumFromThemes()
                 parts.main { parts.home.closeLauncherSettings() }
                 await("Home did not close the Premium page") {
                     premiumPage == null && themesPage == null && !parts.home.findViewById<View>(R.id.settingsScrim).isShown
+                }
+            }
+        }
+    }
+
+    private fun backAfterInstall() {
+        val good = pack(ids[0])
+        TestServer { request ->
+            when {
+                request.path.startsWith("/v1/themes?app=") -> Reply(200, themesJson("a***@g***.com", ids.take(1)))
+                request.path == "/v1/themes/${ids[0]}/1" -> Reply(200, good)
+                else -> Reply(404, "{}")
+            }
+        }.use { server ->
+            withHome {
+                premiumUrl = server.base
+                premiumKeys = keyText
+                TvSecret.store(context, newSecret())
+                openPremiumViaThemes()
+                check(ids[0] !in parts.main { listedThemes() }) { "The theme is listed before it is installed" }
+                await("The theme was not installed") { hasText(premiumPage, context.getString(R.string.premium_installed, 1, 1)) }
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                await("Back does not list the new theme") { premiumPage == null && ids[0] in listedThemes() }
+                await("The Themes page has no focus after Back") {
+                    themesPage?.window?.decorView?.hasWindowFocus() == true && themesPage?.currentFocus is ImageView
                 }
             }
         }
@@ -341,6 +372,17 @@ class PremiumCheck(private val runner: Instrumentation) {
                 }
                 check(pairs == 1 && paired.size == 1) { "A new TV paired $pairs times after a 401" }
                 check(TvSecret.read(context) == paired[0]) { "A new TV changed its secret after a 401" }
+            }
+        }
+    }
+
+    private fun nestedAnswer() = TestServer { Reply(200, "{\"status\":" + "[".repeat(60_000)) }.use { server ->
+        withHome {
+            premiumUrl = server.base
+            premiumKeys = keyText
+            openPremiumViaThemes()
+            await("An answer nested too deep did not show the error") {
+                hasText(premiumPage, context.getString(R.string.premium_server_problem))
             }
         }
     }

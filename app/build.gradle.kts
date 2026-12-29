@@ -74,8 +74,9 @@ android {
         configureEach {
             val url = providers.gradleProperty("premiumUrl").getOrElse(if (name == "debug") "http://10.0.2.2:8787" else "")
             val keys = providers.gradleProperty("premiumKeys").getOrElse("")
-            buildConfigField("String", "PREMIUM_URL", "\"${url.takeIf { name == "debug" || it.startsWith("https://") && keys.isNotBlank() }.orEmpty()}\"")
-            buildConfigField("String", "PREMIUM_KEYS", "\"$keys\"")
+            val on = name == "debug" || url.startsWith("https://") && keys.isNotBlank()
+            buildConfigField("String", "PREMIUM_URL", "\"${if (on) url else ""}\"")
+            buildConfigField("String", "PREMIUM_KEYS", "\"${if (on) keys else ""}\"")
         }
         release {
             vcsInfo.include = false

@@ -81,12 +81,17 @@ private class PremiumPage(private val home: MainActivity) {
     }
     private lateinit var worker: Thread
     @Volatile private var closed = false
+    private var openThemes = false // on closing, because there are new ones or the user asked
 
     fun open() {
         premiumPage = home.fullPage(R.string.premium, row) {
             closed = true
             worker.interrupt()
             premiumPage = null
+            if (openThemes && themesPage?.isShowing == true) { // not when Home closed both pages
+                themesPage?.dismiss()
+                home.openThemes()
+            }
         }
         start()
     }
@@ -96,12 +101,13 @@ private class PremiumPage(private val home: MainActivity) {
         worker = Thread {
             try {
                 work()
-            } catch (e: Exception) {
+            } catch (e: Throwable) { // an answer of thousands of arrays in each other is a StackOverflowError
                 android.util.Log.w("PlumePremium", "Premium stopped", e)
                 val text = when {
-                    e is PremiumException -> if (e.status == 403) R.string.premium_no_premium else R.string.premium_server_problem
-                    e is IOException -> if (isFull(e)) R.string.premium_storage_full else R.string.premium_no_internet
-                    else -> R.string.premium_server_problem
+                    e is PremiumException && e.status == 403 -> R.string.premium_no_premium
+                    e is PremiumException || e !is IOException -> R.string.premium_server_problem
+                    isFull(e) -> R.string.premium_storage_full
+                    else -> R.string.premium_no_internet
                 }
                 ui { show(listOf(home.getString(text)), R.string.setup_try_again to ::start) }
             }
@@ -158,7 +164,10 @@ private class PremiumPage(private val home: MainActivity) {
         val bundled = context.assets.list("themes").orEmpty().toSet()
         val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
         val done = client.install(missing, { closed }, ::isFull, { n ->
-            ui { show(listOfNotNull(owner, home.getString(R.string.premium_installing, n, missing.size))) }
+            ui {
+                openThemes = true
+                show(listOfNotNull(owner, home.getString(R.string.premium_installing, n, missing.size)))
+            }
         }) { input ->
             ThemePackage.install(input, folder, keys, bundled, app, vocab, { themeSettings(prefs.all, it) }) { picture ->
                 val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -174,9 +183,8 @@ private class PremiumPage(private val home: MainActivity) {
     }
 
     private fun choose() {
+        openThemes = true
         premiumPage?.dismiss()
-        themesPage?.dismiss() // it opens again with the new themes
-        home.openThemes()
     }
 
     private fun isFull(e: IOException) = (e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC

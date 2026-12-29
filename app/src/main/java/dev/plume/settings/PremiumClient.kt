@@ -25,7 +25,8 @@ internal class PremiumClient(private val url: String, private val secret: String
     fun pair(model: String): Code? =
         call("pair", JSONObject().put("model", model.take(64)).put("app", app)) { status, input ->
             val answer = json(status, input)
-            if (answer.getString("status") == "connected") null else Code(answer.getString("code"), answer.getInt("expiresIn"))
+            if (answer.getString("status") == "connected") null
+            else Code(answer.getString("code"), answer.getInt("expiresIn")).also { if (it.text.length > 16) throw PremiumException(status) } // it must fit the QR code
         }
 
     /** The themes this TV may have; null while nobody has connected it. */
@@ -45,7 +46,7 @@ internal class PremiumClient(private val url: String, private val secret: String
 
     /**
      * Downloads each of [themes] into [install] and gives how many went in. One that fails does not stop the others, but a full
-     * storage ([isFull]) does, and so does a server that no longer accepts this TV. [stopped] also ends a download halfway.
+     * storage ([isFull]) does, and so does a server that no longer accepts this TV or wants fewer calls. [stopped] also ends a download halfway.
      */
     fun install(
         themes: List<Theme>, stopped: () -> Boolean, isFull: (IOException) -> Boolean, progress: (Int) -> Unit,
@@ -65,13 +66,14 @@ internal class PremiumClient(private val url: String, private val secret: String
                 if (got.id == theme.id && got.release == theme.release) done++
             } catch (e: ThemeException) { // Plume refuses the package
             } catch (e: IOException) {
-                if (isFull(e) || e is PremiumException && (e.status == 401 || e.status == 403)) throw e
+                if (isFull(e) || e is PremiumException && (e.status == 401 || e.status == 403 || e.status == 429)) throw e
             }
         }
         return done
     }
 
     private fun <T> call(path: String, body: JSONObject? = null, read: (Int, InputStream) -> T): T {
+        Thread.sleep(0) // ends here with InterruptedException when the page has closed
         val conn = URL("$url/v1/$path").openConnection() as HttpURLConnection
         try {
             conn.instanceFollowRedirects = false // the secret goes to this server only
