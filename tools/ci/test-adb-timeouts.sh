@@ -72,6 +72,12 @@ if [ -n "${STUB_HANG:-}" ]; then
     fi
 fi
 [ -n "$hang" ] && exec __REAL_SLEEP__ 600
+# TotalTime of `am start`: 100, or the next line of the file STUB_TIMES names (100 again after its end, none for "none").
+stub_time() {
+    t=100
+    if [ -s "${STUB_TIMES:-}" ]; then t=$(head -n 1 "$STUB_TIMES"); sed -i 1d "$STUB_TIMES"; fi
+    [ "$t" = none ] || echo "TotalTime: $t"
+}
 case "$*" in
     install\ *) echo Success; exit 0 ;;
     push\ *) exit 0 ;;
@@ -81,7 +87,7 @@ case "$*" in
     get-state) echo device; exit 0 ;;
     wait-for-device*) exit 0 ;;
     shell\ am\ instrument*) printf '%s\n' 'INSTRUMENTATION_STATUS: numtests=1' '1 tests, 0 failures'; exit 0 ;;
-    shell\ am\ start*) printf '%s\n' 'Starting: Intent { cmp=dev.plume/.MainActivity }' 'Status: ok' 'TotalTime: 100'; exit 0 ;;
+    shell\ am\ start*) printf '%s\n' 'Starting: Intent { cmp=dev.plume/.MainActivity }' 'Status: ok'; stub_time; exit 0 ;;
     shell\ run-as\ *\ cat\ *) cat "${STUB_HOME_XML:?stub home.xml fixture not set}"; exit 0 ;;
     shell\ dumpsys\ activity\ activities*) echo 'Hist #0 { abc dev.plume/.MainActivity }'; exit 0 ;;
     shell\ dumpsys\ gfxinfo*\ framestats*) printf '%s\n' '---PROFILE---' '1 2 3 4 5'; exit 0 ;;
@@ -234,8 +240,23 @@ cd "$work/perf-new" || exit 1
 run_with_timeout 120 "$work/s3.log" sh "$repo_root/tools/ci/perf/measure.sh" dev.plume dev.plume.MainActivity
 cd "$work" || exit 1
 expect_rc "S3 patched measure.sh finishes on hanging dumpsys" "$CASE_RC" 0
-expect_contains "S3 metrics still printed" "$work/s3.log" "cold_start_ms_total="
+expect_contains "S3 metrics still printed" "$work/s3.log" "cold_start_ms_median=100"
+expect_contains "S3 a reading that did not come is failed, not 0" "$work/s3.log" "mem_nav_total_pss_kb=failed"
 expect_contains "S3 framestats line still printed" "$work/s3.log" "framestats_lines="
+
+# --- M1: measure.sh, median, worst and failed readings ------------------------
+mkdir -p "$work/perf-median"
+printf '%s\n' 900 100 none 200 > "$work/times"
+export STUB_HANG= STUB_HANG_MATCH= STUB_TIMES="$work/times" RUNS=4
+cd "$work/perf-median" || exit 1
+run_with_timeout 120 "$work/m1.log" sh "$repo_root/tools/ci/perf/measure.sh" dev.plume dev.plume.MainActivity
+cd "$work" || exit 1
+unset STUB_TIMES RUNS
+expect_rc "M1 measure.sh finishes" "$CASE_RC" 0
+for line in 'cold_start_ms_runs=900 100 failed 200' cold_start_failed=1 cold_start_ms_median=200 cold_start_ms_worst=900 \
+    frames_total=10 frames_janky=0 frame_p95_ms=5 mem_nav_total_pss_kb=1234; do
+    expect_contains "M1 $line" "$work/m1.log" "$line"
+done
 
 # --- S4-S6: originals from pinned baseline block until outer timeout 20 ------
 replica4="$work/replica-orig"
