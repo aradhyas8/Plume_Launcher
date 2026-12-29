@@ -4,11 +4,13 @@ import android.app.Dialog
 import android.app.Instrumentation
 import android.content.Context
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import dev.plume.settings.TvSecret
+import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.newSecret
 import dev.plume.settings.openPremium
 import dev.plume.settings.premiumKeys
@@ -104,6 +106,75 @@ class PremiumCheck(private val runner: Instrumentation) {
         ids.forEach { File(ThemeAssets.folder(context), it).deleteRecursively() }
     }
 
+    private fun rowWithText(text: String): View? {
+        val list = parts.home.settingsList
+        for (index in 0 until list.childCount) {
+            val child = list.getChildAt(index)
+            var found = false
+            fun walk(v: View) {
+                if ((v as? TextView)?.text?.toString() == text) found = true
+                if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(child)
+            if (found) return child
+        }
+        return null
+    }
+
+    private fun titleOf(v: View?): String? {
+        if (v == null) return null
+        var title: String? = null
+        fun walk(v: View) {
+            if (title == null && v is TextView) title = v.text?.toString()
+            if (title == null && v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(v)
+        return title
+    }
+
+    private fun premiumButton(): View? {
+        var found: View? = null
+        fun walk(v: View) {
+            if (found == null && v is TextView && v.text?.toString() == parts.home.getString(R.string.premium) && v.isFocusable) found = v
+            if (found == null && v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        themesPage?.window?.decorView?.let(::walk)
+        return found
+    }
+
+    /** Opens the Premium page the way a viewer does: Settings, Style, Themes row, OK, then OK on Premium. */
+    private fun openPremiumViaThemes() {
+        val home = parts.home
+        parts.main { home.findViewById<View>(R.id.launcherSettings).performClick() }
+        parts.await("Settings did not open for the Premium page") { home.findViewById<View>(R.id.settingsScrim).isShown }
+        val style = parts.main { checkNotNull(rowWithText(home.getString(R.string.section_style))) { "Style row not found in Settings" } }
+        parts.main { check(style.requestFocus()) { "Style row did not take focus" } }
+        parts.await("Style row did not take focus") { home.currentFocus === style }
+        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        parts.await("Style section did not open") {
+            home.findViewById<TextView>(R.id.settingsTitle).text.toString() == home.getString(R.string.section_style)
+        }
+        parts.await("Theme row did not take focus in Style") { titleOf(home.currentFocus) == home.getString(R.string.theme) }
+        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+        parts.await("Themes row did not take focus") { titleOf(home.currentFocus) == home.getString(R.string.themes) }
+        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        parts.await("The Themes page did not open") {
+            themesPage != null && themesPage?.window?.decorView?.hasWindowFocus() == true && themesPage?.currentFocus is ImageView
+        }
+        openPremiumFromThemes()
+    }
+
+    private fun openPremiumFromThemes() {
+        parts.await("The Themes page did not gain focus") { themesPage?.window?.decorView?.hasWindowFocus() == true }
+        val button = parts.main { checkNotNull(premiumButton()) { "No Premium button on the Themes page" } }
+        parts.main { check(button.requestFocus()) { "Premium button did not take focus" } }
+        parts.await("Premium button did not take focus") { themesPage?.currentFocus === button }
+        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        parts.await("The Premium page did not open") {
+            premiumPage != null && premiumPage?.window?.decorView?.hasWindowFocus() == true
+        }
+    }
+
     private fun withHome(body: () -> Unit) {
         cleanFiles()
         parts.open("classic", "dark")
@@ -156,7 +227,7 @@ class PremiumCheck(private val runner: Instrumentation) {
             withHome {
                 premiumUrl = server.base
                 premiumKeys = keyText
-                parts.main { parts.home.openPremium() }
+                openPremiumViaThemes()
                 val code = "PREVIEW1"
                 await("The pairing screen did not show the code") {
                     premiumPage != null && hasText(premiumPage, code)
@@ -200,6 +271,12 @@ class PremiumCheck(private val runner: Instrumentation) {
                     themesPage?.window?.decorView?.let(::walk)
                     found.containsAll(ids)
                 }
+                // Home closes the Premium page with the settings panel.
+                openPremiumFromThemes()
+                parts.main { parts.home.closeLauncherSettings() }
+                await("Home did not close the Premium page") {
+                    premiumPage == null && themesPage == null && !parts.home.findViewById<View>(R.id.settingsScrim).isShown
+                }
             }
         }
     }
@@ -226,7 +303,7 @@ class PremiumCheck(private val runner: Instrumentation) {
             withHome {
                 premiumUrl = server.base
                 premiumKeys = keyText
-                parts.main { parts.home.openPremium() }
+                openPremiumViaThemes()
                 await("A 401 did not make a new secret and pair again", timeoutMs = 10_000) { secrets.size >= 2 }
                 check(secrets[0] != secrets[1]) { "The secret did not change after 401" }
                 check(TvSecret.read(context) == secrets[1]) { "The new secret is not stored" }

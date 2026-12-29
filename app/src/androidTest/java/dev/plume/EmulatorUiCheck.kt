@@ -571,6 +571,12 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             await("Up from the first row did not reach Premium") { (themesPage?.currentFocus as? TextView)?.text?.toString() == live.getString(R.string.premium) }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             await("Down from Premium did not return to a theme") { themesPage?.currentFocus is ImageView }
+            repeat(names.size) {
+                if (focusedTheme() == inUse) return@repeat
+                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_LEFT)
+                SystemClock.sleep(250)
+            }
+            check(focusedTheme() == inUse) { "Could not move Left from Premium to $inUse, focus is ${focusedTheme()}" }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             SystemClock.sleep(250)
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP) // back in the first row
