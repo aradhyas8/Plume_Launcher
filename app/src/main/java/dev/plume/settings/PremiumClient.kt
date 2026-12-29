@@ -5,8 +5,10 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.ThemeManifest
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -43,7 +45,7 @@ internal class PremiumClient(private val url: String, private val secret: String
 
     /**
      * Downloads each of [themes] into [install] and gives how many went in. One that fails does not stop the others, but a full
-     * storage ([isFull]) does, and so does a server that no longer accepts this TV.
+     * storage ([isFull]) does, and so does a server that no longer accepts this TV. [stopped] also ends a download halfway.
      */
     fun install(
         themes: List<Theme>, stopped: () -> Boolean, isFull: (IOException) -> Boolean, progress: (Int) -> Unit,
@@ -54,7 +56,12 @@ internal class PremiumClient(private val url: String, private val secret: String
             if (stopped()) break
             progress(i + 1)
             try {
-                val got = call("themes/${theme.id}/${theme.release}") { _, input -> install(input) }
+                val got = call("themes/${theme.id}/${theme.release}") { _, input ->
+                    install(object : FilterInputStream(input) {
+                        override fun read(b: ByteArray, off: Int, len: Int): Int =
+                            super.read(b, off, len).also { if (stopped()) throw InterruptedIOException() }
+                    })
+                }
                 if (got.id == theme.id && got.release == theme.release) done++
             } catch (e: ThemeException) { // Plume refuses the package
             } catch (e: IOException) {

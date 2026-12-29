@@ -70,11 +70,12 @@ android {
     }
 
     buildTypes {
-        // The Premium server and its public keys (Base64, commas between). Without them a release build has no Premium page.
+        // The Premium server and its public keys (Base64, commas between). Without both a release build has no Premium page.
         configureEach {
             val url = providers.gradleProperty("premiumUrl").getOrElse(if (name == "debug") "http://10.0.2.2:8787" else "")
-            buildConfigField("String", "PREMIUM_URL", "\"${url.takeIf { name == "debug" || it.startsWith("https://") }.orEmpty()}\"")
-            buildConfigField("String", "PREMIUM_KEYS", "\"${providers.gradleProperty("premiumKeys").getOrElse("")}\"")
+            val keys = providers.gradleProperty("premiumKeys").getOrElse("")
+            buildConfigField("String", "PREMIUM_URL", "\"${url.takeIf { name == "debug" || it.startsWith("https://") && keys.isNotBlank() }.orEmpty()}\"")
+            buildConfigField("String", "PREMIUM_KEYS", "\"$keys\"")
         }
         release {
             vcsInfo.include = false

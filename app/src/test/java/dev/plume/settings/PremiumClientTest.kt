@@ -122,6 +122,16 @@ class PremiumClientTest {
         }
     }
 
+    @Test fun closingThePageDuringADownloadInstallsNothing() {
+        val root = folder.newFolder("themes")
+        TestServer { Reply(200, pack("a", 1)) }.use { server ->
+            val (done, _) = PremiumClient(server.base, secret, app).install(root, "a" to 1, "b" to 1, stopped = { server.requests.isNotEmpty() })
+            assertEquals(0, done)
+            assertEquals(1, server.requests.size)
+            assertNull(ThemePackage.installed(File(root, "a"), app))
+        }
+    }
+
     @Test fun onlyANewerReleaseIsDownloaded() {
         val root = folder.newFolder("themes")
         fun skip(id: String, release: Int) = ThemePackage.skip(File(root, id), release, app, ThemeFileTest.VOCAB)
