@@ -34,6 +34,7 @@ android {
 
     buildFeatures {
         resValues = true
+        buildConfig = true
     }
 
     // CI fails on new lint errors only; the ones already here are listed in lint-baseline.xml
@@ -69,12 +70,24 @@ android {
     }
 
     buildTypes {
+        debug {
+            val url = providers.gradleProperty("premiumUrl").orNull ?: "http://10.0.2.2:8787"
+            val keys = providers.gradleProperty("premiumKeys").orNull ?: ""
+            buildConfigField("String", "PREMIUM_URL", "\"${url.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+            buildConfigField("String", "PREMIUM_KEYS", "\"${keys.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+            buildConfigField("boolean", "PREMIUM", url.isNotEmpty().toString())
+        }
         release {
             vcsInfo.include = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            val url = providers.gradleProperty("premiumUrl").orNull ?: ""
+            val keys = providers.gradleProperty("premiumKeys").orNull ?: ""
+            buildConfigField("String", "PREMIUM_URL", "\"${url.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+            buildConfigField("String", "PREMIUM_KEYS", "\"${keys.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+            buildConfigField("boolean", "PREMIUM", url.isNotEmpty().toString())
         }
     }
 }

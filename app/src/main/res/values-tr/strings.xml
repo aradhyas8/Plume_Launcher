@@ -252,4 +252,18 @@
     <string name="next_show_list">Sonraki dizi listesi</string>
     <string name="theme_reset">Sıfırla</string>
     <string name="theme_setting_failed">Bu ayar çalışmadı. Hiçbir şey değişmedi.</string>
+    <string name="premium">Premium</string>
+    <string name="premium_scan">Kodu tarayın veya adresi telefonda açın.</string>
+    <string name="premium_new_code">Yeni kod için OK\'a basın</string>
+    <string name="premium_connected_to">%1$s ile bağlandı</string>
+    <string name="premium_installing">%2$d temadan %1$d kuruluyor</string>
+    <string name="premium_installed">%2$d temadan %1$d kuruldu.</string>
+    <string name="premium_choose_theme">Bir tema seçin</string>
+    <string name="premium_check_themes">Yeni temaları denetle</string>
+    <string name="premium_no_internet">Plume bir kez internete ihtiyaç duyar. Tarih ve bağlantıyı denetleyin.</string>
+    <string name="premium_server_problem">Sunucu sorunu. Daha sonra deneyin.</string>
+    <string name="premium_no_premium">Bu hesapta Premium yok.</string>
+    <string name="premium_storage_full">Depolama dolu. Yer açıp deneyin.</string>
+    <string name="premium_needs_update">Hesap daha yeni bir Plume gerektiriyor.</string>
+    <string name="premium_nothing_new">Yeni tema yok.</string>
 </resources>

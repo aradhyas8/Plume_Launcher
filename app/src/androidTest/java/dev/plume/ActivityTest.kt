@@ -58,6 +58,7 @@ class ActivityTest : Instrumentation() {
     private var layoutFitOnly = false
     private var partsOnly = false
     private var installedOnly = false
+    private var premiumOnly = false
     private var motionOnly = false
     private var focusThemeOnly = false
     private var only: String? = null
@@ -90,6 +91,7 @@ class ActivityTest : Instrumentation() {
         layoutFitOnly = arguments?.getString("class") == LayoutFitCheck::class.java.name
         partsOnly = arguments?.getString("class") == ThemePartsCheck::class.java.name
         installedOnly = arguments?.getString("class") == InstalledThemeCheck::class.java.name
+        premiumOnly = arguments?.getString("class") == PremiumCheck::class.java.name
         motionOnly = arguments?.getString("class") == ThemeMotionCheck::class.java.name
         focusThemeOnly = arguments?.getString("class") == ThemeFocusCheck::class.java.name
         start()
@@ -169,6 +171,11 @@ class ActivityTest : Instrumentation() {
         }
         if (installedOnly) {
             InstalledThemeCheck(this).run { name, body -> test(name) { body() } }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
+            return
+        }
+        if (premiumOnly) {
+            PremiumCheck(this).run { name, body -> test(name) { body() } }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }

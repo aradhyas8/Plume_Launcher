@@ -40,7 +40,7 @@ private const val GAP = 22
  * Reads the themes on a thread of its own (io can be busy with the wallpaper), then opens the page. It stays closed when
  * the user has left the row that asked for it by then.
  */
-internal fun MainActivity.openThemes() {
+internal fun MainActivity.openThemes(force: Boolean = false) {
     if (readingThemes) return // a second OK must not open the page again after it was closed
     readingThemes = true
     val from = currentFocus
@@ -52,7 +52,8 @@ internal fun MainActivity.openThemes() {
         val packs = themePacks(themeAssets.ids(), vocab, { it != inUse && themeAssets.fallBack(it, vocab) }, themeAssets::json)
         ui.post {
             readingThemes = false
-            if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE && currentFocus === from) openThemes(packs)
+            if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE &&
+                (force || currentFocus === from)) openThemes(packs)
         }
     }.start()
 }
@@ -61,15 +62,26 @@ internal fun MainActivity.openThemes() {
 internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     val dialog = Dialog(this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen).apply { setTitle(getString(R.string.themes)) }
     val ground = if (dark) 0xFF101114.toInt() else 0xFFE9ECEF.toInt()
+    val premium = if (premiumAvailable()) premiumButton(premiumTitle(this)) { openPremiumPage() } else null
     val list = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(48), dp(40), dp(48), dp(40))
         clipChildren = false
         clipToPadding = false
-        addView(label(getString(R.string.themes), 32f, look).apply {
+        val title = label(getString(R.string.themes), 32f, look).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(look.focusInk())
-        })
+        }
+        if (premium == null) {
+            addView(title)
+        } else {
+            addView(LinearLayout(this@openThemes).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(premium, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            })
+        }
     }
     val shown = packs.filter { it.valid }.sortedBy { it.id != CLASSIC_PACK }
     val w = (resources.displayMetrics.widthPixels - dp(96) - dp(GAP) * (ACROSS - 1)) / ACROSS
@@ -95,6 +107,15 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
             addView(cell, LinearLayout.LayoutParams(w, WRAP_CONTENT).apply { if (i > 0) marginStart = dp(GAP) })
         }
     }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(34) })
+    if (premium != null) {
+        val firstRow = cells.take(ACROSS)
+        for (cell in firstRow) (cell.getChildAt(0) as? View)?.let {
+            it.id = View.generateViewId()
+            it.nextFocusUpId = premium.id
+        }
+        (firstRow.firstOrNull()?.getChildAt(0) as? View)?.let { premium.nextFocusDownId = it.id }
+        premium.nextFocusUpId = premium.id
+    }
     dialog.setContentView(ScrollView(this).apply {
         isVerticalScrollBarEnabled = false
         clipChildren = false

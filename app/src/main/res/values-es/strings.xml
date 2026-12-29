@@ -501,4 +501,18 @@
     <string name="next_show_list">Siguiente lista de contenidos</string>
     <string name="theme_reset">Restablecer</string>
     <string name="theme_setting_failed">Ese ajuste no funcionó. No se cambió nada.</string>
+    <string name="premium">Premium</string>
+    <string name="premium_scan">Escanea el código o abre la dirección en un teléfono.</string>
+    <string name="premium_new_code">Pulsa OK para un código nuevo</string>
+    <string name="premium_connected_to">Conectado a %1$s</string>
+    <string name="premium_installing">Instalando %1$d de %2$d</string>
+    <string name="premium_installed">Se instalaron %1$d de %2$d.</string>
+    <string name="premium_choose_theme">Elegir un tema</string>
+    <string name="premium_check_themes">Buscar temas nuevos</string>
+    <string name="premium_no_internet">Plume necesita internet una vez. Comprueba fecha y conexión.</string>
+    <string name="premium_server_problem">Problema del servidor. Inténtalo más tarde.</string>
+    <string name="premium_no_premium">Esta cuenta no tiene Premium.</string>
+    <string name="premium_storage_full">Almacenamiento lleno. Libera espacio e inténtalo.</string>
+    <string name="premium_needs_update">La cuenta necesita un Plume más nuevo.</string>
+    <string name="premium_nothing_new">No hay temas nuevos.</string>
 </resources>
