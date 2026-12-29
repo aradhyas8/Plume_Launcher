@@ -28,6 +28,7 @@ import dev.plume.home.Parts
 import dev.plume.home.Prog
 import dev.plume.home.findComponent
 import dev.plume.home.focusRef
+import dev.plume.home.wantDark
 import dev.plume.home.itemView
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.openLauncherSettings
@@ -37,6 +38,7 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FROSTED
+import dev.plume.wallpaper.loadWallpaper
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -154,7 +156,129 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             finish()
         }
         test("atlas/wide settings keep the small Home in place") { wideSettings() }
+        for (pack in listOf("classic", "board", "atlas")) test("$pack/appearance from settings in place") { appearanceStep(pack) }
+        test("classic/appearance waits for what is open") { appearanceWaits() }
+        test("classic/appearance from the wallpaper in place") { appearanceFromWallpaper() }
         test("atlas/setting back to wallpaper clears the show cover") { coverCleared() }
+    }
+
+    /** Home shows [dark] everywhere the mode reaches, on the Activity and the Home tree it had. */
+    private fun shows(dark: Boolean, same: MainActivity, content: View?) = home === same && !home.isDestroyed &&
+        home.dark == dark && home.layout.content === content && home.glassShown?.first == home.look &&
+        home.findViewById<TextView>(R.id.settingsTitle).currentTextColor == home.look.focusInk()
+
+    /** The settings row steps light, dark, wallpaper, auto and back on one Activity: the row keeps focus, and Home its own after. */
+    private fun appearanceStep(pack: String) {
+        close()
+        open(pack, "light")
+        val same = home
+        val content = main { home.layout.content }
+        val root = main { home.findViewById<ViewGroup>(R.id.root) }
+        val at = main { home.focusRef(home.currentFocus) }
+        val wall = main { home.wallpaperLoad }
+        runner.runOnMainSync { home.openLauncherSettings(R.string.theme) }
+        await("Settings did not open") { home.currentFocus?.parent === home.settingsList }
+        val rootChildren = main { root.childCount }
+        val row = main { home.settingsList.indexOfChild(home.currentFocus) }
+        fun step(code: Int, mode: String, dark: Boolean?) {
+            key(code)
+            await("$pack: $mode did not show in place") {
+                prefs.getString("theme", null) == mode && shows(dark ?: home.wantDark(), same, content) &&
+                    home.settingsScrim.visibility == View.VISIBLE && home.settingsList.indexOfChild(home.currentFocus) == row
+            }
+        }
+        step(KeyEvent.KEYCODE_DPAD_RIGHT, "dark", true)
+        step(KeyEvent.KEYCODE_DPAD_RIGHT, "wallpaper", null)
+        step(KeyEvent.KEYCODE_DPAD_RIGHT, "auto", null)
+        step(KeyEvent.KEYCODE_DPAD_LEFT, "wallpaper", null)
+        step(KeyEvent.KEYCODE_DPAD_LEFT, "dark", true)
+        step(KeyEvent.KEYCODE_DPAD_LEFT, "light", false)
+        step(KeyEvent.KEYCODE_DPAD_RIGHT, "dark", true)
+        check(main { root.childCount } == rootChildren) { "$pack: the mode added root views" }
+        check(main { home.wallpaperLoad } == wall) { "$pack: the mode loaded the wallpaper again" }
+        runner.runOnMainSync { home.closeLauncherSettings() }
+        await("Settings did not close") { home.settingsScrim.visibility != View.VISIBLE && home.currentFocus != null }
+        check(main { home.focusRef(home.currentFocus) } == at) { "$pack: focus is on ${main { home.focusRef(home.currentFocus) }}, not $at" }
+        recreated { home.recreate() }
+        check(main { home.dark && home.focusRef(home.currentFocus) == at }) { "$pack: a recreate lost the mode or the focus" }
+    }
+
+    /** The minute's check and a return to Home change the mode in place; open settings and All apps keep theirs until they close. */
+    private fun appearanceWaits() {
+        close()
+        open("classic", "light")
+        val same = home
+        val content = main { home.layout.content }
+        val at = main { home.focusRef(home.currentFocus) }
+        fun want(mode: String) = check(prefs.edit().putString("theme", mode).commit())
+        want("dark")
+        main { home.themeTick.run() }
+        check(main { shows(true, same, content) && home.focusRef(home.currentFocus) == at }) { "The minute's check did not change Home in place" }
+        // Settings open.
+        main { home.openLauncherSettings(R.string.theme) }
+        want("light")
+        main { home.themeTick.run() }
+        check(main { home.dark }) { "Home changed under the open settings" }
+        main { home.closeLauncherSettings() }
+        check(main { shows(false, same, content) && home.focusRef(home.currentFocus) == at }) { "Closing the settings did not bring the light mode" }
+        // All apps open: its buttons are made again for the next look.
+        main { home.openAllApps() }
+        val button = main { home.allAppsScreen.recentAppsButton }
+        want("dark")
+        main { home.themeTick.run() }
+        check(main { !home.dark }) { "Home changed under All apps" }
+        main { home.closeAllApps() }
+        check(main { shows(true, same, content) && home.currentFocus != null }) { "Closing All apps did not bring the dark mode" }
+        main { home.openAllApps() }
+        check(main { home.allAppsScreen.recentAppsButton !== button && !button.isAttachedToWindow }) { "All apps kept a button of the light mode" }
+        main { home.closeAllApps() }
+        // Back from another screen.
+        awaitHome()
+        val from = main { home.focusRef(home.currentFocus) }
+        val other = runner.startActivitySync(Intent(context, InputActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        await("Home did not pause") { !home.resumed }
+        want("light")
+        main { other.finish() }
+        await("Coming back did not bring the light mode in place") { home.hasWindowFocus() && shows(false, same, content) }
+        check(main { home.focusRef(home.currentFocus) } == from) { "Coming back moved focus" }
+    }
+
+    /** "Wallpaper" follows a dark and then a pale picture, each loaded once: the picture and the mode do not chase each other. */
+    private fun appearanceFromWallpaper() {
+        close()
+        val files = listOf("Appearance dark.png" to Color.rgb(20, 20, 30), "Appearance pale.png" to Color.rgb(235, 235, 225)).map { (name, color) ->
+            File(checkNotNull(context.getExternalFilesDir("wallpapers")), name).also { f ->
+                val bmp = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+                try { f.outputStream().use { check(bmp.compress(Bitmap.CompressFormat.PNG, 100, it)) } } finally { bmp.recycle() }
+            }
+        }
+        try {
+            open("classic", "wallpaper")
+            for (glass in listOf("frosted", "clear", "off")) {
+                check(prefs.edit().putString("glass_style", glass).commit())
+                for ((i, f) in (files + files.first()).withIndex()) {
+                    val dark = f === files.first()
+                    val same = home
+                    val content = main { home.layout.content }
+                    val at = main { home.focusRef(home.currentFocus) }
+                    check(prefs.edit().putString("wp_dark", "file:${f.name}").putString("wp_light", "file:${f.name}").commit())
+                    val before = main { home.retainedWallpaper }
+                    val load = main { home.loadWallpaper(); home.wallpaperLoad }
+                    await("$glass/$i: Home did not follow the wallpaper in place") {
+                        !home.wallpaperFadeRunning && home.retainedWallpaper !== before && home.retainedWallpaper?.choice == "file:${f.name}" && shows(dark, same, content)
+                    }
+                    SystemClock.sleep(300)
+                    check(main { home.wallpaperLoad } == load) { "$glass/$i: the mode loaded the wallpaper again" }
+                    check(main { home.focusRef(home.currentFocus) } == at) { "$glass/$i: focus moved" }
+                    // Text over the picture: light on the dark one, dark on the pale one.
+                    val ink = main { home.appsInk }
+                    check((ink == Color.WHITE) == dark) { "$glass/$i: the text over the wallpaper is ${Integer.toHexString(ink)}" }
+                }
+            }
+        } finally {
+            close()
+            files.forEach { it.delete() }
+        }
     }
 
     /**

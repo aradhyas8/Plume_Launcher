@@ -69,6 +69,7 @@ import dev.plume.home.manualCity
 import dev.plume.home.style
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
+import dev.plume.home.followMode
 import dev.plume.home.wantDark
 import dev.plume.ui.panelShadow
 import dev.plume.ui.Backdrop
@@ -92,7 +93,6 @@ import dev.plume.wallpaper.pickWallpaper
 import dev.plume.wallpaper.pickWpSources
 import dev.plume.wallpaper.styleGlass
 import dev.plume.wallpaper.wallpaperName
-import dev.plume.wallpaper.wallpaperPickerOpen
 import dev.plume.wallpaper.wpSourceList
 import dev.plume.wallpaper.wpSourceOn
 import java.util.Calendar
@@ -159,8 +159,6 @@ internal fun MainActivity.showPanel() {
     panelFrom = currentFocus
     // Dark: true black, set apart from the home screen by a hairline on its left edge.
     showPanelGlass()
-    findViewById<TextView>(R.id.settingsTitle).apply { setTextColor(look.focusInk()); panelShadow(look) }
-    for (id in listOf(R.id.settingsCrumb, R.id.settingsHelp)) findViewById<TextView>(id).apply { setTextColor(look.valueInk()); panelShadow(look) }
     // Beside a small Home there is nothing to dim or to light up: all of it shows.
     settingsScrim.background = if (wide != null) ColorDrawable(Color.TRANSPARENT) else spotlight.apply { reset() }
     pages.clear()
@@ -171,7 +169,7 @@ internal fun MainActivity.showPanel() {
     homeFocusable(false)
 }
 
-/** The panel is frosted glass over the wallpaper when Glass is on, and the plain surface otherwise. */
+/** The panel is frosted glass over the wallpaper when Glass is on, and the plain surface otherwise; its heading reads on both. */
 internal fun MainActivity.showPanelGlass() {
     val panel = findViewById<GlassBox>(R.id.settingsPanel)
     if (homePack.floatSettings) wide?.paint()
@@ -189,13 +187,14 @@ internal fun MainActivity.showPanelGlass() {
             }
     }
     panel.invalidate()
+    findViewById<TextView>(R.id.settingsTitle).apply { setTextColor(look.focusInk()); panelShadow(look) }
+    for (id in listOf(R.id.settingsCrumb, R.id.settingsHelp)) findViewById<TextView>(id).apply { setTextColor(look.valueInk()); panelShadow(look) }
     if (settingsScrim.background === spotlight) spotlight.invalidateSelf()
     settingsScrim.invalidate()
 }
 
 internal fun MainActivity.closeLauncherSettings() {
     themesPage?.dismiss() // Home closes the Themes page with the panel
-    val updateTheme = wallpaperPickerOpen() && wantDark() != dark
     finishPhotoPreview(false, returnToPicker = false)
     wallPreview = null
     settingsScrim.animate().cancel()
@@ -215,7 +214,7 @@ internal fun MainActivity.closeLauncherSettings() {
     (if (allApps.visibility == View.VISIBLE) back else homeFallback(back))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
     pendingSettingsFocus = null
-    if (updateTheme) recreate()
+    followMode() // it waited for the settings to close
 }
 
 /**
@@ -263,9 +262,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.icon_style)
         },
         R.string.theme to { d ->
-            prefs.edit().putString("theme", THEMES.step(theme, d)).putBoolean("reopen_settings", true)
-                .remove("reopen_settings_at").apply()
-            recreate() // colours are applied once per activity; reopen the panel after
+            prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
+            applyGlass(wantDark())
+            renderSettings(R.string.theme)
         },
         R.string.row_size to { d ->
             setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(homeApps.rowSize(), d))

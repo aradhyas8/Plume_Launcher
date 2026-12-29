@@ -349,30 +349,21 @@ class ActivityTest : Instrumentation() {
                 check(!activity.findViewById<View>(R.id.settingsScrim).isShown) { "Settings covers All apps" }
             }
         }
-        test("backgroundRequestSurvivesThemeRecreation") {
+        test("backgroundRequestKeepsAllAppsWhenTheModeChanges") {
             withAllApps { activity ->
+                val home = activity as MainActivity
                 val other = startActivitySync(Intent(targetContext, InputActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                val monitor = addMonitor(MainActivity::class.java.name, null, false)
-                var rebuilt: Activity? = null
                 try {
                     await("Other activity did not gain focus") { other.hasWindowFocus() }
                     targetContext.getSharedPreferences("home", Context.MODE_PRIVATE).edit()
-                        .putString("theme", "dark").putInt("return_settings", R.string.theme)
-                        .putBoolean("reopen_settings", true).commit()
+                        .putString("theme", "dark").putInt("return_settings", R.string.theme).commit()
                     runOnMainSync { targetContext.startActivity(allAppsIntent()) }
-                    val until = SystemClock.uptimeMillis() + 8_000
-                    do {
-                        rebuilt = monitor.waitForActivityWithTimeout(maxOf(1L, until - SystemClock.uptimeMillis()))
-                    } while (rebuilt === activity && SystemClock.uptimeMillis() < until)
-                    val replacement = checkNotNull(rebuilt) { "Theme did not recreate the activity" }
-                    await("Recreated activity did not show All apps") {
-                        replacement.hasWindowFocus() && replacement.findViewById<View>(R.id.allApps).isShown
-                    }
-                    check(activity !== replacement)
-                    check(!replacement.findViewById<View>(R.id.settingsScrim).isShown)
+                    await("All apps did not come back") { home.hasWindowFocus() && home.allApps.isShown }
+                    check(!home.isDestroyed && !home.settingsScrim.isShown)
+                    sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    await("Home did not turn dark after All apps") { !home.allApps.isShown && home.dark }
                 } finally {
-                    removeMonitor(monitor)
-                    runOnMainSync { rebuilt?.finish(); other.finish() }
+                    runOnMainSync { other.finish() }
                 }
             }
         }

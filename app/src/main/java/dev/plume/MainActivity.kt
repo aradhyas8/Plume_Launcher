@@ -28,6 +28,7 @@ import dev.plume.home.PictureCache
 import dev.plume.home.TopRow
 import dev.plume.home.WatchRow
 import dev.plume.home.applyTheme
+import dev.plume.home.followMode
 import dev.plume.home.wantDark
 import dev.plume.home.fireHold
 import dev.plume.home.runAction
@@ -185,7 +186,7 @@ import dev.plume.wallpaper.loadWallpaper
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.currentWallpaper
 import dev.plume.wallpaper.updateFeatured
-import dev.plume.wallpaper.wallpaperPickerOpen
+import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.returnTo
 import dev.plume.wallpaper.glassSurface
 import dev.plume.wallpaper.finishPhotoPreview
@@ -635,6 +636,7 @@ class MainActivity : Activity() {
      * that does not work, a new Activity reads the stored choice, as at any start.
      */
     internal fun showPack(next: Pack, reopenAt: Int? = null) {
+        if (wantDark() != dark) applyGlass(wantDark()) // an open settings page is closed or drawn again below
         if (swapHome(next, reopenAt)) return
         if (reopenAt != null) prefs.edit().putBoolean("reopen_settings", true).putInt("reopen_settings_at", reopenAt).commit()
         recreate()
@@ -791,6 +793,7 @@ class MainActivity : Activity() {
         openedFrom = null
         ensureHomeService()
         if (!recentAppsRequested) homeSetupResumed()
+        followMode() // before settings open again: their rows take the new colours
         // Back from a screen that settings opened: settings again, on the same row (and the Home switch as it is now).
         val back = if (allAppsRequested) 0 else prefs.getInt("return_settings", 0)
         if (back != 0 && hidden) {
@@ -798,10 +801,6 @@ class MainActivity : Activity() {
             if (settingsScrim.visibility == View.VISIBLE) renderSettings(back) else openLauncherSettings(back)
         }
         hidden = false
-        if (wantDark() != dark) {
-            recreate()
-            return
-        }
         parts?.start()
         // Only rebuild what changed, so focus stays where it was when returning from an app.
         if (appsDirty) refreshApps() else if (homeApps.host?.childCount == 0) homeApps.renderApps()
@@ -834,9 +833,10 @@ class MainActivity : Activity() {
     }
 
     /** Auto theme flips at sunrise and sunset (or 7:00 and 19:00) even while the home screen just sits there. */
-    private val themeTick = object : Runnable {
+    internal val themeTick = object : Runnable {
         override fun run() {
-            if (wantDark() != dark && !wallpaperPickerOpen()) recreate() else ui.postDelayed(this, 60_000L)
+            if (hasWindowFocus()) followMode() // not under a dialog, which keeps its colours: a minute later then
+            ui.postDelayed(this, 60_000L)
         }
     }
 
@@ -1633,14 +1633,16 @@ class MainActivity : Activity() {
     }
 
     /** Rebuilds every Home row with the current look. Other features call this, so they never reach into the rows. */
-    internal fun refreshHome() {
-        applyTheme()
+    internal fun refreshHome(mode: Boolean) {
+        val from = focusRef(panelFrom)
+        applyTheme(mode)
         baked.clear()
         glass.clearTiles()
         parts?.restyle()
         homeApps.renderApps()
         homeCards.redraw()
         isl.style()
+        if (panelFrom?.isAttachedToWindow == false) panelFrom = homeViewFor(from) // its tile or card was built again
     }
 
     internal fun closeAllApps() {
@@ -1653,6 +1655,7 @@ class MainActivity : Activity() {
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow } ?: homeViewFor(allAppsFrom)
         allAppsFrom = null
         homeFallback(again ?: layout.topIcons[R.id.allAppsButton])?.requestFocus() // back where it was opened from
+        followMode()
     }
 
     /** Back closes Recent apps alone, or returns to All apps when its shortcut opened it. */

@@ -23,7 +23,8 @@ import dev.plume.home.Luminance
 import dev.plume.home.fitInk
 import dev.plume.home.luminanceOf
 import dev.plume.home.style
-import dev.plume.home.wantDark
+import dev.plume.home.modeNow
+import dev.plume.home.repaintFocus
 import dev.plume.ui.Backdrop
 import dev.plume.ui.GLASS_GREY
 import dev.plume.ui.GLASS_H
@@ -154,11 +155,12 @@ internal fun frostOf(screen: IntArray, look: GlassLook): Frost {
 
 /**
  * Brings everything glass paints in line with [glassLook] and [glassPixels]. Call it whenever the style, the theme
- * or the shown wallpaper changes; it does nothing when neither did.
+ * or the shown wallpaper changes; it does nothing when none did. Light and dark change here too, on the same screen:
+ * [mode] is the one to show, [wantDark] from a settings page that is drawn again right after.
  */
-internal fun MainActivity.applyGlass() {
+internal fun MainActivity.applyGlass(mode: Boolean = modeNow()) {
     val was = glassShown
-    val look = lookOf(wantDark(), glassLook(), homePack.style)
+    val look = lookOf(mode, glassLook(), homePack.style)
     val px = glassPixels
     // The layer's own values first: cheap, and a new screen (a theme change) has none yet even when the look
     // matches what its tiles were built for.
@@ -186,9 +188,14 @@ internal fun MainActivity.applyGlass() {
     behind?.fit()
     glassSurfaces.forEach { it.get()?.setBlur(surfaceBlur) } // menus and cards that are open, and the panel
     frostedCard?.get()?.setBlur(frostedBlur())
-    if (was?.first != look) refreshHome() // the card tints and which tiles get frost follow the whole look
+    if (was?.first != look) refreshHome(mode) // the card tints and which tiles get frost follow the whole look
     showPanelGlass()
     wide?.dress()
+    if (was != null && was.first.dark != mode) {
+        cover?.modeChanged()
+        fitInk(fade = false)
+        repaintFocus() // what was only coloured again looks as it does at rest
+    }
 }
 
 internal fun MainActivity.wallpaperName(choice: String) = when {
@@ -402,7 +409,6 @@ private fun MainActivity.applyLoadedWallpaper(load: Int, choice: String, video: 
     if (!shuffle) {
         // The glass is tinted with the wallpaper's mean colour; kept, so the next start has it before the picture.
         thumb?.let { t -> prefs.edit().putInt("glass_hue", meanColour(IntArray(t.width * t.height).also { t.getPixels(it, 0, t.width, 0, 0, t.width, t.height) })).apply() }
-        if (wantDark() != dark && !wallpaperPickerOpen()) return recreate()
     }
     fitInk()
     val uhd = shown?.takeIf { allowUhd && it.width == UHD_WIDTH && it.height == UHD_HEIGHT }

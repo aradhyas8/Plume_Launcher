@@ -274,7 +274,8 @@ private class HomeGround(private val a: MainActivity) : View(a) {
                 if (making !== screen) return@post
                 making = null
                 madeGround = MadeGround(WeakReference(screen), dark, rtl, made)
-                if (!a.isDestroyed && dark == a.dark) set(made)
+                if (a.isDestroyed) return@post
+                if (dark == a.dark) set(made) else dress(screen) // light or dark changed while it was made
             }
         }
     }

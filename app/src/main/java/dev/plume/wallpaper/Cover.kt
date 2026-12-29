@@ -17,7 +17,7 @@ import dev.plume.MainActivity
 import dev.plume.home.Luminance
 import dev.plume.home.fitInk
 import dev.plume.home.luminanceOf
-import dev.plume.home.wantDark
+import dev.plume.home.modeNow
 import dev.plume.ui.BLUR_W
 import dev.plume.ui.Bake
 import dev.plume.ui.CLEAR
@@ -91,6 +91,12 @@ internal class Cover(private val a: MainActivity) {
 
     fun trim() { last = null }
 
+    /** Light or dark changed: what does not fill the screen stands on the other ground. */
+    fun modeChanged() {
+        last = null
+        if (wanted != null) make()
+    }
+
     /** The wallpaper has other pixels: a blur of it follows. */
     fun wallpaperChanged() {
         if (wanted != null && wanted?.uri == null) make()
@@ -108,7 +114,7 @@ internal class Cover(private val a: MainActivity) {
         val screen = a.resources.displayMetrics
         val (w, h) = screen.widthPixels to screen.heightPixels
         val ground = a.ground or (0xFF shl 24)
-        val glass = lookOf(a.wantDark(), a.glassLook(), a.homePack.style).glass
+        val glass = lookOf(a.modeNow(), a.glassLook(), a.homePack.style).glass
         last?.takeIf { it.first == want && (glass.active != CLEAR || it.second.sharp != null) }?.let { return show(it.second) }
         val ui = Handler(Looper.getMainLooper())
         val me = WeakReference(this)
