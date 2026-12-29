@@ -73,14 +73,20 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
     /** Where Back returns: the view and its tag, so a rebuilt tile is found again. */
     private var back: Pair<WeakReference<View>, String?>? = null
 
-    /** Clear all, small, at the end of the title's line. Made once. */
-    val clear by lazy {
-        a.pill(a.getString(R.string.recent_clear_all), small = true) { clearAll() }.also { button ->
+    /** Clear all, small, at the end of the title's line. Made again only for another look. */
+    private var clear: View? = null
+    private var clearRev = -1
+
+    private fun clearButton(): View {
+        clear?.let { if (clearRev == a.lookRev) return it else frame.header.removeView(it) }
+        clearRev = a.lookRev
+        return a.pill(a.getString(R.string.recent_clear_all), small = true) { clearAll() }.also { button ->
             frame.header.addView(button, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = a.dp(48) })
             button.nextFocusLeftId = button.id
             button.nextFocusRightId = button.id
             button.nextFocusUpId = button.id
+            clear = button
         }
     }
 
@@ -98,6 +104,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         isOpen = true
         val list = recentApps(a.homeApps.sortedApps().filter { !it.pkg.startsWith(HDMI) },
             removed = { a.prefs.getLong("r_${it.pkg}", 0) }) { a.prefs.getLong("t_${it.pkg}", 0) }
+        val clear = clearButton()
         clear.visibility = if (list.isNotEmpty()) View.VISIBLE else View.GONE
         frame.frame(recent = true, empty = list.isEmpty())
         windows.hide()
@@ -124,7 +131,7 @@ internal class RecentApps(private val a: MainActivity, private val frame: AllApp
         isOpen = false
         openedFromAllApps = false
         windows.hide()
-        clear.visibility = View.GONE
+        clear?.visibility = View.GONE
     }
 
     /** Closed: returns where Back goes (null when Recent apps was not open). */

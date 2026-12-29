@@ -20,6 +20,7 @@ import dev.plume.home.tile
 import dev.plume.ui.GLASS_GREY
 import dev.plume.ui.lookOf
 import java.util.Calendar
+import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.glassLook
 
 /** Light/dark from the launcher's theme setting; shared with the Gallery screensaver. Wallpaper: dark on a dark picture. */
@@ -39,6 +40,19 @@ internal fun autoDark(place: Pair<Double, Double>?, now: Long, hour: Int) =
     if (place == null) hour !in 7..18 else Sun.dark(place.first, place.second, now)
 
 internal fun MainActivity.wantDark() = prefersDark(prefs)
+
+/**
+ * Light or dark for Home now: [wantDark], but what is open over Home (settings, All apps, a menu, a card, a move) keeps the mode its
+ * views were made in, and Home changes when it closes. The wallpaper preview hides the settings, so there Home changes at once.
+ */
+internal fun MainActivity.modeNow() =
+    if (settingsScrim.visibility == View.VISIBLE && wallPreview == null || allApps.visibility == View.VISIBLE ||
+        activeMenu != null || setupDialog != null || homeApps.editing || homeTop.editing) dark else wantDark()
+
+/** Home in the mode it should have now, on the same screen (see [applyGlass]); nothing to do in most calls. */
+internal fun MainActivity.followMode() {
+    if (modeNow() != dark) applyGlass()
+}
 
 /** The clock's digits only: the date keeps the system font, which has every language's month names. */
 internal fun MainActivity.clockFace(): Typeface = when (clockStyle()) {
@@ -65,8 +79,8 @@ internal fun MainActivity.applyClockFormats() {
 }
 
 /** The one assignment of [look]: the mode and the glass on screen give every colour, and the theme its type and shape. */
-internal fun MainActivity.applyTheme() {
-    val next = lookOf(wantDark(), glassLook(), homePack.style)
+internal fun MainActivity.applyTheme(mode: Boolean = modeNow()) {
+    val next = lookOf(mode, glassLook(), homePack.style)
     if (next != look) { look = next; lookRev++ }
     layout.root?.setBackgroundColor(ground)
     wide?.dress()

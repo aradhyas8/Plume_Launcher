@@ -62,17 +62,24 @@ internal class AllApps(private val a: MainActivity) {
     }
 
     /** Opens Recent apps from All apps, so Back returns here with this shortcut focused. */
-    internal val recentAppsButton: LinearLayout by lazy {
-        a.pill(a.getString(R.string.recent_apps), small = true) {
-            a.openAllApps(recent = true, fromAllApps = true)
-        }.also { button ->
-            headerActions.addView(button, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-    }
+    internal lateinit var recentAppsButton: LinearLayout
+        private set
 
     /** All apps' Show mobile apps / Hide mobile apps switch, after the Recent apps shortcut. */
-    private val mobileAppsButton: LinearLayout by lazy {
-        a.pill("", small = true) {
+    private lateinit var mobileAppsButton: LinearLayout
+    private var buttonsRev = -1
+
+    /** The two buttons stay while the screen is closed, so another look makes them again. */
+    private fun makeButtons() {
+        if (buttonsRev == a.lookRev) return
+        buttonsRev = a.lookRev
+        headerActions.removeAllViews()
+        recentAppsButton = a.pill(a.getString(R.string.recent_apps), small = true) {
+            a.openAllApps(recent = true, fromAllApps = true)
+        }.also { button ->
+            headerActions.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        mobileAppsButton = a.pill("", small = true) {
             a.prefs.edit().putBoolean("all_apps_mobile", !a.showMobileApps()).apply()
             if (a.homeApps.all) a.homeApps.renderApps()
             open()
@@ -122,6 +129,7 @@ internal class AllApps(private val a: MainActivity) {
         val allApps = a.allApps
         val containerHeight = allApps.height.takeIf { it > 0 } ?: a.window.decorView.height.takeIf { it > 0 }
             ?: a.resources.displayMetrics.heightPixels
+        makeButtons()
         grid.removeAllViews()
         grid.visibility = if (recent) View.GONE else View.VISIBLE
         val margin = if (recent) 0 else a.dp(48)
