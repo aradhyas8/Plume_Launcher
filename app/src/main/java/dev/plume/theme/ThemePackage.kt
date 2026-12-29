@@ -90,9 +90,9 @@ internal object ThemePackage {
     /** The release that Plume [app] uses in the folder [dir] of a theme; null when it is not installed. */
     fun installed(dir: File, app: Int): File? = releases(dir, app).firstOrNull()?.let { file(dir, it) }
 
-    /** True when [release] of the theme in [dir] is already there and reads, or failed on this [app]. */
+    /** True when [release] is not newer than what the folder [dir] of its theme has, so [install] would refuse it or change nothing. */
     fun skip(dir: File, release: Int, app: Int, vocab: Vocab): Boolean =
-        isBad(dir, release, app) || pack(file(dir, release), dir.name, vocab) != null
+        releases(dir, app).any { it >= release && pack(file(dir, it), dir.name, vocab) != null }
 
     /**
      * Marks the release [zip], which failed on Plume [app], and gives the older one to use from now on. Null, and no mark, when

@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import dev.plume.BuildConfig
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.DECELERATE
 import dev.plume.R
@@ -40,7 +41,7 @@ private const val GAP = 22
  * Reads the themes on a thread of its own (io can be busy with the wallpaper), then opens the page. It stays closed when
  * the user has left the row that asked for it by then.
  */
-internal fun MainActivity.openThemes(force: Boolean = false) {
+internal fun MainActivity.openThemes() {
     if (readingThemes) return // a second OK must not open the page again after it was closed
     readingThemes = true
     val from = currentFocus
@@ -52,17 +53,14 @@ internal fun MainActivity.openThemes(force: Boolean = false) {
         val packs = themePacks(themeAssets.ids(), vocab, { it != inUse && themeAssets.fallBack(it, vocab) }, themeAssets::json)
         ui.post {
             readingThemes = false
-            if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE &&
-                (force || currentFocus === from)) openThemes(packs)
+            if (resumed && themesPage == null && settingsScrim.visibility == View.VISIBLE && currentFocus === from) openThemes(packs)
         }
     }.start()
 }
 
 /** Every theme with its picture (`themes/<id>/preview.webp`), on one screen. OK uses the one in focus; Back changes nothing. */
 internal fun MainActivity.openThemes(packs: List<ThemePack>) {
-    val dialog = Dialog(this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen).apply { setTitle(getString(R.string.themes)) }
-    val ground = if (dark) 0xFF101114.toInt() else 0xFFE9ECEF.toInt()
-    val premium = if (premiumAvailable()) premiumButton(premiumTitle(this)) { openPremiumPage() } else null
+    lateinit var dialog: Dialog
     val list = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(48), dp(40), dp(48), dp(40))
@@ -72,16 +70,12 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(look.focusInk())
         }
-        if (premium == null) {
-            addView(title)
-        } else {
-            addView(LinearLayout(this@openThemes).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(premium, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-            })
-        }
+        if (BuildConfig.PREMIUM_URL.isEmpty()) addView(title)
+        else addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(pageButton(getString(R.string.premium)) { openPremium() })
+        })
     }
     val shown = packs.filter { it.valid }.sortedBy { it.id != CLASSIC_PACK }
     val w = (resources.displayMetrics.widthPixels - dp(96) - dp(GAP) * (ACROSS - 1)) / ACROSS
@@ -107,40 +101,10 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
             addView(cell, LinearLayout.LayoutParams(w, WRAP_CONTENT).apply { if (i > 0) marginStart = dp(GAP) })
         }
     }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(34) })
-    if (premium != null) {
-        val firstRow = cells.take(ACROSS)
-        for (cell in firstRow) (cell.getChildAt(0) as? View)?.let {
-            it.id = View.generateViewId()
-            it.nextFocusUpId = premium.id
-        }
-        (firstRow.firstOrNull()?.getChildAt(0) as? View)?.let { premium.nextFocusDownId = it.id }
-        premium.nextFocusUpId = premium.id
-    }
-    dialog.setContentView(ScrollView(this).apply {
-        isVerticalScrollBarEnabled = false
-        clipChildren = false
-        background = glass.blur?.let {
-            LayerDrawable(arrayOf(BitmapDrawable(resources, it).apply { gravity = Gravity.FILL }, ColorDrawable(ground and 0xFFFFFF or (0x99 shl 24))))
-        } ?: ColorDrawable(ground)
-        addView(list)
-    })
-    // The window must not outlive this Activity (recreate() or the system destroying it), and the pictures go with it.
-    val leave = object : Application.ActivityLifecycleCallbacks {
-        override fun onActivityDestroyed(a: Activity) { if (a === this@openThemes) dialog.dismiss() }
-        override fun onActivityCreated(a: Activity, state: Bundle?) {}
-        override fun onActivityStarted(a: Activity) {}
-        override fun onActivityResumed(a: Activity) {}
-        override fun onActivityPaused(a: Activity) {}
-        override fun onActivityStopped(a: Activity) {}
-        override fun onActivitySaveInstanceState(a: Activity, out: Bundle) {}
-    }
-    application.registerActivityLifecycleCallbacks(leave)
-    dialog.setOnDismissListener {
-        application.unregisterActivityLifecycleCallbacks(leave)
+    dialog = fullPage(R.string.themes, list) {
         if (themesPage === dialog) themesPage = null
         cells.forEach { (it.getChildAt(0) as ImageView).setImageDrawable(null) }
     }
-    dialog.show()
     themesPage = dialog
     // One thread of its own, so the pictures do not wait behind the apps and icons on io.
     Thread {
@@ -152,6 +116,38 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
     }.start()
     // Focus starts on the theme in use; the first one if that theme is not listed.
     (cells.firstOrNull { it.tag == homePack.id } ?: cells.firstOrNull())?.getChildAt(0)?.let { it.post { it.requestFocus() } } // after the window is laid out
+}
+
+/** Shows [content] on a page of its own over the whole screen, which scrolls when it is too tall. [closed] runs once, after Back or dismiss(). */
+internal fun MainActivity.fullPage(title: Int, content: View, closed: () -> Unit): Dialog {
+    val dialog = Dialog(this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen).apply { setTitle(getString(title)) }
+    val ground = if (dark) 0xFF101114.toInt() else 0xFFE9ECEF.toInt()
+    dialog.setContentView(ScrollView(this).apply {
+        isVerticalScrollBarEnabled = false
+        clipChildren = false
+        isFillViewport = true
+        background = glass.blur?.let {
+            LayerDrawable(arrayOf(BitmapDrawable(resources, it).apply { gravity = Gravity.FILL }, ColorDrawable(ground and 0xFFFFFF or (0x99 shl 24))))
+        } ?: ColorDrawable(ground)
+        addView(content)
+    })
+    // The window must not outlive this Activity (recreate() or the system destroying it), and the pictures go with it.
+    val leave = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityDestroyed(a: Activity) { if (a === this@fullPage) dialog.dismiss() }
+        override fun onActivityCreated(a: Activity, state: Bundle?) {}
+        override fun onActivityStarted(a: Activity) {}
+        override fun onActivityResumed(a: Activity) {}
+        override fun onActivityPaused(a: Activity) {}
+        override fun onActivityStopped(a: Activity) {}
+        override fun onActivitySaveInstanceState(a: Activity, out: Bundle) {}
+    }
+    application.registerActivityLifecycleCallbacks(leave)
+    dialog.setOnDismissListener {
+        application.unregisterActivityLifecycleCallbacks(leave)
+        closed()
+    }
+    dialog.show()
+    return dialog
 }
 
 /** A theme's picture, which takes focus, over its name; a check marks the one in use. Its tag is the pack id. */

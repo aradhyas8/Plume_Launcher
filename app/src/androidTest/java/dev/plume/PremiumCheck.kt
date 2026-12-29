@@ -8,27 +8,19 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import dev.plume.settings.SECRET_FOUND
-import dev.plume.settings.SECRET_KIND_ENCRYPTED
-import dev.plume.settings.SECRET_KIND_PLAIN
-import dev.plume.settings.SECRET_MISSING
 import dev.plume.settings.TvSecret
 import dev.plume.settings.newSecret
-import dev.plume.settings.openPremiumPage
+import dev.plume.settings.openPremium
+import dev.plume.settings.premiumKeys
 import dev.plume.settings.premiumPage
-import dev.plume.settings.premiumTestKeys
-import dev.plume.settings.premiumTestUrl
+import dev.plume.settings.premiumUrl
 import dev.plume.settings.themesPage
 import dev.plume.theme.PackageBuilder
 import dev.plume.theme.ThemeAssets
-import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
-import java.io.Closeable
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 import java.util.Base64
 import java.util.Collections
+import dev.plume.TestServer.Reply
 
 /**
  * The Premium page against a local server on the device: pairing, 202 then 200, two installed themes and one failure,
@@ -41,71 +33,6 @@ class PremiumCheck(private val runner: Instrumentation) {
     private val key = PackageBuilder.keys()
     private val ids = listOf("pc-one", "pc-two", "pc-bad")
     private val keyText = Base64.getEncoder().encodeToString(key.public.encoded)
-
-    private data class Request(val method: String, val path: String, val headers: Map<String, String>, val body: ByteArray)
-    private data class Reply(
-        val status: Int, val headers: Map<String, String> = emptyMap(), val body: ByteArray = ByteArray(0),
-        val declaredLength: Int? = null,
-    )
-
-    private class TestServer(private val handler: (Request) -> Reply) : Closeable {
-        val requests: MutableList<Request> = Collections.synchronizedList(ArrayList())
-        private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
-        val base = "http://127.0.0.1:${socket.localPort}"
-        private val thread = Thread {
-            while (!socket.isClosed) {
-                val client = try {
-                    socket.accept()
-                } catch (e: Exception) {
-                    break
-                }
-                client.use { s ->
-                    try {
-                        val input = BufferedInputStream(s.getInputStream())
-                        val line = readHttpLine(input) ?: return@use
-                        val first = line.split(' ')
-                        val headers = LinkedHashMap<String, String>()
-                        while (true) {
-                            val header = readHttpLine(input) ?: break
-                            if (header.isEmpty()) break
-                            val at = header.indexOf(':')
-                            if (at > 0) headers[header.substring(0, at).trim().lowercase()] = header.substring(at + 1).trim()
-                        }
-                        val length = headers["content-length"]?.toIntOrNull() ?: 0
-                        val body = ByteArray(length)
-                        var got = 0
-                        while (got < length) {
-                            val n = input.read(body, got, length - got)
-                            if (n < 0) break
-                            got += n
-                        }
-                        val request = Request(first[0], first.getOrElse(1) { "" }, headers, body)
-                        requests += request
-                        val reply = handler(request)
-                        val reason = when (reply.status) {
-                            200 -> "OK"; 202 -> "Accepted"; 401 -> "Unauthorized"; 403 -> "Forbidden"
-                            404 -> "Not Found"; 429 -> "Too Many Requests"; 503 -> "Service Unavailable"; else -> "Status"
-                        }
-                        val out = s.getOutputStream()
-                        out.write("HTTP/1.1 ${reply.status} $reason\r\n".toByteArray())
-                        for ((k, v) in reply.headers) out.write("$k: $v\r\n".toByteArray())
-                        out.write("Content-Length: ${reply.declaredLength ?: reply.body.size}\r\n".toByteArray())
-                        out.write("Connection: close\r\n\r\n".toByteArray())
-                        out.write(reply.body)
-                        out.flush()
-                    } catch (_: Exception) {
-                    }
-                }
-            }
-        }.apply { isDaemon = true; start() }
-
-        override fun close() {
-            try {
-                socket.close()
-            } catch (_: Exception) {
-            }
-        }
-    }
 
     fun run(test: (String, () -> Unit) -> Unit) = parts.session {
         test("pairing installs two themes and one fails, then Choose a theme", ::installFlow)
@@ -124,9 +51,6 @@ class PremiumCheck(private val runner: Instrumentation) {
 
     private fun pack(id: String, release: Int = 1): ByteArray =
         PackageBuilder.sign(PackageBuilder.zip(entries(id, release)), key.private)
-
-    private fun json(status: Int, text: String, headers: Map<String, String> = emptyMap()) =
-        Reply(status, headers + ("Content-Type" to "application/json"), text.toByteArray())
 
     private fun themesJson(owner: String, ids: List<String>) = buildString {
         append("{\"owner\":\"").append(owner).append("\",\"themes\":[")
@@ -176,7 +100,7 @@ class PremiumCheck(private val runner: Instrumentation) {
     private fun hasText(dialog: Dialog?, text: String) = texts(dialog).any { it == text || it.contains(text) }
 
     private fun cleanFiles() {
-        TvSecret.delete(context)
+        TvSecret.file(context).delete()
         ids.forEach { File(ThemeAssets.folder(context), it).deleteRecursively() }
     }
 
@@ -190,8 +114,8 @@ class PremiumCheck(private val runner: Instrumentation) {
                 premiumPage?.dismiss()
                 themesPage?.dismiss()
             }
-            premiumTestUrl = null
-            premiumTestKeys = null
+            premiumUrl = BuildConfig.PREMIUM_URL
+            premiumKeys = BuildConfig.PREMIUM_KEYS
             cleanFiles()
             parts.finish()
         }
@@ -211,45 +135,43 @@ class PremiumCheck(private val runner: Instrumentation) {
                 request.method == "POST" && request.path == "/v1/pair" -> {
                     secrets += auth
                     pairCount++
-                    json(200, """{"status":"waiting","code":"PREVIEW$pairCount","expiresIn":900}""")
+                    Reply(200, """{"status":"waiting","code":"PREVIEW$pairCount","expiresIn":900}""")
                 }
                 request.path.startsWith("/v1/themes?app=") -> {
                     themesCount++
                     when (themesCount) {
-                        1 -> json(202, "")
-                        else -> json(200, themesJson("a***@g***.com", ids))
+                        1 -> Reply(202, "")
+                        else -> Reply(200, themesJson("a***@g***.com", ids))
                     }
                 }
-                request.path == "/v1/themes/${ids[0]}/1" -> Reply(200, body = good1)
-                request.path == "/v1/themes/${ids[1]}/1" -> Reply(200, body = good2)
+                request.path == "/v1/themes/${ids[0]}/1" -> Reply(200, good1)
+                request.path == "/v1/themes/${ids[1]}/1" -> Reply(200, good2)
                 request.path == "/v1/themes/${ids[2]}/1" -> {
                     badDownloads++
-                    if (badDownloads == 1) json(404, "{}") else Reply(200, body = bad)
+                    if (badDownloads == 1) Reply(404, "{}") else Reply(200, bad)
                 }
-                else -> json(404, "{}")
+                else -> Reply(404, "{}")
             }
         }.use { server ->
             withHome {
-                premiumTestUrl = server.base
-                premiumTestKeys = keyText
-                parts.main { parts.home.openPremiumPage() }
+                premiumUrl = server.base
+                premiumKeys = keyText
+                parts.main { parts.home.openPremium() }
                 val code = "PREVIEW1"
                 await("The pairing screen did not show the code") {
                     premiumPage != null && hasText(premiumPage, code)
                 }
                 await("The page did not show the partial result") {
-                    hasText(premiumPage, context.getString(R.string.premium_installed, 2, 3) + " " +
-                        context.getString(R.string.setup_try_again) + ".")
+                    hasText(premiumPage, context.getString(R.string.premium_installed, 2, 3))
                 }
                 check(File(ThemeAssets.folder(context), ids[0]).isDirectory) { "First theme is not installed" }
                 check(File(ThemeAssets.folder(context), ids[1]).isDirectory) { "Second theme is not installed" }
                 check(!File(ThemeAssets.folder(context), ids[2]).exists()) { "The failed theme was installed" }
                 check(secrets.isNotEmpty()) { "The server never saw the TV secret" }
                 val firstSecret = secrets.first()
-                val stored = TvSecret.read(context)
-                check(stored.state == SECRET_FOUND && stored.secret == firstSecret) { "The secret is not stored encrypted" }
+                check(TvSecret.read(context) == firstSecret) { "The secret is not stored" }
                 val bytes = TvSecret.file(context).readBytes()
-                check((bytes[0].toInt() and 0xff) == SECRET_KIND_ENCRYPTED) { "The secret file is not encrypted: kind ${bytes[0]}" }
+                check(bytes[0] == TvSecret.ENCRYPTED) { "The secret file is not encrypted: kind ${bytes[0]}" }
                 check(!String(bytes, Charsets.ISO_8859_1).contains(firstSecret)) { "The encrypted file holds the plain secret" }
 
                 parts.main {
@@ -257,7 +179,7 @@ class PremiumCheck(private val runner: Instrumentation) {
                     retry.performClick()
                 }
                 await("The retry did not install all themes") {
-                    hasText(premiumPage, context.getString(R.string.premium_installed, 3, 3))
+                    hasText(premiumPage, context.getString(R.string.premium_installed, 1, 1))
                 }
                 await("No Choose a theme button") {
                     button(premiumPage, context.getString(R.string.premium_choose_theme)) != null
@@ -292,57 +214,46 @@ class PremiumCheck(private val runner: Instrumentation) {
                 request.method == "POST" && request.path == "/v1/pair" -> {
                     secrets += auth
                     pairs++
-                    json(200, """{"status":"waiting","code":"REKEY$pairs","expiresIn":900}""")
+                    Reply(200, """{"status":"waiting","code":"REKEY$pairs","expiresIn":900}""")
                 }
                 request.path.startsWith("/v1/themes?app=") -> {
                     themesCalls++
-                    if (themesCalls == 1) json(401, "{}") else json(202, "")
+                    if (themesCalls == 1) Reply(401, "{}") else Reply(202, "")
                 }
-                else -> json(404, "{}")
+                else -> Reply(404, "{}")
             }
         }.use { server ->
             withHome {
-                premiumTestUrl = server.base
-                premiumTestKeys = keyText
-                parts.main { parts.home.openPremiumPage() }
+                premiumUrl = server.base
+                premiumKeys = keyText
+                parts.main { parts.home.openPremium() }
                 await("A 401 did not make a new secret and pair again", timeoutMs = 10_000) { secrets.size >= 2 }
                 check(secrets[0] != secrets[1]) { "The secret did not change after 401" }
-                check(TvSecret.read(context).let { it.state == SECRET_FOUND && it.secret == secrets[1] }) { "The new secret is not stored" }
+                check(TvSecret.read(context) == secrets[1]) { "The new secret is not stored" }
                 await("The new pairing code is not on the page") { hasText(premiumPage, "REKEY2") }
             }
         }
     }
 
     private fun secretFiles() {
-        TvSecret.delete(context)
-        val encrypted = newSecret()
-        check(TvSecret.store(context, encrypted)) { "Storing the encrypted secret failed" }
         val file = TvSecret.file(context)
-        check(file.isFile) { "The secret file is missing" }
-        val bytes = file.readBytes()
-        check((bytes[0].toInt() and 0xff) == SECRET_KIND_ENCRYPTED) { "Not encrypted: ${bytes[0]}" }
-        check(!String(bytes, Charsets.ISO_8859_1).contains(encrypted)) { "The plain secret is in the encrypted file" }
-        check(TvSecret.read(context).let { it.state == SECRET_FOUND && it.secret == encrypted }) { "The encrypted secret did not read back" }
-        check(String(bytes, Charsets.ISO_8859_1) == String(file.readBytes(), Charsets.ISO_8859_1)) { "The file changed on read" }
-        val plain = newSecret()
-        check(TvSecret.store(context, plain, allowKeystore = false)) { "Storing the plain secret failed" }
-        val plainBytes = file.readBytes()
-        check((plainBytes[0].toInt() and 0xff) == SECRET_KIND_PLAIN) { "The fallback is not plain: ${plainBytes[0]}" }
-        check(TvSecret.read(context).let { it.state == SECRET_FOUND && it.secret == plain }) { "The plain secret did not read back" }
-        file.writeBytes(byteArrayOf(42, 1, 2))
-        check(TvSecret.read(context).state == SECRET_MISSING) { "An unknown file was kept" }
-        check(!file.exists()) { "An unknown file was not deleted" }
-        TvSecret.delete(context)
-    }
-
-}
-
-private fun readHttpLine(input: BufferedInputStream): String? {
-    val out = ByteArrayOutputStream()
-    while (true) {
-        val c = input.read()
-        if (c < 0) return if (out.size() == 0) null else out.toString(Charsets.ISO_8859_1.name())
-        if (c == '\n'.code) return out.toString(Charsets.ISO_8859_1.name()).trimEnd('\r')
-        out.write(c)
+        try {
+            file.delete()
+            check(TvSecret.read(context) == null) { "A secret without a file" }
+            val secret = newSecret()
+            TvSecret.store(context, secret)
+            val bytes = file.readBytes()
+            check(bytes[0] == TvSecret.ENCRYPTED && secret !in String(bytes, Charsets.ISO_8859_1)) { "The secret is not encrypted: ${bytes[0]}" }
+            check(TvSecret.read(context) == secret) { "The encrypted secret does not read" }
+            file.writeBytes(bytes.apply { this[size - 1] = (this[size - 1] + 1).toByte() })
+            check(TvSecret.read(context) == null) { "A changed file reads" }
+            val plain = newSecret()
+            TvSecret.store(context, plain, keystore = false)
+            check(file.readBytes()[0] == TvSecret.PLAIN && TvSecret.read(context) == plain) { "The plain secret does not read" }
+            file.writeBytes(byteArrayOf(42, 1, 2))
+            check(TvSecret.read(context) == null) { "An unknown file reads" }
+        } finally {
+            file.delete()
+        }
     }
 }

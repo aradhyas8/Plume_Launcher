@@ -70,12 +70,11 @@ android {
     }
 
     buildTypes {
-        debug {
-            val url = providers.gradleProperty("premiumUrl").orNull ?: "http://10.0.2.2:8787"
-            val keys = providers.gradleProperty("premiumKeys").orNull ?: ""
-            buildConfigField("String", "PREMIUM_URL", "\"${url.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-            buildConfigField("String", "PREMIUM_KEYS", "\"${keys.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-            buildConfigField("boolean", "PREMIUM", url.isNotEmpty().toString())
+        // The Premium server and its public keys (Base64, commas between). Without them a release build has no Premium page.
+        configureEach {
+            val url = providers.gradleProperty("premiumUrl").getOrElse(if (name == "debug") "http://10.0.2.2:8787" else "")
+            buildConfigField("String", "PREMIUM_URL", "\"${url.takeIf { name == "debug" || it.startsWith("https://") }.orEmpty()}\"")
+            buildConfigField("String", "PREMIUM_KEYS", "\"${providers.gradleProperty("premiumKeys").getOrElse("")}\"")
         }
         release {
             vcsInfo.include = false
@@ -83,11 +82,6 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            val url = providers.gradleProperty("premiumUrl").orNull ?: ""
-            val keys = providers.gradleProperty("premiumKeys").orNull ?: ""
-            buildConfigField("String", "PREMIUM_URL", "\"${url.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-            buildConfigField("String", "PREMIUM_KEYS", "\"${keys.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
-            buildConfigField("boolean", "PREMIUM", url.isNotEmpty().toString())
         }
     }
 }

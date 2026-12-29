@@ -30,7 +30,6 @@ import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppRow
-import dev.plume.settings.premiumTitle
 import dev.plume.settings.themesPage
 import dev.plume.theme.themePacks
 import dev.plume.home.BLEED_SIDE
@@ -483,15 +482,6 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             onMain { name = themesPage?.currentFocus?.contentDescription?.toString() }
             return name
         }
-        fun premiumButton(): View? {
-            var found: View? = null
-            onMain {
-                (themesPage?.window?.decorView as? ViewGroup)?.let { root ->
-                    walk(root) { if (found == null && it.isFocusable && it.contentDescription?.toString() == premiumTitle(live)) found = it }
-                }
-            }
-            return found
-        }
         // The Themes row in Style, with focus on it (the page's Back must land here).
         fun openThemesRow() {
             runner.runOnMainSync { live.findViewById<View>(R.id.launcherSettings).performClick() }
@@ -576,22 +566,11 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
                 SystemClock.sleep(250)
                 checkNotNull(focusedTheme()) { "Focus left the Themes page on Left" }
             }
-            // In a debug build the heading ends with Premium: Up from the first row reaches it, Down returns to a theme.
-            val premium = premiumButton()
-            if (premium != null) {
-                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
-                SystemClock.sleep(250)
-                await("Up from the first row did not reach Premium") { themesPage?.currentFocus === premium }
-                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-                SystemClock.sleep(250)
-                await("Down from Premium did not return to a theme") { themesPage?.currentFocus != null && themesPage?.currentFocus !== premium }
-            } else {
-                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
-                SystemClock.sleep(250)
-                checkNotNull(focusedTheme()) { "Focus left the Themes page on Up" }
-                runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-                SystemClock.sleep(250)
-            }
+            // The heading of a debug build ends with Premium: Up from the first row goes there, Down comes back.
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP)
+            await("Up from the first row did not reach Premium") { (themesPage?.currentFocus as? TextView)?.text?.toString() == live.getString(R.string.premium) }
+            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            await("Down from Premium did not return to a theme") { themesPage?.currentFocus is ImageView }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
             SystemClock.sleep(250)
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP) // back in the first row
