@@ -91,7 +91,11 @@ case "$*" in
     shell\ run-as\ *\ cat\ *) cat "${STUB_HOME_XML:?stub home.xml fixture not set}"; exit 0 ;;
     shell\ dumpsys\ activity\ activities*) echo 'Hist #0 { abc dev.plume/.MainActivity }'; exit 0 ;;
     shell\ dumpsys\ gfxinfo*\ framestats*) printf '%s\n' '---PROFILE---' '1 2 3 4 5'; exit 0 ;;
-    shell\ dumpsys\ gfxinfo*) printf '%s\n' 'Janky frames: 0 (0.00%)' 'Total frames rendered: 10' '95th percentile: 5ms'; exit 0 ;;
+    # 999 frames until the statistics are reset: those of the launch.
+    shell\ dumpsys\ gfxinfo*\ reset) touch gfxinfo-reset; exit 0 ;;
+    shell\ dumpsys\ gfxinfo*)
+        n=999; [ -e gfxinfo-reset ] && n=10
+        printf '%s\n' 'Janky frames: 0 (0.00%)' "Total frames rendered: $n" '95th percentile: 5ms'; exit 0 ;;
     shell\ dumpsys\ meminfo*) echo 'TOTAL PSS:       1234'; exit 0 ;;
     shell\ getprop\ sys.boot_completed) echo 1; exit 0 ;;
 esac
@@ -242,20 +246,32 @@ cd "$work" || exit 1
 expect_rc "S3 patched measure.sh finishes on hanging dumpsys" "$CASE_RC" 0
 expect_contains "S3 metrics still printed" "$work/s3.log" "cold_start_ms_median=100"
 expect_contains "S3 a reading that did not come is failed, not 0" "$work/s3.log" "mem_nav_total_pss_kb=failed"
-expect_contains "S3 framestats line still printed" "$work/s3.log" "framestats_lines="
+expect_contains "S3 framestats that did not come are failed" "$work/s3.log" "framestats_lines=failed"
 
 # --- M1: measure.sh, median, worst and failed readings ------------------------
 mkdir -p "$work/perf-median"
-printf '%s\n' 900 100 none 200 > "$work/times"
-export STUB_HANG= STUB_HANG_MATCH= STUB_TIMES="$work/times" RUNS=4
+printf '%s\n' 900 100 none 200 400 > "$work/times"
+export STUB_HANG= STUB_HANG_MATCH= STUB_TIMES="$work/times" RUNS=5
 cd "$work/perf-median" || exit 1
 run_with_timeout 120 "$work/m1.log" sh "$repo_root/tools/ci/perf/measure.sh" dev.plume dev.plume.MainActivity
 cd "$work" || exit 1
 unset STUB_TIMES RUNS
 expect_rc "M1 measure.sh finishes" "$CASE_RC" 0
-for line in 'cold_start_ms_runs=900 100 failed 200' cold_start_failed=1 cold_start_ms_median=200 cold_start_ms_worst=900 \
+for line in 'cold_start_ms_runs=900 100 failed 200 400' cold_start_failed=1 cold_start_ms_median=300 cold_start_ms_worst=900 \
     frames_total=10 frames_janky=0 frame_p95_ms=5 mem_nav_total_pss_kb=1234; do
     expect_contains "M1 $line" "$work/m1.log" "$line"
+done
+
+# --- M2: measure.sh, no start gave a time --------------------------------------
+mkdir -p "$work/perf-none"
+printf '%s\n' none none > "$work/times"
+export STUB_TIMES="$work/times" RUNS=2
+cd "$work/perf-none" || exit 1
+run_with_timeout 120 "$work/m2.log" sh "$repo_root/tools/ci/perf/measure.sh" dev.plume dev.plume.MainActivity
+cd "$work" || exit 1
+unset STUB_TIMES RUNS
+for line in cold_start_failed=2 cold_start_ms_median=failed cold_start_ms_worst=failed; do
+    expect_contains "M2 $line" "$work/m2.log" "$line"
 done
 
 # --- S4-S6: originals from pinned baseline block until outer timeout 20 ------

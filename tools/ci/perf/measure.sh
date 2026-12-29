@@ -95,4 +95,4 @@ log mem_nav_total_pss_kb "$nav_pss"
 
 # --- raw framestats dump for the artifact ---
 printf '%s\n' "$frames" >> framestats-raw.txt
-log framestats_lines "$(printf '%s\n' "$frames" | wc -l)"
+log framestats_lines "${frames:+$(printf '%s\n' "$frames" | wc -l)}"
