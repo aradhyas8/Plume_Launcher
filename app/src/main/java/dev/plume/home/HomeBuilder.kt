@@ -211,7 +211,6 @@ internal object HomeBuilder {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
-            setPaddingRelative(ctx.dp(4), ctx.dp(4), ctx.dp(14), ctx.dp(4))
             visibility = View.GONE
             LayoutInflater.from(ctx).inflate(R.layout.cue_body, this, true)
         }

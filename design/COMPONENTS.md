@@ -336,34 +336,38 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 
 - **Purpose:** contextual now/alert tile for music, timers, alerts, live sports,
   weather, updates, network notices.
-- **Supported presentations (existing):** rest pill (36 dp high, radius 24 dp,
-  28 dp art/icon, 13 sp title/detail); open card when focused (300–400 dp wide,
-  padding 14/14/16/14 dp, art up to 80 dp, title 16 sp / sports 22 sp, marks,
-  seek bar, action buttons, chips); peek without focus for alerts; `GONE` when
-  empty or disabled.
+- **Supported presentations (existing):** one solid surface in dark and light,
+  Home and over apps: cover colour for music, slate for alerts/weather/updates,
+  game surface for scores, orange with a draining fill for timers. Rest pill
+  40 dp high (radius 20 dp) with 15–17 sp text; open card when focused
+  (300–420 dp wide, 144 high, radius 26 dp) with 20 sp title (48 sp scores,
+  62 sp timer), 15 sp detail, marks, seek bar, action buttons; peek without
+  focus for alerts; `GONE` when empty or disabled.
 - **Implementation and source:** `HomeBuilder.kt:183-191`,
-  `res/layout/cue_body.xml`, `cue/CueView.kt`, `cue/CueViews.kt`, `cue/Cue.kt`.
-  Styled with `style()` at `lift=1`, `rise=false`, `sheen=false`; follows card
-  glass/colour and focus duration, never lifts/rises.
+  `res/layout/cue_body.xml`, `cue/CueView.kt`, `cue/CueViews.kt`, `cue/Cue.kt`,
+  `cue/CueSports.kt` (two-team score fields). Solid `GradientDrawable`,
+  `ClipDrawable` timer fill and elevation shadow; ignores Glass, theme ink and
+  focus lift/rise.
 - **Preferred/supported dimensions:**
 
 | Part | Value |
 |---|---|
-| Rest / open padding | 4/4/14/4 dp; 14/14/16/14 dp |
-| Open width | Min 300 dp; measured fit up to 400 dp avoiding clock text and first top-bar icon; opens below bar if fit < 300 dp |
-| Art | 28 dp rest; 80 dp open (sports 40 dp); second art 26 dp |
-| Text | Rest/title 13 sp; open title 16 sp (sports 22 sp); detail 13 sp alpha 0.8; times 12 sp alpha 0.85; rest title max 260 dp |
-| Chips / actions | Marks 24 dp; chips 30 dp high, label 12 sp max 72 dp; action icons 36/44 dp or pills; button gap 14 dp |
-| Progress | 2 dp rest, 4 dp open, 8 dp selected |
+| Rest / open | Height 40 / 144 dp; cover 40 / min(144 dp, width − 214 dp) |
+| Open width | Min 300 dp; measured fit up to 420 dp avoiding clock text and first top-bar icon; opens below bar if fit < 300 dp |
+| Art | Music cover full height; note tile 28/72 dp; alert icon 32/64 dp; game logos 28/80 dp; timer icon 20 dp rest |
+| Text | Rest 15–17 sp; open 20 sp title (48 sp scores, 62/50 sp timer), 15 sp detail; ellipsizes in one line |
+| Buttons / marks | 40 dp high (timer 38), radius 20/19; icon buttons 48 wide (play/pause 64); white selected pill; marks 24 dp with white-alpha active disc; gap 8 dp |
+| Progress / timer fill | White 4 dp bar (8 dp selected); timer fill `#ad5a00`/`#c46a00` over `#7a4000`/`#8a4b00` |
 
 - **Placement and alignment:** parent must be a `stack`; usually top-center in
   header stack, top-start in right column, or (Rail) top-end in its own stack
   before the top bar in a header row. Open width measures against clock
   column and first top-bar icon; unusual placements can clamp or open below.
-- **Resize and overflow:** rest wraps width/height; open clamps 300–400 dp and
-  wraps height; opens by hanging over rows via negative bottom margin so rows
-  below do not move; long text ellipsizes; if Cue empties while focused, focus
-  moves to first shown top-bar icon.
+- **Resize and overflow:** rest wraps width/height; open clamps 300–420 dp and
+  keeps 144 dp height (wraps taller with marks or a camera photo); opens by
+  hanging over rows via negative bottom margin so rows below do not move; long
+  text ellipsizes; if Cue empties while focused, focus moves to first shown
+  top-bar icon.
 - **Focus and navigation:** not a geometric target while the layout has a top bar: reached only by Left from
   first shown top-bar icon; with no top bar it is a stop like the others and the box that lies that way (Up from the apps) reaches it (returns to first icon with Right from last cell).
   While focused, Up/Down moves rows (marks, seek bar, actions); Down from last
@@ -371,23 +375,22 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   the bar), else apps entry → cards → hidden overlay reveal; Left/Right moves
   cells/seeks; OK activates; Back returns focus to where it was before Cue
   (`homeFallback` when that is gone) and closes the tile. No scale. The selected
-  button is a solid pill of the ink with a white or near-black mark; on Clear
-  glass the pill takes `inkBehind`'s colour.
+  button is a white pill with a near-black mark, the others a dark translucent
+  pill with a white mark.
 - **Stable selection:** while open, Cue keeps its item, row and button by
   identity (`CueItem.key`, `CueAction.id`), on Home and over apps. New items only
   get a mark. If the item or button goes away, no button is selected and the next
   key only selects one.
   Automatic peeks are announced for accessibility.
 - **Theme configuration:** **No component properties.** Only node layout
-  props/gravity/margin and global style tokens affecting card/glass surface and
-  focus duration. Cannot be locked or shown in Settings rows.
-- **Dependencies and limitations:** **Limited** — radius, 36 dp rest height,
-  300–400 dp width, padding, type, and gaps are constants; data depends on user
-  settings/notification/media permissions; Home Cue and over-app Cue overlay are
-  separate surfaces; 260 dp rest title max can truncate long locales; placement
-  away from header weakens width calculation.
-- **Proposals (not built):** theme keys for radius/rest height/open width range;
-  overlay-safe placement contract; narrow-sidebar variant.
+  props/gravity/margin. Cannot be locked or shown in Settings rows.
+- **Dependencies and limitations:** **Limited** — radius, rest height,
+  300–420 dp width, padding, type, and gaps are constants; Cue does not follow
+  Glass or theme colours; data depends on user settings/notification/media
+  permissions; Home Cue and over-app Cue overlay are separate surfaces; long
+  titles can truncate; placement away from header weakens width calculation.
+- **Proposals (not built):** theme keys for surface/layout; overlay-safe
+  placement contract; narrow-sidebar variant.
 
 ## 7. Layout containers and spacer
 

@@ -3,7 +3,6 @@ package dev.plume.cue
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -11,12 +10,10 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import dev.plume.HomeOverride
-import dev.plume.MainActivity
 import dev.plume.R
-import dev.plume.ui.DARK_TEXT
-import dev.plume.home.prefersDark
 
 /** The one shell line that gives Cue both accesses: notification access and drawing over other apps. */
 internal fun cueGrant(pkg: String) =
@@ -27,18 +24,19 @@ internal fun cueOverlayPick(items: List<CueItem>, now: Long): CueItem? =
     cuePeek(items.filter { it.kind == CueKind.CALL || it.kind == CueKind.ALERT || it.kind == CueKind.TIMER_DONE }, now)
 
 /**
- * Cue over other apps ("Alerts over apps"): the same body as on Home (cue_body, drawn by [cueBind]), on a tint in the
- * theme's colours, as there is no wallpaper for glass. The pill never takes focus, so the remote keeps driving the
- * app. While it shows, Up opens it: Plume's Home service sees the key (Android lets an accessibility service filter
- * keys) and keeps it from the app; the window then takes focus and Left, Right and OK work its buttons as on Home.
- * Back closes it. Without the service (off, or Fire OS, which passes it no keys) the pill only shows.
+ * Cue over other apps ("Alerts over apps"): the same body as on Home (cue_body, drawn by [cueBind] on its own solid
+ * surface). The pill never takes focus, so the remote keeps driving the app. While it shows, Up opens it: Plume's Home
+ * service sees the key (Android lets an accessibility service filter keys) and keeps it from the app; the window then
+ * takes focus and Left, Right and OK work its buttons as on Home. Back closes it. Without the service (off, or Fire OS,
+ * which passes it no keys) the pill only shows.
  */
 internal object CueOverlay {
     private const val OPEN_IDLE_MS = 20_000L // an open card with no key pressed this long closes
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private var ctx: Context? = null
-    private var root: LinearLayout? = null
+    private var root: FrameLayout? = null
+    private var body: LinearLayout? = null
     private var item: CueItem? = null
     private var open = false
     private var picked: String? = null // the selected button, by its id; null: none, and OK only selects one
@@ -92,18 +90,23 @@ internal object CueOverlay {
 
     @SuppressLint("InflateParams") // a window's root has no parent
     private fun show(c: Context) {
-        val v = LinearLayout(c).apply {
-            orientation = LinearLayout.VERTICAL
+        val margin = dp(c, CueLook.OVERLAY_MARGIN)
+        val v = FrameLayout(c).apply {
+            setPadding(margin, margin, margin, margin)
             isFocusable = true
             setOnKeyListener { _, code, e -> card(code, e) }
         }
-        LayoutInflater.from(c).inflate(R.layout.cue_body, v, true)
+        val surface = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
+        LayoutInflater.from(c).inflate(R.layout.cue_body, surface, true)
+        v.addView(surface, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         root = v
+        body = surface
         draw(c)
         try {
             c.getSystemService(WindowManager::class.java).addView(v, params(c))
         } catch (e: RuntimeException) { // access taken away between the check and here
             root = null
+            body = null
             return
         }
         HomeOverride.running?.applyKeyFilter()
@@ -113,17 +116,14 @@ internal object CueOverlay {
     }
 
     private fun draw(c: Context) {
-        val v = root ?: return
+        val v = body ?: return
         val it = item ?: return
-        val dark = prefersDark(c.getSharedPreferences("home", Context.MODE_PRIVATE))
-        val ink = if (dark) DARK_TEXT else 0xFF111214.toInt()
-        v.background = GradientDrawable().apply {
-            cornerRadius = dp(c, CUE_ROUND).toFloat()
-            setColor(if (dark) 0xF21B1C20.toInt() else 0xF2F5F5F7.toInt())
+        val wantW = if (open) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT
+        (v.layoutParams as? FrameLayout.LayoutParams)?.let { p ->
+            if (p.width != wantW) { p.width = wantW; v.layoutParams = p }
         }
-        cueShape(v, open)
-        cueBind(v, it, open, ink, { t -> t.setShadowLayer(0f, 0f, 0f, 0); t.setTextColor(ink) }, it.image, null,
-            if (open) it.actions.indexOfFirst { b -> b.id == picked } else -1, ink)
+        cueBind(v, it, open, it.image, null,
+            if (open) it.actions.indexOfFirst { b -> b.id == picked } else -1, null, false)
     }
 
     private fun expand() {
@@ -181,6 +181,7 @@ internal object CueOverlay {
         val v = root ?: return
         val c = ctx ?: return
         root = null
+        body = null
         item = null
         HomeOverride.running?.applyKeyFilter()
         v.animate().alpha(0f).translationY(-dp(c, 16).toFloat()).setDuration(180).withEndAction {
@@ -189,14 +190,15 @@ internal object CueOverlay {
     }
 
     private fun params(c: Context) = WindowManager.LayoutParams(
-        if (open) dp(c, 400) else WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        if (open) dp(c, CueLook.WIDE) + dp(c, CueLook.OVERLAY_MARGIN) * 2 else WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         (if (open) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = dp(c, 24)
+        y = dp(c, CueLook.OVERLAY_TOP - CueLook.OVERLAY_MARGIN)
         title = "Cue"
     }
 

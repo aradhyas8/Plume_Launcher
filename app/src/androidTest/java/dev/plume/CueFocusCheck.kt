@@ -264,7 +264,7 @@ class CueFocusCheck(private val runner: Instrumentation) {
 
     /** The button that looks selected, or -1. */
     private fun lit() = home.isl.cueActions.lit()
-    private fun ViewGroup?.lit() = if (this == null || visibility != View.VISIBLE) -1 else (0 until childCount).indexOfFirst { getChildAt(it).background != null }
+    private fun ViewGroup?.lit() = if (this == null || visibility != View.VISIBLE) -1 else (0 until childCount).indexOfFirst { getChildAt(it).isSelected }
 
     private fun shownKey() = main { home.isl.cueItem?.key }
     private fun timerState() = prefs.getInt("isl_t_state", 0)

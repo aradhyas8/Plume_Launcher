@@ -57,9 +57,12 @@ internal class CueItem(
     val actions: List<CueAction> = emptyList(),
     val description: String? = null,
     val photo: Bitmap? = null, // a camera's snapshot, shown wide above the text when open
+    val leftScore: String? = null,
+    val rightScore: String? = null,
+    val clock: String? = null,
 ) {
     /** What Cue shows of it: the same text and times mean nothing to redraw. */
-    val shown get() = "$key|$kind|$title|$sub|$progress|$since|$until|$peekUntil"
+    val shown get() = "$key|$kind|$title|$sub|$leftScore|$rightScore|$clock|$progress|$since|$until|$peekUntil"
 }
 
 /** The items still current at [now] (and an alert someone has open), the pill's first: lowest rank, then newest. */
@@ -76,8 +79,86 @@ internal fun cueClock(ms: Long, countdown: Boolean = true): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+/**
+ * A cover's colour onto a solid surface that keeps white text at 6:1 and 80% white at 4.5:1. A grey cover stays
+ * grey; a colour keeps its hue, at half or less saturation and in a dark value, darkened further if it must.
+ */
+internal fun cueAccent(mean: Int): Int {
+    val r = (mean shr 16 and 0xFF) / 255f
+    val g = (mean shr 8 and 0xFF) / 255f
+    val b = (mean and 0xFF) / 255f
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    var l = (max + min) / 2f
+    var s = 0f
+    var h = 0f
+    if (max != min) {
+        val d = max - min
+        s = if (l > 0.5f) d / (2f - max - min) else d / (max + min)
+        h = when (max) {
+            r -> ((g - b) / d + if (g < b) 6f else 0f)
+            g -> (b - r) / d + 2f
+            else -> (r - g) / d + 4f
+        } / 6f
+    }
+    s = if (s < 0.12f) 0f else s.coerceIn(0.36f, 0.50f)
+    l = l.coerceIn(0.22f, 0.34f)
+    val rgb = hsl(h, s, l)
+    var out = pack(rgb)
+    var k = 0
+    while (k < 24 && (contrast(out, 0xFFFFFFFF.toInt()) < 6.0 || contrast(out, white80(out)) < 4.5)) {
+        rgb[0] *= 0.94f
+        rgb[1] *= 0.94f
+        rgb[2] *= 0.94f
+        out = pack(rgb)
+        k++
+    }
+    return out
+}
+
+private fun hsl(h: Float, s: Float, l: Float): FloatArray {
+    val q = if (l < 0.5f) l * (1f + s) else l + s - l * s
+    val p = 2f * l - q
+    fun channel(t0: Float): Float {
+        var t = t0
+        if (t < 0f) t += 1f
+        if (t > 1f) t -= 1f
+        return when {
+            t < 1f / 6f -> p + (q - p) * 6f * t
+            t < 0.5f -> q
+            t < 2f / 3f -> p + (q - p) * (2f / 3f - t) * 6f
+            else -> p
+        }
+    }
+    return floatArrayOf(channel(h + 1f / 3f), channel(h), channel(h - 1f / 3f))
+}
+
+private fun pack(rgb: FloatArray): Int =
+    (0xFF shl 24) or (rgb[0].coerceIn(0f, 1f) * 255f + 0.5f).toInt().shl(16) or
+        (rgb[1].coerceIn(0f, 1f) * 255f + 0.5f).toInt().shl(8) or (rgb[2].coerceIn(0f, 1f) * 255f + 0.5f).toInt()
+
+private fun white80(surface: Int): Int {
+    fun mix(c: Int) = (c * 0.2f + 255f * 0.8f + 0.5f).toInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (mix(surface shr 16 and 0xFF) shl 16) or (mix(surface shr 8 and 0xFF) shl 8) or mix(surface and 0xFF)
+}
+
+private fun contrast(a: Int, b: Int): Double {
+    val la = luminance(a)
+    val lb = luminance(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}
+
+private fun luminance(c: Int): Double {
+    fun channel(v: Int): Double {
+        val x = v / 255.0
+        return if (x <= 0.04045) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * channel(c shr 16 and 0xFF) + 0.7152 * channel(c shr 8 and 0xFF) + 0.0722 * channel(c and 0xFF)
+}
+
 /** Cue's sizes and choices, shared by its view and its settings. */
-internal const val CUE_ROUND = 24 // dp; the pill is 36 high, so it stays a full pill, and the open card is softly round
+internal const val CUE_ROUND = 20 // dp; the rest pill is 40 high, so it stays a full pill
+internal const val CUE_ROUND_OPEN = 26 // dp; the open card is softly round
 internal const val CUE_IDLE_MS = 5 * 60_000L // paused this long, the pill steps aside
 internal val CUE_TIMERS = listOf(1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120) // minutes Plume settings offers
 internal val CUE_RECENT = listOf(1, 5, 10, 30) // the timer icon's lengths before people start their own
