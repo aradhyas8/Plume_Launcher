@@ -75,6 +75,31 @@ class ThemeFileTest {
         rejected(spaceWith("""{"titleGapp":8}"""), "style.space.titleGapp")
     }
 
+    private fun textPart(attrs: String) =
+        column("""{"type":"text","text":"Hello"$attrs}""").layout.children[0].part!!
+
+    @Test fun textSpacingParsesAndDefaultsToZero() {
+        assertEquals(0f, textPart("").spacing)
+        assertEquals(0.12f, textPart(""","spacing":0.12""").spacing)
+        assertEquals(-0.1f, textPart(""","spacing":-0.1""").spacing)
+        assertEquals(0.2f, textPart(""","spacing":0.2""").spacing)
+    }
+
+    @Test fun textSpacingWorksWithFittedAndScrollingText() {
+        assertEquals(0.08f, textPart(""","spacing":0.08,"size":[24,16]""").spacing)
+        assertEquals(-0.08f, textPart(""","spacing":-0.08,"fit":"scroll""").spacing)
+    }
+
+    @Test fun textSpacingOutsideItsLimitsOrNotANumberIsRefused() {
+        for (value in listOf("-0.11", "0.21", "\"0.1\"", "true", "null")) {
+            val error = assertThrows(ThemeException::class.java) {
+                column("""{"type":"text","text":"Hello","spacing":$value}""")
+            }.message!!
+            assertTrue(error, error.contains("layout.children[0].spacing"))
+            assertTrue(error, error.contains("number from -0.1 to 0.2"))
+        }
+    }
+
     @Test fun classicPackParsesToItsStructure() {
         val pack = ThemeFile.parse(classicBytes, "classic", VOCAB)
         assertEquals("classic", pack.id)

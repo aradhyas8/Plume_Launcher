@@ -173,6 +173,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                         else -> Typeface.create("sans-serif", Typeface.NORMAL)
                     }
                     textSize = part.size.toFloat()
+                    if (part.spacing != 0f) letterSpacing = part.spacing
                     maxLines = part.lines
                     if (part.small != null) (this as? PartText)?.small(part.small.toFloat())
                     ellipsize = TextUtils.TruncateAt.END

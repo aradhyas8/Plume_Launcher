@@ -437,7 +437,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 
 | Part | Shows | Takes focus |
 |---|---|---|
-| `text` | Text with live values; sp 8–240; `fit: scroll` moves a long text while its control has focus | No |
+| `text` | Text with live values; sp 8–240; `spacing` em -0.1 to 0.2; `fit: scroll` moves a long text while its control has focus | No |
 | `image` | An icon (`icon:<name>`), a file of the theme's folder, or one live picture (`weather.icon`, `network.icon`, and inside an item `item.icon`/`item.banner`); icons take the node's colour | No |
 | `shape` | A fill (`glass`, `ink`, a colour or 2–3 colour gradient), radius, shadow | No |
 | `progress` | A bar or a ring from one live number 0–1 | No |

@@ -415,14 +415,15 @@ Parts are the `type` values `text`, `image`, `shape`, `progress` and `list`. The
 
 | `type` | Keys (default) |
 |---|---|
-| `text` | `text` (required), `size` sp 8–240, or `[large, small]` (15), `face` light / normal / medium / bold (normal), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
+| `text` | `text` (required), `size` sp 8–240, or `[large, small]` (15), `face` light / normal / medium / bold (normal), `spacing` em -0.1 to 0.2 (0), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
 | `image` | `src` (required), `crop` fill / fit (fill; an icon is always fit), `color`, `radius` dp 0–480, `blur`, `fade`, `mask` (§13.2) |
 | `shape` | `fill` (glass), `radius` dp 0–480 (style `tileRadius`), `shadow` dp 0–24 (0). Without a `width` or `height` it has none: give it dp, or `fill` for a card behind its siblings |
 | `progress` | `value` (required), `shape` bar / ring (bar), `thickness` dp 1–32 (4), `color` (ink), `track` (color at 25%) |
 | `list` | `source` inputs / controls / shows / showLists (required), `controls` (1–12 action names, no repeats, no `set`, `next`, `open` or `close`; required with `controls`, refused otherwise), `items` row / column / grid / layers (row), `columns` 1–8 (required with `grid`, refused otherwise), `gap` dp 0–64 (0; refused with `layers`), `layers` and `loop` (§19), `item` (required: one node, usually a `use`) |
 
 A text's `face` is how thick its letters are; `weight` is always the layout weight of §3.1. There are no fonts: the text
-is Plume's.
+is Plume's. `spacing` adds space to each letter, in em; `0` keeps the default. It applies to plain, two-size and
+scrolling text.
 
 - `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
   free of a layout pass.
@@ -522,6 +523,7 @@ none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` li
 |---|---|
 | `text.size` | 15 |
 | `text.face` | normal |
+| `text.spacing` | 0 |
 | `text.color` | ink |
 | `text.lines` | 1 |
 | `text.align` | start |

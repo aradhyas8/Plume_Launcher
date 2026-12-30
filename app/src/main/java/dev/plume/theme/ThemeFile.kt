@@ -954,6 +954,7 @@ internal object ThemeFile {
                     size = sizes?.first ?: int("size", 8..240, Defaults.TEXT_SIZE),
                     small = sizes?.second,
                     face = pick("face", ThemeSchema.TEXT_FACES, Defaults.TEXT_FACE),
+                    spacing = opt("spacing") { number(it, "${key}spacing", -0.1, 0.2).toFloat() } ?: 0f,
                     lines = int("lines", 1..6, Defaults.TEXT_LINES),
                     align = pick("align", ThemeSchema.TEXT_ALIGNS, Defaults.TEXT_ALIGN),
                     fit = pick("fit", ThemeSchema.TEXT_FITS, Defaults.TEXT_FIT),
