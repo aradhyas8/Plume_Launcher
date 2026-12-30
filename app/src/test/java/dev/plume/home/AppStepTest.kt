@@ -1,6 +1,7 @@
 package dev.plume.home
 
 import android.view.KeyEvent
+import dev.plume.ui.rowOffset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -112,5 +113,62 @@ class AppStepTest {
     @Test fun theHintOfAPagedRowNamesUpAndDownOnlyWithMoreRows() {
         assertEquals("◀ ▶ ▲ ▼", moveArrows(10, Items.ROW, 4, paged = true))
         assertEquals("◀ ▶", moveArrows(4, Items.ROW, 4, paged = true))
+    }
+
+    @Test fun aPagedRowMovesToTheNearestColumnInAShortRow() {
+        // Eleven tiles, eight across:  0 1 2 3 4 5 6 7 / 8 9 10
+        fun down(at: Int, align: String) = appStep(at, KeyEvent.KEYCODE_DPAD_DOWN, 11, Items.ROW, perRow = 8, paged = true, align = align, total = 11)
+        fun up(at: Int, align: String) = appStep(at, KeyEvent.KEYCODE_DPAD_UP, 11, Items.ROW, perRow = 8, paged = true, align = align, total = 11)
+        assertEquals("left", 10, down(6, "left"))
+        assertEquals("left", 9, down(1, "left"))
+        assertEquals("centre, 3: half cells 6 - 5 = 1, lower column 0", 8, down(3, "centre"))
+        assertEquals(9, down(4, "centre"))
+        assertEquals(10, down(5, "centre"))
+        assertEquals("right", 10, down(7, "right"))
+        assertEquals("right", 8, down(0, "right"))
+        for ((align, expected) in listOf("left" to listOf(0, 1, 2), "centre" to listOf(2, 3, 4), "right" to listOf(5, 6, 7))) {
+            assertEquals("up, $align", expected, (8..10).map { up(it, align) })
+        }
+    }
+
+    @Test fun oneAppAloneInTheLastRowStaysCentredOrAtTheEnd() {
+        // Nine tiles, eight across:  0 1 2 3 4 5 6 7 / 8
+        fun down(at: Int, align: String) = appStep(at, KeyEvent.KEYCODE_DPAD_DOWN, 9, Items.ROW, perRow = 8, paged = true, align = align, total = 9)
+        fun up(at: Int, align: String) = appStep(at, KeyEvent.KEYCODE_DPAD_UP, 9, Items.ROW, perRow = 8, paged = true, align = align, total = 9)
+        for (align in listOf("left", "centre", "right")) {
+            for (at in 0..7) assertEquals("down, $align, $at", 8, down(at, align))
+            assertEquals("up, $align", mapOf("left" to 0, "centre" to 3, "right" to 7)[align], up(8, align))
+        }
+    }
+
+    @Test fun aTieGoesToTheLowerColumn() {
+        // Fifteen tiles, eight across:  0..7 / 8..14 (seven in the last row, centred).
+        // Column 4's centre falls halfway between columns 3 and 4 of the shorter row.
+        assertEquals(11, appStep(4, KeyEvent.KEYCODE_DPAD_DOWN, 15, Items.ROW, perRow = 8, paged = true, align = "centre", total = 15))
+        assertEquals(10, appStep(3, KeyEvent.KEYCODE_DPAD_DOWN, 15, Items.ROW, perRow = 8, paged = true, align = "centre", total = 15))
+    }
+
+    @Test fun aPagedStepNeverPassesTheReachableCount() {
+        // Nine may be reached of eleven drawn: the nearest tile seen is 10, the key stops at 8.
+        assertEquals(8, appStep(7, KeyEvent.KEYCODE_DPAD_DOWN, 9, Items.ROW, perRow = 8, paged = true, align = "right", total = 11))
+        assertEquals(8, appStep(6, KeyEvent.KEYCODE_DPAD_DOWN, 9, Items.ROW, perRow = 8, paged = true, align = "left", total = 11))
+    }
+
+    @Test fun aTurnRowStandsAtItsStartMiddleOrEnd() {
+        assertEquals(0, rowOffset(100, 40, "left"))
+        assertEquals(30, rowOffset(100, 40, "centre"))
+        assertEquals(60, rowOffset(100, 40, "right"))
+        assertEquals(30, rowOffset(101, 40, "centre"))
+        assertEquals(0, rowOffset(40, 40, "right"))
+        assertEquals(0, rowOffset(100, 40, "somewhere"))
+    }
+
+    @Test fun anAppRowLimitCapsTheDrawnApps() {
+        assertEquals(12, visibleAppCount(12, 8, null))
+        assertEquals(8, visibleAppCount(12, 8, 1))
+        assertEquals(12, visibleAppCount(12, 8, 2))
+        assertEquals(5, visibleAppCount(5, 8, 4))
+        assertEquals(4, visibleAppCount(5, 0, 4))
+        assertEquals(5, visibleAppCount(5, 0, null))
     }
 }

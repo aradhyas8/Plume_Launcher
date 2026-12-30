@@ -61,7 +61,7 @@ internal fun MainActivity.columnActions(app: View, actions: List<AppAction>) {
     val picture = try {
         Bitmap.createBitmap(tile.width, tile.height, Bitmap.Config.ARGB_8888).also { tile.draw(Canvas(it)) }
     } catch (_: IllegalArgumentException) {
-        return holdMenu(app, actions.map { it.name to it.run })
+        return holdMenu(app, actions.map { it.name to it.run }, icons = actions.map { it.icon })
     } finally {
         mark?.setColorFilter(appsInk)
     }

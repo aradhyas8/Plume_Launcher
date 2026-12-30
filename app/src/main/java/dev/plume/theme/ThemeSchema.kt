@@ -27,7 +27,7 @@ internal object ThemeSchema {
     val PANEL_KEYS = setOf("panel", "inkFrom")
     val STACK_KEYS = PANEL_KEYS + "behindWallpaper"
     val BEHIND_KEYS = setOf("scale", "rise")
-    val TEXT_KEYS = setOf("text", "size", "face", "color", "lines", "align", "fit")
+    val TEXT_KEYS = setOf("text", "size", "face", "color", "lines", "align", "fit", "spacing")
     val IMAGE_KEYS = setOf("src", "crop", "color", "radius", "blur", "fade", "mask")
     val SHAPE_KEYS = setOf("fill", "radius", "shadow")
     val PROGRESS_KEYS = setOf("value", "shape", "thickness", "color", "track")
@@ -49,16 +49,22 @@ internal object ThemeSchema {
     /** What a `use` may give besides its parameters; they replace the definition's own. */
     val USE_KEYS = listOf("id", "width", "height", "weight", "margin", "gravity")
 
-    val STATE_KEYS = setOf("values", "setting", "focus")
-    val SETTING_KEYS = setOf("title", "labels", "help", "icon")
+    val STATE_KEYS = setOf("values", "from", "setting", "focus")
+    val SETTING_KEYS = setOf("title", "labels", "help", "icon", "only")
+    val ONLY_KEYS = setOf("state", "value", "label")
     val WHEN_KEYS = setOf("if", "set")
 
-    val STYLE_KEYS = setOf("type", "space", "shape", "focus", "settings")
+    val STYLE_KEYS = setOf("type", "space", "shape", "focus", "font", "settings", "menus", "allApps")
+    val STYLE_FONT_KEYS = setOf("regular", "medium", "bold")
     val STYLE_SETTINGS_KEYS = setOf("view", "ground", "panel", "focus")
+    val STYLE_ALL_APPS_KEYS = setOf("view", "item", "columns", "open")
+    val STYLE_ALL_APPS_VIEWS = setOf("full", "sheet")
+    val STYLE_ALL_APPS_OPEN = setOf("action", "down")
     val STYLE_SETTINGS_VIEWS = setOf("side", "wide")
     val STYLE_SETTINGS_GROUNDS = setOf("plain", "blur")
     val STYLE_SETTINGS_PANELS = setOf("edge", "float")
-    val STYLE_SETTINGS_FOCUS = setOf("glass", "solid")
+    val STYLE_SETTINGS_FOCUS = setOf("glass", "solid", "white")
+    val STYLE_MENUS = setOf("above", "beside")
     val STYLE_TYPE_KEYS = setOf("dateSize", "weatherSize", "featuredSize", "appsTitleSize", "rowTitleSize", "tileLabelSize")
     val STYLE_SPACE_KEYS = setOf("gridGap", "titleGap")
     val STYLE_SHAPE_KEYS = setOf("tileRadius", "cardRadius")
@@ -71,6 +77,9 @@ internal object ThemeSchema {
     val PROGRESS_SHAPES = setOf("bar", "ring")
     val CARDS_VIEWS = setOf("row", "carousel")
     val CARDS_COVERS = setOf("none", "picture", "blur", "wallpaperBlur")
+    /** `apps.maxRows`: how many rows of a paged apps row Home draws. */
+    val APP_ROWS = setOf("all", "1", "2", "3", "4")
+    val CARDS_AXES = setOf("horizontal", "vertical")
     /** The only property of a component that a live condition may change. */
     val CARDS_LIVE = setOf("cover")
     val TOP_BAR_FOCUS = setOf("glass", "solid")
@@ -88,14 +97,14 @@ internal object ThemeSchema {
     val LIVE_TEXT = setOf(
         "clock.time", "clock.date", "clock.hour1", "clock.hour2", "clock.minute1", "clock.minute2",
         "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "network.connected",
-        "apps.count", "apps.selected", "inputs.count", "inputs.selected", "controls.count", "controls.selected", "item.name",
-        "item.episode", "item.left", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
-        "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area",
+        "apps.count", "apps.selected", "inputs.count", "inputs.selected", "inputs.names", "controls.count", "controls.selected", "item.name",
+        "item.episode", "item.left", "item.started", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
+        "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area", "menu.open",
     )
     val LIVE_PICTURES = setOf("weather.icon", "network.icon", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
     val LIVE_NUMBERS = setOf("timer.progress", "item.progress", "show.progress")
     /** What only a show has. */
-    val SHOW_ITEM = setOf("item.episode", "item.left", "item.progress", "item.picture")
+    val SHOW_ITEM = setOf("item.episode", "item.left", "item.started", "item.progress", "item.picture")
     /** The live pictures that are a photo or a poster, not an icon. */
     val LIVE_PHOTOS = setOf("item.picture", "show.picture", "item.banner")
 

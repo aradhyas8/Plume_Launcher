@@ -398,6 +398,22 @@ class ValuesTest {
         assertNull(template.render(live(mapOf("apps.count" to "3"))))
     }
 
+    @Test fun menusInputNamesAndStartedShowsAreLiveValues() {
+        val text = parse(col("""{"type":"text","text":"{menu.open} {inputs.names}","when":[{"if":{"menu.open":true},"set":{"alpha":0.5}}]}"""))
+        val template = part(text).base.text!!
+        assertEquals(listOf("menu.open", "inputs.names"), template.live)
+        assertEquals("true HDMI 1, HDMI 2", template.render(live(mapOf("menu.open" to "true", "inputs.names" to "HDMI 1, HDMI 2"))))
+        assertNull(template.render(live(mapOf("menu.open" to "true"))))
+        assertEquals(mapOf("menu.open" to "true"), part(text).whens.single().tests)
+        val showItem = """{"type":"text","text":"{item.started}","when":[{"if":{"item.started":"true"},"set":{"alpha":0.5}}]}"""
+        val cardsItem = parse(cards(""""title":false""", showItem)).layout.children[0].item!!
+        assertEquals(listOf("item.started"), cardsItem.part!!.base.text!!.live)
+        assertEquals(mapOf("item.started" to "true"), cardsItem.part!!.whens.single().tests)
+        parse(dots("", showItem))
+        refused(col("""{"type":"text","text":"{item.started}"}"""), "", "only for inside an item")
+        refused(col("""{"component":"apps","width":"fill","item":{"type":"text","text":"{item.started}"}}"""), "", "only for inside an item of cards or shows")
+    }
+
     @Test fun controlsListsAndItemsReadBack() {
         val pack = parse(
             col(
@@ -545,6 +561,19 @@ class ValuesTest {
         refused(col("""{"component":"clock","when":[{"if":{"dark":true},"set":{"cover":"blur"}}]}"""), "", "cover cannot change while the theme runs")
     }
 
+    @Test fun cardsTakeAVerticalAxisInLayers() {
+        val layers = """"items":"layers","layers":{"0":{},"1":{"y":80}}"""
+        assertNull(parse(cards(layers)).layout.children[0].axis)
+        assertEquals("horizontal", parse(cards("""$layers,"axis":"horizontal"""")).layout.children[0].axis)
+        assertEquals("vertical", parse(cards("""$layers,"axis":"vertical"""")).layout.children[0].axis)
+        refused(cards("""$layers,"axis":"sideways""""), "", "axis has an unknown value")
+        refused(cards(""""axis":"vertical"""", box), "", "axis is only allowed when items is \"layers\"")
+        refused(cards("""$layers,"axis":"vertical","when":[{"if":{"dark":true},"set":{"axis":"horizontal"}}]"""), "", "axis cannot change while the theme runs")
+        refused(cards("""$layers,"axis":"vertical","show":"down""""), "", "axis cannot be \"vertical\" with show \"down\"")
+        parse(cards("""$layers,"axis":"horizontal","show":"down""""))
+        refused(dots("""$layers,"axis":"vertical""""), "", "axis is not a property of a list")
+    }
+
     @Test fun cardsTakeAnItemAndACover() {
         val item = """{"type":"column","width":200,"height":120,"children":[{"type":"image","src":"{item.picture}"},{"type":"image","src":"{item.icon}"},
             {"type":"text","text":"{item.name} {item.episode} {item.left}"},{"type":"progress","value":"{item.progress}"}]}"""
@@ -626,11 +655,14 @@ class ValuesTest {
         assertFalse(settings("""{"view":"wide"}""").blurSettings)
         settings("""{"view":"wide","ground":"blur"}""").let { assertTrue(it.wideSettings && it.blurSettings) }
         refused(bar(""), """"style":{"settings":{"ground":"blur"}},""", "style.settings.ground: \"blur\" is only for view \"wide\"")
-        settings("""{"view":"wide"}""").let { assertFalse(it.floatSettings || it.solidSettings) }
-        settings("""{"view":"wide","panel":"float","focus":"solid"}""").let { assertTrue(it.floatSettings && it.solidSettings) }
-        assertTrue(settings("""{"focus":"solid"}""").solidSettings)
+        settings("""{"view":"wide"}""").let { assertFalse(it.floatSettings); assertEquals("glass", it.settingsFocus) }
+        settings("""{"view":"wide","panel":"float","focus":"solid"}""").let { assertTrue(it.floatSettings); assertEquals("solid", it.settingsFocus) }
+        assertEquals("glass", settings("""{"focus":"glass"}""").settingsFocus)
+        assertEquals("solid", settings("""{"focus":"solid"}""").settingsFocus)
+        assertEquals("white", settings("""{"focus":"white"}""").settingsFocus)
         refused(bar(""), """"style":{"settings":{"panel":"float"}},""", "style.settings.panel: \"float\" is only for view \"wide\"")
         refused(bar(""), """"style":{"settings":{"focus":"ring"}},""", "focus has an unknown value")
+        refused(bar(""), """"style":{"settings":{"focus":"black"}},""", "focus has an unknown value")
         val state = { more: String -> """"states":{"size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]$more}}},""" }
         parse(bar(""), state(""","help":"How big","icon":"timer"""")).states.single().let { assertEquals("How big", it.help); assertEquals("timer", it.icon) }
         parse(bar(""), state("")).states.single().let { assertNull(it.help); assertNull(it.icon) }
@@ -638,6 +670,47 @@ class ValuesTest {
         refused(bar(""), """"style":{"settings":{"view":"wide","ground":"dim"}},""", "ground has an unknown value")
         val text = parse(col("""{"type":"text","text":"{topBar.name}","when":[{"if":{"topBar.focused":"none","cue.state":"alert","settings.area":"clock"},"set":{"alpha":0.5}}]}"""))
         assertEquals(setOf("topBar.focused", "cue.state", "settings.area"), part(text).whens.single().tests.keys)
+    }
+
+    @Test fun holdMenusCanStandBesideTheHeldItem() {
+        assertFalse(parse(col(go)).besideMenus)
+        assertFalse(parse(col(go), """"style":{"menus":"above"},""").besideMenus)
+        assertTrue(parse(col(go), """"style":{"menus":"beside"},""").besideMenus)
+        refused(col(go), """"style":{"menus":"left"},""", "style.menus has an unknown value")
+        refused(col(go), """"style":{"menu":"beside"},""", "Unknown key style.menu")
+    }
+
+    @Test fun allAppsMayBeASheetWithItsOwnItems() {
+        val plain = """{"type":"column","children":[{"component":"topBar"}]}"""
+        val allApps = { json: String -> parse(plain, """"style":{"allApps":$json},""") }
+        allApps("""{}""").let { assertFalse(it.sheetApps || it.downApps || it.custom); assertNull(it.drawerItem); assertNull(it.drawerColumns) }
+        allApps("""{"view":"full"}""").let { assertFalse(it.sheetApps) }
+        allApps("""{"open":"down"}""").let { assertTrue(it.downApps && !it.sheetApps) }
+        allApps("""{"view":"sheet","columns":3}""").let { assertTrue(it.sheetApps); assertEquals(3, it.drawerColumns); assertNull(it.drawerItem) }
+        refused(plain, """"style":{"allApps":{"view":"tall"}},""", "style.allApps.view has an unknown value")
+        refused(plain, """"style":{"allApps":{"open":"up"}},""", "style.allApps.open has an unknown value")
+        val defs = """"components":{"tile":{"type":"stack","children":[{"type":"text","text":"{item.name}"}]}},"""
+        val byUse = parse(plain, defs + """"style":{"allApps":{"view":"sheet","item":{"use":"tile"}}},""")
+        assertTrue(byUse.sheetApps && byUse.custom)
+        assertEquals(1, byUse.drawerItem!!.children.size)
+        refused(plain, """"style":{"allApps":{"columns":2}},""", "style.allApps.columns is only allowed with item or view \"sheet\"")
+        refused(plain, """"style":{"allApps":{"columns":9}},""", "style.allApps.columns must be 1-8")
+        refused(plain, """"style":{"allApps":{"item":1}},""", "style.allApps.item must be an object")
+        refused(plain, """"style":{"allApps":{"item":{"component":"nope"}}},""", "style.allApps.item.component is unknown")
+        refused(plain, """"style":{"allApps":{"size":1}},""", "Unknown key style.allApps.size")
+        refused(plain, """"style":{"allApps":{"item":{"type":"text","text":"{show.name}"}}},""", "needs the cards component")
+        // An item of its own needs parts, even when the layout has none.
+        val itemOnly = parse(plain, defs + """"style":{"allApps":{"item":{"use":"tile"}}},""")
+        assertTrue(itemOnly.custom)
+        // Its item has the same limit as an app item: 13 nodes pass, 14 do not.
+        val chain = { n: Int ->
+            List(n) { """{"type":"stack","children":[""" }.joinToString("") + """{"type":"text","text":"{item.name}"}""" + "]}".repeat(n)
+        }
+        val appsItem = { n: Int -> parse(col("""{"component":"apps","width":"fill","item":${chain(n)}}""")) }
+        val drawerItem = { n: Int -> parse(plain, """"style":{"allApps":{"item":${chain(n)}}},""") }
+        for (n in 1..12) { appsItem(n); drawerItem(n) }
+        refused(col("""{"component":"apps","width":"fill","item":${chain(13)}}"""), "", "An item has more than 13 nodes")
+        refused(plain, """"style":{"allApps":{"item":${chain(13)}}},""", "An item has more than 13 nodes")
     }
 
     @Test fun aContainerMayTakeItsInkFromAnotherNode() {

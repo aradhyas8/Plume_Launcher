@@ -76,19 +76,31 @@ import dev.plume.ui.dp
 import java.lang.ref.WeakReference
 
 /**
- * Where Left and Right move the card at [at] in [count] cards on one channel row, or -1 at the row's ends or on a key
- * it does not use. These are rule 1's keys, not the boxes': the box each component is entered by leaves the component
+ * Where a cards key moves the card at [at] in [count] cards: horizontally Left and Right step along the row, or on a
+ * vertical axis Down and Up step along the shows. [loop] wraps in the stepping direction except Up, which stops at the
+ * first show so it can leave upward; [shown] are the cards the theme leaves visible. -1 at an edge or on a key the cards
+ * leave to the boxes. These are rule 1's keys, not the boxes': the box each component is entered by leaves the component
  * focus is in out of the candidate set, so the geometry cannot see the card beside this one and takes whatever lies off
  * the row's end instead — the top bar, above and to the right of the first card, wins a Right that belongs to card two.
  */
-internal fun watchStep(at: Int, key: Int, count: Int): Int {
+internal fun watchStep(
+    at: Int, key: Int, count: Int, vertical: Boolean = false, loop: Boolean = false, shown: (Int) -> Boolean = { true },
+): Int {
     if (at !in 0 until count) return -1
-    return when (key) {
-        KeyEvent.KEYCODE_DPAD_LEFT -> if (at > 0) at - 1 else -1
-        KeyEvent.KEYCODE_DPAD_RIGHT -> if (at < count - 1) at + 1 else -1
+    return if (vertical) when (key) {
+        KeyEvent.KEYCODE_DPAD_DOWN -> nextItem(at, 1, count, loop, shown)
+        KeyEvent.KEYCODE_DPAD_UP -> nextItem(at, -1, count, false, shown)
+        else -> -1
+    } else when (key) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> nextItem(at, -1, count, loop, shown)
+        KeyEvent.KEYCODE_DPAD_RIGHT -> nextItem(at, 1, count, loop, shown)
         else -> -1
     }
 }
+
+/** Whether layered cards step vertically: per-channel rows and the Down reveal keep conventional axes. */
+internal fun usesVerticalCards(axis: String?, rows: String, show: String) =
+    axis == "vertical" && rows != ShowRows.PER_CHANNEL && show != "down"
 
 /** How many cards of at least [min] px (with [gap] between) fit in [width], clamped to 1..[max]: the row adapts to its box. */
 internal fun fitAcross(width: Int, min: Int, gap: Int, max: Int): Int = ((width + gap) / (min + gap).coerceAtLeast(1)).coerceIn(1, max)
@@ -246,22 +258,34 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     private fun cardIndex(v: View): Int = (v.parent as? View)?.let { host?.indexOfChild(it) } ?: -1
 
     /**
-     * Rule 1 inside the row: Left and Right step a card along its own channel row, Up from a card reaches the title
-     * (By title), Down from the title reaches the cards. At the row's ends: Right keeps focus here, as the boxes cannot
-     * see the neighbour beside the card and would hand a Right at the last card to whatever lies up right of it, the top
-     * bar; Left returns null so the geometry can search the boxes that way, and [stop]'s edge keeps focus if none lie there.
+     * Rule 1 inside the row: Left and Right step a card along its own channel row, or on a vertical axis Down and Up
+     * step the shows. Up from a card reaches the title (By title), Down from the title reaches the cards. At the row's
+     * ends: Right keeps focus here, as the boxes cannot see the neighbour beside the card and would hand a Right at the
+     * last card to whatever lies up right of it, the top bar; Left returns null so the geometry can search the boxes that
+     * way, and [stop]'s edge keeps focus if none lie there. On a vertical axis Up on the first show leaves upward and
+     * Down on the last show without loop leaves downward; Left and Right leave to the boxes.
      */
-    internal fun step(v: View, key: Int): View? = when {
-        v === title -> if (key == KeyEvent.KEYCODE_DPAD_DOWN) first() else null // as it always was: cards, else stay
-        key == KeyEvent.KEYCODE_DPAD_UP -> titleOrNull() // else the boxes above, which is apps then top bar
-        key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT -> {
-            // The card's own row moves it (see [watchStep]); at the ends Left falls through to the boxes, Right keeps focus.
-            val dir = if (key == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
-            val to = (view as? ThemeCards)?.next(cardIndex(v), dir) ?: watchStep(cardIndex(v), key, host?.childCount ?: 0)
-            if (to < 0) if (key == KeyEvent.KEYCODE_DPAD_LEFT) null else v
-            else cardAt(to, dir)
+    internal fun step(v: View, key: Int): View? {
+        if (v === title) return if (key == KeyEvent.KEYCODE_DPAD_DOWN) first() else null // as it always was: cards, else stay
+        if (verticalCards()) {
+            if (key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN) return null // Left and Right go to the boxes
+            val dir = if (key == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+            val at = cardIndex(v)
+            val to = (view as? ThemeCards)?.next(at, key) ?: watchStep(at, key, host?.childCount ?: 0, vertical = true, loop = cardsNode?.layers?.loop == true)
+            if (to >= 0) return cardAt(to, dir)
+            return if (key == KeyEvent.KEYCODE_DPAD_UP) titleOrNull() else null
         }
-        else -> null // Down is the row's edge
+        return when (key) {
+            KeyEvent.KEYCODE_DPAD_UP -> titleOrNull() // else the boxes above, which is apps then top bar
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                // The card's own row moves it (see [watchStep]); at the ends Left falls through to the boxes, Right keeps focus.
+                val dir = if (key == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                val to = (view as? ThemeCards)?.next(cardIndex(v), key) ?: watchStep(cardIndex(v), key, host?.childCount ?: 0)
+                if (to < 0) if (key == KeyEvent.KEYCODE_DPAD_LEFT) null else v
+                else cardAt(to, dir)
+            }
+            else -> null // Down is the row's edge
+        }
     }
 
     /** §4.5's cards row: its title and its cards, entered by the Q4 rule, with the cards' own Up/Down and edges. */
@@ -272,15 +296,8 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
         entry = { from, key -> if (from == a.component(Component.APPS)?.name && key == KeyEvent.KEYCODE_DPAD_DOWN) titleOrNull() ?: first() else first() },
         owns = { v -> v === title || v.getTag(R.id.watchRow) is Prog },
         step = { v, key -> step(v, key) },
-        edge = { v, key ->
-            when (key) {
-                // LEFT reaches here only when [step] fell through at the row's end and no box lies that way: focus stays.
-                // RIGHT never reaches here, as [step] keeps focus at the row's right end.
-                KeyEvent.KEYCODE_DPAD_DOWN -> v // nothing below the cards: focus stays
-                KeyEvent.KEYCODE_DPAD_LEFT -> v
-                else -> null
-            }
-        },
+        // The boxes and the Down reveal have been checked; a direction with nothing there keeps focus instead of falling through to Android's search.
+        edge = { v, key -> v.takeIf { focusDir(key) != 0 } },
     )
 
     /** Draws the row again from the lists it has (a look change that the cards are built with, such as source icons). */
@@ -530,6 +547,9 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
         own = { p.pkg?.let(a::ownIcon) }, picture = p.picture, episode = p.episode, left = p.left, progress = p.share)
 
     internal fun cardsMode() = with(a) { ShowRows.mode(value(Prop.CARDS_ROWS)) }
+
+    /** Whether the cards move with Up and Down rather than Left and Right. */
+    internal fun verticalCards() = usesVerticalCards(cardsNode?.axis, cardsMode(), rowShow())
 
     internal fun showWatchNext(cards: Cards) {
         val watchRow = host ?: return

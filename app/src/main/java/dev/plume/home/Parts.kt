@@ -60,11 +60,14 @@ private fun Part.tones() = (whens.map { it.set } + base).flatMap { listOf(it.col
 
 private fun Node.accented(): Boolean = Tone.Accent in part?.tones().orEmpty() || item?.accented() == true || children.any { it.accented() }
 
+/** Whether the theme's Home or All apps drawer item uses the accent. */
+internal fun Pack.accented(): Boolean = layout.accented() || drawerItem?.accented() == true
+
 /** The theme's own parts on screen. Only a theme that has some gets one. */
 internal class Parts(val a: MainActivity, val pack: Pack) {
     /** The theme uses the accent somewhere; without it no picture is looked at for one. */
-    val accented = pack.layout.accented()
-    val data: HomeData = HomeData(a, liveNames(pack.layout) + if (accented) setOf(SHOW_PICTURE) else emptySet())
+    val accented = pack.accented()
+    val data: HomeData = HomeData(a, pack.liveNames() + if (pack.layout.accented()) setOf(SHOW_PICTURE) else emptySet())
     private val bar = data.used.any { it.startsWith("topBar.") }
     /** Nodes with an action, in tree order; tag R.id.themePart holds the String key. */
     val controls: MutableList<View> = mutableListOf()
@@ -168,11 +171,15 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                 (if (part.fit == "scroll" && !ticks) FittingLabel(a) else PartText(a)).apply {
                     typeface = when (part.face) {
                         "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
-                        "medium" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        "bold" -> Typeface.create("sans-serif", Typeface.BOLD)
-                        else -> Typeface.create("sans-serif", Typeface.NORMAL)
+                        "medium" -> pack.style.fonts["medium"]?.let { a.themeAssets.typeface(pack.id, it) }
+                            ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        "bold" -> pack.style.fonts["bold"]?.let { a.themeAssets.typeface(pack.id, it) }
+                            ?: Typeface.create("sans-serif", Typeface.BOLD)
+                        else -> pack.style.fonts["regular"]?.let { a.themeAssets.typeface(pack.id, it) }
+                            ?: Typeface.create("sans-serif", Typeface.NORMAL)
                     }
                     textSize = part.size.toFloat()
+                    if (part.spacing != 0f) letterSpacing = part.spacing
                     maxLines = part.lines
                     if (part.small != null) (this as? PartText)?.small(part.small.toFloat())
                     ellipsize = TextUtils.TruncateAt.END
@@ -282,6 +289,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     fun state(name: String): String? = states[name]
 
+    /** The part of the control [v]; null for anything else. */
+    fun partOf(v: View): Part? = groups[v]?.control?.part
+
     /** A plain state: update the views. A setting: save it, then build Home again with it. */
     fun setState(name: String, value: String) {
         val state = pack.states.firstOrNull { it.name == name } ?: return
@@ -356,7 +366,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         return true
     }
 
-    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings". */
+    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings", "menu". */
     fun changed(vararg groups: String) {
         if (a.parts !== this) return
         val names = data.changed(groups)
@@ -461,6 +471,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         "item.name" -> b.group.item?.name
         "item.episode" -> b.group.item?.episode
         "item.left" -> b.group.item?.left
+        "item.started" -> b.group.item?.let { (it.progress != null).toString() }
         "item.progress" -> b.group.item?.progress?.toString()
         else -> value(name)
     }
@@ -608,13 +619,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val cards = groups[null]?.nodes.orEmpty().filter { it.inkCard }.map { it.view.parent }
         val sources = groups[null]?.nodes.orEmpty().mapNotNull { b -> b.part.inkFrom?.let { places[it] }?.let { b.view to it } }.toMap()
         val seen = HashMap<View, Int?>()
+        // A sheet, or All apps without glass, covers the wallpaper: its items take the theme's text colour.
+        val covered = a.homePack.sheetApps || !a.glassActive()
+        fun inDrawer(v: View) = generateSequence(v) { it.parent as? View }.any { it === a.allApps }
         mover.atEnd { for (b in all()) if (b.inked && b.now != null && !leaving(b.view)) {
             val own = b.group.view ?: b.view
             val card = if (b.onCard && cards.isNotEmpty()) generateSequence(own.parent) { it.parent }.firstOrNull { it in cards } else null
             val from = if (sources.isEmpty()) null else generateSequence(b.view) { it.parent as? View }.firstNotNullOfOrNull { sources[it] }?.takeIf { it.isShown && it.width > 0 }
             val base = from ?: card as? View ?: if (b.group.view == null) (b.view.parent as? View ?: b.view) else own
-            seen.getOrPut(base) { if (base.isShown && base.width > 0) a.inkBehind(listOf(base)) else null }?.let { b.ink = it }
-            if (b.group.item != null) itemInk = b.ink
+            val plain = covered && b.group.item != null && inDrawer(own)
+            seen.getOrPut(base) { if (!base.isShown || base.width <= 0) null else if (plain) a.fg else a.inkBehind(listOf(base)) }?.let { b.ink = it }
+            if (b.group.item != null && !plain) itemInk = b.ink // Home's items sit on the wallpaper
             if (b.view is TextView) b.paint = null // the shadow can change alone
             // A colour that a condition can change meanwhile must not still be fading, unless the node has its own motion for it.
             paint(b, if (b.part.motion != null && fade || mover.tinting(b.view)) Pace.OWN else Pace.NOW,
@@ -704,15 +719,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             cornerRadius = r.toFloat()
             setDither(true)
         }
-        val look = a.look
         v.background = when (fill) {
             is Fill.Plain -> GradientDrawable().apply {
                 cornerRadius = r.toFloat()
                 tint(b, color!!, pace) { setColor(it) }
             }
             is Fill.Gradient -> gradient(*fill.colors.toIntArray())
-            Fill.Glass -> if (look.dark) a.rimCard(r, lit, frosted = frosted) else Baked(a.baked, cardBakeKey(look, a.lookRev, r, lit),
-                if (lit) gradient(look.cardLitTop, look.cardLitBottom) else gradient(look.cardRestTop, look.cardRestBottom))
+            Fill.Glass -> a.glassFill(r, lit)
         }
         if (color == null) untint(b)
         if (frosted) a.glass.add(v, r.toFloat()) else if (b.frosted) a.glass.remove(v)
@@ -805,7 +818,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val name = b.src
         val small = if (part.blur != null && w > BLUR_W * 2) BLUR_W * 2f / w else 1f // a blur needs few pixels: read no more
         val store = pictures
-        val colour = uri != null && accented && !store.hasAccent(uri)
+        val colour = uri != null && pack.layout.accented() && !store.hasAccent(uri)
         val ui = Handler(Looper.getMainLooper())
         val me = WeakReference(this) // a slow server must not hold a Home that is gone
         store.background(local = file) {

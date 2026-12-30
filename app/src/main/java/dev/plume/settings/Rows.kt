@@ -28,7 +28,7 @@ import dev.plume.home.ink
 import dev.plume.home.inkFor
 import dev.plume.home.showsFocus
 import dev.plume.home.style
-import dev.plume.ui.lookOf
+import dev.plume.ui.focusPlate
 import dev.plume.ui.panelShadow
 import dev.plume.ui.label
 import dev.plume.ui.OptionArt
@@ -59,13 +59,13 @@ import dev.plume.MainActivity.Companion.TOGGLE_ON
 import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.ui.DARK_BG
+import dev.plume.ui.DARK_TEXT_2
 
-/** A component-backed row is available only while its property can be edited. */
+/** A component-backed row is available only while its property can be edited, or while the theme reads its Plume setting. */
 internal fun MainActivity.showPropertyRow(row: Int): Boolean {
-    val prop = when (row) {
-        R.string.clock_size -> Prop.CLOCK_SIZE
-        R.string.clock_style -> Prop.CLOCK_FACE
-        R.string.row_size -> Prop.ROW_SIZE
+    if (readsSharedRow(row)) return true
+    val prop = sharedSourceOf(row)?.prop ?: when (row) {
+        R.string.app_rows -> Prop.APP_ROWS
         R.string.row_position -> Prop.ROW_ALIGN
         R.string.app_names -> Prop.NAMES
         R.string.show_row -> Prop.CARDS_SHOW
@@ -117,11 +117,14 @@ internal fun MainActivity.plate(radius: Int) = GradientDrawable().apply {
 /** How much a row grows with focus where its plate is solid. */
 private const val ROW_LIFT = 1.03f
 
-/** The colours of what is on a settings row: with `style.settings.focus: "solid"` the row in focus is white in dark mode too. */
-private fun MainActivity.rowLook(focused: Boolean) = if (focused && dark && homePack.solidSettings) lookOf(false, look.glass, homePack.style) else look
+/** The plate and ink of a named settings row in focus, or null for glass focus. */
+private fun MainActivity.rowPlate() = focusPlate(homePack.settingsFocus, dark, look.glass, homePack.style)
 
-/** The shadow of a settings row's text; it would smudge dark text on the solid plate. */
-private fun MainActivity.rowShadow(t: TextView) { if (!homePack.solidSettings) t.panelShadow(look) }
+/** The colours of what is on a settings row. */
+private fun MainActivity.rowLook(focused: Boolean) = if (focused) rowPlate()?.look ?: look else look
+
+/** The shadow of a settings row's text; it would smudge text on the solid plate. */
+private fun MainActivity.rowShadow(t: TextView) { if (homePack.settingsFocus == "glass") t.panelShadow(look) }
 
 /** The filled twin of an outlined Material Symbols icon (ms_x has ms_x_fill), or the icon itself. */
 internal fun MainActivity.filled(res: Int) =
@@ -146,10 +149,12 @@ internal fun MainActivity.groupTitle(text: String) = label(text, 13f, look).appl
  * [name] does so with [rowLook], so its plate may be solid.
  */
 internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: Int?, name: CharSequence? = null, onFocus: (Boolean) -> Unit) {
-    val solid = name != null && homePack.solidSettings
+    val plate = if (name != null) rowPlate() else null
+    val solid = plate != null
     // Known once the row is in its window: the settings panel's, or a menu's or a dialog's own.
     val lit by lazy {
-        if (solid) GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(Color.WHITE) }
+        val p = plate
+        if (p != null) GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(p.color) }
         else if (v.rootView === window.decorView) panelPlate(radius) else plate(radius)
     }
     v.isFocusable = true
@@ -193,9 +198,21 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
     val sub = style?.sub?.let { label(it, 13f, look).apply { setTextColor(look.valueInk()); rowShadow(this) } }
     // A team's or an event's logo, fetched once and kept (see CueView.logo); else the row's icon.
     val iconView = style?.logo?.let { url -> ImageView(this).apply { isl.logo(url, this) } } ?: style?.icon?.let { icon(it, 24, look.iconInk(false)) }
+    val lead = style?.lead?.let { d ->
+        ImageView(this).apply {
+            setImageDrawable(d)
+            setColorFilter(if (dark) DARK_TEXT_2 else fg)
+        }.also { v ->
+            restyle += { focused ->
+                val plate = if (focused) rowPlate() else null
+                v.setColorFilter(plate?.look?.iconInk(true) ?: if (dark) DARK_TEXT_2 else fg)
+            }
+        }
+    }
     val line = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        lead?.let { addView(it, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) }) }
         iconView?.let { addView(it, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) }) }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -234,7 +251,7 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
                     val ink = rowLook(f).valueInk(f)
                     shown.setTextColor(ink)
                     // A row stepped with Left and Right shows its arrows while focused.
-                    if (step != null) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, ink) else null, null,
+                    if (step != null && style?.enabled != false) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, ink) else null, null,
                         if (f) arrow(R.drawable.ms_chevron_right, ink) else null, null)
                 }
             }

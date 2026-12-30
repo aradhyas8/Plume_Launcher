@@ -10,8 +10,18 @@ is the bug.
 - One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. An installed theme has the same files in one signed package (`theme/ThemePackage.kt`), installed by the Premium page from the configured server. Bundled packs are always read from the APK.
 - The file is UTF-8 JSON, one object, at most 64 KB.
 - The `id` inside the file must equal the folder name.
-- Pictures a theme uses sit in the same folder (§13). Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),
+- Pictures a theme uses sit in the same folder (§13). A theme may also bring font files named in `style.font` (§6).
+  Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),
   in `app/src/debug/assets/themes/` (§17).
+- Package files: a signed package holds `manifest.json`, `theme.json`, picture files
+  (`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080) and at most 3 static TrueType font files
+  (`[a-z0-9_-]{1,64}\.ttf`, at most 256 KB, first four bytes `00 01 00 00`, a valid table directory
+  with its tables inside the file and no `fvar` table, each named in `style.font`). A `theme.json` that
+  names a font the package lacks is refused, and a font file `style.font` does not name is refused.
+  Pictures are still checked as before; `src` and `mask` accept pictures only. An installed release's
+  fonts are extracted beside its ZIP as `<release>.fonts/` during install, so an update, fallback or
+  removal keeps each release's fonts with it and no font is unpacked on the UI thread. Plume keeps the
+  release in use and one older release, with their fonts, for rollback.
 - The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
 
@@ -117,6 +127,7 @@ refused.
 | | `align` | keys of `ROW_ALIGN` | `row_align` | `items` = `row` |
 | | `names` | values of App names | `names` | always |
 | | `paged` | `true`, `false` | none | `items` = `row` |
+| | `maxRows` | `all` (default), `1`-`4` | `app_rows` | `paged` is `true` |
 | | `all` | `true`, `false` | none | always |
 | `cards` | `show` | `always`, `down`, `never` | `row_show` | always |
 | | `rows` | `mixed`, `title`, `stack` | `cards_rows` | always |
@@ -125,6 +136,7 @@ refused.
 | | `view` | `row` (default), `carousel` | none (theme-only: no pref, not lockable) | `carousel`: without `item` |
 | | `items` | `row` (default), `layers` (§19) | none | `layers`: with `item` |
 | | `layers`, `loop`, `motion` | §19 | none | `items` = `layers` |
+| | `axis` | `horizontal` (default), `vertical` | none | `items` = `layers`; `vertical` is refused with `show: "down"` |
 | | `cover` | `none` (default), `picture`, `blur`, `wallpaperBlur` | none | always |
 | | `coverCrop` | `fill` (default), `fit` | none | always |
 | `cue` | none | | | parent must be a `stack` |
@@ -135,8 +147,9 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
   (white or near-black, by the wallpaper) with the icon in the opposite one, without frost or a shadow, on every Glass style.
   Its icons at rest have no shadow either, so put a shape behind the bar.
 - `paged`: the box shows one row of apps. Left and Right run on; Up and Down turn to the row before or after, in one
-  motion. The live value `apps.row` is the row on show, from 0; with `items: "grid"` it is the row of the app that has
-  focus or had it last, and otherwise 0.
+  motion. A row that is not full follows the user's Row position, and Up and Down go to the nearest app. `maxRows`
+  caps how many rows Home draws; the user's **App rows** setting wins. The live value `apps.row` is the row on show,
+  from 0; with `items: "grid"` it is the row of the app that has focus or had it last, and otherwise 0.
 - `all`: after the apps the user keeps on Home come the others that All apps lists, by name (mobile apps only while
   All apps shows them). The user moves and takes out
   only the first ones. With `false`, the default, Home shows only those.
@@ -180,7 +193,7 @@ value = theme value   if the property is in the node's "lock" list
   `{ "component": "cards", "show": "down", "lock": ["show"] }`.
   - Only properties with a linked user setting can be locked.
   - The node must set a value for each locked property.
-  - A locked property's Settings row is hidden.
+  - A locked property's Settings row is hidden. Exception: when a theme state reads that Plume setting with `from` (§11), the row stays visible and editable, and its choice goes to that state even if the component property is locked or the component is absent; the lock still keeps the component itself on its theme value.
 
 ## 6. Style
 
@@ -197,10 +210,12 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | `focus` | `lift` | scale | 1.0–1.25 | 1.08 |
 | | `rise` | dp | 0–16 | 4 |
 | | `duration` | ms | 0–500 | 160 |
+| `font` | `regular`, `medium`, `bold` | | `[a-z0-9_-]{1,64}\.ttf` | none |
 | `settings` | `view` | | `side`, `wide` | `side` |
 | | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
 | | `panel` | | `edge`, `float` (only with `view: "wide"`) | `edge` |
-| | `focus` | | `glass`, `solid` | `glass` |
+| | `focus` | | `glass`, `solid`, `white` | `glass` |
+| `menus` | | | `above`, `beside` | `above` |
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -215,8 +230,31 @@ wallpaper keeps the plain ground.
 `settings.panel`: with `float`, the settings are a rounded glass pane with space on all sides, the small Home has round
 corners, and the name and the help of the focused row stand under it. Each row is one line with its value, and
 **Theme settings** and **Themes** are on the first page. The pane follows the user's **Glass** setting.
-`settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
+`settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow in dark mode, and a
+`#1D1F23` plate with light text and a shadow in light mode. With `white`, the focused row is a white plate with dark
+text and a shadow in both modes. Wallpaper
 pictures keep the glass focus.
+`menus`: where a hold menu stands. `above` (default) puts it over the start edge of what is held. With `beside` it is centred above a
+small item; at the end side (or the other side) of an item that is wider than the menu or has no room above; under one as wide as
+the screen, or at its foot when there is no room. Right-to-left layouts mirror the side order. In themes built from parts, app,
+show and control menu rows have icons; themes without parts keep plain rows.
+
+`font`: an optional object with one or more of `regular`, `medium` and `bold`. Each value is a static `.ttf` file
+(no `fvar` table) of the theme folder matching `[a-z0-9_-]{1,64}\.ttf`. An empty object, another key or another name is refused. A text with
+`face: "normal"` uses `regular`, `face: "medium"` uses `medium`, and `face: "bold"` uses `bold`; a face without a file
+stays Plume's system face, and `light` always stays the system face. A glyph the font lacks falls back to the system
+font. A missing or unreadable font never stops the screen: the text falls back to the system face. In a signed
+package a font file must be named in `style.font`, and a named font must be in the package (§1).
+
+`allApps`: keys `view`, `item`, `columns` and `open`. `view` is `full` (default) or `sheet`: with `sheet`, All apps is
+a floating sheet with 34 dp round corners and 48 dp sides, 27 dp top and 27 dp bottom. `item` is one item of an app, by
+the same rules as `apps.item` (§13.4): each app in All apps draws with it, 76 dp high when it gives no height, and its
+tag is the app's package. `item` is read with the same limits and `use`/`when` checks as an item of `apps`, and an app
+item anywhere makes the theme use parts. `columns` is 1–8 and gives the grid that many columns; it works with or
+without `item`. Without `columns`, the grid fits columns to the item's own width when it has one, else 130 dp, up to
+8. `columns` is refused without `item` or `view: "sheet"`. `open: "down"` puts All apps under the apps: Down on their
+last line opens it after the apps do not use the key, in the same column. Up at its top or Back closes it and returns
+to that app. The default `action` opens it only from a button or the remote.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
@@ -241,14 +279,16 @@ A D-pad key is judged on the boxes views have when their motion is done, not whe
 No component is mandatory beyond §2's "one of `apps`, `cards`, `topBar`", so the engine keeps Settings
 reachable:
 
-1. Hold **OK** on any app tile or card: the last hold-menu item is **Plume settings**.
+1. Hold **OK** on any app tile, card or theme control: the last hold-menu item is **Plume settings**. A control that opens a panel (`open:`) opens it directly and has no menu (§13.1).
 2. With nothing on Home to focus, **OK** opens Plume settings.
 3. The Settings panel is not part of a theme. Its Themes row returns to Classic.
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
    while a non-Classic pack builds, or two crashes within ten minutes, store Classic and show a toast. Classic itself is not guarded.
-5. An installed theme goes back to its older release before Classic: at once when the newer one does not parse or build, at the
-   next start after two deaths or crashes. With no older release, one that does not build with the stored settings is built with
-   its start values. The failed release is marked for this version of Plume (`<release>.bad`), is refused
+5. Reading a theme tries its stored settings with Plume's current values, then its start values with Plume's current
+   values, then its start values with the default of every `from` state (§11). Only when all three fail does an installed
+   theme go back to its older release before Classic: at once when the newer one does not parse or build, at the
+   next start after two deaths or crashes. With no older release, one that does not build is still tried with its start
+   values. The failed release is marked for this version of Plume (`<release>.bad`), is refused
    when it is installed again, and is tried again by another version of Plume. Crashes count for one release only. The only
    release of a theme is never marked, so the theme can always be chosen again.
 6. When none of an installed theme's files read, for example on a new TV after a restored backup, Classic is shown with one
@@ -376,6 +416,7 @@ hidden because the cards' parent is a `stack`.
   names of §13, before the title. Without `setting`, the state starts
   at its first value each time Home is built (a new start of Plume, a theme or a setting change) and changes only
   through the actions `set:` and `next:` (§16). So a plain state does not last; a choice the user must keep is a setting.
+- With `only` in a setting, it counts only while another setting has one value: `"only": { "state": "shape", "value": "round", "label": "@roundOnly" }`. Otherwise its row is dim, cannot be changed and shows `label`; the stored choice stays and comes back. All three keys are required. `state` is another setting, also a later one, that has no `only` of its own. The theme's own `when` must leave the setting out of the layout then.
 - Settings belong to one theme. Two themes with a state of the same name do not share its value.
 - A setting is decided while the file is read, so it can change any size or swap whole parts (§15). A plain state
   changes the built views.
@@ -383,6 +424,7 @@ hidden because the cards' parent is a `stack`.
 - Stored values that read alone and not together leave the theme at its start values. They are deleted for a theme in the APK
   and kept for an installed one, until the user changes a setting: its next release may read with them.
 - With `"focus": true` the state follows focus: `"area": { "values": ["content", "sidebar"], "focus": true }`. Each value is the id of a node outside items (a component, a `list`, a control, a row, a column or a stack), also one that a setting leaves out. The state is the first value that has focus inside it, and keeps its last value when none has, so it holds while Settings or a hold menu is open. It starts at the first value. It is refused with `setting`, and `set:` and `next:` on it are refused (§16). A node that tests this state is never hidden while focus is inside it; it hides once focus has left. So two nodes that hide each other on focus do not loop.
+- With `from`, a state reads one of Plume's own settings instead of listing `values`: `"style": { "from": "iconStyle" }`. The sources and their values, with the first as the default, are: `iconStyle` (`mono`, `colour`, `banner`, `bannermono`), `rowSize` (`standard`, `large`, `largest`), `clockSize` (`medium`, `small`, `large`), `clockFace` (`light`, `bold`, `serif`), `wallpaper` (`other`, `shows`) and `screen` (`normal`, `large`). `shows` is the Shows wallpaper; `other` is any other wallpaper. `screen` is not a setting but the width of the window: `large` from 1280 dp. `from` is refused with `values`, `setting` or `focus`; an unknown source and two states with the same source are refused. Such a state is not a theme setting: it is not on the Theme settings page, is not stored, Reset does not touch it, and `set:` and `next:` on it are refused (§16). Its value is read while the file is read. A missing or unknown source value takes the default; stored Plume values keep their own form (for example `38` for the small clock, or the old Colour switch). A theme never blocks a Plume setting: a change is always stored, and Home is read again once when a value the theme reads changes. Reading a theme always ends in a valid Home: stored settings with Plume's current values, else start values with Plume's current values, else start values with the default of every `from` state. Stored settings are cleared for a bundled theme only when they fail with those defaults too. Choosing a Plume setting's default while the theme reads it removes the stored preference, so another theme keeps its own default; when this theme's own component has another value, the default is stored. A wallpaper picked in Settings is applied when Settings closes. The package checker reads the file with its defaults, then once for each other value of each setting and each `from` state alone; its cost is linear, not a product.
 
 ## 12. Components and `use`
 
@@ -415,14 +457,15 @@ Parts are the `type` values `text`, `image`, `shape`, `progress` and `list`. The
 
 | `type` | Keys (default) |
 |---|---|
-| `text` | `text` (required), `size` sp 8–240, or `[large, small]` (15), `face` light / normal / medium / bold (normal), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
+| `text` | `text` (required), `size` sp 8–240, or `[large, small]` (15), `face` light / normal / medium / bold (normal), `spacing` em -0.1 to 0.2 (0), `color` (ink), `lines` 1–6 (1), `align` start / center / end (start), `fit` ellipsis / scroll (ellipsis; scroll moves a long text while its control has focus) |
 | `image` | `src` (required), `crop` fill / fit (fill; an icon is always fit), `color`, `radius` dp 0–480, `blur`, `fade`, `mask` (§13.2) |
 | `shape` | `fill` (glass), `radius` dp 0–480 (style `tileRadius`), `shadow` dp 0–24 (0). Without a `width` or `height` it has none: give it dp, or `fill` for a card behind its siblings |
 | `progress` | `value` (required), `shape` bar / ring (bar), `thickness` dp 1–32 (4), `color` (ink), `track` (color at 25%) |
 | `list` | `source` inputs / controls / shows / showLists (required), `controls` (1–12 action names, no repeats, no `set`, `next`, `open` or `close`; required with `controls`, refused otherwise), `items` row / column / grid / layers (row), `columns` 1–8 (required with `grid`, refused otherwise), `gap` dp 0–64 (0; refused with `layers`), `layers` and `loop` (§19), `item` (required: one node, usually a `use`) |
 
-A text's `face` is how thick its letters are; `weight` is always the layout weight of §3.1. There are no fonts: the text
-is Plume's.
+A text's `face` is how thick its letters are; `weight` is always the layout weight of §3.1. A text uses the theme's
+font for its `face` when `style.font` names one (§6), else Plume's system text. `spacing` adds space to each letter, in
+em; `0` keeps the default. It applies to plain, two-size and scrolling text.
 
 - `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
   free of a layout pass.
@@ -465,7 +508,9 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
   from the side its `gravity` names. It stays as laid out when the land does not reach it or is not clear, and
   in front when the land hides too much at any size. The fit is for the place the layout gives it, before `x`, `y` and `scale`; give the stack a fixed width, or
   it is fitted again when a text in it changes its width.
-- A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile.
+- A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile. The menu also has **Theme settings** when the
+  theme has settings, and **Clock & weather** when the control's `label` has a `clock.` value. A control that opens a panel (`open:`) has
+  no menu: holding OK opens the panel too.
 
 ### 13.2 Pictures
 
@@ -513,8 +558,8 @@ there is lost, unless a `when` of the item tests `focused`. Put it on a child in
 ### 13.5 The cards item
 
 `cards` takes `item`, the author's look of one show, by the same rules. The show is the control and OK opens it. Its live
-values are `item.name` (the title), `item.episode`, `item.left` (time left), `item.progress` (0–1, missing when there is
-none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` list has the same ones.
+values are `item.name` (the title), `item.episode`, `item.left` (time left), `item.started` true / false (progress above
+zero), `item.progress` (0–1, missing when there is none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` list has the same ones.
 
 ### 13.6 Defaults
 
@@ -522,6 +567,7 @@ none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` li
 |---|---|
 | `text.size` | 15 |
 | `text.face` | normal |
+| `text.spacing` | 0 |
 | `text.color` | ink |
 | `text.lines` | 1 |
 | `text.align` | start |
@@ -548,6 +594,7 @@ none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` li
 | `exit` | the same as `enter` |
 | `cards.items` | row |
 | `loop`, `paged`, `all`, `behindWallpaper` | false |
+| `maxRows` | `all` |
 
 The values of the parts are those of `Defaults` in `theme/Values.kt`.
 
@@ -561,12 +608,13 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
 | network | `network.connected` true / false, `network.icon` |
-| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
+| lists | `apps.count` (the apps that are drawn), `apps.selected`, `inputs.count`, `inputs.selected`, `inputs.names` (the inputs that are on, also ones a theme hides from its list, with commas; missing without one), `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
 | top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
 | Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |
+| hold menu | `menu.open` true / false: a hold menu or another small menu is open |
 | Plume settings | `settings.area`: `none` (closed, or while a wallpaper is previewed), or what the focused setting changes: `all`, `clock`, `apps`, `shows`, `other` (no part of Home) |
-| item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.progress`, `item.picture` |
+| item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.started` true / false, `item.progress`, `item.picture` |
 
 A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and
 `label`; a number only in `value`. A tick or an update changes the text of the view that shows it without a layout pass
@@ -637,7 +685,7 @@ One small component, as in `board`:
 }
 ```
 
-What there is not: no fonts, no motion that runs by itself or repeats, no glass or blur of what is behind a node other than
+What there is not: no motion that runs by itself or repeats, no glass or blur of what is behind a node other than
 Plume's glass, no component in an item or a panel. Do not use a gradient or a dark layer over the wallpaper; text and glass adapt to it.
 
 ## 18. Motion
@@ -678,7 +726,11 @@ used as `"motion": "soft"`, or written out on the node: `"motion": { "duration":
 ## 19. Layers
 
 `items: "layers"`, on `cards` or a `list`, puts the items over each other, each by its place: 0 is the selected one, 1 the
-next, −1 the one before. Left and Right step.
+next, −1 the one before. Left and Right step. On `cards`, `axis: "vertical"` steps with Up and Down instead: Down goes to
+the next show, following `loop`; Up goes to the previous show. Up on the first show leaves the cards upward, and Down on
+the last show without `loop` leaves downward; with no box there, focus stays. Left and Right leave to the boxes.
+`axis: "vertical"` is refused with `show: "down"`. Per-channel rows (`rows: "stack"`) and Show row On Down keep the
+conventional horizontal axes.
 
 ```json
 { "component": "cards", "width": "fill", "height": 260, "items": "layers", "loop": true, "motion": "soft",
@@ -724,8 +776,8 @@ A row, column or stack with `panel: "<name>"` is hidden until the action `open:<
 ## 21. Checking a pack
 
 - `BundledPacksTest` parses every bundled pack; add the new pack's expectations there.
-- `SamplePacksTest` runs `ThemeFile.check` on the samples: the file is read once with the start values and once
-  for each other value of each setting, and the first fault stops it. A theme with settings should pass the same call.
+- `SamplePacksTest` runs `ThemeFile.check` on the samples: the file is read once with the start values, once
+  for each other value of each setting and once for each other value of each `from` state alone, and the first fault stops it. A theme with settings or `from` states should pass the same call.
 - `ThemePartsCheck` (emulator) builds both samples on a real Home, light and dark: the D-pad reaches every control in six
   presses with no dead end, hold OK opens the Plume settings menu on a control, a list item and an app, each setting
   changes the layout and survives a recreate, text changes on a tick without a layout pass, font scale 1.3 and a mirrored

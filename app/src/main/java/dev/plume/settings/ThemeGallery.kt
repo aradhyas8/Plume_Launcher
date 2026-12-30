@@ -86,15 +86,11 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
             val cell = themeCell(pack, w) {
                 dialog.dismiss()
                 if (pack.id != homePack.id) {
-                    val next = readSettings(pack.id, themeSettings(prefs.all, pack.id)).getOrNull()
+                    val next = readTheme(pack.id, themeSettings(prefs.all, pack.id)).pack
                     // One that no longer reads is not stored. Else it is committed first, so a start after a crash reads it, and
                     // with the crash-guard count cleared: picking a pack is a fresh start for it (§4.8). User prefs are untouched.
-                    if (next == null && readSettings(pack.id, emptyMap()).isFailure ||
-                        !prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
-                    else if (next != null) {
-                        closeLauncherSettings()
-                        showPack(next)
-                    } else recreate() // stored settings the file no longer reads with: a new start leaves them out (see loadHome)
+                    if (next == null || !prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
+                    else { sharedUsed = sharedSettings(); closeLauncherSettings(); showPack(next) }
                 }
             }
             cells += cell

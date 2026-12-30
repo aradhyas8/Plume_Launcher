@@ -167,10 +167,10 @@ internal class RecentWindows(private val a: MainActivity, private val open: () -
      * others smaller beside it. Under the selected window: Remove.
      */
     private fun build(list: List<App>, focus: String?, clear: View, onRemove: (View, String, Int) -> Unit) {
-        val allApps = a.allApps
-        val containerWidth = allApps.width.takeIf { it > 0 } ?: a.window.decorView.width.takeIf { it > 0 }
+        val root = a.layout.root
+        val containerWidth = root?.width?.takeIf { it > 0 } ?: a.window.decorView.width.takeIf { it > 0 }
             ?: a.resources.displayMetrics.widthPixels
-        val containerHeight = allApps.height.takeIf { it > 0 } ?: a.window.decorView.height.takeIf { it > 0 }
+        val containerHeight = root?.height?.takeIf { it > 0 } ?: a.window.decorView.height.takeIf { it > 0 }
             ?: a.resources.displayMetrics.heightPixels
         val width = minOf(containerWidth * 45 / 100, containerHeight * 4 / 5)
         val inset = a.dp(8)

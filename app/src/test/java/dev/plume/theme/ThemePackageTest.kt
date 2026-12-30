@@ -36,6 +36,9 @@ class ThemePackageTest {
 
     private fun packed(entries: Map<String, ByteArray> = files()) = PackageBuilder.sign(PackageBuilder.zip(entries), key.private)
 
+    private fun styled(style: String) =
+        """{"schema":1,"id":"sample","name":"Sample","style":$style,"layout":{"type":"column","children":[{"component":"apps","width":"fill"}]}}""".toByteArray()
+
     private val zip by lazy { File(folder.root, "theme.zip") }
 
     private fun check(input: InputStream, keys: List<PublicKey> = listOf(key.public)) =
@@ -107,6 +110,84 @@ class ThemePackageTest {
         )
         for ((name, bytes, reason) in cases) {
             val message = assertThrows(name, ThemeException::class.java) { check(bytes) }.message!!
+            assertTrue("$name: \"$reason\" in \"$message\"", message.contains(reason))
+            assertFalse("$name left the file", zip.exists())
+        }
+    }
+
+    @Test fun aGoodFontIsAccepted() {
+        val entries = files() + mapOf(
+            "theme.json" to styled("""{"font":{"regular":"body.ttf"}}"""),
+            "body.ttf" to PackageBuilder.font(),
+        )
+        assertEquals("sample", check(packed(entries)).id)
+        val three = files() + mapOf(
+            "theme.json" to styled("""{"font":{"regular":"a.ttf","medium":"b.ttf","bold":"c.ttf"}}"""),
+            "a.ttf" to PackageBuilder.font(1), "b.ttf" to PackageBuilder.font(2), "c.ttf" to PackageBuilder.font(3),
+        )
+        assertEquals("sample", check(packed(three)).id)
+    }
+
+    @Test fun aFontAtTheSizeLimitIsAccepted() {
+        val font = PackageBuilder.font()
+        val entries = files() + mapOf(
+            "theme.json" to styled("""{"font":{"regular":"body.ttf"}}"""),
+            "body.ttf" to font + ByteArray(ThemePackage.MAX_FONT - font.size),
+        )
+        assertEquals("sample", check(packed(entries)).id)
+    }
+
+    @Test fun fontRefusalsGiveTheirReasonAndLeaveNoFile() {
+        val validStyle = """{"font":{"regular":"body.ttf"}}"""
+        val three = """{"font":{"regular":"a.ttf","medium":"b.ttf","bold":"c.ttf"}}"""
+        val valid = PackageBuilder.font()
+        val cases = listOf(
+            Triple(
+                "a font over 256 KB",
+                files() + mapOf("theme.json" to styled(validStyle), "body.ttf" to valid + ByteArray(ThemePackage.MAX_FONT)),
+                "body.ttf is larger than 256 KB",
+            ),
+            Triple(
+                "a font with wrong first bytes",
+                files() + mapOf("theme.json" to styled(validStyle), "body.ttf" to valid.copyOf().also { it[0] = 1 }),
+                "body.ttf is not a TrueType font",
+            ),
+            Triple(
+                "a short file with a .ttf name",
+                files() + mapOf("theme.json" to styled(validStyle), "body.ttf" to byteArrayOf(0, 1, 0)),
+                "body.ttf is not a TrueType font",
+            ),
+            Triple(
+                "a cut-off font",
+                files() + mapOf("theme.json" to styled(validStyle), "body.ttf" to valid.copyOf(valid.size - 1)),
+                "body.ttf is not a TrueType font",
+            ),
+            Triple(
+                "a font with no table directory",
+                files() + mapOf("theme.json" to styled(validStyle), "body.ttf" to byteArrayOf(0, 1, 0, 0) + ByteArray(16)),
+                "body.ttf is not a TrueType font",
+            ),
+            Triple(
+                "a font theme.json does not name",
+                files() + mapOf("body.ttf" to valid),
+                "not named in style.font",
+            ),
+            Triple(
+                "a named font the package lacks",
+                files() + mapOf("theme.json" to styled(validStyle)),
+                "no font body.ttf",
+            ),
+            Triple(
+                "more than three fonts",
+                files() + mapOf(
+                    "theme.json" to styled(three),
+                    "a.ttf" to valid, "b.ttf" to valid, "c.ttf" to valid, "d.ttf" to valid,
+                ),
+                "more than 3 fonts",
+            ),
+        )
+        for ((name, entries, reason) in cases) {
+            val message = assertThrows(name, ThemeException::class.java) { check(packed(entries)) }.message!!
             assertTrue("$name: \"$reason\" in \"$message\"", message.contains(reason))
             assertFalse("$name left the file", zip.exists())
         }

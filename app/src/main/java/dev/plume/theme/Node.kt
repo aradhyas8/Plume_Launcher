@@ -28,8 +28,8 @@ internal enum class NodeType {
 internal enum class Component(val keys: Set<String>) {
     CLOCK(setOf("size", "face")),
     TOP_BAR(setOf("order", "focus")),
-    APPS(setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged", "all")),
-    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover", "coverCrop")),
+    APPS(setOf("items", "columns", "iconSize", "rowSize", "maxRows", "align", "names", "item", "paged", "all")),
+    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover", "coverCrop", "axis")),
     CUE(emptySet()),
     ;
 
@@ -122,6 +122,8 @@ internal data class Node(
     /** Column only: each app is one line, a square tile of this many dp with its name beside it. */
     val iconSize: Int? = null,
     val rowSize: String? = null,
+    /** Apps only: with [paged], how many rows of apps Home draws: "all", "1", "2", "3" or "4". */
+    val maxRows: String? = null,
     val align: String? = null,
     val names: String? = null,
     val show: ShowMode? = null,
@@ -144,6 +146,8 @@ internal data class Node(
     val covers: List<When> = emptyList(),
     /** Cards only: "fit" shows a cover's whole picture, over its own blur; null: "fill", it is cut to the screen. */
     val coverCrop: String? = null,
+    /** Layered cards only: "vertical" steps with Up and Down; null is "horizontal", the ordinary row. */
+    val axis: String? = null,
     /** Apps in a row only: one row as wide as the box shows, and Up and Down turn to the next. */
     val paged: Boolean = false,
     /** Apps only: after the apps kept on Home come all others that All apps lists, by name. */
@@ -159,6 +163,8 @@ internal data class Node(
 internal data class Part(
     val base: Change = Change(), val whens: List<When> = emptyList(), val action: Action? = null, val label: Template? = null,
     val size: Int = Defaults.TEXT_SIZE, val face: String = Defaults.TEXT_FACE, val lines: Int = Defaults.TEXT_LINES,
+    /** Letter spacing in em: -0.1 to 0.2. */
+    val spacing: Float = Defaults.TEXT_SPACING,
     val align: String = Defaults.TEXT_ALIGN, val fit: String = Defaults.TEXT_FIT,
     /** `size: [large, small]`: the size of a text that does not fit on one line in [size]; null: one size. */
     val small: Int? = null,
@@ -186,6 +192,7 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
     CLOCK_FACE(Component.CLOCK, "face", "clock_style", "light"),
     TOP_ORDER(Component.TOP_BAR, "order", "top_bar", "wifi,sources,apps,system,plume,timer"),
     ROW_SIZE(Component.APPS, "rowSize", "row_size", "standard"),
+    APP_ROWS(Component.APPS, "maxRows", "app_rows", "all"),
     ROW_ALIGN(Component.APPS, "align", "row_align", "left"),
     NAMES(Component.APPS, "names", "names", "focus"),
     CARDS_SHOW(Component.CARDS, "show", "row_show", "always"),
@@ -197,6 +204,7 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
         CLOCK_FACE -> node?.clockFace
         TOP_ORDER -> node?.order?.joinToString(",")
         ROW_SIZE -> node?.rowSize
+        APP_ROWS -> node?.maxRows
         ROW_ALIGN -> node?.align
         NAMES -> node?.names
         CARDS_SHOW -> node?.show?.storedName
@@ -206,6 +214,7 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
 
     fun appliesTo(node: Node?): Boolean = node != null && node.component == component && when (this) {
         ROW_SIZE -> node.items == Items.ROW || node.items == null || (node.items == Items.COLUMN && node.iconSize != null)
+        APP_ROWS -> node.paged
         ROW_ALIGN -> node.items == Items.ROW || node.items == null
         CARDS_DROP -> node.parent == NodeType.ROW || node.parent == NodeType.COLUMN
         else -> true

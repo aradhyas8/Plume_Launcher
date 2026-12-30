@@ -1,5 +1,6 @@
 package dev.plume.theme
 
+import dev.plume.settings.sharedSource
 import dev.plume.ui.Face
 import dev.plume.ui.Focus
 import dev.plume.ui.Shape
@@ -27,11 +28,21 @@ internal data class Pack(
     val blurSettings: Boolean = false,
     /** Only with [wideSettings]: the panel floats with round corners, and the row in focus is explained under the small Home. */
     val floatSettings: Boolean = false,
-    /** The settings row in focus is a white plate with dark text, in dark mode too. */
-    val solidSettings: Boolean = false,
+    /** `style.settings.focus`: `glass`, `solid` or `white`. */
+    val settingsFocus: String = "glass",
+    /** Hold menus stand beside the held item ([dev.plume.home.menuBeside]), not over its start edge. */
+    val besideMenus: Boolean = false,
+    /** All apps is drawn as a floating sheet. */
+    val sheetApps: Boolean = false,
+    /** All apps draws each entry with this node; null: the usual tile. */
+    val drawerItem: Node? = null,
+    /** All apps columns; null: as many as fit. */
+    val drawerColumns: Int? = null,
+    /** Down on the last line of apps opens All apps, and Up at its top closes it. */
+    val downApps: Boolean = false,
 ) {
     /** Any node has a part or an item. */
-    val custom: Boolean = layout.custom
+    val custom: Boolean = layout.custom || drawerItem != null
 }
 
 /** The value sets a pack may use, single-sourced from the app's own settings constants. */
@@ -95,22 +106,35 @@ internal object ThemeFile {
     private val LIVE_REF = Regex("\\{([^{}]*)\\}")
     private val PARAM_REF = Regex("\\{param\\.([^{}]*)\\}")
     internal val FILE = Regex("[a-z0-9_-]{1,64}\\.(webp|png)")
+    internal val FONT = Regex("[a-z0-9_-]{1,64}\\.ttf")
     private val HEX = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 
-    fun parse(bytes: ByteArray, folder: String, vocab: Vocab, settings: Map<String, String> = emptyMap(), locale: String = "en"): Pack {
+    fun parse(
+        bytes: ByteArray, folder: String, vocab: Vocab, settings: Map<String, String> = emptyMap(), locale: String = "en",
+        shared: Map<String, String> = emptyMap(),
+    ): Pack {
         if (bytes.size > MAX_FILE) fail("Theme file is larger than ${MAX_FILE / 1024} KB")
         val text = bytes.toString(Charsets.UTF_8)
         checkDepth(text)
-        return Parser(vocab, settings, locale.replace('_', '-')).pack(text, folder)
+        return Parser(vocab, settings, locale.replace('_', '-'), shared).pack(text, folder)
     }
 
-    /** Reads the file once with the start values and once for each other value of each setting; throws at the first fault. For tests and tools. */
-    fun check(bytes: ByteArray, folder: String, vocab: Vocab) {
+    /**
+     * Reads the file with the start values, each other value of each theme setting, and each other value of each
+     * `from` state alone; throws at the first fault. For tests and tools; linear in the settings and `from` values.
+     */
+    fun check(bytes: ByteArray, folder: String, vocab: Vocab): Pack {
         val base = parse(bytes, folder, vocab)
         for (state in base.states) {
-            if (state.title == null) continue
-            for (value in state.values.drop(1)) parse(bytes, folder, vocab, mapOf(state.name to value))
+            if (state.title != null) for (value in state.values.drop(1)) {
+                parse(bytes, folder, vocab, mapOf(state.name to value))
+            }
+            val source = state.from ?: continue
+            for (value in state.values.drop(1)) {
+                parse(bytes, folder, vocab, shared = mapOf(source to value))
+            }
         }
+        return base
     }
 
     /** Counts `{` outside strings; org.json would recurse without a bound. Arrays are not counted: the
@@ -135,7 +159,10 @@ internal object ThemeFile {
         }
     }
 
-    private class Parser(private val vocab: Vocab, private val settings: Map<String, String>, private val locale: String) {
+    private class Parser(
+        private val vocab: Vocab, private val settings: Map<String, String>, private val locale: String,
+        private val shared: Map<String, String>,
+    ) {
         /** Explicit ids and the components seen so far, with the path of the first use. */
         private val ids = HashMap<String, String>()
         private val components = HashSet<Component>()
@@ -203,8 +230,11 @@ internal object ThemeFile {
             if (name.length !in 1..MAX_NAME) fail("name must be 1-$MAX_NAME characters")
             strings = readStrings(root)
             states = readStates(root)
-            // Only a setting takes a saved value; an unknown name or value is ignored (the start value stays).
-            values = states.associate { s -> s.name to (settings[s.name]?.takeIf { s.title != null && it in s.values } ?: s.values[0]) }
+            // Only a setting takes a saved value, and a state with `from` takes Plume's setting; an unknown one is ignored (the start value stays).
+            values = states.associate { s ->
+                val chosen = if (s.from != null) shared[s.from] else settings[s.name]?.takeIf { s.title != null }
+                s.name to (chosen?.takeIf { it in s.values } ?: s.values[0])
+            }
             motions = readMotions(root)
             defs = readDefs(root)
             validateDefs()
@@ -214,6 +244,10 @@ internal object ThemeFile {
             walk(tree) { each -> if (each.show == ShowMode.DOWN) down++ }
             if (down > 1) fail("At most one component may use show \"down\"")
             if (!focusable) fail("Theme needs at least one of apps, cards or topBar, an action or a list")
+            val styles = given(root, "style", "style")?.let { objectAt(it, "style") } ?: JSONObject()
+            val drawer = given(styles, "allApps", "style.allApps")?.let { objectAt(it, "style.allApps") } ?: JSONObject()
+            keys(drawer, "style.allApps.", ThemeSchema.STYLE_ALL_APPS_KEYS)
+            val allAppsItem = given(drawer, "item", "style.allApps.item")?.let { item(it, "style.allApps.", 2) }
             needsCards?.let { if (Component.CARDS !in components) fail("$it needs the cards component") }
             panelRefs.firstOrNull { it.first !in panels }?.let { fail(it.second) }
             inkRefs.firstOrNull { it.first !in ids || it.first in itemIds }?.let { fail(it.second) }
@@ -222,7 +256,6 @@ internal object ThemeFile {
             }
             val start = given(root, "start", "start")?.let { string(it, "start") }
             if (start != null && start !in starts) fail("start: \"$start\" is not the id of a component, control or list that takes focus")
-            val styles = given(root, "style", "style")?.let { objectAt(it, "style") } ?: JSONObject()
             val style = readStyle(styles)
             val room = given(styles, "settings", "style.settings")?.let { objectAt(it, "style.settings") } ?: JSONObject()
             keys(room, "style.settings.", ThemeSchema.STYLE_SETTINGS_KEYS)
@@ -231,8 +264,16 @@ internal object ThemeFile {
             if (blur && !wide) fail("style.settings.ground: \"blur\" is only for view \"wide\"")
             val float = given(room, "panel", "style.settings.panel")?.let { choice(it, "style.settings.panel", ThemeSchema.STYLE_SETTINGS_PANELS) } == "float"
             if (float && !wide) fail("style.settings.panel: \"float\" is only for view \"wide\"")
-            val solid = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) } == "solid"
-            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid)
+            val focus = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) } ?: "glass"
+            val beside = given(styles, "menus", "style.menus")?.let { choice(it, "style.menus", ThemeSchema.STYLE_MENUS) } == "beside"
+            val sheet = given(drawer, "view", "style.allApps.view")?.let { choice(it, "style.allApps.view", ThemeSchema.STYLE_ALL_APPS_VIEWS) } == "sheet"
+            val drawerColumns = given(drawer, "columns", "style.allApps.columns")?.let {
+                integer(it, "style.allApps.columns").also { n -> if (n !in 1..MAX_COLUMNS) fail("style.allApps.columns must be 1-$MAX_COLUMNS") }
+            }
+            if (drawerColumns != null && !sheet && allAppsItem == null) fail("style.allApps.columns is only allowed with item or view \"sheet\"")
+            val opensDown = given(drawer, "open", "style.allApps.open")?.let { choice(it, "style.allApps.open", ThemeSchema.STYLE_ALL_APPS_OPEN) } == "down"
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, settingsFocus = focus,
+                besideMenus = beside, sheetApps = sheet, drawerItem = allAppsItem, drawerColumns = drawerColumns, downApps = opensDown)
         }
 
         // ---- motion and looks ----
@@ -292,7 +333,7 @@ internal object ThemeFile {
         /** `layers` and what goes with it, for a list or cards; null when its [items] is something else. */
         private fun layers(json: JSONObject, key: String, items: Items?, item: Node?): Layers? {
             if (items != Items.LAYERS) {
-                for (k in listOf("layers", "loop")) if (present(json, k)) fail("$key$k is only allowed when items is \"layers\"")
+                for (k in listOf("layers", "loop", "axis")) if (present(json, k)) fail("$key$k is only allowed when items is \"layers\"")
                 return null
             }
             if (item == null) fail("Missing ${key}item")
@@ -356,12 +397,23 @@ internal object ThemeFile {
             val all = given(root, "states", "states")?.let { objectAt(it, "states") } ?: return emptyList()
             if (all.length() > MAX_STATES) fail("states has more than $MAX_STATES entries")
             val result = ArrayList<State>()
+            val sources = HashSet<String>()
             for (name in all.keys()) {
                 val path = "states.$name"
                 if (!ID.matches(name)) fail("$path: the name must match ${ID.pattern}")
                 if (name in ThemeSchema.ENGINE_STATES) fail("$path: \"$name\" belongs to the engine")
                 val json = objectAt(required(all, name, path), path)
                 keys(json, "$path.", ThemeSchema.STATE_KEYS)
+                val from = given(json, "from", "$path.from")?.let { string(it, "$path.from") }
+                if (from != null) {
+                    if (present(json, "values")) fail("$path.from: a state from Plume's settings cannot have values")
+                    if (present(json, "setting")) fail("$path.from: a state from Plume's settings cannot be a setting")
+                    if (present(json, "focus")) fail("$path.from: a state from Plume's settings cannot follow focus")
+                    val list = sharedSource(from)?.values ?: fail("$path.from has an unknown source \"$from\"")
+                    if (!sources.add(from)) fail("$path.from repeats the source \"$from\"")
+                    result.add(State(name, list, from = from))
+                    continue
+                }
                 val array = required(json, "values", "$path.values") as? JSONArray ?: fail("$path.values must be an array")
                 if (array.length() !in 2..12) fail("$path.values needs 2-12 values")
                 val list = (0 until array.length()).map { i ->
@@ -379,12 +431,31 @@ internal object ThemeFile {
                 if (result.count { it.title != null } >= MAX_SETTINGS) fail("More than $MAX_SETTINGS states are settings")
                 val labels = required(setting, "labels", "$path.setting.labels") as? JSONArray ?: fail("$path.setting.labels must be an array")
                 if (labels.length() != list.size) fail("$path.setting.labels needs one label per value")
+                val only = given(setting, "only", "$path.setting.only")?.let { raw ->
+                    val at = "$path.setting.only"
+                    val obj = checkedObject(raw, at, ThemeSchema.ONLY_KEYS)
+                    Only(
+                        string(required(obj, "state", "$at.state"), "$at.state"),
+                        string(required(obj, "value", "$at.value"), "$at.value"),
+                        plain(required(obj, "label", "$at.label"), "$at.label"),
+                    )
+                }
                 result.add(State(
                     name, list, plain(required(setting, "title", "$path.setting.title"), "$path.setting.title"),
                     (0 until labels.length()).map { plain(labels.get(it), "$path.setting.labels[$it]") },
                     help = given(setting, "help", "$path.setting.help")?.let { plain(it, "$path.setting.help") },
                     icon = given(setting, "icon", "$path.setting.icon")?.let { string(it, "$path.setting.icon") }?.also { if (it !in vocab.icons) fail("$path.setting.icon: no icon \"$it\"") },
+                    only = only,
                 ))
+            }
+            for (state in result) {
+                val only = state.only ?: continue
+                val path = "states.${state.name}.setting.only"
+                val other = result.firstOrNull { it.name == only.state } ?: fail("$path.state: no state \"${only.state}\"")
+                if (other === state) fail("$path.state: a setting cannot depend on itself")
+                if (other.title == null) fail("$path.state: \"${only.state}\" is not a setting")
+                if (other.only != null) fail("$path.state: \"${only.state}\" has an only of its own")
+                if (only.value !in other.values) fail("$path.value must be one of ${other.values}")
             }
             return result
         }
@@ -597,6 +668,13 @@ internal object ThemeFile {
             val space = group("space", ThemeSchema.STYLE_SPACE_KEYS)
             val shape = group("shape", ThemeSchema.STYLE_SHAPE_KEYS)
             val focus = group("focus", ThemeSchema.STYLE_FOCUS_KEYS)
+            val fontGiven = given(json, "font", "style.font")
+            val font = group("font", ThemeSchema.STYLE_FONT_KEYS)
+            if (fontGiven != null && font.length() == 0) fail("style.font must name a font file")
+            val fonts = font.keys().asSequence().associateWith { key ->
+                val path = "style.font.$key"
+                string(font.get(key), path).also { if (!FONT.matches(it)) fail("$path must match ${FONT.pattern}") }
+            }
             fun sp(key: String, default: Int) = type.clamped("type", key, default, 8..48)
             val liftPath = "style.focus.lift"
             val lift = given(focus, "lift", liftPath)?.let {
@@ -618,6 +696,7 @@ internal object ThemeFile {
                     Focus(lift ?: this.lift, focus.clamped("focus", "rise", rise, 0..16),
                         focus.clamped("focus", "duration", duration.toInt(), 0..500).toLong())
                 },
+                fonts = fonts,
             )
         }
 
@@ -954,6 +1033,7 @@ internal object ThemeFile {
                     size = sizes?.first ?: int("size", 8..240, Defaults.TEXT_SIZE),
                     small = sizes?.second,
                     face = pick("face", ThemeSchema.TEXT_FACES, Defaults.TEXT_FACE),
+                    spacing = opt("spacing") { number(it, "${key}spacing", -0.1, 0.2).toFloat() } ?: Defaults.TEXT_SPACING,
                     lines = int("lines", 1..6, Defaults.TEXT_LINES),
                     align = pick("align", ThemeSchema.TEXT_ALIGNS, Defaults.TEXT_ALIGN),
                     fit = pick("fit", ThemeSchema.TEXT_FITS, Defaults.TEXT_FIT),
@@ -1054,7 +1134,7 @@ internal object ThemeFile {
             val own = if (component == Component.CARDS) ThemeSchema.CARDS_LIVE else ThemeSchema.liveKeys(type)
             if (array.length() > MAX_WHEN) fail("${key}when has more than $MAX_WHEN entries")
             val control = json.has("action") || inControl || inItem
-            val isSetting = { name: String -> states.any { it.name == name && it.title != null } }
+            val isSetting = { name: String -> states.any { it.name == name && (it.title != null || it.from != null) } }
             var out = json
             val lives = ArrayList<When>()
             var liveSetsVisible = false
@@ -1254,6 +1334,7 @@ internal object ThemeFile {
                 val parts = text.substringAfter(':').split('=')
                 val state = states.firstOrNull { it.name == parts[0] } ?: fail("$path: no state \"${parts[0]}\"")
                 if (state.focus) fail("$path: the state \"${state.name}\" follows focus, no action changes it")
+                if (state.from != null) fail("$path: the state \"${state.name}\" reads a Plume setting, no action changes it")
                 if (!set && parts.size == 1) return Action(Act.NEXT, state.name)
                 if (set && parts.size == 2 && parts[1] in state.values) return Action(Act.SET, state.name, parts[1])
                 fail("$path: ${if (set) "set needs state=value, a value of the state" else "next takes only the state"}")
@@ -1291,11 +1372,16 @@ internal object ThemeFile {
                         fail("$key$property is only allowed when items is \"row\"" + if (property == "rowSize") " or an icon-size column" else "")
                 }
             }
+            val maxRows = given(json, "maxRows", "${key}maxRows")?.let {
+                if (!paged) fail("${key}maxRows is only allowed when paged is true")
+                choice(it, "${key}maxRows", ThemeSchema.APP_ROWS)
+            }
             val result = node.copy(
                 items = items,
                 columns = columns,
                 iconSize = iconSize,
                 rowSize = given(json, "rowSize", "${key}rowSize")?.let { choice(it, "${key}rowSize", vocab.rowSizes) },
+                maxRows = maxRows,
                 align = given(json, "align", "${key}align")?.let { choice(it, "${key}align", vocab.rowAligns) },
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
                 item = item,
@@ -1329,20 +1415,25 @@ internal object ThemeFile {
             val item = given(json, "item", "${key}item")?.let { item(it, key, depth, show = true, layers = items == Items.LAYERS) }
             val view = given(json, "view", "${key}view")?.let { choice(it, "${key}view", ThemeSchema.CARDS_VIEWS) }
             if (item != null && view == "carousel") fail("${key}view cannot be \"carousel\" with an item")
+            val axis = given(json, "axis", "${key}axis")?.let { choice(it, "${key}axis", ThemeSchema.CARDS_AXES) }
+            val show = given(json, "show", "${key}show")?.let {
+                val value = string(it, "${key}show")
+                ShowMode.ofStoredName(value) ?: fail("${key}show is unknown")
+            }
+            val layers = layers(json, key, items, item)
+            if (axis == "vertical" && show == ShowMode.DOWN) fail("${key}axis cannot be \"vertical\" with show \"down\"")
             return node.copy(
                 items = items,
                 item = item,
-                layers = layers(json, key, items, item),
+                layers = layers,
                 cover = given(json, "cover", "${key}cover")?.let { choice(it, "${key}cover", ThemeSchema.CARDS_COVERS) },
                 coverCrop = given(json, "coverCrop", "${key}coverCrop")?.let { choice(it, "${key}coverCrop", ThemeSchema.IMAGE_CROPS) },
-                show = given(json, "show", "${key}show")?.let {
-                    val value = string(it, "${key}show")
-                    ShowMode.ofStoredName(value) ?: fail("${key}show is unknown")
-                },
+                show = show,
                 rows = given(json, "rows", "${key}rows")?.let { choice(it, "${key}rows", vocab.cardsRows) },
                 drop = drop,
                 title = given(json, "title", "${key}title")?.let { bool(it, "${key}title") },
                 view = view,
+                axis = axis,
             )
         }
 

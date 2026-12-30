@@ -38,7 +38,7 @@
         android:visibility="gone" />
 
     <!-- All apps: hidden until the Apps tile is pressed; Back closes it. -->
-    <ScrollView
+    <dev.plume.allapps.EdgeScroll
         android:id="@+id/allApps"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -104,7 +104,7 @@
                 android:clipChildren="false"
                 android:columnCount="6" />
         </LinearLayout>
-    </ScrollView>
+    </dev.plume.allapps.EdgeScroll>
 
     <!-- Launcher settings: side panel over a dimmed home screen; Back closes it. -->
     <FrameLayout

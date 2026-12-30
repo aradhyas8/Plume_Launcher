@@ -1,7 +1,9 @@
 package dev.plume.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +63,32 @@ class LookTest {
     @Test fun theGlassCarriesTheLookMode() {
         assertEquals(true, lookOf(true, frosted).glass.dark)
         assertEquals(false, lookOf(false, frosted).glass.dark)
+    }
+
+    @Test fun solidAndWhiteSetTheirPlateAndTextTogether() {
+        assertNull(focusPlate("glass", true, frosted, Style()))
+        val white = 0xFFFFFFFF.toInt()
+        val darkInk = 0xFF111214.toInt()
+        for (dark in listOf(false, true)) {
+            val glass = lookOf(dark, frosted).glass
+            val whiteRow = focusPlate("white", dark, glass, Style())!!
+            assertEquals("white plate in both modes", white, whiteRow.color)
+            assertFalse("light look on the white plate", whiteRow.look.dark)
+            assertEquals("dark title ink", darkInk, whiteRow.look.focusInk())
+            assertTrue("dark value ink", (whiteRow.look.valueInk(true) and 0xFFFFFF) <= 0x202020)
+            assertTrue("dark secondary ink", (whiteRow.look.valueInk(false) and 0xFFFFFF) <= 0x202020)
+            val solidRow = focusPlate("solid", dark, glass, Style())!!
+            assertEquals("solid plate is opposite the mode", if (dark) white else 0xFF1D1F23.toInt(), solidRow.color)
+            assertEquals("solid ink matches its plate", dark, !solidRow.look.dark)
+            assertEquals("solid title ink", if (dark) darkInk else white, solidRow.look.focusInk())
+            val values = solidRow.look.valueInk(true) and 0xFFFFFF
+            val secondary = solidRow.look.valueInk(false) and 0xFFFFFF
+            if (dark) {
+                assertTrue("dark values on the white plate", values <= 0x202020 && secondary <= 0x202020)
+            } else {
+                assertTrue("light values on the dark plate", values > 0xC0C0C0 && secondary > 0xC0C0C0)
+            }
+        }
     }
 
     @Test fun theInkLadderFollowsTheMode() {

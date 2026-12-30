@@ -75,6 +75,8 @@
     <string name="size_large">Grande</string>
     <string name="size_largest">Máximo</string>
     <string name="help_row_size">Apps maiores e menos deles na tela. Pressione Esquerda ou Direita para experimentar cada tamanho.</string>
+    <string name="app_rows">Linhas de apps</string>
+    <string name="help_app_rows">Quantas linhas de apps a tela inicial mostra. O resto está em Todos.</string>
     <string name="manual">Manual</string>
     <string name="most_used">Mais usados</string>
     <string name="apps_in_row">Escolher apps</string>

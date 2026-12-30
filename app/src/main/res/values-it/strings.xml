@@ -63,6 +63,8 @@
     <string name="size_large">Grande</string>
     <string name="size_largest">Molto grande</string>
     <string name="help_row_size">Ingrandisce le app della riga. Ne stanno meno in larghezza. Premi ‹ › per provare ogni dimensione.</string>
+    <string name="app_rows">Righe di app</string>
+    <string name="help_app_rows">Quante righe di app mostra la schermata iniziale. Le altre sono in Tutte.</string>
     <string name="manual">Manuale</string>
     <string name="most_used">Più usate</string>
     <string name="apps_in_row">Scegli le app</string>

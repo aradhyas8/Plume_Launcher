@@ -19,6 +19,7 @@ import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppPictures
+import dev.plume.home.Baked
 import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
 import dev.plume.home.ItemList
@@ -38,6 +39,7 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FROSTED
+import dev.plume.ui.dp
 import dev.plume.wallpaper.loadWallpaper
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -144,6 +146,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                     test("board/hidden banner is not built") { hiddenBanner() }
                     test("board/edit mode moves an item") { editMode() }
                     test("board/keys reach and leave Cue") { cueReach() }
+                    test("board/hold actions run and return focus") { holdActions() }
                     test("board/mono icon style") { mono() }
                     test("board/custom item keeps its own fill and shadow") { ownItemFill() }
                 }
@@ -155,11 +158,14 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             }
             finish()
         }
+        test("classic/text spacing") { open("classic", "light"); textSpacing(); finish() }
         test("atlas/wide settings keep the small Home in place") { wideSettings() }
+        test("live/menu.open and item.started") { liveValues() }
         for (pack in listOf("classic", "board", "atlas")) test("$pack/appearance from settings in place") { appearanceStep(pack) }
         test("classic/appearance waits for what is open") { appearanceWaits() }
         test("classic/appearance from the wallpaper in place") { appearanceFromWallpaper() }
         test("atlas/setting back to wallpaper clears the show cover") { coverCleared() }
+        test("sheet/all apps drawer") { sheetDrawer() }
     }
 
     /** Home shows [dark] everywhere the mode reaches, on the Activity and the Home tree it had. */
@@ -316,6 +322,137 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         }
     }
 
+    /**
+     * Real text views from a small theme: letter spacing on plain, two-size, scrolling and ticking text, positive and
+     * negative, 0 without the key; ticking text keeps its tabular digits.
+     */
+    private fun textSpacing() {
+        fun text(text: String, attrs: String) = """{"type":"text","text":"$text","width":320,"height":40$attrs}"""
+        val cases = listOf(
+            0.08f to text("Plain positive", ""","spacing":0.08"""),
+            -0.04f to text("Plain negative", ""","spacing":-0.04"""),
+            0.1f to text("Two sizes positive", ""","size":[24,16],"spacing":0.1"""),
+            -0.05f to text("Two sizes negative", ""","size":[24,16],"spacing":-0.05"""),
+            0.06f to text("Scroll positive", ""","fit":"scroll","spacing":0.06"""),
+            -0.06f to text("Scroll negative", ""","fit":"scroll","spacing":-0.06"""),
+            0.12f to text("{clock.time}", ""","spacing":0.12"""),
+            -0.07f to text("{clock.time}", ""","spacing":-0.07"""),
+            0f to text("No spacing", ""),
+        )
+        val button = """{"type":"shape","width":48,"height":48,"label":"x","action":"openTimer"}""" // a theme needs something that takes focus
+        val json = """{"schema":1,"id":"sp","name":"Sp","layout":{"type":"column","children":[${cases.joinToString(",") { it.second }},$button]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "sp", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID // Home's own tree has this id
+                    content.addView(it, ViewGroup.LayoutParams(1200, 600))
+                }
+                parts.start()
+            }
+            runner.waitForIdleSync()
+            main {
+                val views = collect(built!!) { it is TextView }.map { it as TextView }
+                check(views.size == cases.size) { "Built ${views.size} text views, not ${cases.size}" }
+                for ((i, case) in cases.withIndex()) {
+                    val (want, _) = case
+                    val v = views[i]
+                    check(kotlin.math.abs(v.letterSpacing - want) < 1e-4f) { "Text $i (${v.text}) has letterSpacing ${v.letterSpacing}, not $want" }
+                }
+                for (v in views.subList(6, 8)) {
+                    check(v.fontFeatureSettings == "tnum") { "Ticking text lost tnum: ${v.fontFeatureSettings}" }
+                }
+            }
+        } finally {
+            main {
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
+            }
+            main { home.homeApps.first()?.requestFocus() }
+        }
+    }
+
+    /** A theme with a floating sheet for All apps and its own item: tiles carry the app's package, Back and Up come home. */
+    private fun sheetDrawer() {
+        close()
+        open("classic", "light")
+        val json = """{"schema":1,"id":"sheet","name":"Sheet","style":{"allApps":{"view":"sheet","open":"down","item":{"type":"stack","width":60,"height":60,
+            "children":[{"type":"text","text":"{item.name}","size":12}]}}},"layout":{"type":"column","children":[
+            {"component":"topBar"},{"component":"apps","width":"fill"}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "sheet", main { home.themeVocab() })
+        runner.runOnMainSync { home.showPack(pack) }
+        awaitFocusedHome()
+        main { home.openAllApps() }
+        await("All apps did not open as a sheet") { home.allApps.visibility == View.VISIBLE && home.findViewById<ViewGroup>(R.id.allAppsGrid).childCount > 0 }
+        val sheet = main {
+            val parent = home.allApps.parent as ViewGroup
+            val at = parent.indexOfChild(home.allApps)
+            check(at > 0) { "All apps sheet has no surface" }
+            parent.getChildAt(at - 1)
+        }
+        main {
+            val lp = home.allApps.layoutParams as ViewGroup.MarginLayoutParams
+            check(lp.leftMargin == home.dp(48) && lp.topMargin == home.dp(27)) { "All apps sheet has the wrong margins" }
+            check(sheet.background != null && sheet.background !is Baked) { "All apps sheet drew a baked bitmap" }
+            val grid = home.findViewById<ViewGroup>(R.id.allAppsGrid)
+            for (i in 0 until grid.childCount) {
+                val tag = grid.getChildAt(i).tag as? String
+                check(tag != null && home.apps.any { it.pkg == tag }) { "Grid child $i has no app package tag" }
+            }
+        }
+        key(KeyEvent.KEYCODE_BACK)
+        await("Back did not close All apps") { home.allApps.visibility != View.VISIBLE && home.layout.content?.visibility == View.VISIBLE }
+        main { check(sheet.background == null && sheet.parent == null) { "All apps sheet kept its surface after close" } }
+        val from = main { home.homeApps.first()!!.also { it.requestFocus() }.tag }
+        // Closing halfway through the opening motion still releases the sheet at once.
+        val midway = main {
+            home.openAllApps(below = true)
+            val parent = home.allApps.parent as ViewGroup
+            val at = parent.indexOfChild(home.allApps)
+            check(at > 0) { "All apps sheet has no surface" }
+            val surface = parent.getChildAt(at - 1)
+            check(surface.background != null) { "All apps sheet had no background" }
+            home.closeAllApps()
+            check(surface.background == null && surface.parent == null) { "All apps sheet kept its surface when closed midway" }
+            home.currentFocus
+        }
+        check(midway?.tag == from) { "Closing midway did not return focus to the app" }
+        // A setting change rebuilds Home while All apps is open; closing still returns to the same app.
+        main { home.openAllApps(below = true) }
+        await("All apps did not open") { home.allApps.visibility == View.VISIBLE }
+        main { home.refreshHome(home.dark) }
+        main { home.closeAllApps() }
+        check(main { home.currentFocus?.tag == from }) { "A setting change lost the app focus" }
+        // A held Down opens All apps and stops there until it is released.
+        val down = SystemClock.uptimeMillis()
+        runner.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+        runner.waitForIdleSync()
+        await("Down on the last line did not open All apps") { home.allApps.visibility == View.VISIBLE }
+        val opened = main { home.currentFocus }
+        runner.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 1))
+        runner.waitForIdleSync()
+        check(main { home.currentFocus === opened }) { "A held Down moved focus inside All apps" }
+        runner.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+        runner.waitForIdleSync()
+        // A held Up closes it once, restores the app, and stays there until released.
+        val up = SystemClock.uptimeMillis()
+        runner.sendKeySync(KeyEvent(up, up, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0))
+        runner.waitForIdleSync()
+        await("Up at the top did not go back to the app") { home.allApps.visibility != View.VISIBLE && home.currentFocus?.tag == from }
+        val restored = main { home.currentFocus }
+        runner.sendKeySync(KeyEvent(up, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 1))
+        runner.waitForIdleSync()
+        check(main { home.currentFocus === restored && home.currentFocus?.tag == from }) { "A held Up moved focus after All apps closed" }
+        runner.sendKeySync(KeyEvent(up, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP, 0))
+        runner.waitForIdleSync()
+    }
+
     /** A wide-settings theme keeps its new Home small beside the panel when a setting is changed on its own page. */
     private fun wideSettings() {
         open("atlas", "light")
@@ -383,6 +520,12 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     internal fun awaitHome() {
         await("Home has no focus") { home.hasWindowFocus() && home.currentFocus != null && home.parts?.controls?.isNotEmpty() != false }
+        SystemClock.sleep(300)
+    }
+
+    /** Home has focus, though its parts may only be All apps drawer items and it has no Home controls. */
+    private fun awaitFocusedHome() {
+        await("Home has no focus") { home.hasWindowFocus() && home.currentFocus != null }
         SystemClock.sleep(300)
     }
 
@@ -480,6 +623,112 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             check(main { texts(home.activeMenu!!.contentView).any { it.contains(title) } }) { "The menu on ${name(v)} has no Plume settings" }
             key(KeyEvent.KEYCODE_BACK)
             await("Back did not return to ${name(v)}") { home.activeMenu == null && home.hasWindowFocus() && v.isFocused }
+        }
+    }
+
+    /**
+     * A theme control's hold menu runs its rows: Clock & weather, Theme settings and Plume settings open their pages; a
+     * control that opens a panel does so on hold OK. Closing the menu, settings or panel returns focus to the held control.
+     */
+    private fun holdActions() {
+        val json = """{"schema":1,"id":"hold","name":"Hold","states":{"mode":{"values":["one","two"],"setting":{"title":"Mode","labels":["One","Two"]}}},"layout":{"type":"stack","children":[
+            {"type":"column","width":"fill","height":"fill","padding":[48,48,48,48],"gap":8,"children":[
+              {"type":"stack","id":"firstControl","width":200,"height":48,"action":"openPlumeSettings","label":"First",
+                "children":[{"type":"text","text":"First"}]},
+              {"type":"stack","id":"clockControl","width":200,"height":48,"action":"openPlumeSettings","label":"{clock.time}",
+                "children":[{"type":"text","text":"{clock.time}"}]},
+              {"type":"stack","id":"panelControl","width":200,"height":48,"action":"open:menu","label":"Open panel",
+                "children":[{"type":"text","text":"Open panel"}]} ]},
+            {"type":"stack","id":"menuPanel","panel":"menu","width":240,"height":120,"gravity":"center","children":[
+              {"type":"stack","id":"closeControl","width":200,"height":48,"gravity":"center","action":"close","label":"Close",
+                "children":[{"type":"text","text":"Close"}]} ]} ]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "hold", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realPack = main { home.homePack }
+        val realParts = main { home.parts }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                home.homePack = pack
+                setParts(parts)
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID // Home's own tree has this id
+                    content.addView(it, ViewGroup.LayoutParams(1200, 500))
+                }
+                parts.start()
+            }
+            val first = main { parts.controls.first { it.getTag(R.id.themePart) == "firstControl" } }
+            val clock = main { parts.controls.first { it.getTag(R.id.themePart) == "clockControl" } }
+            val panel = main { parts.controls.first { it.getTag(R.id.themePart) == "panelControl" } }
+            val close = main { parts.controls.first { it.getTag(R.id.themePart) == "closeControl" } }
+            await("The hold action controls did not show") { clock.width > 0 && panel.width > 0 }
+            val clockRow = context.getString(R.string.section_clock_weather)
+            val themeRow = context.getString(R.string.theme_settings)
+            val plumeRow = context.getString(R.string.plume_settings)
+
+            focus(first)
+            hold()
+            await("No hold menu on the first control") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+            val firstLabels = main { texts(home.activeMenu!!.contentView) }
+            check(firstLabels == listOf(themeRow, plumeRow)) { "The first control menu has $firstLabels" }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not return focus to the first control") { home.activeMenu == null && home.hasWindowFocus() && first.isFocused }
+
+            focus(clock)
+            hold()
+            await("No hold menu on the clock control") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+            val labels = main { texts(home.activeMenu!!.contentView) }
+            check(labels.containsAll(listOf(clockRow, themeRow, plumeRow))) { "The clock control menu has $labels" }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not return focus to the held control") { home.activeMenu == null && home.hasWindowFocus() && clock.isFocused }
+
+            fun actionRow(rowText: String, what: String) {
+                focus(clock)
+                main { home.lastSettings = 0 }
+                hold()
+                await("No hold menu on the clock control") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+                main {
+                    val label = checkNotNull(findText(home.activeMenu!!.contentView, rowText)) { "The hold menu has no $rowText" }
+                    var v: View? = label
+                    while (v != null && !v.isClickable) v = v.parent as? View
+                    checkNotNull(v) { "$rowText is not clickable" }.performClick()
+                }
+                await("$what did not open") {
+                    home.settingsScrim.isShown && home.activeMenu == null &&
+                        home.findViewById<TextView>(R.id.settingsTitle).text.toString() == rowText
+                }
+                main { home.closeLauncherSettings() }
+                await("Closing $what did not return focus to the held control") {
+                    !home.settingsScrim.isShown && home.activeMenu == null && home.hasWindowFocus() && clock.isFocused
+                }
+            }
+            actionRow(clockRow, "Clock & weather")
+            actionRow(themeRow, "Theme settings")
+            actionRow(plumeRow, "Plume settings")
+
+            focus(panel)
+            hold()
+            await("Holding OK did not open the panel") {
+                parts.panel == "menu" && home.activeMenu == null && home.currentFocus === close
+            }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not close the panel and return focus to the held control") {
+                parts.panel == null && home.hasWindowFocus() && panel.isFocused
+            }
+        } finally {
+            main {
+                home.activeMenu?.dismiss()
+                if (home.settingsScrim.visibility == View.VISIBLE) home.closeLauncherSettings()
+                if (parts.panel != null) parts.closePanel()
+                home.homePack = realPack
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
+                home.homeApps.first()?.requestFocus()
+            }
+            await("The hold menu did not close") { home.activeMenu == null }
+            await("Home did not get focus back") { home.currentFocus != null }
         }
     }
 
@@ -740,6 +989,68 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 parts.stop()
                 built?.let { content.removeView(it) }
                 home.sources = realSources
+            }
+            main { home.homeApps.first()?.requestFocus() }
+        }
+    }
+
+    /**
+     * A text bound to menu.open reads true while a hold menu is open and false after Back; in a shows item item.started
+     * is true for a show with progress and false for one without.
+     */
+    private fun liveValues() {
+        close()
+        open("classic", "light")
+        await("The first cards refresh did not settle") { home.homeCards.watchKey != null }
+        val drained = CountDownLatch(1)
+        home.io.execute { drained.countDown() }
+        check(drained.await(5, TimeUnit.SECONDS)) { "The cards refresh did not drain" }
+        runner.runOnMainSync {
+            home.homeCards.showWatchNext(Cards(emptyList(), null, listOf(
+                Prog("Started", "Episode 1", 25, null, null, null),
+                Prog("New", "Episode 2", 0, null, null, null),
+            )))
+        }
+        val json = """{"schema":1,"id":"live","name":"Live","layout":{"type":"column","gap":8,"children":[
+            {"type":"text","text":"menu {menu.open}","size":16},
+            {"type":"stack","width":160,"height":48,"action":"openPlumeSettings","label":"Hold","children":[
+              {"type":"text","text":"Hold","size":16}]},
+            {"type":"list","id":"shows","source":"shows","items":"row","gap":8,"height":72,"item":{
+              "type":"stack","width":200,"height":64,"label":"{item.name}","children":[
+                {"type":"text","text":"{item.name} {item.started}","size":14}]}},
+            {"component":"cards","width":"fill"}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "live", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID
+                    content.addView(it, ViewGroup.LayoutParams(1200, 500))
+                }
+                parts.start()
+            }
+            await("The test Home did not lay out") { built!!.width > 0 }
+            await("The live values did not show") {
+                "menu false" in texts(built!!) && "Started true" in texts(built!!) && "New false" in texts(built!!)
+            }
+            val anchor = main { parts.controls.single() }
+            focus(anchor)
+            hold()
+            await("The hold menu did not open") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+            await("menu.open did not turn true with the menu open") { "menu true" in texts(built!!) }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not close the menu") { home.activeMenu == null && home.hasWindowFocus() }
+            await("menu.open did not turn false after Back") { "menu false" in texts(built!!) }
+        } finally {
+            main {
+                home.activeMenu?.dismiss()
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
             }
             main { home.homeApps.first()?.requestFocus() }
         }

@@ -64,32 +64,9 @@ internal const val CLASSIC_PACK = "classic"
  */
 internal data class ThemeLoad(val theme: Pack?, val pack: String, val reason: String? = null)
 
-/**
- * Loads [stored], defaulting to Classic when it is null or blank. A failed selection falls back to
- * Classic and retains the original diagnostic. The caller's stored selection is preserved for retry.
- */
-internal fun loadThemePack(stored: String?, vocab: Vocab, read: (String) -> ByteArray?): ThemeLoad =
-    loadThemePack(stored, vocab, read, { emptyMap() }, "en")
-
-internal fun loadThemePack(
-    stored: String?, vocab: Vocab, read: (String) -> ByteArray?,
-    settings: (String) -> Map<String, String>, locale: String,
-): ThemeLoad {
-    val wanted = stored?.takeIf { it.isNotBlank() } ?: CLASSIC_PACK
-    val (theme, reason) = readPack(wanted, vocab, read, settings, locale)
-    if (theme != null || wanted == CLASSIC_PACK) return ThemeLoad(theme, wanted, reason)
-
-    val (classic, classicReason) = readPack(CLASSIC_PACK, vocab, read, settings, locale)
-    return ThemeLoad(classic, CLASSIC_PACK, if (classic != null) reason else "$reason; classic: $classicReason")
-}
-
-/** Validates a single pack. [read] returns its theme.json bytes or null if it is missing. */
-internal fun readPack(id: String, vocab: Vocab, read: (String) -> ByteArray?): Pair<Pack?, String?> =
-    readPack(id, vocab, read, { emptyMap() }, "en")
-
-internal fun readPack(
+private fun readOnce(
     id: String, vocab: Vocab, read: (String) -> ByteArray?,
-    settings: (String) -> Map<String, String>, locale: String,
+    settings: Map<String, String>, locale: String, shared: Map<String, String>,
 ): Pair<Pack?, String?> {
     if (!ThemeFile.ID.matches(id)) return null to "Theme pack \"$id\" is not a valid id"
     val bytes = try {
@@ -99,8 +76,28 @@ internal fun readPack(
     } ?: return null to "Theme pack \"$id\" is missing"
 
     return try {
-        ThemeFile.parse(bytes, id, vocab, settings(id), locale) to null
+        ThemeFile.parse(bytes, id, vocab, settings, locale, shared) to null
     } catch (e: Exception) {
         null to "Theme pack \"$id\" is invalid: ${e.message}"
     }
+}
+
+/** A theme read by the fallback order: a pack when one read, and the first failure reason. [settingsFault]: stored settings fail even with the `from` defaults. */
+internal data class ThemeFallback(val pack: Pack?, val reason: String? = null, val settingsFault: Boolean = false)
+
+/**
+ * Reads [id] with its stored settings and [shared] Plume values; on failure its start settings and [shared]; on failure
+ * its start settings and the default of every `from` state. Null only when all three fail.
+ */
+internal fun readThemeFallback(
+    id: String, vocab: Vocab, read: (String) -> ByteArray?,
+    stored: Map<String, String>, locale: String, shared: Map<String, String>,
+): ThemeFallback {
+    val (first, reason) = readOnce(id, vocab, read, stored, locale, shared)
+    if (first != null) return ThemeFallback(first)
+    var result = if (stored.isEmpty()) first to reason else readOnce(id, vocab, read, emptyMap(), locale, shared)
+    if (result.first == null) result = readOnce(id, vocab, read, emptyMap(), locale, emptyMap())
+    val pack = result.first ?: return ThemeFallback(null, result.second ?: reason)
+    val fault = stored.isNotEmpty() && readOnce(id, vocab, read, stored, locale, emptyMap()).first == null
+    return ThemeFallback(pack, reason, fault)
 }
