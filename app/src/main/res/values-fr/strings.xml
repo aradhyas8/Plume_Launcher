@@ -62,6 +62,8 @@
     <string name="size_large">Grande</string>
     <string name="size_largest">Très grande</string>
     <string name="help_row_size">Agrandit les applis de la ligne. Moins d\'applis tiennent sur la largeur. Appuyez sur ‹ › pour essayer chaque taille.</string>
+    <string name="app_rows">Lignes d\'applis</string>
+    <string name="help_app_rows">Combien de lignes d\'applis l\'accueil affiche. Le reste est dans Toutes.</string>
     <string name="manual">Manuel</string>
     <string name="most_used">Les plus utilisées</string>
     <string name="apps_in_row">Applis dans la ligne</string>

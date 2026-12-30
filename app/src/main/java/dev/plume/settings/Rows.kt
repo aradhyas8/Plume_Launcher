@@ -66,6 +66,7 @@ internal fun MainActivity.showPropertyRow(row: Int): Boolean {
         R.string.clock_size -> Prop.CLOCK_SIZE
         R.string.clock_style -> Prop.CLOCK_FACE
         R.string.row_size -> Prop.ROW_SIZE
+        R.string.app_rows -> Prop.APP_ROWS
         R.string.row_position -> Prop.ROW_ALIGN
         R.string.app_names -> Prop.NAMES
         R.string.show_row -> Prop.CARDS_SHOW

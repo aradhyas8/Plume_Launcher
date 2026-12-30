@@ -104,6 +104,16 @@ class PropsTest {
         assertEquals("standard", Prop.ROW_SIZE.value(gridded, "largest"))
     }
 
+    @Test fun appRowsApplyOnlyToPagedAppsAndDefaultToAll() {
+        assertEquals("all", Prop.APP_ROWS.value(null, null))
+        val paged = Node(component = Component.APPS, paged = true, maxRows = "2")
+        assertEquals("2", Prop.APP_ROWS.value(paged, null))
+        assertEquals("3", Prop.APP_ROWS.value(paged, "3"))
+        assertEquals("all", Prop.APP_ROWS.value(Node(component = Component.APPS, maxRows = "2"), null))
+        assertTrue(Prop.APP_ROWS.editable(paged))
+        assertFalse(Prop.APP_ROWS.editable(Node(component = Component.APPS)))
+    }
+
     @Test fun editableFollowsPlacementValidityAndLocks() {
         assertTrue(Prop.CLOCK_FACE.editable(clock("bold")))
         assertFalse(Prop.CLOCK_FACE.editable(clock("bold", setOf(Prop.CLOCK_FACE))))

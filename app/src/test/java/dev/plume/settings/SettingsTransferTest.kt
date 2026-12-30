@@ -51,6 +51,12 @@ class SettingsTransferTest {
         for (align in listOf("left", "centre", "right")) assertEquals(align, SettingsTransfer.validate(mapOf("row_align" to align))["row_align"])
     }
 
+    @Test fun appRowsIsKeptInABackupAndAWrongValueIsRefused() {
+        assertEquals(mapOf("app_rows" to "2"), SettingsTransfer.portable(mapOf("app_rows" to "2")))
+        for (value in listOf("all", "1", "2", "3", "4")) assertEquals(value, SettingsTransfer.validate(mapOf("app_rows" to value))["app_rows"])
+        assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(mapOf("app_rows" to "5")) }
+    }
+
     @Test fun transfersAutoAddAppsSwitchAndDefaultsOnWhenMissing() {
         assertEquals(mapOf("auto_add_apps" to false), SettingsTransfer.portable(mapOf("auto_add_apps" to false)))
         assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(mapOf("auto_add_apps" to "off")) }

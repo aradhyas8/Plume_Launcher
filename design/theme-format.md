@@ -117,6 +117,7 @@ refused.
 | | `align` | keys of `ROW_ALIGN` | `row_align` | `items` = `row` |
 | | `names` | values of App names | `names` | always |
 | | `paged` | `true`, `false` | none | `items` = `row` |
+| | `maxRows` | `all` (default), `1`-`4` | `app_rows` | `paged` is `true` |
 | | `all` | `true`, `false` | none | always |
 | `cards` | `show` | `always`, `down`, `never` | `row_show` | always |
 | | `rows` | `mixed`, `title`, `stack` | `cards_rows` | always |
@@ -135,8 +136,9 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
   (white or near-black, by the wallpaper) with the icon in the opposite one, without frost or a shadow, on every Glass style.
   Its icons at rest have no shadow either, so put a shape behind the bar.
 - `paged`: the box shows one row of apps. Left and Right run on; Up and Down turn to the row before or after, in one
-  motion. The live value `apps.row` is the row on show, from 0; with `items: "grid"` it is the row of the app that has
-  focus or had it last, and otherwise 0.
+  motion. A row that is not full follows the user's Row position, and Up and Down go to the nearest app. `maxRows`
+  caps how many rows Home draws; the user's **App rows** setting wins. The live value `apps.row` is the row on show,
+  from 0; with `items: "grid"` it is the row of the app that has focus or had it last, and otherwise 0.
 - `all`: after the apps the user keeps on Home come the others that All apps lists, by name (mobile apps only while
   All apps shows them). The user moves and takes out
   only the first ones. With `false`, the default, Home shows only those.
@@ -548,6 +550,7 @@ none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` li
 | `exit` | the same as `enter` |
 | `cards.items` | row |
 | `loop`, `paged`, `all`, `behindWallpaper` | false |
+| `maxRows` | `all` |
 
 The values of the parts are those of `Defaults` in `theme/Values.kt`.
 
@@ -561,7 +564,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
 | network | `network.connected` true / false, `network.icon` |
-| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
+| lists | `apps.count` (the apps that are drawn), `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
 | top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
 | Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |

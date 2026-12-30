@@ -82,6 +82,8 @@
     <string name="size_large">Grande</string>
     <string name="size_largest">Muy grande</string>
     <string name="help_row_size">Hace más grandes las apps de la fila. Caben menos apps a lo ancho. Pulsa ‹ › para probar cada tamaño.</string>
+    <string name="app_rows">Filas de apps</string>
+    <string name="help_app_rows">Cuántas filas de apps muestra el inicio. El resto está en Todas.</string>
     <string name="manual">Manual</string>
     <string name="most_used">Más usadas</string>
     <string name="apps_in_row">Elegir apps</string>

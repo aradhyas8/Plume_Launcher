@@ -16,6 +16,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 ## Unreleased
 
+- In themes that show one row of apps at a time, select how many rows Home has with **App rows**. A short last row follows **Row position**.
 - **Cue** has a new solid look. Each item has its own colour, and the selected button is white.
 - A small VPN icon shows beside the network icon while a VPN is active.
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.

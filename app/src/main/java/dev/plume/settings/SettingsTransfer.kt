@@ -19,6 +19,7 @@ internal object SettingsTransfer {
         "glass_style" to setOf("off", "frosted", "clear"),
         "icon_style" to setOf("mono", "colour", "banner", "bannermono"),
         "row_size" to setOf("standard", "large", "largest"),
+        "app_rows" to setOf("all", "1", "2", "3", "4"),
         "row_align" to setOf("left", "centre", "right"),
         "names" to setOf("focus", "always", "never"),
         "row_show" to setOf("always", "down", "never"),

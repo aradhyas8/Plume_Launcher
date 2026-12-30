@@ -485,7 +485,9 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   out: focus, glass and the measured text colour inside keep the place of the layout.
 - **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,
   TalkBack skips the rest, and focus goes back to where it was.
-- **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; `start` names where focus
+- **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; a row that is not full
+  follows the user's Row position, and Up and Down go to the nearest app; `apps.maxRows` (the user's **App rows**
+  setting wins) caps the rows Home has, and moving apps shows all rows; `start` names where focus
   starts; `style.settings.view: "wide"` shows Home small beside Plume settings (without frost while small),
   on the plain ground or, with `ground: "blur"`, on the blurred wallpaper; `settings.area` says what the focused setting changes.
 - **Strings.** `@name` texts in `en` and any other language; the lookup is language tag, language, `en`.

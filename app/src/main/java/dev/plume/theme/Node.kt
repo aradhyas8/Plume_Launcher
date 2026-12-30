@@ -28,7 +28,7 @@ internal enum class NodeType {
 internal enum class Component(val keys: Set<String>) {
     CLOCK(setOf("size", "face")),
     TOP_BAR(setOf("order", "focus")),
-    APPS(setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged", "all")),
+    APPS(setOf("items", "columns", "iconSize", "rowSize", "maxRows", "align", "names", "item", "paged", "all")),
     CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover", "coverCrop")),
     CUE(emptySet()),
     ;
@@ -122,6 +122,8 @@ internal data class Node(
     /** Column only: each app is one line, a square tile of this many dp with its name beside it. */
     val iconSize: Int? = null,
     val rowSize: String? = null,
+    /** Apps only: with [paged], how many rows of apps Home draws: "all", "1", "2", "3" or "4". */
+    val maxRows: String? = null,
     val align: String? = null,
     val names: String? = null,
     val show: ShowMode? = null,
@@ -186,6 +188,7 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
     CLOCK_FACE(Component.CLOCK, "face", "clock_style", "light"),
     TOP_ORDER(Component.TOP_BAR, "order", "top_bar", "wifi,sources,apps,system,plume,timer"),
     ROW_SIZE(Component.APPS, "rowSize", "row_size", "standard"),
+    APP_ROWS(Component.APPS, "maxRows", "app_rows", "all"),
     ROW_ALIGN(Component.APPS, "align", "row_align", "left"),
     NAMES(Component.APPS, "names", "names", "focus"),
     CARDS_SHOW(Component.CARDS, "show", "row_show", "always"),
@@ -197,6 +200,7 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
         CLOCK_FACE -> node?.clockFace
         TOP_ORDER -> node?.order?.joinToString(",")
         ROW_SIZE -> node?.rowSize
+        APP_ROWS -> node?.maxRows
         ROW_ALIGN -> node?.align
         NAMES -> node?.names
         CARDS_SHOW -> node?.show?.storedName
@@ -206,6 +210,7 @@ internal enum class Prop(val component: Component, val jsonKey: String, val pref
 
     fun appliesTo(node: Node?): Boolean = node != null && node.component == component && when (this) {
         ROW_SIZE -> node.items == Items.ROW || node.items == null || (node.items == Items.COLUMN && node.iconSize != null)
+        APP_ROWS -> node.paged
         ROW_ALIGN -> node.items == Items.ROW || node.items == null
         CARDS_DROP -> node.parent == NodeType.ROW || node.parent == NodeType.COLUMN
         else -> true

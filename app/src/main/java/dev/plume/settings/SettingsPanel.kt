@@ -58,6 +58,7 @@ import dev.plume.home.clockStyle
 import dev.plume.home.setValue
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
+import dev.plume.theme.ThemeSchema
 import dev.plume.home.component
 import dev.plume.home.clockSize
 import dev.plume.home.fitInk
@@ -271,6 +272,11 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             homeApps.renderApps()
             renderSettings(R.string.row_size)
         },
+        R.string.app_rows to { d ->
+            setValue(Prop.APP_ROWS, ThemeSchema.APP_ROWS.toList().step(homeApps.appRows(), d))
+            homeApps.renderApps()
+            renderSettings(R.string.app_rows)
+        },
         R.string.row_position to { d ->
             setValue(Prop.ROW_ALIGN, ROW_ALIGN.keys.toList().step(homeApps.rowAlign(), d))
             homeApps.alignRow()
@@ -361,6 +367,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             else iconPack?.label ?: getString(R.string.icon_pack_unavailable)) { pickIconPack() },
         R.string.row_size to Triple(getString(R.string.row_size), getString(ROW_SIZES.getValue(homeApps.rowSize()).first)) {
             steps[R.string.row_size]!!(1)
+        },
+        R.string.app_rows to Triple(getString(R.string.app_rows), homeApps.appRows().let { if (it == "all") getString(R.string.all) else it }) {
+            steps[R.string.app_rows]!!(1)
         },
         R.string.restore_hidden to Triple(getString(R.string.restore_hidden), if (hidden == 0) getString(R.string.none_hidden) else resources.getQuantityString(R.plurals.show_again, hidden, hidden)) {
             prefs.edit().remove("hidden_watch").apply()
@@ -523,7 +532,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             listOf(R.string.theme) + (if (plain) emptyList() else ownRows.reversed()) + listOfNotNull(R.string.glass, R.string.app_animations.takeIf { uses.apps })),
         Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
             listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
-                R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()),
+                R.string.app_rows, R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", bottomKeys.filter { it != R.string.apps_when_hidden || homeCards.rowShow() != "always" }),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
@@ -570,6 +579,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
             R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },
             R.string.row_size to ROW_SIZES.values.map { getString(it.first) to null },
+            R.string.app_rows to listOf(getString(R.string.all), "1", "2", "3", "4").map { it to null },
             R.string.row_position to ROW_ALIGN.values.map { getString(it.first) to null },
             R.string.show_row to ROW_SHOW.values.map { getString(it) to null },
             R.string.apps_when_hidden to listOf(R.string.stays_put, R.string.moves_down).map { getString(it) to null },

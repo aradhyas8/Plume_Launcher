@@ -5,6 +5,7 @@ import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.Prop
 import dev.plume.theme.ThemeFile
+import dev.plume.theme.ThemeSchema
 import dev.plume.MainActivity.Companion.ROW_SIZES
 import dev.plume.MainActivity.Companion.ROW_TILES
 import dev.plume.MainActivity.Companion.DECELERATE
@@ -63,10 +64,11 @@ import dev.plume.settings.renderSettings
  * does not move inside the apps (an edge, or an axis this layout does not use). A row steps Left/Right and a column
  * Up/Down, and both stop at their ends; a grid steps one cell sideways, keeps its column vertically (or goes to the
  * last tile of a shorter last row), and clamps at every edge. An index of -1 means "leave the group", which is how Up/Down reach the row above/below.
- * A [paged] row runs on through its rows with Left/Right, and Up/Down go to the same place in the row before or after:
- * to its last tile when that row is shorter.
+ * A [paged] row runs on through its rows with Left/Right; Up/Down go to the nearest app in the row before or after,
+ * matching columns by [align]. [total] is how many tiles are drawn; [count] is how many the key may reach.
  */
-internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1, paged: Boolean = false): Int {
+internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 1, paged: Boolean = false,
+                     align: String = "left", total: Int = count): Int {
     if (at !in 0 until count) return -1
     val n = perRow.coerceAtLeast(1)
     return when (key) {
@@ -82,17 +84,43 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
         }
         KeyEvent.KEYCODE_DPAD_UP -> when {
             items == Items.COLUMN -> if (at == 0) -1 else at - 1
-            (items == Items.GRID || paged) && at >= n -> at - n
+            items == Items.GRID && at >= n -> at - n
+            paged && at >= n -> {
+                val row = at / n - 1
+                val from = minOf(n, total - (at / n) * n)
+                val to = minOf(n, total - row * n)
+                minOf(row * n + nearestColumn(at % n, from, to, n, align), count - 1)
+            }
             else -> -1
         }
         KeyEvent.KEYCODE_DPAD_DOWN -> when {
             items == Items.COLUMN -> if (at == count - 1) -1 else at + 1
-            (items == Items.GRID || paged) && at / n < (count - 1) / n -> minOf(at + n, count - 1)
+            items == Items.GRID && at / n < (count - 1) / n -> minOf(at + n, count - 1)
+            paged && at / n < (count - 1) / n -> {
+                val row = at / n + 1
+                val from = minOf(n, total - (at / n) * n)
+                val to = minOf(n, total - row * n)
+                minOf(row * n + nearestColumn(at % n, from, to, n, align), count - 1)
+            }
             else -> -1
         }
         else -> -1
     }
 }
+
+/** Column [at] of a row of [from] tiles, moved to the nearest column of a row of [to] tiles, by [align]. */
+internal fun nearestColumn(at: Int, from: Int, to: Int, across: Int, align: String): Int {
+    fun space(k: Int) = when (align) {
+        "centre" -> across - k
+        "right" -> 2 * (across - k)
+        else -> 0
+    }
+    return Math.floorDiv(2 * at + space(from) - space(to), 2).coerceIn(0, to - 1)
+}
+
+/** How many apps Home draws: [total], capped to [maxRows] rows of [columns]. */
+internal fun visibleAppCount(total: Int, columns: Int, maxRows: Int?): Int =
+    if (maxRows == null) total else minOf(total, maxRows * columns.coerceAtLeast(1))
 
 /** The arrows of the keys that move an app among [count] laid out as [items], for the hint: what [appStep] lets them do. */
 internal fun moveArrows(count: Int, items: Items, perRow: Int, paged: Boolean = false): String {
@@ -318,7 +346,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     /** Rule 1 inside the row: Left and Right step it, and focus stays on the row's first and last tile. */
     internal fun step(v: View, key: Int): View? {
         val appRow = host ?: return null
-        val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, items, columns, paged)
+        val at = appStep(appRow.indexOfChild(v), key, appRow.childCount, items, columns, paged, align = rowAlign(), total = appTileCount())
         // Right on the last tile stays, and that is settled here. Left to the row's edge instead, a box would claim the
         // key first: the geometry leaves this row out of its candidates, so from a last tile that lies under the top
         // bar's right end focus would jump up to the bar.
@@ -416,8 +444,16 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             (content.layoutParams as FrameLayout.LayoutParams).gravity =
                 if (!paged && appTileCount() > rowTiles()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
             content.requestLayout()
+            val align = rowAlign()
+            rows?.align = align
+            nameRows?.align = align
         }
     }
+
+    /** "all", "1", "2", "3" or "4": how many rows of a paged apps row Home draws. */
+    internal fun appRows() = with(a) { value(Prop.APP_ROWS).takeIf { it in ThemeSchema.APP_ROWS } ?: Prop.APP_ROWS.classic }
+
+    private fun maxRows(): Int? = if (paged) appRows().toIntOrNull() else null
 
     internal fun renderApps() {
         with(a) {
@@ -466,7 +502,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val onHome = { app: App -> inRow(app.pkg, hidden, app.extra) }
             val shown = rowApps(sortedApps(), all, onHome, { mobile || !it.extra }) { it.label }
             kept = if (all) shown.count(onHome) else shown.size
-            val tiles = shown.map {
+            val drawn = shown.take(visibleAppCount(shown.size, columns, maxRows().takeUnless { editing }))
+            val tiles = drawn.map {
                 if (itemNode != null) return@map customTile(it, itemNode)
                 // A banner in an icon-size column fills the line, as its picture carries the name.
                 val label = items != Items.ROW && nameMode != "never" && iconSize == null
@@ -764,11 +801,14 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     internal fun startEdit(grab: View?, once: Boolean = false) {
         with(a) {
             wide?.finish() // the hint is placed by what is on the screen
+            val tag = grab?.tag
             editing = true
             moveOnce = once
+            if (maxRows() != null) renderApps() // moving shows every app
+            val target = if (grab != null) tag?.let { viewFor(it as String) } else host?.getChildAt(0)
             showHint(getString(if (once) R.string.moving_hint else R.string.editing_hint, moveArrows(if (once) kept else appTileCount(), items, columns, paged)))
-            (grab ?: host?.getChildAt(0))?.requestFocus()
-            setGrabbed(grab)
+            target?.requestFocus()
+            setGrabbed(if (grab != null) target else null)
         }
     }
 
@@ -784,8 +824,9 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             editing = false
             moveOnce = false
             layout.appsTitle?.visibility = View.GONE
-            val row = host?.let { h -> (0 until kept).map { h.getChildAt(it).tag as String } } ?: emptyList()
+            val row = host?.let { h -> (0 until minOf(kept, h.childCount)).map { h.getChildAt(it).tag as String } } ?: emptyList()
             saveOrder(row + sortedApps().map { it.pkg }.filter { it !in row })
+            if (maxRows() != null) renderApps()
             currentFocus?.takeIf { it.parent === host }?.let { showRowLabel(it, true) } // the name was hidden while editing
         }
     }
@@ -810,7 +851,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             if (e.keyCode in EDIT_KEYS) {
                 // A held app moves among the apps on Home only: the others have no order of their own.
                 val count = if (grabbed === v) kept else appTileCount()
-                val j = appStep(i, e.keyCode, count, items, columns, paged)
+                val j = appStep(i, e.keyCode, count, items, columns, paged, align = rowAlign(), total = appTileCount())
                 if (j !in 0 until count) return true
                 if (grabbed === v) {
                     swapChildren(row, i, j)

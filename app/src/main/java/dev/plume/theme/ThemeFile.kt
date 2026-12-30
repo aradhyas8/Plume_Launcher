@@ -1291,11 +1291,16 @@ internal object ThemeFile {
                         fail("$key$property is only allowed when items is \"row\"" + if (property == "rowSize") " or an icon-size column" else "")
                 }
             }
+            val maxRows = given(json, "maxRows", "${key}maxRows")?.let {
+                if (!paged) fail("${key}maxRows is only allowed when paged is true")
+                choice(it, "${key}maxRows", ThemeSchema.APP_ROWS)
+            }
             val result = node.copy(
                 items = items,
                 columns = columns,
                 iconSize = iconSize,
                 rowSize = given(json, "rowSize", "${key}rowSize")?.let { choice(it, "${key}rowSize", vocab.rowSizes) },
+                maxRows = maxRows,
                 align = given(json, "align", "${key}align")?.let { choice(it, "${key}align", vocab.rowAligns) },
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
                 item = item,

@@ -71,6 +71,8 @@ internal object ThemeSchema {
     val PROGRESS_SHAPES = setOf("bar", "ring")
     val CARDS_VIEWS = setOf("row", "carousel")
     val CARDS_COVERS = setOf("none", "picture", "blur", "wallpaperBlur")
+    /** `apps.maxRows`: how many rows of a paged apps row Home draws. */
+    val APP_ROWS = setOf("all", "1", "2", "3", "4")
     /** The only property of a component that a live condition may change. */
     val CARDS_LIVE = setOf("cover")
     val TOP_BAR_FOCUS = setOf("glass", "solid")

@@ -551,6 +551,13 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","iconSize":64.5,"width":"fill","weight":1}]}""", "iconSize", "whole number")
     }
 
+    @Test fun maxRowsIsOnlyForPagedApps() {
+        assertEquals("2", column("""{"component":"apps","width":"fill","paged":true,"maxRows":"2"}""").layout.children[0].maxRows)
+        assertEquals("all", column("""{"component":"apps","width":"fill","paged":true,"maxRows":"all"}""").layout.children[0].maxRows)
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","maxRows":"2"}]}""", "maxRows", "paged")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","paged":true,"maxRows":"5"}]}""", "maxRows")
+    }
+
     @Test fun rowSizeAndAlignAreOnlyForARowOfApps() {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","weight":1,"width":"fill","rowSize":"large"}]}""", "rowSize")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","weight":1,"width":"fill","align":"left"}]}""", "align")
