@@ -28,7 +28,7 @@ import dev.plume.home.ink
 import dev.plume.home.inkFor
 import dev.plume.home.showsFocus
 import dev.plume.home.style
-import dev.plume.ui.whitePlateLook
+import dev.plume.ui.focusPlate
 import dev.plume.ui.panelShadow
 import dev.plume.ui.label
 import dev.plume.ui.OptionArt
@@ -117,11 +117,14 @@ internal fun MainActivity.plate(radius: Int) = GradientDrawable().apply {
 /** How much a row grows with focus where its plate is solid. */
 private const val ROW_LIFT = 1.03f
 
-/** The colours of what is on a settings row: with `style.settings.focus` "solid" or "white" the row in focus is dark text on a white plate, in both modes. */
-private fun MainActivity.rowLook(focused: Boolean) = if (focused && homePack.solidSettings) whitePlateLook(look.glass, homePack.style) else look
+/** The plate and ink of a named settings row in focus, or null for glass focus. */
+private fun MainActivity.rowPlate() = focusPlate(homePack.settingsFocus, dark, look.glass, homePack.style)
 
-/** The shadow of a settings row's text; it would smudge dark text on the solid plate. */
-private fun MainActivity.rowShadow(t: TextView) { if (!homePack.solidSettings) t.panelShadow(look) }
+/** The colours of what is on a settings row. */
+private fun MainActivity.rowLook(focused: Boolean) = if (focused) rowPlate()?.look ?: look else look
+
+/** The shadow of a settings row's text; it would smudge text on the solid plate. */
+private fun MainActivity.rowShadow(t: TextView) { if (homePack.settingsFocus == "glass") t.panelShadow(look) }
 
 /** The filled twin of an outlined Material Symbols icon (ms_x has ms_x_fill), or the icon itself. */
 internal fun MainActivity.filled(res: Int) =
@@ -146,10 +149,12 @@ internal fun MainActivity.groupTitle(text: String) = label(text, 13f, look).appl
  * [name] does so with [rowLook], so its plate may be solid.
  */
 internal fun MainActivity.panelFocus(v: View, radius: Int, help: String?, area: Int?, name: CharSequence? = null, onFocus: (Boolean) -> Unit) {
-    val solid = name != null && homePack.solidSettings
+    val plate = if (name != null) rowPlate() else null
+    val solid = plate != null
     // Known once the row is in its window: the settings panel's, or a menu's or a dialog's own.
     val lit by lazy {
-        if (solid) GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(Color.WHITE) }
+        val p = plate
+        if (p != null) GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(p.color) }
         else if (v.rootView === window.decorView) panelPlate(radius) else plate(radius)
     }
     v.isFocusable = true

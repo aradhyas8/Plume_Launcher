@@ -626,11 +626,11 @@ class ValuesTest {
         assertFalse(settings("""{"view":"wide"}""").blurSettings)
         settings("""{"view":"wide","ground":"blur"}""").let { assertTrue(it.wideSettings && it.blurSettings) }
         refused(bar(""), """"style":{"settings":{"ground":"blur"}},""", "style.settings.ground: \"blur\" is only for view \"wide\"")
-        settings("""{"view":"wide"}""").let { assertFalse(it.floatSettings || it.solidSettings) }
-        settings("""{"view":"wide","panel":"float","focus":"solid"}""").let { assertTrue(it.floatSettings && it.solidSettings) }
-        assertFalse(settings("""{"focus":"glass"}""").solidSettings)
-        assertTrue(settings("""{"focus":"solid"}""").solidSettings)
-        assertTrue(settings("""{"focus":"white"}""").solidSettings)
+        settings("""{"view":"wide"}""").let { assertFalse(it.floatSettings); assertEquals("glass", it.settingsFocus) }
+        settings("""{"view":"wide","panel":"float","focus":"solid"}""").let { assertTrue(it.floatSettings); assertEquals("solid", it.settingsFocus) }
+        assertEquals("glass", settings("""{"focus":"glass"}""").settingsFocus)
+        assertEquals("solid", settings("""{"focus":"solid"}""").settingsFocus)
+        assertEquals("white", settings("""{"focus":"white"}""").settingsFocus)
         refused(bar(""), """"style":{"settings":{"panel":"float"}},""", "style.settings.panel: \"float\" is only for view \"wide\"")
         refused(bar(""), """"style":{"settings":{"focus":"ring"}},""", "focus has an unknown value")
         refused(bar(""), """"style":{"settings":{"focus":"black"}},""", "focus has an unknown value")

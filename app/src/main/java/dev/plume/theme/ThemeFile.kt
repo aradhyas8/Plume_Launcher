@@ -27,8 +27,8 @@ internal data class Pack(
     val blurSettings: Boolean = false,
     /** Only with [wideSettings]: the panel floats with round corners, and the row in focus is explained under the small Home. */
     val floatSettings: Boolean = false,
-    /** The settings row in focus is a white plate with dark text: `solid` or `white`. */
-    val solidSettings: Boolean = false,
+    /** `style.settings.focus`: `glass`, `solid` or `white`. */
+    val settingsFocus: String = "glass",
 ) {
     /** Any node has a part or an item. */
     val custom: Boolean = layout.custom
@@ -231,9 +231,8 @@ internal object ThemeFile {
             if (blur && !wide) fail("style.settings.ground: \"blur\" is only for view \"wide\"")
             val float = given(room, "panel", "style.settings.panel")?.let { choice(it, "style.settings.panel", ThemeSchema.STYLE_SETTINGS_PANELS) } == "float"
             if (float && !wide) fail("style.settings.panel: \"float\" is only for view \"wide\"")
-            val focus = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) }
-            val solid = focus == "solid" || focus == "white"
-            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid)
+            val focus = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) } ?: "glass"
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, settingsFocus = focus)
         }
 
         // ---- motion and looks ----

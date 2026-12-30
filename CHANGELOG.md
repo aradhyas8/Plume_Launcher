@@ -24,7 +24,10 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
 - **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.
 - A theme can add its own choices to **Plume settings**.
-- A theme can set the focused settings row to a white plate with dark text in light and dark mode.
+- A theme can set the focused settings row to `solid` or `white`.
+- `solid` uses a white plate in dark mode, and a dark plate with light text in light mode.
+- `solid` in light mode now uses a dark plate, not a white plate.
+- `white` uses a white plate with dark text in light mode and dark mode.
 - Light and dark now change without a restart of the home screen. Your place in **Plume settings** stays.
 - Hold **OK** on any item on the home screen to open **Plume settings**.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.

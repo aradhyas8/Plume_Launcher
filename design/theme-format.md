@@ -215,8 +215,10 @@ wallpaper keeps the plain ground.
 `settings.panel`: with `float`, the settings are a rounded glass pane with space on all sides, the small Home has round
 corners, and the name and the help of the focused row stand under it. Each row is one line with its value, and
 **Theme settings** and **Themes** are on the first page. The pane follows the user's **Glass** setting.
-`settings.focus`: with `solid` or `white`, the focused row is a white plate with dark text and a shadow, in light and dark
-mode. Wallpaper pictures keep the glass focus.
+`settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow in dark mode, and a
+`#1D1F23` plate with light text and a shadow in light mode. `solid` changed in light mode: it now uses the dark plate,
+not a white one. With `white`, the focused row is a white plate with dark text and a shadow in both modes. Wallpaper
+pictures keep the glass focus.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 

@@ -68,8 +68,21 @@ internal data class Look(
     val text2 get() = if (glassy) 0xFFCCCCCC.toInt() else DARK_TEXT_2
 }
 
-/** The look of what is on a focused settings row with a white plate (`style.settings.focus` "solid" or "white"): dark ink in both modes. */
-internal fun whitePlateLook(glass: GlassLook, style: Style): Look = lookOf(false, glass, style)
+/** The dark plate of a `style.settings.focus` "solid" row in light mode. */
+internal const val SOLID_DARK_PLATE = 0xFF1D1F23.toInt()
+
+/** The plate of a named settings row in focus, and the ink on it. */
+internal data class FocusPlate(val color: Int, val look: Look)
+
+/**
+ * The plate and ink of a named settings row in focus for `style.settings.focus`: "solid" is the opposite of the mode,
+ * "white" is a white plate with dark ink in both modes, and "glass" is null.
+ */
+internal fun focusPlate(focus: String, dark: Boolean, glass: GlassLook, style: Style): FocusPlate? {
+    if (focus != "solid" && focus != "white") return null
+    val white = focus == "white" || dark
+    return FocusPlate(if (white) 0xFFFFFFFF.toInt() else SOLID_DARK_PLATE, lookOf(!white, glass, style))
+}
 
 /**
  * The one place a style's values are resolved: the mode and the glass on the screen give the palette, and the rest is
