@@ -68,6 +68,9 @@ internal data class Look(
     val text2 get() = if (glassy) 0xFFCCCCCC.toInt() else DARK_TEXT_2
 }
 
+/** The look of what is on a focused settings row with a white plate (`style.settings.focus` "solid" or "white"): dark ink in both modes. */
+internal fun whitePlateLook(glass: GlassLook, style: Style): Look = lookOf(false, glass, style)
+
 /**
  * The one place a style's values are resolved: the mode and the glass on the screen give the palette, and the rest is
  * the theme's own type, gaps, corners and focus. Light with no glass before the first theme applies.

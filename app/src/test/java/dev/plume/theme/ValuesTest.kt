@@ -628,9 +628,12 @@ class ValuesTest {
         refused(bar(""), """"style":{"settings":{"ground":"blur"}},""", "style.settings.ground: \"blur\" is only for view \"wide\"")
         settings("""{"view":"wide"}""").let { assertFalse(it.floatSettings || it.solidSettings) }
         settings("""{"view":"wide","panel":"float","focus":"solid"}""").let { assertTrue(it.floatSettings && it.solidSettings) }
+        assertFalse(settings("""{"focus":"glass"}""").solidSettings)
         assertTrue(settings("""{"focus":"solid"}""").solidSettings)
+        assertTrue(settings("""{"focus":"white"}""").solidSettings)
         refused(bar(""), """"style":{"settings":{"panel":"float"}},""", "style.settings.panel: \"float\" is only for view \"wide\"")
         refused(bar(""), """"style":{"settings":{"focus":"ring"}},""", "focus has an unknown value")
+        refused(bar(""), """"style":{"settings":{"focus":"black"}},""", "focus has an unknown value")
         val state = { more: String -> """"states":{"size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]$more}}},""" }
         parse(bar(""), state(""","help":"How big","icon":"timer"""")).states.single().let { assertEquals("How big", it.help); assertEquals("timer", it.icon) }
         parse(bar(""), state("")).states.single().let { assertNull(it.help); assertNull(it.icon) }

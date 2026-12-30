@@ -58,7 +58,7 @@ internal object ThemeSchema {
     val STYLE_SETTINGS_VIEWS = setOf("side", "wide")
     val STYLE_SETTINGS_GROUNDS = setOf("plain", "blur")
     val STYLE_SETTINGS_PANELS = setOf("edge", "float")
-    val STYLE_SETTINGS_FOCUS = setOf("glass", "solid")
+    val STYLE_SETTINGS_FOCUS = setOf("glass", "solid", "white")
     val STYLE_TYPE_KEYS = setOf("dateSize", "weatherSize", "featuredSize", "appsTitleSize", "rowTitleSize", "tileLabelSize")
     val STYLE_SPACE_KEYS = setOf("gridGap", "titleGap")
     val STYLE_SHAPE_KEYS = setOf("tileRadius", "cardRadius")

@@ -28,7 +28,7 @@ import dev.plume.home.ink
 import dev.plume.home.inkFor
 import dev.plume.home.showsFocus
 import dev.plume.home.style
-import dev.plume.ui.lookOf
+import dev.plume.ui.whitePlateLook
 import dev.plume.ui.panelShadow
 import dev.plume.ui.label
 import dev.plume.ui.OptionArt
@@ -117,8 +117,8 @@ internal fun MainActivity.plate(radius: Int) = GradientDrawable().apply {
 /** How much a row grows with focus where its plate is solid. */
 private const val ROW_LIFT = 1.03f
 
-/** The colours of what is on a settings row: with `style.settings.focus: "solid"` the row in focus is white in dark mode too. */
-private fun MainActivity.rowLook(focused: Boolean) = if (focused && dark && homePack.solidSettings) lookOf(false, look.glass, homePack.style) else look
+/** The colours of what is on a settings row: with `style.settings.focus` "solid" or "white" the row in focus is dark text on a white plate, in both modes. */
+private fun MainActivity.rowLook(focused: Boolean) = if (focused && homePack.solidSettings) whitePlateLook(look.glass, homePack.style) else look
 
 /** The shadow of a settings row's text; it would smudge dark text on the solid plate. */
 private fun MainActivity.rowShadow(t: TextView) { if (!homePack.solidSettings) t.panelShadow(look) }

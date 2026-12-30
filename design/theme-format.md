@@ -200,7 +200,7 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | `settings` | `view` | | `side`, `wide` | `side` |
 | | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
 | | `panel` | | `edge`, `float` (only with `view: "wide"`) | `edge` |
-| | `focus` | | `glass`, `solid` | `glass` |
+| | `focus` | | `glass`, `solid`, `white` | `glass` |
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -215,8 +215,8 @@ wallpaper keeps the plain ground.
 `settings.panel`: with `float`, the settings are a rounded glass pane with space on all sides, the small Home has round
 corners, and the name and the help of the focused row stand under it. Each row is one line with its value, and
 **Theme settings** and **Themes** are on the first page. The pane follows the user's **Glass** setting.
-`settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
-pictures keep the glass focus.
+`settings.focus`: with `solid` or `white`, the focused row is a white plate with dark text and a shadow, in light and dark
+mode. Wallpaper pictures keep the glass focus.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 

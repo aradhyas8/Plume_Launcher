@@ -1,6 +1,7 @@
 package dev.plume.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +62,16 @@ class LookTest {
     @Test fun theGlassCarriesTheLookMode() {
         assertEquals(true, lookOf(true, frosted).glass.dark)
         assertEquals(false, lookOf(false, frosted).glass.dark)
+    }
+
+    @Test fun theWhitePlateSettingsRowHasDarkInkInBothModes() {
+        for (dark in listOf(false, true)) {
+            val row = whitePlateLook(lookOf(dark, frosted).glass, Style())
+            assertFalse("light look in both modes", row.dark)
+            assertEquals("dark title ink", 0xFF111214.toInt(), row.focusInk())
+            assertTrue("dark value ink", (row.valueInk(true) and 0xFFFFFF) <= 0x202020)
+            assertTrue("dark secondary ink", (row.valueInk(false) and 0xFFFFFF) <= 0x202020)
+        }
     }
 
     @Test fun theInkLadderFollowsTheMode() {
