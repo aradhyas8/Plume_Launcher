@@ -8,8 +8,8 @@ import dev.plume.MainActivity.RowStyle
 import dev.plume.R
 import dev.plume.home.ICONS
 import dev.plume.home.iconStyleOf
+import dev.plume.home.prefersDark
 import dev.plume.home.showsName
-import dev.plume.home.wantDark
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.Pack
@@ -19,7 +19,7 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.Template
 import dev.plume.theme.themeSettingKey
 import dev.plume.wallpaper.ShowsWall
-import dev.plume.wallpaper.currentWallpaper
+import dev.plume.wallpaper.movedWallpaper
 
 // The settings a theme file declares (states with a `setting`): reading them, the page that sets them, and
 // which of Plume's own rows the theme makes useless.
@@ -137,40 +137,86 @@ internal fun MainActivity.storeSettings(next: Map<String, String>): Boolean = pr
     }
 }.commit()
 
-/** Plume's own settings that a theme state may read with `from`; reads no views, so it also works before Home is built. */
-internal fun MainActivity.sharedSettings(): Map<String, String> = mapOf(
-    "iconStyle" to iconStyleOf(prefs.getString("icon_style", null), prefs.getBoolean("colour_icons", false)),
-    "rowSize" to (prefs.getString(Prop.ROW_SIZE.prefKey, null)?.takeIf { it in ROW_SIZES } ?: Prop.ROW_SIZE.classic),
-    "clockSize" to when (prefs.getString(Prop.CLOCK_SIZE.prefKey, null)) { "38" -> "small"; "60" -> "large"; else -> "medium" },
-    "clockFace" to (prefs.getString(Prop.CLOCK_FACE.prefKey, null)?.takeIf { it in CLOCK_STYLES } ?: Prop.CLOCK_FACE.classic),
-    "wallpaper" to if (currentWallpaper(wantDark()) == ShowsWall.CHOICE) "shows" else "other",
-)
-
-/** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
-internal fun MainActivity.readSettings(id: String, settings: Map<String, String>) = runCatching {
-    ThemeFile.parse(
-        themeAssets.json(id) ?: error("themes/$id/theme.json is missing"),
-        id, themeVocab(), settings, themeLocale(), sharedSettings(),
+/**
+ * Plume's own settings that a theme state may read with `from`; reads no views, so it also works before Home is built.
+ * [changedPrefs] are the preference values a pending edit would write, so a change can be checked before it is stored.
+ */
+internal fun MainActivity.sharedSettings(changedPrefs: Map<String, String> = emptyMap()): Map<String, String> {
+    fun pref(key: String) = changedPrefs[key] ?: prefs.getString(key, null)
+    val theme = pref("theme") ?: "light"
+    val wallpaper = pref(if (prefersDark(prefs, theme)) "wp_dark" else "wp_light")
+    return mapOf(
+        "iconStyle" to iconStyleOf(pref("icon_style"), prefs.getBoolean("colour_icons", false)),
+        "rowSize" to (pref(Prop.ROW_SIZE.prefKey)?.takeIf { it in ROW_SIZES } ?: Prop.ROW_SIZE.classic),
+        "clockSize" to when (pref(Prop.CLOCK_SIZE.prefKey)) { "38" -> "small"; "60" -> "large"; else -> "medium" },
+        "clockFace" to (pref(Prop.CLOCK_FACE.prefKey)?.takeIf { it in CLOCK_STYLES } ?: Prop.CLOCK_FACE.classic),
+        "wallpaper" to if (wallpaper?.let { movedWallpaper(it) } == ShowsWall.CHOICE) "shows" else "other",
     )
 }
 
-/**
- * After a Plume setting changed: when the pack on screen has a state from [source] and its value changed, reads the pack
- * again and shows it with the settings page open on [row]. Returns true when it did so.
- */
-internal fun MainActivity.sharedChanged(source: String, row: Int? = null): Boolean {
-    val pack = homePack
-    val state = pack.states.firstOrNull { it.from == source } ?: return false
-    val old = pack.values[state.name]
-    val now = sharedSettings()[source]?.takeIf { it in state.values } ?: state.values[0]
-    if (now == old) return false
-    val read = readSettings(pack.id, chosenSettings())
-    if (read.isFailure) {
-        Log.w("PlumeTheme", "Setting not reread for \"${pack.id}\": ${read.exceptionOrNull()?.message}")
-        return false
+/** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
+internal fun MainActivity.readSettings(id: String, settings: Map<String, String>, shared: Map<String, String> = sharedSettings()) = runCatching {
+    ThemeFile.parse(
+        themeAssets.json(id) ?: error("themes/$id/theme.json is missing"),
+        id, themeVocab(), settings, themeLocale(), shared,
+    )
+}
+
+/** The outcome of changing a preference that a theme state may read with `from`. */
+internal sealed class SharedEdit {
+    /** No value the theme reads changed: the caller writes it and updates as usual. */
+    object Unchanged : SharedEdit()
+    /** The theme was read with the new values. */
+    class Updated(val pack: Pack) : SharedEdit()
+    /** The theme would not read with the new values; nothing was written. */
+    class Failed(val reason: String?) : SharedEdit()
+}
+
+/** Reads [pack] again only when [shared] changes a value of one of its `from` states. */
+internal fun sharedEdit(pack: Pack, shared: Map<String, String>, read: (Map<String, String>) -> Result<Pack>): SharedEdit {
+    val changed = pack.states.any { state ->
+        val source = state.from ?: return@any false
+        val value = shared[source]?.takeIf { it in state.values } ?: state.values.first()
+        value != (pack.values[state.name] ?: state.values.first())
     }
-    showPack(read.getOrThrow(), reopenAt = row)
-    return true
+    if (!changed) return SharedEdit.Unchanged
+    return read(shared).fold({ SharedEdit.Updated(it) }, { SharedEdit.Failed(it.message) })
+}
+
+/** Checks a shared change before [write] runs; a failed read never writes. */
+internal fun applySharedEdit(pack: Pack, shared: Map<String, String>, read: (Map<String, String>) -> Result<Pack>, write: () -> Unit): SharedEdit {
+    val edit = sharedEdit(pack, shared, read)
+    if (edit !is SharedEdit.Failed) write()
+    return edit
+}
+
+/**
+ * Preflights and writes a change to Plume's own settings. When the pack on screen reads a changed source, Home is shown
+ * with the new values; on failure nothing is written and [R.string.theme_setting_failed] is shown.
+ */
+internal fun MainActivity.applySharedPrefs(changedPrefs: Map<String, String>, row: Int? = null, write: () -> Unit): SharedEdit {
+    val pack = homePack
+    val edit = applySharedEdit(pack, sharedSettings(changedPrefs), { shared ->
+        readSettings(pack.id, chosenSettings(), shared)
+    }) { write() }
+    when (edit) {
+        is SharedEdit.Failed -> {
+            Log.w("PlumeTheme", "Setting not changed for \"${pack.id}\": ${edit.reason}")
+            toast(getString(R.string.theme_setting_failed))
+        }
+        is SharedEdit.Updated -> showPack(edit.pack, reopenAt = row)
+        SharedEdit.Unchanged -> Unit
+    }
+    return edit
+}
+
+/** Re-reads the pack on screen when a shared setting changed without an edit here, such as the auto theme's time. */
+internal fun MainActivity.refreshShared(row: Int? = null): SharedEdit {
+    val pack = homePack
+    val edit = sharedEdit(pack, sharedSettings()) { shared -> readSettings(pack.id, chosenSettings(), shared) }
+    if (edit is SharedEdit.Updated) showPack(edit.pack, reopenAt = row)
+    if (edit is SharedEdit.Failed) Log.w("PlumeTheme", "Setting not reread for \"${pack.id}\": ${edit.reason}")
+    return edit
 }
 
 /**

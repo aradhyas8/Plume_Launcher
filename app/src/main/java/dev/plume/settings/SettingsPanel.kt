@@ -245,38 +245,53 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
         R.string.clock_size to { d ->
-            setValue(Prop.CLOCK_SIZE, CLOCK_SIZES.keys.toList().step(settingValue(Prop.CLOCK_SIZE).toIntOrNull() ?: 48, d).toString())
-            if (!sharedChanged("clockSize", R.string.clock_size)) {
+            val next = CLOCK_SIZES.keys.toList().step(settingValue(Prop.CLOCK_SIZE).toIntOrNull() ?: 48, d).toString()
+            val edit = applySharedPrefs(mapOf(Prop.CLOCK_SIZE.prefKey to next), R.string.clock_size) {
+                setValue(Prop.CLOCK_SIZE, next)
+            }
+            if (edit is SharedEdit.Unchanged) {
                 layout.clock.time?.textSize = clockSize().toFloat()
                 layout.clock.time?.post { fitInk() } // the clock now covers other pixels
                 renderSettings(R.string.clock_size)
             }
         },
         R.string.clock_style to { d ->
-            setValue(Prop.CLOCK_FACE, CLOCK_STYLES.keys.toList().step(settingValue(Prop.CLOCK_FACE), d))
-            if (!sharedChanged("clockFace", R.string.clock_style)) {
+            val next = CLOCK_STYLES.keys.toList().step(settingValue(Prop.CLOCK_FACE), d)
+            val edit = applySharedPrefs(mapOf(Prop.CLOCK_FACE.prefKey to next), R.string.clock_style) {
+                setValue(Prop.CLOCK_FACE, next)
+            }
+            if (edit is SharedEdit.Unchanged) {
                 layout.clock.time?.typeface = clockFace()
                 layout.clock.time?.post { fitInk() } // the clock now covers other pixels
                 renderSettings(R.string.clock_style)
             }
         },
         R.string.icon_style to { d ->
-            prefs.edit().putString("icon_style", ICON_STYLES.keys.toList().step(homeApps.iconStyle(), d)).apply()
-            if (!sharedChanged("iconStyle", R.string.icon_style)) {
+            val next = ICON_STYLES.keys.toList().step(homeApps.iconStyle(), d)
+            val edit = applySharedPrefs(mapOf("icon_style" to next), R.string.icon_style) {
+                prefs.edit().putString("icon_style", next).apply()
+            }
+            if (edit is SharedEdit.Unchanged) {
                 homeApps.renderApps()
                 renderSettings(R.string.icon_style)
             }
         },
         R.string.theme to { d ->
-            prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
-            if (!sharedChanged("wallpaper", R.string.theme)) {
+            val next = THEMES.step(theme, d)
+            val edit = applySharedPrefs(mapOf("theme" to next), R.string.theme) {
+                prefs.edit().putString("theme", next).apply()
+            }
+            if (edit is SharedEdit.Unchanged) {
                 applyGlass(wantDark())
                 renderSettings(R.string.theme)
             }
         },
         R.string.row_size to { d ->
-            setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(settingValue(Prop.ROW_SIZE), d))
-            if (!sharedChanged("rowSize", R.string.row_size)) {
+            val next = ROW_SIZES.keys.toList().step(settingValue(Prop.ROW_SIZE), d)
+            val edit = applySharedPrefs(mapOf(Prop.ROW_SIZE.prefKey to next), R.string.row_size) {
+                setValue(Prop.ROW_SIZE, next)
+            }
+            if (edit is SharedEdit.Unchanged) {
                 homeApps.renderApps()
                 renderSettings(R.string.row_size)
             }

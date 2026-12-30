@@ -722,6 +722,18 @@ class ThemeFileTest {
         assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
     }
 
+    @Test fun checkFindsAFaultBehindCombinedPlumeSettingValues() {
+        val layout = JSONObject("""{"type":"column","children":[{"component":"apps","width":"fill",
+            "when":[{"if":{"style":"banner","clock":"large"},"set":{"visible":false}}]}]}""")
+        val bytes = classic()
+            .put("states", JSONObject("""{"style":{"from":"iconStyle"},"clock":{"from":"clockSize"}}"""))
+            .put("layout", layout).toString().toByteArray()
+        ThemeFile.parse(bytes, "classic", VOCAB)
+        ThemeFile.parse(bytes, "classic", VOCAB, shared = mapOf("iconStyle" to "banner"))
+        ThemeFile.parse(bytes, "classic", VOCAB, shared = mapOf("clockSize" to "large"))
+        assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
+    }
+
     @Test fun sharedStateIsTestedLikeAnyStateAndRefusesUnknownValues() {
         val layout = """{"type":"column","children":[{"component":"apps","width":"fill"},
             {"component":"clock","when":[{"if":{"style":"banner"},"set":{"visible":false}}]}]}"""

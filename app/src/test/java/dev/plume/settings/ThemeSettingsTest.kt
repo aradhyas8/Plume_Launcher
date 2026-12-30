@@ -9,6 +9,8 @@ import dev.plume.theme.Part
 import dev.plume.theme.Piece
 import dev.plume.theme.State
 import dev.plume.theme.Template
+import dev.plume.theme.ThemeFile
+import dev.plume.theme.ThemeFileTest
 import dev.plume.theme.When
 import org.junit.Assert.*
 import org.junit.Test
@@ -130,5 +132,39 @@ class ThemeSettingsTest {
         assertFalse(canReset(all, mapOf("size" to "big", "style" to "banner")))
         assertTrue(canReset(all, mapOf("size" to "tiny", "style" to "banner")))
         assertEquals(emptyMap<String, String>(), shownSettings(all, mapOf("size" to "big", "style" to "banner"), mapOf("style" to "banner")))
+    }
+
+    private val combinedBytes = """{"schema":1,"id":"sample","name":"Sample",
+        "states":{
+          "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
+          "style":{"from":"iconStyle"}},
+        "layout":{"type":"column","children":[
+          {"component":"apps","width":"fill","when":[{"if":{"size":"small","style":"banner"},"set":{"visible":false}}]}]}}""".toByteArray()
+
+    @Test fun failedSharedChangeLeavesStoredSettingsAndPreferencesAlone() {
+        val stored = mapOf("size" to "small")
+        val pack = ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored)
+        var wrote = false
+        val edit = applySharedEdit(pack, mapOf("iconStyle" to "banner"), { shared ->
+            runCatching { ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored, shared = shared) }
+        }) { wrote = true }
+        assertTrue(edit is SharedEdit.Failed)
+        assertFalse(wrote)
+    }
+
+    @Test fun sharedChangeReadsFirstThenWritesAndSkipsUnchangedValues() {
+        val stored = mapOf("size" to "big")
+        val pack = ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored)
+        var wrote = false
+        val updated = applySharedEdit(pack, mapOf("iconStyle" to "colour"), { shared ->
+            runCatching { ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored, shared = shared) }
+        }) { wrote = true }
+        assertTrue(updated is SharedEdit.Updated)
+        assertTrue(wrote)
+        assertEquals("colour", (updated as SharedEdit.Updated).pack.values["style"])
+        wrote = false
+        val unchanged = applySharedEdit(pack, mapOf("iconStyle" to "mono"), { error("no read") }) { wrote = true }
+        assertTrue(unchanged is SharedEdit.Unchanged)
+        assertTrue(wrote)
     }
 }

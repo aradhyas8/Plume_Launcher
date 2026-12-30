@@ -107,15 +107,33 @@ internal object ThemeFile {
         return Parser(vocab, settings, locale.replace('_', '-'), shared).pack(text, folder)
     }
 
-    /** Reads the file once with the start values and once for each other value of each setting, its own and Plume's; throws at the first fault. For tests and tools. */
+    /**
+     * Reads the file with the start values, each other value of each theme setting, and every combination of Plume's
+     * shared sources; throws at the first fault. For tests and tools. Shared sources are five fixed lists (at most 216
+     * combinations), so this stays bounded and does not multiply the theme's own settings.
+     */
     fun check(bytes: ByteArray, folder: String, vocab: Vocab) {
         val base = parse(bytes, folder, vocab)
-        for (state in base.states) {
-            for (value in state.values.drop(1)) when {
-                state.from != null -> parse(bytes, folder, vocab, shared = mapOf(state.from to value))
-                state.title != null -> parse(bytes, folder, vocab, mapOf(state.name to value))
-            }
+        for (state in base.states) if (state.title != null) {
+            for (value in state.values.drop(1)) parse(bytes, folder, vocab, mapOf(state.name to value))
         }
+        val shared = base.states.filter { it.from != null }
+        val chosen = HashMap<String, String>()
+        fun each(at: Int) {
+            if (at == shared.size) {
+                if (chosen.isNotEmpty()) parse(bytes, folder, vocab, shared = chosen)
+                return
+            }
+            val state = shared[at]
+            val source = state.from!!
+            each(at + 1)
+            for (value in state.values.drop(1)) {
+                chosen[source] = value
+                each(at + 1)
+            }
+            chosen.remove(source)
+        }
+        each(0)
     }
 
     /** Counts `{` outside strings; org.json would recurse without a bound. Arrays are not counted: the
