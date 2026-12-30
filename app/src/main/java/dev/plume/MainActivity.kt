@@ -1520,6 +1520,7 @@ class MainActivity : Activity() {
     internal val inputCallback = object : TvInputManager.TvInputCallback() {
         override fun onInputAdded(id: String) = reloadSoon()
         override fun onInputRemoved(id: String) = reloadSoon()
+        override fun onInputUpdated(id: String) = reloadSoon()
         override fun onInputStateChanged(id: String, state: Int) = reloadSoon()
     }
 
@@ -1649,7 +1650,10 @@ class MainActivity : Activity() {
     }
 
     internal var activeMenu: PopupWindow? = null
-        set(v) { field = v; parts?.changed("menu") }
+        set(v) {
+            val old = field.also { field = v }
+            if ((old == null) != (v == null) && !isDestroyed && parts?.data?.used?.contains("menu.open") == true) parts?.changed("menu")
+        }
 
     // ---------- the top bar ----------
 

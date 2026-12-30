@@ -156,6 +156,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             finish()
         }
         test("atlas/wide settings keep the small Home in place") { wideSettings() }
+        test("live/menu.open and item.started") { liveValues() }
         for (pack in listOf("classic", "board", "atlas")) test("$pack/appearance from settings in place") { appearanceStep(pack) }
         test("classic/appearance waits for what is open") { appearanceWaits() }
         test("classic/appearance from the wallpaper in place") { appearanceFromWallpaper() }
@@ -740,6 +741,68 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 parts.stop()
                 built?.let { content.removeView(it) }
                 home.sources = realSources
+            }
+            main { home.homeApps.first()?.requestFocus() }
+        }
+    }
+
+    /**
+     * A text bound to menu.open reads true while a hold menu is open and false after Back; in a shows item item.started
+     * is true for a show with progress and false for one without.
+     */
+    private fun liveValues() {
+        close()
+        open("classic", "light")
+        await("The first cards refresh did not settle") { home.homeCards.watchKey != null }
+        val drained = CountDownLatch(1)
+        home.io.execute { drained.countDown() }
+        check(drained.await(5, TimeUnit.SECONDS)) { "The cards refresh did not drain" }
+        runner.runOnMainSync {
+            home.homeCards.showWatchNext(Cards(emptyList(), null, listOf(
+                Prog("Started", "Episode 1", 25, null, null, null),
+                Prog("New", "Episode 2", 0, null, null, null),
+            )))
+        }
+        val json = """{"schema":1,"id":"live","name":"Live","layout":{"type":"column","width":"fill","height":"fill","gap":8,"children":[
+            {"type":"text","text":"menu {menu.open}","size":16},
+            {"type":"stack","width":160,"height":48,"action":"openPlumeSettings","label":"Hold","children":[
+              {"type":"text","text":"Hold","size":16}]},
+            {"type":"list","id":"shows","source":"shows","items":"row","gap":8,"height":72,"item":{
+              "type":"stack","width":200,"height":64,"label":"{item.name}","children":[
+                {"type":"text","text":"{item.name} {item.started}","size":14}]}},
+            {"component":"cards","width":"fill"}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "live", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID
+                    content.addView(it, ViewGroup.LayoutParams(1200, 500))
+                }
+                parts.start()
+            }
+            await("The test Home did not lay out") { built!!.width > 0 }
+            await("The live values did not show") {
+                "menu false" in texts(built!!) && "Started true" in texts(built!!) && "New false" in texts(built!!)
+            }
+            val anchor = main { parts.controls.single() }
+            focus(anchor)
+            hold()
+            await("The hold menu did not open") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+            await("menu.open did not turn true with the menu open") { "menu true" in texts(built!!) }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not close the menu") { home.activeMenu == null && home.hasWindowFocus() }
+            await("menu.open did not turn false after Back") { "menu false" in texts(built!!) }
+        } finally {
+            main {
+                home.activeMenu?.dismiss()
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
             }
             main { home.homeApps.first()?.requestFocus() }
         }
