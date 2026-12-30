@@ -206,6 +206,7 @@ import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
 import dev.plume.settings.themeSettingKeys
 import dev.plume.settings.themeSettings
+import dev.plume.settings.sharedSettings
 import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
 import dev.plume.settings.renderSettings
@@ -1019,10 +1020,11 @@ class MainActivity : Activity() {
      */
     private fun loadHome(id: String): ThemeLoad {
         val all = prefs.all
-        val load = loadThemePack(id, themeVocab(), themeAssets::json, { themeSettings(all, it) }, themeLocale())
+        val shared = sharedSettings()
+        val load = loadThemePack(id, themeVocab(), themeAssets::json, { themeSettings(all, it) }, themeLocale(), shared)
         if (load.pack == id) return load
         if (themeSettings(all, id).isNotEmpty()) {
-            val start = loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale())
+            val start = loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale(), shared)
             if (start.reason == null) {
                 android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored: ${load.reason}")
                 if (themeAssets.bundled(id)) prefs.edit().apply { for (key in themeSettingKeys(all, id)) remove(key) }.apply()
@@ -1057,7 +1059,7 @@ class MainActivity : Activity() {
         }
         if (!startValues && !themeAssets.bundled(id) && themeSettings(prefs.all, id).isNotEmpty()) {
             android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored", e)
-            homePack = checkNotNull(loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale()).theme)
+            homePack = checkNotNull(loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale(), sharedSettings()).theme)
             return buildHome(startValues = true)
         }
         return buildClassicHome(e)
@@ -1068,7 +1070,7 @@ class MainActivity : Activity() {
         if (homePack.id == CLASSIC_PACK) throw e
         android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)
         toast(getString(R.string.theme_pack_fallback), long = true, system = true)
-        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), themeAssets::json).theme)
+        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale(), sharedSettings()).theme)
         parts = null
         return HomeBuilder.buildHome(this, homePack)
     }

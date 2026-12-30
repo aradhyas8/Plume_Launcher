@@ -2,17 +2,24 @@ package dev.plume.settings
 
 import android.util.Log
 import dev.plume.MainActivity
+import dev.plume.MainActivity.Companion.CLOCK_STYLES
+import dev.plume.MainActivity.Companion.ROW_SIZES
 import dev.plume.MainActivity.RowStyle
 import dev.plume.R
 import dev.plume.home.ICONS
+import dev.plume.home.iconStyleOf
 import dev.plume.home.showsName
+import dev.plume.home.wantDark
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.Pack
+import dev.plume.theme.Prop
 import dev.plume.theme.State
 import dev.plume.theme.ThemeFile
 import dev.plume.theme.Template
 import dev.plume.theme.themeSettingKey
+import dev.plume.wallpaper.ShowsWall
+import dev.plume.wallpaper.currentWallpaper
 
 // The settings a theme file declares (states with a `setting`): reading them, the page that sets them, and
 // which of Plume's own rows the theme makes useless.
@@ -41,14 +48,14 @@ internal fun settingsAfter(states: List<State>, chosen: Map<String, String>, nam
  * unreadable, and the next change starts from what the user sees. A value of another release stays.
  */
 internal fun shownSettings(states: List<State>, values: Map<String, String>, stored: Map<String, String>): Map<String, String> =
-    stored.filter { (name, value) -> states.none { it.name == name && value in it.values && values[name] != value } }
+    stored.filter { (name, value) -> states.none { it.name == name && (it.from != null || (value in it.values && values[name] != value)) } }
 
 /** The value [dir] steps from [current], round. */
 internal fun State.stepped(current: String, dir: Int): String =
     values[((values.indexOf(current) + dir) % values.size + values.size) % values.size]
 
-/** The settings of a pack in file order. */
-internal fun List<State>.settings() = filter { it.title != null }
+/** The settings of a pack in file order. A state that reads a Plume setting is not one of them. */
+internal fun List<State>.settings() = filter { it.title != null && it.from == null }
 
 /** Reset has something to do when a setting is not at its start value. */
 internal fun canReset(states: List<State>, values: Map<String, String>) =
@@ -130,12 +137,40 @@ internal fun MainActivity.storeSettings(next: Map<String, String>): Boolean = pr
     }
 }.commit()
 
+/** Plume's own settings that a theme state may read with `from`; reads no views, so it also works before Home is built. */
+internal fun MainActivity.sharedSettings(): Map<String, String> = mapOf(
+    "iconStyle" to iconStyleOf(prefs.getString("icon_style", null), prefs.getBoolean("colour_icons", false)),
+    "rowSize" to (prefs.getString(Prop.ROW_SIZE.prefKey, null)?.takeIf { it in ROW_SIZES } ?: Prop.ROW_SIZE.classic),
+    "clockSize" to when (prefs.getString(Prop.CLOCK_SIZE.prefKey, null)) { "38" -> "small"; "60" -> "large"; else -> "medium" },
+    "clockFace" to (prefs.getString(Prop.CLOCK_FACE.prefKey, null)?.takeIf { it in CLOCK_STYLES } ?: Prop.CLOCK_FACE.classic),
+    "wallpaper" to if (currentWallpaper(wantDark()) == ShowsWall.CHOICE) "shows" else "other",
+)
+
 /** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
 internal fun MainActivity.readSettings(id: String, settings: Map<String, String>) = runCatching {
     ThemeFile.parse(
         themeAssets.json(id) ?: error("themes/$id/theme.json is missing"),
-        id, themeVocab(), settings, themeLocale(),
+        id, themeVocab(), settings, themeLocale(), sharedSettings(),
     )
+}
+
+/**
+ * After a Plume setting changed: when the pack on screen has a state from [source] and its value changed, reads the pack
+ * again and shows it with the settings page open on [row]. Returns true when it did so.
+ */
+internal fun MainActivity.sharedChanged(source: String, row: Int? = null): Boolean {
+    val pack = homePack
+    val state = pack.states.firstOrNull { it.from == source } ?: return false
+    val old = pack.values[state.name]
+    val now = sharedSettings()[source]?.takeIf { it in state.values } ?: state.values[0]
+    if (now == old) return false
+    val read = readSettings(pack.id, chosenSettings())
+    if (read.isFailure) {
+        Log.w("PlumeTheme", "Setting not reread for \"${pack.id}\": ${read.exceptionOrNull()?.message}")
+        return false
+    }
+    showPack(read.getOrThrow(), reopenAt = row)
+    return true
 }
 
 /**

@@ -457,9 +457,11 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   (so a setting swaps whole parts, components too). Focus, selection, `empty`, dark, glass, a plain state or a live
   value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y`, `clip` of the built view.
 - **States and settings.** A state with `setting` is a user setting: saved per theme, one row in Plume settings, building
-  Home again; a change that would leave the file unreadable is not stored. Settings hides rows that do nothing in the
-  theme (App animations without `apps`; App names when the custom apps item draws `item.name`). A plain state changes
-  through the actions `set:<state>=<value>` and `next:<state>`.
+  Home again; a change that would leave the file unreadable is not stored. A state with `from` reads one of Plume's own
+  settings (`iconStyle`, `rowSize`, `clockSize`, `clockFace`, `wallpaper`) instead of declaring its own copy; it is not a
+  theme setting and is read again when that Plume setting changes. Settings hides rows that do nothing in the
+  theme (App animations without `apps`; App names when the custom apps item draws `item.name`), except a row whose
+  source the theme reads with `from`. A plain state changes through the actions `set:<state>=<value>` and `next:<state>`.
 - **Components and `use`.** A definition with `params` is used with values; the file is expanded before it is read, a
   cycle is refused, and an error names both the use and the definition. Every definition is structurally checked, used
   or not, without expanding it or counting its nodes against layout limits.

@@ -29,11 +29,22 @@ internal fun MainActivity.value(prop: Prop): String {
 
 internal fun Prop.overrideValue(node: Node?, chosen: String) = chosen.takeUnless { it == (themeValue(node) ?: classic) }
 
+/** The Plume settings that a theme state can read with `from`, by the name it uses. */
+private val SHARED = mapOf(Prop.CLOCK_SIZE to "clockSize", Prop.CLOCK_FACE to "clockFace", Prop.ROW_SIZE to "rowSize")
+
+/** Whether the theme on screen reads [prop] itself: then the setting counts even when its component is missing or locks it. */
+private fun MainActivity.themeReads(prop: Prop) = SHARED[prop]?.let { source -> homePack.states.any { it.from == source } } == true
+
+/** The value a settings row shows and steps from. [value] is what the component draws. */
+internal fun MainActivity.settingValue(prop: Prop): String =
+    if (themeReads(prop)) prefs.getString(prop.prefKey, null) ?: prop.classic else value(prop)
+
 /** Keep the same global keys and types used by existing installs and settings backups. */
 internal fun MainActivity.setValue(prop: Prop, chosen: String) {
     val node = component(prop.component)
-    if (!prop.editable(node)) return
-    val override = prop.overrideValue(node, chosen)
+    val read = themeReads(prop)
+    if (!read && !prop.editable(node)) return
+    val override = if (read) chosen else prop.overrideValue(node, chosen)
     prefs.edit().apply {
         when {
             override == null -> remove(prop.prefKey)

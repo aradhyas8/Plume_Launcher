@@ -73,13 +73,13 @@ internal fun loadThemePack(stored: String?, vocab: Vocab, read: (String) -> Byte
 
 internal fun loadThemePack(
     stored: String?, vocab: Vocab, read: (String) -> ByteArray?,
-    settings: (String) -> Map<String, String>, locale: String,
+    settings: (String) -> Map<String, String>, locale: String, shared: Map<String, String> = emptyMap(),
 ): ThemeLoad {
     val wanted = stored?.takeIf { it.isNotBlank() } ?: CLASSIC_PACK
-    val (theme, reason) = readPack(wanted, vocab, read, settings, locale)
+    val (theme, reason) = readPack(wanted, vocab, read, settings, locale, shared)
     if (theme != null || wanted == CLASSIC_PACK) return ThemeLoad(theme, wanted, reason)
 
-    val (classic, classicReason) = readPack(CLASSIC_PACK, vocab, read, settings, locale)
+    val (classic, classicReason) = readPack(CLASSIC_PACK, vocab, read, settings, locale, shared)
     return ThemeLoad(classic, CLASSIC_PACK, if (classic != null) reason else "$reason; classic: $classicReason")
 }
 
@@ -89,7 +89,7 @@ internal fun readPack(id: String, vocab: Vocab, read: (String) -> ByteArray?): P
 
 internal fun readPack(
     id: String, vocab: Vocab, read: (String) -> ByteArray?,
-    settings: (String) -> Map<String, String>, locale: String,
+    settings: (String) -> Map<String, String>, locale: String, shared: Map<String, String> = emptyMap(),
 ): Pair<Pack?, String?> {
     if (!ThemeFile.ID.matches(id)) return null to "Theme pack \"$id\" is not a valid id"
     val bytes = try {
@@ -99,7 +99,7 @@ internal fun readPack(
     } ?: return null to "Theme pack \"$id\" is missing"
 
     return try {
-        ThemeFile.parse(bytes, id, vocab, settings(id), locale) to null
+        ThemeFile.parse(bytes, id, vocab, settings(id), locale, shared) to null
     } catch (e: Exception) {
         null to "Theme pack \"$id\" is invalid: ${e.message}"
     }

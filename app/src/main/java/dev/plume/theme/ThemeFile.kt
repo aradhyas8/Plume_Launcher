@@ -97,19 +97,24 @@ internal object ThemeFile {
     internal val FILE = Regex("[a-z0-9_-]{1,64}\\.(webp|png)")
     private val HEX = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 
-    fun parse(bytes: ByteArray, folder: String, vocab: Vocab, settings: Map<String, String> = emptyMap(), locale: String = "en"): Pack {
+    fun parse(
+        bytes: ByteArray, folder: String, vocab: Vocab, settings: Map<String, String> = emptyMap(), locale: String = "en",
+        shared: Map<String, String> = emptyMap(),
+    ): Pack {
         if (bytes.size > MAX_FILE) fail("Theme file is larger than ${MAX_FILE / 1024} KB")
         val text = bytes.toString(Charsets.UTF_8)
         checkDepth(text)
-        return Parser(vocab, settings, locale.replace('_', '-')).pack(text, folder)
+        return Parser(vocab, settings, locale.replace('_', '-'), shared).pack(text, folder)
     }
 
-    /** Reads the file once with the start values and once for each other value of each setting; throws at the first fault. For tests and tools. */
+    /** Reads the file once with the start values and once for each other value of each setting, its own and Plume's; throws at the first fault. For tests and tools. */
     fun check(bytes: ByteArray, folder: String, vocab: Vocab) {
         val base = parse(bytes, folder, vocab)
         for (state in base.states) {
-            if (state.title == null) continue
-            for (value in state.values.drop(1)) parse(bytes, folder, vocab, mapOf(state.name to value))
+            for (value in state.values.drop(1)) when {
+                state.from != null -> parse(bytes, folder, vocab, shared = mapOf(state.from to value))
+                state.title != null -> parse(bytes, folder, vocab, mapOf(state.name to value))
+            }
         }
     }
 
@@ -135,7 +140,10 @@ internal object ThemeFile {
         }
     }
 
-    private class Parser(private val vocab: Vocab, private val settings: Map<String, String>, private val locale: String) {
+    private class Parser(
+        private val vocab: Vocab, private val settings: Map<String, String>, private val locale: String,
+        private val shared: Map<String, String>,
+    ) {
         /** Explicit ids and the components seen so far, with the path of the first use. */
         private val ids = HashMap<String, String>()
         private val components = HashSet<Component>()
@@ -203,8 +211,11 @@ internal object ThemeFile {
             if (name.length !in 1..MAX_NAME) fail("name must be 1-$MAX_NAME characters")
             strings = readStrings(root)
             states = readStates(root)
-            // Only a setting takes a saved value; an unknown name or value is ignored (the start value stays).
-            values = states.associate { s -> s.name to (settings[s.name]?.takeIf { s.title != null && it in s.values } ?: s.values[0]) }
+            // Only a setting takes a saved value, and a state with `from` takes Plume's setting; an unknown one is ignored (the start value stays).
+            values = states.associate { s ->
+                val chosen = if (s.from != null) shared[s.from] else settings[s.name]?.takeIf { s.title != null }
+                s.name to (chosen?.takeIf { it in s.values } ?: s.values[0])
+            }
             motions = readMotions(root)
             defs = readDefs(root)
             validateDefs()
@@ -356,12 +367,23 @@ internal object ThemeFile {
             val all = given(root, "states", "states")?.let { objectAt(it, "states") } ?: return emptyList()
             if (all.length() > MAX_STATES) fail("states has more than $MAX_STATES entries")
             val result = ArrayList<State>()
+            val sources = HashSet<String>()
             for (name in all.keys()) {
                 val path = "states.$name"
                 if (!ID.matches(name)) fail("$path: the name must match ${ID.pattern}")
                 if (name in ThemeSchema.ENGINE_STATES) fail("$path: \"$name\" belongs to the engine")
                 val json = objectAt(required(all, name, path), path)
                 keys(json, "$path.", ThemeSchema.STATE_KEYS)
+                val from = given(json, "from", "$path.from")?.let { string(it, "$path.from") }
+                if (from != null) {
+                    if (present(json, "values")) fail("$path.from: a state from Plume's settings cannot have values")
+                    if (present(json, "setting")) fail("$path.from: a state from Plume's settings cannot be a setting")
+                    if (present(json, "focus")) fail("$path.from: a state from Plume's settings cannot follow focus")
+                    val list = ThemeSchema.SHARED_SOURCES[from] ?: fail("$path.from has an unknown source \"$from\"")
+                    if (!sources.add(from)) fail("$path.from repeats the source \"$from\"")
+                    result.add(State(name, list, from = from))
+                    continue
+                }
                 val array = required(json, "values", "$path.values") as? JSONArray ?: fail("$path.values must be an array")
                 if (array.length() !in 2..12) fail("$path.values needs 2-12 values")
                 val list = (0 until array.length()).map { i ->
@@ -1054,7 +1076,7 @@ internal object ThemeFile {
             val own = if (component == Component.CARDS) ThemeSchema.CARDS_LIVE else ThemeSchema.liveKeys(type)
             if (array.length() > MAX_WHEN) fail("${key}when has more than $MAX_WHEN entries")
             val control = json.has("action") || inControl || inItem
-            val isSetting = { name: String -> states.any { it.name == name && it.title != null } }
+            val isSetting = { name: String -> states.any { it.name == name && (it.title != null || it.from != null) } }
             var out = json
             val lives = ArrayList<When>()
             var liveSetsVisible = false
@@ -1254,6 +1276,7 @@ internal object ThemeFile {
                 val parts = text.substringAfter(':').split('=')
                 val state = states.firstOrNull { it.name == parts[0] } ?: fail("$path: no state \"${parts[0]}\"")
                 if (state.focus) fail("$path: the state \"${state.name}\" follows focus, no action changes it")
+                if (state.from != null) fail("$path: the state \"${state.name}\" reads a Plume setting, no action changes it")
                 if (!set && parts.size == 1) return Action(Act.NEXT, state.name)
                 if (set && parts.size == 2 && parts[1] in state.values) return Action(Act.SET, state.name, parts[1])
                 fail("$path: ${if (set) "set needs state=value, a value of the state" else "next takes only the state"}")

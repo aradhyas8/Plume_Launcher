@@ -78,6 +78,7 @@ import dev.plume.MainActivity.Companion.FETCH_OK
 import dev.plume.MainActivity.Companion.SHOW_MAX
 import dev.plume.MainActivity.Companion.READ_PHOTOS
 import dev.plume.MainActivity.Companion.MEDIA_REQUEST
+import dev.plume.settings.sharedChanged
 import dev.plume.settings.wallpaperThumb
 import dev.plume.settings.icon
 import dev.plume.settings.panelFocus
@@ -818,6 +819,7 @@ internal fun MainActivity.setWallpaper(forDark: Boolean, choice: String, selecte
     }
     updateFeatured()
     loadWallpaper(decodedUpload)
+    sharedChanged("wallpaper", R.string.wallpaper)
 }
 
 // ---------- shows wallpaper (see ShowsWall) ----------

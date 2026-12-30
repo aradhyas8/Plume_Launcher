@@ -122,4 +122,13 @@ class ThemeSettingsTest {
         val newer = mapOf("size" to "huge") // a value of another release
         assertEquals(newer, shownSettings(states, mapOf("size" to "big"), newer))
     }
+
+    @Test fun statesFromPlumeSettingsAreNotThemeSettings() {
+        val shared = State("style", listOf("mono", "colour", "banner", "bannermono"), from = "iconStyle")
+        val all = listOf(size, plain, shared)
+        assertEquals(listOf(size), all.settings())
+        assertFalse(canReset(all, mapOf("size" to "big", "style" to "banner")))
+        assertTrue(canReset(all, mapOf("size" to "tiny", "style" to "banner")))
+        assertEquals(emptyMap<String, String>(), shownSettings(all, mapOf("size" to "big", "style" to "banner"), mapOf("style" to "banner")))
+    }
 }

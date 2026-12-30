@@ -677,6 +677,84 @@ class ThemeFileTest {
         assertEquals("classic", pack.id)
     }
 
+    private fun withStates(json: String, shared: Map<String, String> = emptyMap(), layout: String? = null): Pack {
+        val root = classic().put("states", JSONObject(json))
+        if (layout != null) root.put("layout", JSONObject(layout))
+        return ThemeFile.parse(root.toString().toByteArray(), "classic", VOCAB, shared = shared)
+    }
+
+    private fun statesRefused(json: String, vararg anchors: String) {
+        val error = assertThrows(ThemeException::class.java) { withStates(json) }
+        val text = error.message.orEmpty()
+        for (anchor in anchors) assertTrue("\"$anchor\" in \"$text\"", text.contains(anchor))
+    }
+
+    @Test fun aStateReadsPlumeSetting() {
+        val pack = withStates("""{"style":{"from":"iconStyle"}}""", mapOf("iconStyle" to "banner"))
+        val state = pack.states.single()
+        assertEquals("style", state.name)
+        assertEquals("iconStyle", state.from)
+        assertEquals(listOf("mono", "colour", "banner", "bannermono"), state.values)
+        assertEquals(null, state.title)
+        assertEquals("banner", pack.values["style"])
+    }
+
+    @Test fun sharedStateSourcesTakeTheirDefaultsAndValues() {
+        val json = """{
+            "style":{"from":"iconStyle"},"size":{"from":"rowSize"},"clock":{"from":"clockSize"},
+            "face":{"from":"clockFace"},"wall":{"from":"wallpaper"}
+        }"""
+        val defaults = withStates(json).values
+        assertEquals(mapOf("style" to "mono", "size" to "standard", "clock" to "medium", "face" to "light", "wall" to "other"), defaults)
+        val shared = mapOf("iconStyle" to "bannermono", "rowSize" to "largest", "clockSize" to "large",
+            "clockFace" to "serif", "wallpaper" to "shows")
+        assertEquals(mapOf("style" to "bannermono", "size" to "largest", "clock" to "large", "face" to "serif", "wall" to "shows"),
+            withStates(json, shared).values)
+        val unknown = mapOf("iconStyle" to "nope", "rowSize" to "huge", "clockSize" to "tiny", "clockFace" to "comic", "wallpaper" to "maybe")
+        assertEquals(defaults, withStates(json, unknown).values)
+    }
+
+    @Test fun checkFindsAFaultBehindAPlumeSettingValue() {
+        val layout = JSONObject("""{"type":"column","children":[{"component":"apps","width":"fill",
+            "when":[{"if":{"style":"banner"},"set":{"width":"purple"}}]}]}""")
+        val bytes = classic().put("states", JSONObject("""{"style":{"from":"iconStyle"}}""")).put("layout", layout).toString().toByteArray()
+        ThemeFile.parse(bytes, "classic", VOCAB) // the start value is fine
+        assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
+    }
+
+    @Test fun sharedStateIsTestedLikeAnyStateAndRefusesUnknownValues() {
+        val layout = """{"type":"column","children":[{"component":"apps","width":"fill"},
+            {"component":"clock","when":[{"if":{"style":"banner"},"set":{"visible":false}}]}]}"""
+        val pack = withStates("""{"style":{"from":"iconStyle"}}""", mapOf("iconStyle" to "banner"), layout)
+        assertEquals("banner", pack.values["style"])
+        val bad = assertThrows(ThemeException::class.java) {
+            withStates("""{"style":{"from":"iconStyle"}}""", layout = layout.replace("banner", "purple"))
+        }
+        assertTrue(bad.message.orEmpty().contains("style"))
+    }
+
+    @Test fun aStateFromRefusesValuesSettingFocusUnknownSourceAndRepeats() {
+        statesRefused("""{"s":{"from":"iconStyle","values":["a","b"]}}""", "states.s.from", "values")
+        statesRefused("""{"s":{"from":"iconStyle","setting":{"title":"T","labels":["a","b"]}}}""", "states.s.from", "setting")
+        statesRefused("""{"s":{"from":"iconStyle","focus":true}}""", "states.s.from", "focus")
+        statesRefused("""{"s":{"from":"nope"}}""", "states.s.from", "unknown source")
+        statesRefused("""{"s":{"from":1}}""", "states.s.from", "string")
+        statesRefused("""{"a":{"from":"iconStyle"},"b":{"from":"iconStyle"}}""", "states.b.from", "repeats")
+    }
+
+    @Test fun actionsCannotChangeAStateFromAPlumeSetting() {
+        val layout = """{"type":"column","children":[{"component":"apps","width":"fill"},
+            {"type":"shape","width":100,"height":100,"label":"x","action":"%s"}]}"""
+        for (action in listOf("set:style=colour", "next:style")) {
+            val root = classic().put("states", JSONObject("""{"style":{"from":"iconStyle"}}"""))
+                .put("layout", JSONObject(layout.format(action)))
+            val error = assertThrows(ThemeException::class.java) {
+                ThemeFile.parse(root.toString().toByteArray(), "classic", VOCAB)
+            }
+            assertTrue(error.message.orEmpty().contains("reads a Plume setting"))
+        }
+    }
+
     @Test fun duplicateJsonKeysAreRefusedOnTheJvm() {
         val text = """{"schema":1,"schema":1,"id":"classic","name":"Plume Classic",""" +
             """"layout":{"type":"column","children":[{"component":"cards","width":"fill"}]}}"""
