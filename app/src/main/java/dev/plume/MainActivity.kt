@@ -609,10 +609,9 @@ class MainActivity : Activity() {
     private fun savePlace(outState: Bundle) {
         // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
         val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
-        val ref = if (allApps.visibility == View.VISIBLE) allAppsFrom else parts?.panelFrom ?: focusRef(from)
-        ref?.let { saved -> // a theme's panel is closed after a recreate
-            outState.putString("home_ref_group", saved.group)
-            outState.putString("home_ref_key", saved.key)
+        (parts?.panelFrom ?: allAppsFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
+            outState.putString("home_ref_group", ref.group)
+            outState.putString("home_ref_key", ref.key)
         }
         outState.putInt("app_scroll_x", layout.appScroll?.scrollX ?: 0)
         outState.putInt("app_scroll_y", layout.appScroll?.scrollY ?: 0)
@@ -884,7 +883,6 @@ class MainActivity : Activity() {
             layout.wallpaper?.alpha = 1f
             cancelContentMotion()
             heldKey = null
-            if (glassReady() && ::allApps.isInitialized) allAppsScreen.closed()
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
             ui.removeCallbacks(themeTick)
@@ -988,10 +986,8 @@ class MainActivity : Activity() {
         if (homeApps.editing) homeApps.endEdit()
         homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
-        val closedApps = allApps.visibility == View.VISIBLE
-        if (closedApps) closeAllApps()
+        if (allApps.visibility == View.VISIBLE) closeAllApps()
         parts?.closePanel()
-        if (closedApps) return // All apps restored the tile or part it was opened from
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
         // or the tile or card is gone, Home starts again at the first tile, or at the theme's `start`.
         val target = back?.let { homeViewFor(it) }
@@ -1716,7 +1712,7 @@ class MainActivity : Activity() {
         val x = currentFocus?.takeIf { below }?.let { v -> IntArray(2).also(v::getLocationInWindow)[0] + v.width / 2 }
         parts?.closePanel() // focus is back on what the panel was opened from: closing goes back there too
         // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
-        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)
+        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { below || it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)
         recents.hide()
         allAppsScreen.open(nearX = x)
@@ -1768,11 +1764,9 @@ class MainActivity : Activity() {
         homeFocusable(true)
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
-        val from = allAppsFrom
-        val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow } ?: homeViewFor(from)
+        val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow } ?: homeViewFor(allAppsFrom)
         allAppsFrom = null
-        // When the tile or part that opened All apps is gone, start at the first usable Home view.
-        homeFallback(again ?: if (from != null) null else layout.topIcons[R.id.allAppsButton])?.requestFocus()
+        homeFallback(again ?: layout.topIcons[R.id.allAppsButton])?.requestFocus() // back where it was opened from
         followMode()
         cancelContentMotion()
         if (homePack.sheetApps && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()) {

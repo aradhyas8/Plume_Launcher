@@ -370,11 +370,6 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         main { home.refreshHome(home.dark) }
         main { home.closeAllApps() }
         check(main { home.currentFocus?.tag == from }) { "A setting change lost the app focus" }
-        // Home pressed while an app launched from All apps is open closes All apps on that app, not the launched tile.
-        main { home.openAllApps(below = true) }
-        await("All apps did not open") { home.allApps.visibility == View.VISIBLE }
-        main { home.onNewIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }
-        check(main { home.allApps.visibility != View.VISIBLE && home.currentFocus?.tag == from }) { "Home from All apps lost the app focus" }
         // A held Down opens All apps and stops there until it is released.
         val down = SystemClock.uptimeMillis()
         runner.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0))
@@ -397,17 +392,6 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         check(main { home.currentFocus === restored && home.currentFocus?.tag == from }) { "A held Up moved focus after All apps closed" }
         runner.sendKeySync(KeyEvent(up, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP, 0))
         runner.waitForIdleSync()
-        // Destroying Home releases the sheet's surface too.
-        main { home.openAllApps(below = true) }
-        await("All apps did not open") { home.allApps.visibility == View.VISIBLE }
-        val doomed = main {
-            val parent = home.allApps.parent as ViewGroup
-            val at = parent.indexOfChild(home.allApps)
-            check(at > 0) { "All apps sheet has no surface" }
-            parent.getChildAt(at - 1)
-        }
-        finish()
-        check(main { doomed.background == null && doomed.parent == null }) { "Destroyed Home kept the All apps surface" }
     }
 
     /** A wide-settings theme keeps its new Home small beside the panel when a setting is changed on its own page. */
@@ -492,7 +476,6 @@ class ThemePartsCheck(private val runner: Instrumentation) {
     }
 
     internal fun finish() {
-        if (home.isDestroyed) return
         runner.runOnMainSync { home.activeMenu?.dismiss(); home.finish() }
         await("Home did not close") { home.isDestroyed }
     }
