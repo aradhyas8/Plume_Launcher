@@ -640,6 +640,14 @@ class ValuesTest {
         assertEquals(setOf("topBar.focused", "cue.state", "settings.area"), part(text).whens.single().tests.keys)
     }
 
+    @Test fun holdMenusCanStandBesideTheHeldItem() {
+        assertFalse(parse(col(go)).besideMenus)
+        assertFalse(parse(col(go), """"style":{"menus":"above"},""").besideMenus)
+        assertTrue(parse(col(go), """"style":{"menus":"beside"},""").besideMenus)
+        refused(col(go), """"style":{"menus":"left"},""", "style.menus has an unknown value")
+        refused(col(go), """"style":{"menu":"beside"},""", "Unknown key style.menu")
+    }
+
     @Test fun aContainerMayTakeItsInkFromAnotherNode() {
         val tree = { from: String -> col("""{"id":"day","type":"text","text":"{clock.date}"},{"type":"row","inkFrom":"$from","children":[{"type":"text","text":"{clock.time}"}]}""") }
         assertEquals("day", parse(tree("day")).layout.children[1].part!!.inkFrom)

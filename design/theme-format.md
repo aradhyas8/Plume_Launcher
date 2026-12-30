@@ -201,6 +201,7 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
 | | `panel` | | `edge`, `float` (only with `view: "wide"`) | `edge` |
 | | `focus` | | `glass`, `solid` | `glass` |
+| | `menus` | | `above`, `beside` | `above` |
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -217,6 +218,9 @@ corners, and the name and the help of the focused row stand under it. Each row i
 **Theme settings** and **Themes** are on the first page. The pane follows the user's **Glass** setting.
 `settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
 pictures keep the glass focus.
+`menus`: where a hold menu stands. `above` (default) puts it over the start edge of what is held. With `beside` it is centred above a
+small item; at the end side (or the other side) of an item that is wider than the menu or has no room above; under one as wide as
+the screen, or at its foot when there is no room. Right-to-left layouts mirror the side order.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
@@ -241,7 +245,7 @@ A D-pad key is judged on the boxes views have when their motion is done, not whe
 No component is mandatory beyond §2's "one of `apps`, `cards`, `topBar`", so the engine keeps Settings
 reachable:
 
-1. Hold **OK** on any app tile or card: the last hold-menu item is **Plume settings**.
+1. Hold **OK** on any app tile, card or theme control: the last hold-menu item is **Plume settings**.
 2. With nothing on Home to focus, **OK** opens Plume settings.
 3. The Settings panel is not part of a theme. Its Themes row returns to Classic.
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
@@ -465,7 +469,9 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
   from the side its `gravity` names. It stays as laid out when the land does not reach it or is not clear, and
   in front when the land hides too much at any size. The fit is for the place the layout gives it, before `x`, `y` and `scale`; give the stack a fixed width, or
   it is fitted again when a text in it changes its width.
-- A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile.
+- A control gets Plume's focus lift and a hold-OK menu with Plume settings, like an app tile. The menu also has **Theme settings** when the
+  theme has settings, and **Clock & weather** when the control's `label` has a `clock.` value. A control that opens a panel (`open:`) has
+  no menu: holding OK opens the panel too.
 
 ### 13.2 Pictures
 

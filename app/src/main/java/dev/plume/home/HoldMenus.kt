@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.Toast
 import dev.plume.MainActivity
+import dev.plume.MainActivity.RowStyle
 import dev.plume.R
 import dev.plume.home.App
 import dev.plume.home.AppPictures
@@ -40,6 +41,10 @@ import dev.plume.settings.showPage
 import dev.plume.settings.page
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.settingsRow
+import dev.plume.settings.renderSettings
+import dev.plume.settings.settings
+import dev.plume.settings.showThemeSettings
+import dev.plume.theme.Act
 
 internal fun MainActivity.fireHold(v: View) {
     holdFired = true
@@ -65,8 +70,20 @@ internal fun MainActivity.onHold(v: View) {
         v === isl.cue -> isl.hold()
         // Any other view on Home (a theme can bring its own): at least a way to Plume settings. Not over a panel, a menu or an edit.
         settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && activeMenu == null && setupDialog == null &&
-            !homeApps.editing && !homeTop.editing && v.isShown ->
-            holdMenu(v, listOf(getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }))
+            !homeApps.editing && !homeTop.editing && v.isShown -> {
+            val part = parts?.partOf(v)
+            if (part?.action?.act == Act.OPEN) return runAction(part.action, v) // a button of a panel: held is pressed
+            val rows = listOfNotNull(
+                if (part?.label?.live.orEmpty().any { it.startsWith("clock.") }) AppAction(R.drawable.ms_partly_cloudy_day, getString(R.string.section_clock_weather)) {
+                    unlock { showPanel(); renderSettings(R.string.weather) }
+                } else null,
+                if (part != null && homePack.states.settings().isNotEmpty()) AppAction(R.drawable.ms_palette, getString(R.string.theme_settings)) {
+                    unlock { showPanel(); showThemeSettings(-1) }
+                } else null,
+                AppAction(R.drawable.ic_tune, getString(R.string.plume_settings)) { unlock { openLauncherSettings() } },
+            )
+            holdMenu(v, rows.map { it.name to it.run }, icons = rows.map { it.icon })
+        }
     }
 }
 
@@ -99,7 +116,7 @@ internal fun MainActivity.appMenu(v: View) {
         if (canUninstall(pkg)) AppAction(R.drawable.ms_delete, getString(R.string.uninstall)) { uninstall(pkg) } else null,
         settings,
     )
-    if (homeApps.iconColumn()) columnActions(v, actions) else holdMenu(v, actions.map { it.name to it.run })
+    if (homeApps.iconColumn()) columnActions(v, actions) else holdMenu(v, actions.map { it.name to it.run }, icons = actions.map { it.icon })
 }
 
 /** Apps the user installed, and system apps that have an update on top. Never Plume or an HDMI tile. */
@@ -179,21 +196,21 @@ internal fun MainActivity.uninstall(pkg: String) {
 
 /** Hold OK on a Continue Watching card: hide the show, or open its app rather than the episode. */
 internal fun MainActivity.watchMenu(v: View, p: Prog) {
-    holdMenu(v, listOfNotNull(
-        if (locked()) null else getString(R.string.remove_from_cw) to { homeCards.hideWatch(p) },
-        if (!locked()) null else getString(R.string.unlock_to_edit) to { unlock { v.requestFocus(); watchMenu(v, p) } },
+    val actions = listOfNotNull(
+        if (locked()) null else AppAction(R.drawable.ms_visibility_off, getString(R.string.remove_from_cw)) { homeCards.hideWatch(p) },
+        if (!locked()) null else AppAction(R.drawable.ms_lock, getString(R.string.unlock_to_edit)) { unlock { v.requestFocus(); watchMenu(v, p) } },
         p.pkg?.let { pkg ->
-            getString(R.string.open_app) to {
+            AppAction(R.drawable.ms_open_in_new, getString(R.string.open_app)) {
                 (packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg))
                     ?.let { startActivity(it) }
                 Unit
             }
         },
-        getString(R.string.plume_settings) to { unlock { openLauncherSettings() } }, // §4.7: settings from any card
-    ))
+        AppAction(R.drawable.ic_tune, getString(R.string.plume_settings)) { unlock { openLauncherSettings() } }, // §4.7: settings from any card
+    )
+    holdMenu(v, actions.map { it.name to it.run }, icons = actions.map { it.icon })
 }
 
-/** A small Plume-styled menu just above [anchor] (under it when [below]); Back closes it. [rows] builds its rows. */
 /** The card under a menu or the top bar's edit panel: glass, or the theme's solid card. */
 internal fun MainActivity.menuSurface(glassRound: Int = 14, solidRound: Int = 12): LinearLayout = if (glassActive()) glassSurface(dp(glassRound).toFloat()) else LinearLayout(this).apply {
     background = if (dark) rimCard(dp(solidRound), false, solid = true) else GradientDrawable().apply {
@@ -203,6 +220,43 @@ internal fun MainActivity.menuSurface(glassRound: Int = 14, solidRound: Int = 12
     elevation = if (dark) 0f else dp(8).toFloat()
 }
 
+/** Menu width: as wide as its rows, at least as wide as the anchor up to [minWidth], and never wider than [limit]. */
+internal fun menuWidth(measured: Int, anchor: Int, minWidth: Int, limit: Int): Int =
+    measured.coerceIn(minOf(anchor, minWidth), maxOf(anchor, minWidth)).coerceAtMost(limit)
+
+/** Menu left edge: over the anchor's start edge, or centred on an anchor wider than the menu; inside the window and [inset] on the end edge. */
+internal fun menuX(anchorLeft: Int, anchorWidth: Int, menuWidth: Int, windowWidth: Int, inset: Int, rtl: Boolean = false): Int {
+    val natural = if (anchorWidth > menuWidth) anchorLeft + (anchorWidth - menuWidth) / 2
+        else if (rtl) anchorLeft + anchorWidth - menuWidth else anchorLeft
+    val low = if (rtl) inset else 0
+    val high = if (rtl) windowWidth - menuWidth else windowWidth - inset - menuWidth
+    return natural.coerceIn(minOf(low, high), maxOf(low, high))
+}
+
+/**
+ * Where a menu of [w] x [h] stands with `style.menus: "beside"`: centred above a small item; at the end side (or the other side)
+ * of one wider than the menu or with no room above; else under it, over it, or at its foot. It keeps [side] and [edge] free.
+ * In [rtl] the side after the item in reading direction is tried first. Gives x and y.
+ */
+internal fun menuBeside(left: Int, top: Int, width: Int, height: Int, w: Int, h: Int, windowW: Int, windowH: Int, side: Int, edge: Int, gap: Int, rtl: Boolean = false): Pair<Int, Int> {
+    val x = (left + (width - w) / 2).coerceIn(side, maxOf(side, windowW - side - w))
+    val above = top - gap - h
+    if (width <= w && above >= edge) return x to above
+    val y = (if (width <= w) top else top + height - h).coerceIn(edge, maxOf(edge, windowH - edge - h))
+    val after = left + width + gap
+    val before = left - gap - w
+    if (!rtl) {
+        if (after + w <= windowW - side) return after to y
+        if (before >= side) return before to y
+    } else {
+        if (before >= side) return before to y
+        if (after + w <= windowW - side) return after to y
+    }
+    val below = top + height + gap
+    return x to if (below + h <= windowH - edge) below else if (above >= edge) above else y
+}
+
+/** A small Plume-styled menu just above [anchor] (under it when [below]); Back closes it. [rows] builds its rows. */
 internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: (dismiss: () -> Unit) -> List<View>) {
     val list = menuSurface()
     list.orientation = LinearLayout.VERTICAL
@@ -216,28 +270,31 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
         })
         row.minimumHeight = dp(40)
     }
-    // As wide as the longest item, never narrower than the tile or card it opens from.
+    // As wide as the longest item, never narrower than the tile or card it opens from (up to 360 dp).
     // A very long translation wraps onto two lines instead of stretching across the screen.
     list.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
     // A large anchor (a wide card) must not make a menu wider than the screen.
-    menu.width = list.measuredWidth.coerceIn(anchor.width, maxOf(anchor.width, dp(360))).coerceAtMost(anchor.rootView.width - dp(96))
+    menu.width = menuWidth(list.measuredWidth, if (homePack.besideMenus) 0 else anchor.width, dp(360), anchor.rootView.width - dp(96))
     list.measure(View.MeasureSpec.makeMeasureSpec(menu.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
     val at = IntArray(2).also { anchor.getLocationInWindow(it) }
     menu.elevation = if (dark) 0f else dp(8).toFloat()
-    // Over the anchor's left edge, but kept 48 dp inside the window's right edge.
-    val x = minOf(at[0], anchor.rootView.width - dp(48) - menu.width).coerceAtLeast(0)
+    val rtl = anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    // Over the anchor's start edge, or centred on an anchor wider than the menu; kept 48 dp inside the window's end edge.
+    val x = menuX(at[0], anchor.width, menu.width, anchor.rootView.width, dp(48), rtl)
     // Above the anchor, or under it when [below]; never off the top or the bottom of the window.
     val y = (if (below) at[1] + anchor.height + dp(8) else at[1] - list.measuredHeight - dp(8))
         .coerceAtMost(anchor.rootView.height - list.measuredHeight - dp(8)).coerceAtLeast(dp(8))
-    menu.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
+    val place = if (below || !homePack.besideMenus) x to y else menuBeside(at[0], at[1], anchor.width, anchor.height, menu.width, list.measuredHeight,
+        anchor.rootView.width, anchor.rootView.height, dp(48), dp(27), dp(24), rtl)
+    menu.showAtLocation(anchor, Gravity.NO_GRAVITY, place.first, place.second)
     list.getChildAt(0).requestFocus()
 }
 
-/** A menu of [items]. [holds] (by position, null for none) is what holding OK on an item does. */
-internal fun MainActivity.holdMenu(anchor: View, items: List<Pair<String, () -> Unit>>, below: Boolean = false, holds: List<(() -> Unit)?> = emptyList()) =
+/** A menu of [items]. [holds] (by position, null for none) is what holding OK on an item does; [icons] (by position, null for none) goes in front. */
+internal fun MainActivity.holdMenu(anchor: View, items: List<Pair<String, () -> Unit>>, below: Boolean = false, holds: List<(() -> Unit)?> = emptyList(), icons: List<Int?> = emptyList()) =
     popupMenu(anchor, below) { dismiss ->
         items.mapIndexed { i, (name, action) ->
-            settingsRow(name, "") { dismiss(); action() }.also { row -> holds.getOrNull(i)?.let { onHoldOk(row) { dismiss(); it() } } }
+            settingsRow(name, "", style = icons.getOrNull(i)?.let { RowStyle(icon = it) }) { dismiss(); action() }.also { row -> holds.getOrNull(i)?.let { onHoldOk(row) { dismiss(); it() } } }
         }
     }
 

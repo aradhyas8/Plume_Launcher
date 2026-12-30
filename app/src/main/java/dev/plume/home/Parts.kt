@@ -282,6 +282,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
 
     fun state(name: String): String? = states[name]
 
+    /** The part of the control [v]; null for anything else. */
+    fun partOf(v: View): Part? = groups[v]?.control?.part
+
     /** A plain state: update the views. A setting: save it, then build Home again with it. */
     fun setState(name: String, value: String) {
         val state = pack.states.firstOrNull { it.name == name } ?: return

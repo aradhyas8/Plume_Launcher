@@ -29,6 +29,8 @@ internal data class Pack(
     val floatSettings: Boolean = false,
     /** The settings row in focus is a white plate with dark text, in dark mode too. */
     val solidSettings: Boolean = false,
+    /** Hold menus stand beside the held item ([dev.plume.home.menuBeside]), not over its start edge. */
+    val besideMenus: Boolean = false,
 ) {
     /** Any node has a part or an item. */
     val custom: Boolean = layout.custom
@@ -232,7 +234,8 @@ internal object ThemeFile {
             val float = given(room, "panel", "style.settings.panel")?.let { choice(it, "style.settings.panel", ThemeSchema.STYLE_SETTINGS_PANELS) } == "float"
             if (float && !wide) fail("style.settings.panel: \"float\" is only for view \"wide\"")
             val solid = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) } == "solid"
-            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid)
+            val beside = given(styles, "menus", "style.menus")?.let { choice(it, "style.menus", ThemeSchema.STYLE_MENUS) } == "beside"
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid, besideMenus = beside)
         }
 
         // ---- motion and looks ----
