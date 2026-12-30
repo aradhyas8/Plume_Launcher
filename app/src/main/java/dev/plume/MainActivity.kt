@@ -57,7 +57,6 @@ import dev.plume.theme.THEME_PACK
 import dev.plume.theme.THEME_RELEASE
 import dev.plume.theme.ThemeLoad
 import dev.plume.theme.Vocab
-import dev.plume.theme.loadThemePack
 import dev.plume.theme.themeGuard
 import dev.plume.ui.openStream
 import android.animation.ValueAnimator
@@ -204,9 +203,9 @@ import dev.plume.settings.WideHome
 import dev.plume.settings.keepFocusStates
 import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
-import dev.plume.settings.themeSettingKeys
 import dev.plume.settings.themeSettings
 import dev.plume.settings.sharedSettings
+import dev.plume.settings.readTheme
 import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
 import dev.plume.settings.renderSettings
@@ -252,6 +251,8 @@ class MainActivity : Activity() {
     /** The single entry point for theme files, pictures and previews, bundled and installed. */
     internal val themeAssets by lazy { ThemeAssets(applicationContext) }
     internal lateinit var homePack: Pack
+    /** Plume's values used when [homePack] was last read; refresh parses only when one of its `from` values changes. */
+    internal var sharedUsed: Map<String, String> = emptyMap()
     /** The Themes page was asked for and its list is being read. */
     internal var readingThemes = false
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
@@ -648,6 +649,7 @@ class MainActivity : Activity() {
      * that does not work, a new Activity reads the stored choice, as at any start.
      */
     internal fun showPack(next: Pack, reopenAt: Int? = null) {
+        sharedUsed = sharedSettings()
         if (wantDark() != dark) applyGlass(wantDark()) // an open settings page is closed or drawn again below
         if (swapHome(next, reopenAt)) return
         if (reopenAt != null) prefs.edit().putBoolean("reopen_settings", true).putInt("reopen_settings_at", reopenAt).commit()
@@ -1015,23 +1017,17 @@ class MainActivity : Activity() {
         names = setOf("focus", "always", "never"), icons = ICONS.keys)
 
     /**
-     * The theme [id] with the user's settings, else with its start values, else from its older release, else Classic. Settings that
-     * do not read together are deleted for a theme in the APK. An installed theme keeps them: its next release may read with them.
+     * The theme [id] by the fallback order: stored settings with Plume's values, start settings with Plume's values, start
+     * settings with the `from` defaults; then its older release, then Classic. Settings are kept when Plume's values made
+     * the combination fail, and cleared for a theme in the APK only when they fail with the defaults too.
      */
-    private fun loadHome(id: String): ThemeLoad {
-        val all = prefs.all
-        val shared = sharedSettings()
-        val load = loadThemePack(id, themeVocab(), themeAssets::json, { themeSettings(all, it) }, themeLocale(), shared)
-        if (load.pack == id) return load
-        if (themeSettings(all, id).isNotEmpty()) {
-            val start = loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale(), shared)
-            if (start.reason == null) {
-                android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored: ${load.reason}")
-                if (themeAssets.bundled(id)) prefs.edit().apply { for (key in themeSettingKeys(all, id)) remove(key) }.apply()
-                return start
-            }
-        }
-        return if (olderRelease(id, load.reason)) loadHome(id) else load
+    internal fun loadHome(id: String, shared: Map<String, String> = sharedSettings()): ThemeLoad {
+        sharedUsed = shared
+        val read = readTheme(id, themeSettings(prefs.all, id), shared)
+        read.pack?.let { return ThemeLoad(it, id) }
+        if (olderRelease(id, read.reason)) return loadHome(id)
+        val classic = readTheme(CLASSIC_PACK, themeSettings(prefs.all, CLASSIC_PACK), shared)
+        return ThemeLoad(classic.pack, CLASSIC_PACK, if (classic.pack != null) read.reason else "${read.reason}; classic: ${classic.reason}")
     }
 
     /** True when an older release of the installed theme [id] takes over from the one that failed; it is counted as a new start. */
@@ -1059,7 +1055,7 @@ class MainActivity : Activity() {
         }
         if (!startValues && !themeAssets.bundled(id) && themeSettings(prefs.all, id).isNotEmpty()) {
             android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored", e)
-            homePack = checkNotNull(loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale(), sharedSettings()).theme)
+            homePack = checkNotNull(readTheme(id, emptyMap(), sharedSettings()).pack)
             return buildHome(startValues = true)
         }
         return buildClassicHome(e)
@@ -1070,7 +1066,7 @@ class MainActivity : Activity() {
         if (homePack.id == CLASSIC_PACK) throw e
         android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)
         toast(getString(R.string.theme_pack_fallback), long = true, system = true)
-        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale(), sharedSettings()).theme)
+        homePack = checkNotNull(readTheme(CLASSIC_PACK, emptyMap(), sharedSettings()).pack)
         parts = null
         return HomeBuilder.buildHome(this, homePack)
     }

@@ -90,6 +90,11 @@ internal fun readPack(id: String, vocab: Vocab, read: (String) -> ByteArray?): P
 internal fun readPack(
     id: String, vocab: Vocab, read: (String) -> ByteArray?,
     settings: (String) -> Map<String, String>, locale: String, shared: Map<String, String> = emptyMap(),
+): Pair<Pack?, String?> = readOnce(id, vocab, read, settings(id), locale, shared)
+
+private fun readOnce(
+    id: String, vocab: Vocab, read: (String) -> ByteArray?,
+    settings: Map<String, String>, locale: String, shared: Map<String, String>,
 ): Pair<Pack?, String?> {
     if (!ThemeFile.ID.matches(id)) return null to "Theme pack \"$id\" is not a valid id"
     val bytes = try {
@@ -99,8 +104,28 @@ internal fun readPack(
     } ?: return null to "Theme pack \"$id\" is missing"
 
     return try {
-        ThemeFile.parse(bytes, id, vocab, settings(id), locale, shared) to null
+        ThemeFile.parse(bytes, id, vocab, settings, locale, shared) to null
     } catch (e: Exception) {
         null to "Theme pack \"$id\" is invalid: ${e.message}"
     }
+}
+
+/** A theme read by the fallback order: a pack when one read, and the first failure reason. [settingsFault]: stored settings fail even with the `from` defaults. */
+internal data class ThemeFallback(val pack: Pack?, val reason: String? = null, val settingsFault: Boolean = false)
+
+/**
+ * Reads [id] with its stored settings and [shared] Plume values; on failure its start settings and [shared]; on failure
+ * its start settings and the default of every `from` state. Null only when all three fail.
+ */
+internal fun readThemeFallback(
+    id: String, vocab: Vocab, read: (String) -> ByteArray?,
+    stored: Map<String, String>, locale: String, shared: Map<String, String>,
+): ThemeFallback {
+    val (first, reason) = readOnce(id, vocab, read, stored, locale, shared)
+    if (first != null) return ThemeFallback(first)
+    var result = if (stored.isEmpty()) first to reason else readOnce(id, vocab, read, emptyMap(), locale, shared)
+    if (result.first == null) result = readOnce(id, vocab, read, emptyMap(), locale, emptyMap())
+    val pack = result.first ?: return ThemeFallback(null, result.second ?: reason)
+    val fault = stored.isNotEmpty() && readOnce(id, vocab, read, stored, locale, emptyMap()).first == null
+    return ThemeFallback(pack, reason, fault)
 }

@@ -246,9 +246,11 @@ reachable:
 3. The Settings panel is not part of a theme. Its Themes row returns to Classic.
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
    while a non-Classic pack builds, or two crashes within ten minutes, store Classic and show a toast. Classic itself is not guarded.
-5. An installed theme goes back to its older release before Classic: at once when the newer one does not parse or build, at the
-   next start after two deaths or crashes. With no older release, one that does not build with the stored settings is built with
-   its start values. The failed release is marked for this version of Plume (`<release>.bad`), is refused
+5. Reading a theme tries its stored settings with Plume's current values, then its start values with Plume's current
+   values, then its start values with the default of every `from` state (§11). Only when all three fail does an installed
+   theme go back to its older release before Classic: at once when the newer one does not parse or build, at the
+   next start after two deaths or crashes. With no older release, one that does not build is still tried with its start
+   values. The failed release is marked for this version of Plume (`<release>.bad`), is refused
    when it is installed again, and is tried again by another version of Plume. Crashes count for one release only. The only
    release of a theme is never marked, so the theme can always be chosen again.
 6. When none of an installed theme's files read, for example on a new TV after a restored backup, Classic is shown with one
@@ -383,7 +385,7 @@ hidden because the cards' parent is a `stack`.
 - Stored values that read alone and not together leave the theme at its start values. They are deleted for a theme in the APK
   and kept for an installed one, until the user changes a setting: its next release may read with them.
 - With `"focus": true` the state follows focus: `"area": { "values": ["content", "sidebar"], "focus": true }`. Each value is the id of a node outside items (a component, a `list`, a control, a row, a column or a stack), also one that a setting leaves out. The state is the first value that has focus inside it, and keeps its last value when none has, so it holds while Settings or a hold menu is open. It starts at the first value. It is refused with `setting`, and `set:` and `next:` on it are refused (§16). A node that tests this state is never hidden while focus is inside it; it hides once focus has left. So two nodes that hide each other on focus do not loop.
-- With `from`, a state reads one of Plume's own settings instead of listing `values`: `"style": { "from": "iconStyle" }`. The sources and their values, with the first as the default, are: `iconStyle` (`mono`, `colour`, `banner`, `bannermono`), `rowSize` (`standard`, `large`, `largest`), `clockSize` (`medium`, `small`, `large`), `clockFace` (`light`, `bold`, `serif`) and `wallpaper` (`other`, `shows`). `shows` is the Shows wallpaper; `other` is any other wallpaper. `from` is refused with `values`, `setting` or `focus`; an unknown source and two states with the same source are refused. Such a state is not a theme setting: it is not on the Theme settings page, is not stored, Reset does not touch it, and `set:` and `next:` on it are refused (§16). Its value is read while the file is read; when the Plume setting changes, Home is read again with the new value. A change is checked with the theme's stored settings first; if the theme would not read with the new value, the preference is not written and Home stays as it was. A missing or unknown source value takes the default. The package checker tries every combination of the five sources, so a combination cannot pass just because each value works alone.
+- With `from`, a state reads one of Plume's own settings instead of listing `values`: `"style": { "from": "iconStyle" }`. The sources and their values, with the first as the default, are: `iconStyle` (`mono`, `colour`, `banner`, `bannermono`), `rowSize` (`standard`, `large`, `largest`), `clockSize` (`medium`, `small`, `large`), `clockFace` (`light`, `bold`, `serif`) and `wallpaper` (`other`, `shows`). `shows` is the Shows wallpaper; `other` is any other wallpaper. `from` is refused with `values`, `setting` or `focus`; an unknown source and two states with the same source are refused. Such a state is not a theme setting: it is not on the Theme settings page, is not stored, Reset does not touch it, and `set:` and `next:` on it are refused (§16). Its value is read while the file is read. A missing or unknown source value takes the default; stored Plume values keep their own form (for example `38` for the small clock, or the old Colour switch). A theme never blocks a Plume setting: a change is always stored, and Home is read again once when a value the theme reads changes. Reading a theme always ends in a valid Home: stored settings with Plume's current values, else start values with Plume's current values, else start values with the default of every `from` state. Stored settings are cleared for a bundled theme only when they fail with those defaults too. Choosing a Plume setting's default while the theme reads it removes the stored preference, so another theme keeps its own default. A wallpaper picked in Settings is applied when Settings closes. The package checker reads the file with its defaults, then once for each other value of each setting and each `from` state alone; its cost is linear, not a product.
 
 ## 12. Components and `use`
 
@@ -725,8 +727,8 @@ A row, column or stack with `panel: "<name>"` is hidden until the action `open:<
 ## 21. Checking a pack
 
 - `BundledPacksTest` parses every bundled pack; add the new pack's expectations there.
-- `SamplePacksTest` runs `ThemeFile.check` on the samples: the file is read once with the start values and once
-  for each other value of each setting, and the first fault stops it. A theme with settings should pass the same call.
+- `SamplePacksTest` runs `ThemeFile.check` on the samples: the file is read once with the start values, once
+  for each other value of each setting and once for each other value of each `from` state alone, and the first fault stops it. A theme with settings or `from` states should pass the same call.
 - `ThemePartsCheck` (emulator) builds both samples on a real Home, light and dark: the D-pad reaches every control in six
   presses with no dead end, hold OK opens the Plume settings menu on a control, a list item and an app, each setting
   changes the layout and survives a recreate, text changes on a tick without a layout pass, font scale 1.3 and a mirrored

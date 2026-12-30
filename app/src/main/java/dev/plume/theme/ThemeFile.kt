@@ -1,5 +1,6 @@
 package dev.plume.theme
 
+import dev.plume.settings.sharedSource
 import dev.plume.ui.Face
 import dev.plume.ui.Focus
 import dev.plume.ui.Shape
@@ -108,32 +109,23 @@ internal object ThemeFile {
     }
 
     /**
-     * Reads the file with the start values, each other value of each theme setting, and every combination of Plume's
-     * shared sources; throws at the first fault. For tests and tools. Shared sources are five fixed lists (at most 216
-     * combinations), so this stays bounded and does not multiply the theme's own settings.
+     * Reads the file with the start values, each other value of each theme setting, and each other value of each
+     * `from` state alone; throws at the first fault. For tests and tools; linear in the settings and `from` values.
      */
-    fun check(bytes: ByteArray, folder: String, vocab: Vocab) {
+    fun check(bytes: ByteArray, folder: String, vocab: Vocab, onParse: () -> Unit = {}) {
+        onParse()
         val base = parse(bytes, folder, vocab)
-        for (state in base.states) if (state.title != null) {
-            for (value in state.values.drop(1)) parse(bytes, folder, vocab, mapOf(state.name to value))
-        }
-        val shared = base.states.filter { it.from != null }
-        val chosen = HashMap<String, String>()
-        fun each(at: Int) {
-            if (at == shared.size) {
-                if (chosen.isNotEmpty()) parse(bytes, folder, vocab, shared = chosen)
-                return
+        for (state in base.states) {
+            if (state.title != null) for (value in state.values.drop(1)) {
+                onParse()
+                parse(bytes, folder, vocab, mapOf(state.name to value))
             }
-            val state = shared[at]
-            val source = state.from!!
-            each(at + 1)
+            val source = state.from ?: continue
             for (value in state.values.drop(1)) {
-                chosen[source] = value
-                each(at + 1)
+                onParse()
+                parse(bytes, folder, vocab, shared = mapOf(source to value))
             }
-            chosen.remove(source)
         }
-        each(0)
     }
 
     /** Counts `{` outside strings; org.json would recurse without a bound. Arrays are not counted: the
@@ -397,7 +389,7 @@ internal object ThemeFile {
                     if (present(json, "values")) fail("$path.from: a state from Plume's settings cannot have values")
                     if (present(json, "setting")) fail("$path.from: a state from Plume's settings cannot be a setting")
                     if (present(json, "focus")) fail("$path.from: a state from Plume's settings cannot follow focus")
-                    val list = ThemeSchema.SHARED_SOURCES[from] ?: fail("$path.from has an unknown source \"$from\"")
+                    val list = sharedSource(from)?.values ?: fail("$path.from has an unknown source \"$from\"")
                     if (!sources.add(from)) fail("$path.from repeats the source \"$from\"")
                     result.add(State(name, list, from = from))
                     continue

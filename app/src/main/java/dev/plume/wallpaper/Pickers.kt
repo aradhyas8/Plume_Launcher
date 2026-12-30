@@ -78,7 +78,6 @@ import dev.plume.MainActivity.Companion.FETCH_OK
 import dev.plume.MainActivity.Companion.SHOW_MAX
 import dev.plume.MainActivity.Companion.READ_PHOTOS
 import dev.plume.MainActivity.Companion.MEDIA_REQUEST
-import dev.plume.settings.applySharedPrefs
 import dev.plume.settings.wallpaperThumb
 import dev.plume.settings.icon
 import dev.plume.settings.panelFocus
@@ -798,29 +797,27 @@ internal fun MainActivity.removeVideo(forDark: Boolean, files: List<File>, focus
 
 internal fun MainActivity.setWallpaper(forDark: Boolean, choice: String, selected: Set<Long> = emptySet(), firstPhoto: Long? = null,
                          decodedUpload: Bitmap? = null) {
-    applySharedPrefs(mapOf("wp_light" to choice, "wp_dark" to choice), R.string.wallpaper) {
-        prefs.edit().putString("wp_dark", choice).putString("wp_light", choice)
-            .putLong(photoAtKey(), System.currentTimeMillis()).apply {
-                if (firstPhoto == null) remove(photoKey()) else putLong(photoKey(), firstPhoto)
-                remove("wp_previous_photo")
-                if (selected.isEmpty()) remove("wp_selected_photos")
-                else putStringSet("wp_selected_photos", selected.mapTo(mutableSetOf()) { it.toString() })
-            }.apply()
-        io.execute { deck.clear() }
-        scheduleWallpaperTick()
-        Bing.dropIfUnused(applicationContext, prefs) // choosing another wallpaper deletes the Bing picture at once
-        if (choice == Bing.CHOICE) Bing.refresh(applicationContext, prefs, force = true)
-        dropShowsIfUnused()
-        if (choice == ShowsWall.CHOICE) {
-            prefs.edit().remove("wp_show_key").putLong("wp_show_at", 0).apply()
-            refreshShows()
-        }
-        if (prefs.getBoolean("video_keep_one", false)) {
-            wallpaperDir()?.let { cleanUnusedVideoWallpapers(it) }
-        }
-        updateFeatured()
-        loadWallpaper(decodedUpload)
+    prefs.edit().putString("wp_dark", choice).putString("wp_light", choice)
+        .putLong(photoAtKey(), System.currentTimeMillis()).apply {
+            if (firstPhoto == null) remove(photoKey()) else putLong(photoKey(), firstPhoto)
+            remove("wp_previous_photo")
+            if (selected.isEmpty()) remove("wp_selected_photos")
+            else putStringSet("wp_selected_photos", selected.mapTo(mutableSetOf()) { it.toString() })
+        }.apply()
+    io.execute { deck.clear() }
+    scheduleWallpaperTick()
+    Bing.dropIfUnused(applicationContext, prefs) // choosing another wallpaper deletes the Bing picture at once
+    if (choice == Bing.CHOICE) Bing.refresh(applicationContext, prefs, force = true)
+    dropShowsIfUnused()
+    if (choice == ShowsWall.CHOICE) {
+        prefs.edit().remove("wp_show_key").putLong("wp_show_at", 0).apply()
+        refreshShows()
     }
+    if (prefs.getBoolean("video_keep_one", false)) {
+        wallpaperDir()?.let { cleanUnusedVideoWallpapers(it) }
+    }
+    updateFeatured()
+    loadWallpaper(decodedUpload)
 }
 
 // ---------- shows wallpaper (see ShowsWall) ----------

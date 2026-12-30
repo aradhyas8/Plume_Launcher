@@ -17,7 +17,6 @@ import dev.plume.home.prefersDark
 import dev.plume.home.rimCard
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
-import dev.plume.settings.SharedEdit
 import dev.plume.settings.refreshShared
 import dev.plume.ui.GLASS_GREY
 import dev.plume.ui.lookOf
@@ -26,10 +25,7 @@ import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.glassLook
 
 /** Light/dark from the launcher's theme setting; shared with the Gallery screensaver. Wallpaper: dark on a dark picture. */
-internal fun prefersDark(prefs: SharedPreferences) = prefersDark(prefs, prefs.getString("theme", "light"))
-
-/** [prefersDark] with a pending theme value, for checking a change before storing it. */
-internal fun prefersDark(prefs: SharedPreferences, theme: String?) = when (theme) {
+internal fun prefersDark(prefs: SharedPreferences) = when (prefs.getString("theme", "light")) {
     "dark" -> true
     "wallpaper" -> prefs.getInt("glass_hue", GLASS_GREY).let { (it shr 16 and 0xFF) * 299 + (it shr 8 and 0xFF) * 587 + (it and 0xFF) * 114 } < 128_000
     "auto" -> autoDark(sunPlace(prefs), System.currentTimeMillis(), Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
@@ -56,11 +52,10 @@ internal fun MainActivity.modeNow() =
 
 /** Home in the mode it should have now, on the same screen (see [applyGlass]); nothing to do in most calls. */
 internal fun MainActivity.followMode() {
-    if (modeNow() == dark) return
-    when (refreshShared()) {
-        SharedEdit.Unchanged -> applyGlass()
-        is SharedEdit.Updated, is SharedEdit.Failed -> Unit
-    }
+    val mode = modeNow() != dark
+    // Settings rows update Home themselves; a wallpaper picked in the panel is applied when it closes, and the mode still follows.
+    if (settingsScrim.visibility == View.VISIBLE) { if (mode) applyGlass(); return }
+    if (!refreshShared() && mode) applyGlass()
 }
 
 /** The clock's digits only: the date keeps the system font, which has every language's month names. */

@@ -51,15 +51,6 @@ internal object ThemeSchema {
 
     val STATE_KEYS = setOf("values", "from", "setting", "focus")
     val SETTING_KEYS = setOf("title", "labels", "help", "icon")
-
-    /** Plume's own settings a state may read with `from`: each with its values, the first the default. */
-    val SHARED_SOURCES: Map<String, List<String>> = linkedMapOf(
-        "iconStyle" to listOf("mono", "colour", "banner", "bannermono"),
-        "rowSize" to listOf("standard", "large", "largest"),
-        "clockSize" to listOf("medium", "small", "large"),
-        "clockFace" to listOf("light", "bold", "serif"),
-        "wallpaper" to listOf("other", "shows"),
-    )
     val WHEN_KEYS = setOf("if", "set")
 
     val STYLE_KEYS = setOf("type", "space", "shape", "focus", "settings")

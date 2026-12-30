@@ -60,22 +60,10 @@ import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.ui.DARK_BG
 
-/** The Plume setting a row edits, for the rows a theme state can read with `from`. */
-private val ROW_SOURCES = mapOf(
-    R.string.clock_size to "clockSize",
-    R.string.clock_style to "clockFace",
-    R.string.row_size to "rowSize",
-    R.string.icon_style to "iconStyle",
-    R.string.wallpaper to "wallpaper",
-)
-
 /** A component-backed row is available only while its property can be edited, or while the theme reads its Plume setting. */
 internal fun MainActivity.showPropertyRow(row: Int): Boolean {
-    ROW_SOURCES[row]?.let { source -> if (homePack.states.any { it.from == source }) return true }
-    val prop = when (row) {
-        R.string.clock_size -> Prop.CLOCK_SIZE
-        R.string.clock_style -> Prop.CLOCK_FACE
-        R.string.row_size -> Prop.ROW_SIZE
+    if (readsSharedRow(row)) return true
+    val prop = sharedSourceOf(row)?.prop ?: when (row) {
         R.string.row_position -> Prop.ROW_ALIGN
         R.string.app_names -> Prop.NAMES
         R.string.show_row -> Prop.CARDS_SHOW

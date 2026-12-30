@@ -722,16 +722,16 @@ class ThemeFileTest {
         assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
     }
 
-    @Test fun checkFindsAFaultBehindCombinedPlumeSettingValues() {
-        val layout = JSONObject("""{"type":"column","children":[{"component":"apps","width":"fill",
-            "when":[{"if":{"style":"banner","clock":"large"},"set":{"visible":false}}]}]}""")
-        val bytes = classic()
-            .put("states", JSONObject("""{"style":{"from":"iconStyle"},"clock":{"from":"clockSize"}}"""))
-            .put("layout", layout).toString().toByteArray()
-        ThemeFile.parse(bytes, "classic", VOCAB)
-        ThemeFile.parse(bytes, "classic", VOCAB, shared = mapOf("iconStyle" to "banner"))
-        ThemeFile.parse(bytes, "classic", VOCAB, shared = mapOf("clockSize" to "large"))
-        assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
+    @Test fun checkReadsEachValueAloneAndItsParseCountIsLinear() {
+        val states = JSONObject("""{
+            "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
+            "style":{"from":"iconStyle"},"row":{"from":"rowSize"},"clock":{"from":"clockSize"},
+            "face":{"from":"clockFace"},"wall":{"from":"wallpaper"}}""")
+        val bytes = classic().put("states", states).toString().toByteArray()
+        var parses = 0
+        ThemeFile.check(bytes, "classic", VOCAB) { parses++ }
+        // defaults, one other value of the setting, and each other value of each `from` state alone
+        assertEquals(1 + 1 + 3 + 2 + 2 + 2 + 1, parses)
     }
 
     @Test fun sharedStateIsTestedLikeAnyStateAndRefusesUnknownValues() {

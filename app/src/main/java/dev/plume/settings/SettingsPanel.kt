@@ -245,53 +245,38 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
         R.string.clock_size to { d ->
-            val next = CLOCK_SIZES.keys.toList().step(settingValue(Prop.CLOCK_SIZE).toIntOrNull() ?: 48, d).toString()
-            val edit = applySharedPrefs(mapOf(Prop.CLOCK_SIZE.prefKey to next), R.string.clock_size) {
-                setValue(Prop.CLOCK_SIZE, next)
-            }
-            if (edit is SharedEdit.Unchanged) {
+            setValue(Prop.CLOCK_SIZE, CLOCK_SIZES.keys.toList().step(settingValue(Prop.CLOCK_SIZE).toIntOrNull() ?: 48, d).toString())
+            if (!refreshShared(R.string.clock_size)) {
                 layout.clock.time?.textSize = clockSize().toFloat()
                 layout.clock.time?.post { fitInk() } // the clock now covers other pixels
                 renderSettings(R.string.clock_size)
             }
         },
         R.string.clock_style to { d ->
-            val next = CLOCK_STYLES.keys.toList().step(settingValue(Prop.CLOCK_FACE), d)
-            val edit = applySharedPrefs(mapOf(Prop.CLOCK_FACE.prefKey to next), R.string.clock_style) {
-                setValue(Prop.CLOCK_FACE, next)
-            }
-            if (edit is SharedEdit.Unchanged) {
+            setValue(Prop.CLOCK_FACE, CLOCK_STYLES.keys.toList().step(settingValue(Prop.CLOCK_FACE), d))
+            if (!refreshShared(R.string.clock_style)) {
                 layout.clock.time?.typeface = clockFace()
                 layout.clock.time?.post { fitInk() } // the clock now covers other pixels
                 renderSettings(R.string.clock_style)
             }
         },
         R.string.icon_style to { d ->
-            val next = ICON_STYLES.keys.toList().step(homeApps.iconStyle(), d)
-            val edit = applySharedPrefs(mapOf("icon_style" to next), R.string.icon_style) {
-                prefs.edit().putString("icon_style", next).apply()
-            }
-            if (edit is SharedEdit.Unchanged) {
+            prefs.edit().putString("icon_style", ICON_STYLES.keys.toList().step(homeApps.iconStyle(), d)).apply()
+            if (!refreshShared(R.string.icon_style)) {
                 homeApps.renderApps()
                 renderSettings(R.string.icon_style)
             }
         },
         R.string.theme to { d ->
-            val next = THEMES.step(theme, d)
-            val edit = applySharedPrefs(mapOf("theme" to next), R.string.theme) {
-                prefs.edit().putString("theme", next).apply()
-            }
-            if (edit is SharedEdit.Unchanged) {
+            prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
+            if (!refreshShared(R.string.theme)) {
                 applyGlass(wantDark())
                 renderSettings(R.string.theme)
             }
         },
         R.string.row_size to { d ->
-            val next = ROW_SIZES.keys.toList().step(settingValue(Prop.ROW_SIZE), d)
-            val edit = applySharedPrefs(mapOf(Prop.ROW_SIZE.prefKey to next), R.string.row_size) {
-                setValue(Prop.ROW_SIZE, next)
-            }
-            if (edit is SharedEdit.Unchanged) {
+            setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(settingValue(Prop.ROW_SIZE), d))
+            if (!refreshShared(R.string.row_size)) {
                 homeApps.renderApps()
                 renderSettings(R.string.row_size)
             }
@@ -536,8 +521,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     }
     val on = { b: Boolean -> getString(if (b) R.string.on else R.string.off) }
     val uses = homePack.layout.uses()
-    val shared = { source: String -> homePack.states.any { it.from == source } }
     val hasApps = component(Component.APPS) != null
+    val readsIconStyle = readsSharedRow(R.string.icon_style)
+    val readsRowSize = readsSharedRow(R.string.row_size)
     // The wallpaper has its own page of pictures; the photo timer and the shows sources live there too.
     if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
     // In the order things sit on the home screen, top to bottom, then the TV itself.
@@ -547,12 +533,13 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val ownRows = listOfNotNull(R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.theme_pack)
     val appRow = if (hasApps) listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
         R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()
-    else listOfNotNull(R.string.icon_style.takeIf { shared("iconStyle") }, R.string.row_size.takeIf { shared("rowSize") })
+    else listOfNotNull(R.string.icon_style.takeIf { readsIconStyle }, R.string.row_size.takeIf { readsRowSize })
+    val appHeader = listOf(R.string.apps_in_row, R.string.row_position, R.string.icon_style, R.string.row_size)
+        .filter { it in appRow && showPropertyRow(it) }.mapNotNull { rows[it]?.second }.joinToString(" · ")
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
             listOf(R.string.theme) + (if (plain) emptyList() else ownRows.reversed()) + listOfNotNull(R.string.glass, R.string.app_animations.takeIf { uses.apps })),
-        Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
-            appRow),
+        Triple(R.string.section_app_row, appHeader, appRow),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", bottomKeys.filter { it != R.string.apps_when_hidden || homeCards.rowShow() != "always" }),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
@@ -643,9 +630,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         group(R.string.group_home_screen) +
         listOfNotNull(
             R.string.section_style,
-            R.string.section_app_row.takeIf { hasApps || shared("iconStyle") || shared("rowSize") },
+            R.string.section_app_row.takeIf { hasApps || readsIconStyle || readsRowSize },
             R.string.bottom_row.takeIf { component(Component.CARDS) != null },
-            R.string.section_clock_weather.takeIf { uses.clockSection() || shared("clockSize") || shared("clockFace") },
+            R.string.section_clock_weather.takeIf { uses.clockSection() || readsSharedRow(R.string.clock_size) || readsSharedRow(R.string.clock_style) },
             R.string.isl_section, R.string.section_screensaver,
         ).map(sectionRow) +
         group(R.string.group_tv) +

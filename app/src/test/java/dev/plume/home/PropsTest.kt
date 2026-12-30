@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import dev.plume.FakePrefs
 import dev.plume.theme.Component
 import dev.plume.theme.Items
 import dev.plume.theme.Node
@@ -119,5 +120,23 @@ class PropsTest {
         assertEquals("serif", Prop.CLOCK_FACE.overrideValue(clock("bold"), "serif"))
         assertNull(Prop.CLOCK_FACE.overrideValue(clock(), "light")) // Classic default: drop the pref
         assertEquals("bold", Prop.CLOCK_FACE.overrideValue(clock(), "bold"))
+    }
+
+    @Test fun choosingThePlumeDefaultForAThemeReadSettingRemovesThePreference() {
+        val cases = listOf(
+            Triple(Prop.CLOCK_SIZE, "clock_size", "48"),
+            Triple(Prop.CLOCK_FACE, "clock_style", "light"),
+            Triple(Prop.ROW_SIZE, "row_size", "standard"),
+        )
+        for ((prop, key, default) in cases) {
+            val prefs = FakePrefs().apply { values[key] = "something-else" }
+            prop.storeValue(prefs, null, default, read = true)
+            assertFalse(key, prefs.values.containsKey(key))
+            prop.storeValue(prefs, null, "not-default", read = true)
+            assertEquals(key, "not-default", prefs.values[key])
+        }
+        val prefs = FakePrefs().apply { values["clock_style"] = "bold" }
+        Prop.CLOCK_FACE.storeValue(prefs, clock("bold"), "bold", read = false)
+        assertFalse(prefs.values.containsKey("clock_style"))
     }
 }

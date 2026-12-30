@@ -17,7 +17,7 @@ internal class FakePrefs : SharedPreferences {
         override fun putLong(key: String?, value: Long) = also { values[key!!] = value }
         override fun putFloat(key: String?, value: Float) = throw UnsupportedOperationException()
         override fun putBoolean(key: String?, value: Boolean) = also { values[key!!] = value }
-        override fun remove(key: String?) = throw UnsupportedOperationException()
+        override fun remove(key: String?): SharedPreferences.Editor = also { values.remove(key) }
         override fun clear() = throw UnsupportedOperationException()
     }
     override fun getAll() = HashMap(values)

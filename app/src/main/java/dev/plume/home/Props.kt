@@ -1,6 +1,9 @@
 package dev.plume.home
 
+import android.content.SharedPreferences
 import dev.plume.MainActivity
+import dev.plume.settings.readsShared
+import dev.plume.settings.sharedSourceOf
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.Prop
@@ -29,22 +32,17 @@ internal fun MainActivity.value(prop: Prop): String {
 
 internal fun Prop.overrideValue(node: Node?, chosen: String) = chosen.takeUnless { it == (themeValue(node) ?: classic) }
 
-/** The Plume settings that a theme state can read with `from`, by the name it uses. */
-private val SHARED = mapOf(Prop.CLOCK_SIZE to "clockSize", Prop.CLOCK_FACE to "clockFace", Prop.ROW_SIZE to "rowSize")
-
 /** Whether the theme on screen reads [prop] itself: then the setting counts even when its component is missing or locks it. */
-private fun MainActivity.themeReads(prop: Prop) = SHARED[prop]?.let { source -> homePack.states.any { it.from == source } } == true
+private fun MainActivity.themeReads(prop: Prop) = readsShared(sharedSourceOf(prop)?.source)
 
 /** The value a settings row shows and steps from. [value] is what the component draws. */
 internal fun MainActivity.settingValue(prop: Prop): String =
     if (themeReads(prop)) prefs.getString(prop.prefKey, null) ?: prop.classic else value(prop)
 
-/** Keep the same global keys and types used by existing installs and settings backups. */
-internal fun MainActivity.setValue(prop: Prop, chosen: String) {
-    val node = component(prop.component)
-    val read = themeReads(prop)
-    if (!read && !prop.editable(node)) return
-    val override = if (read) chosen else prop.overrideValue(node, chosen)
+/** Keeps the same global keys and types used by existing installs and settings backups. */
+internal fun Prop.storeValue(prefs: SharedPreferences, node: Node?, chosen: String, read: Boolean) {
+    val prop = this
+    val override = overrideValue(if (read) null else node, chosen)
     prefs.edit().apply {
         when {
             override == null -> remove(prop.prefKey)
@@ -52,4 +50,11 @@ internal fun MainActivity.setValue(prop: Prop, chosen: String) {
             else -> putString(prop.prefKey, override)
         }
     }.apply()
+}
+
+internal fun MainActivity.setValue(prop: Prop, chosen: String) {
+    val node = component(prop.component)
+    val read = themeReads(prop)
+    if (!read && !prop.editable(node)) return
+    prop.storeValue(prefs, node, chosen, read)
 }

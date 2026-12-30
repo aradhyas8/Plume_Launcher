@@ -1,5 +1,6 @@
 package dev.plume.settings
 
+import dev.plume.FakePrefs
 import dev.plume.theme.Change
 import dev.plume.theme.Component
 import dev.plume.theme.Node
@@ -12,6 +13,7 @@ import dev.plume.theme.Template
 import dev.plume.theme.ThemeFile
 import dev.plume.theme.ThemeFileTest
 import dev.plume.theme.When
+import dev.plume.theme.readThemeFallback
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -134,37 +136,95 @@ class ThemeSettingsTest {
         assertEquals(emptyMap<String, String>(), shownSettings(all, mapOf("size" to "big", "style" to "banner"), mapOf("style" to "banner")))
     }
 
-    private val combinedBytes = """{"schema":1,"id":"sample","name":"Sample",
+    @Test fun everySharedSourceMapsValuesUnknownAndLegacy() {
+        for (source in SharedSource.entries) {
+            val prefs = FakePrefs().apply { values[source.pref] = "not-a-value" }
+            assertEquals(source.source, source.default, source.read(prefs))
+        }
+        fun read(source: String, vararg entries: Pair<String, Any>) =
+            sharedSource(source)!!.read(FakePrefs().apply { values.putAll(entries.toMap()) })
+        assertEquals("banner", read("iconStyle", "icon_style" to "banner"))
+        assertEquals("colour", read("iconStyle", "colour_icons" to true)) // the old Colour switch
+        assertEquals("largest", read("rowSize", "row_size" to "largest"))
+        assertEquals("small", read("clockSize", "clock_size" to "38")) // the stored sp values
+        assertEquals("large", read("clockSize", "clock_size" to "60"))
+        assertEquals("serif", read("clockFace", "clock_style" to "serif"))
+        assertEquals("shows", read("wallpaper", "wp_light" to "shows"))
+        assertEquals("shows", read("wallpaper", "theme" to "dark", "wp_dark" to "shows"))
+        assertEquals("other", read("wallpaper", "theme" to "dark", "wp_light" to "shows", "wp_dark" to "bing"))
+    }
+
+    private val fallbackBytes = """{"schema":1,"id":"sample","name":"Sample",
+        "states":{
+          "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
+          "style":{"from":"iconStyle"},
+          "clock":{"from":"clockSize"}},
+        "layout":{"type":"column","children":[
+          {"component":"apps","width":"fill",
+           "when":[
+             {"if":{"size":"small","style":"banner"},"set":{"width":"purple"}},
+             {"if":{"style":"bannermono","clock":"large"},"set":{"width":"purple"}}]}]}}""".toByteArray()
+
+    private val ownFaultBytes = """{"schema":1,"id":"sample","name":"Sample",
         "states":{
           "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
           "style":{"from":"iconStyle"}},
         "layout":{"type":"column","children":[
-          {"component":"apps","width":"fill","when":[{"if":{"size":"small","style":"banner"},"set":{"visible":false}}]}]}}""".toByteArray()
+          {"component":"apps","width":"fill","when":[{"if":{"size":"small"},"set":{"width":"purple"}}]}]}}""".toByteArray()
 
-    @Test fun failedSharedChangeLeavesStoredSettingsAndPreferencesAlone() {
+    @Test fun fallbackEndsAtStoredThenStartWithPlumeThenStartWithDefaults() {
+        val vocab = ThemeFileTest.VOCAB
+        fun read(stored: Map<String, String>, shared: Map<String, String>, bytes: ByteArray = fallbackBytes) =
+            readThemeFallback("sample", vocab, { bytes }, stored, "en", shared)
+
+        val first = read(mapOf("size" to "big"), mapOf("iconStyle" to "banner"))
+        assertEquals("big", first.pack!!.values["size"])
+        assertEquals("banner", first.pack!!.values["style"])
+        assertNull(first.reason)
+
+        // Stored settings + a failing Plume value end at step 2 and keep the stored settings.
         val stored = mapOf("size" to "small")
-        val pack = ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored)
-        var wrote = false
-        val edit = applySharedEdit(pack, mapOf("iconStyle" to "banner"), { shared ->
-            runCatching { ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored, shared = shared) }
-        }) { wrote = true }
-        assertTrue(edit is SharedEdit.Failed)
-        assertFalse(wrote)
+        val second = read(stored, mapOf("iconStyle" to "banner"))
+        assertEquals("big", second.pack!!.values["size"])
+        assertEquals("banner", second.pack!!.values["style"])
+        assertFalse(second.settingsFault)
+        assertEquals("small", stored["size"])
+        assertNotNull(second.reason)
+
+        // A failing Plume combination with the start values ends at step 3.
+        val third = read(mapOf("size" to "big"), mapOf("iconStyle" to "bannermono", "clockSize" to "large"))
+        assertEquals("mono", third.pack!!.values["style"])
+        assertEquals("medium", third.pack!!.values["clock"])
+        assertFalse(third.settingsFault)
+
+        // A stored setting that fails with the Plume defaults too is flagged.
+        val own = read(mapOf("size" to "small"), emptyMap(), ownFaultBytes)
+        assertEquals("big", own.pack!!.values["size"])
+        assertTrue(own.settingsFault)
+
+        // All three failing returns null without throwing.
+        val broken = """{"schema":1,"id":"sample","name":"Sample","layout":{"type":"column","children":[
+            {"component":"apps","width":"purple"}]}}""".toByteArray()
+        val fail = read(mapOf("size" to "small"), mapOf("iconStyle" to "banner"), broken)
+        assertNull(fail.pack)
+        assertNotNull(fail.reason)
     }
 
-    @Test fun sharedChangeReadsFirstThenWritesAndSkipsUnchangedValues() {
-        val stored = mapOf("size" to "big")
-        val pack = ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored)
-        var wrote = false
-        val updated = applySharedEdit(pack, mapOf("iconStyle" to "colour"), { shared ->
-            runCatching { ThemeFile.parse(combinedBytes, "sample", ThemeFileTest.VOCAB, stored, shared = shared) }
-        }) { wrote = true }
-        assertTrue(updated is SharedEdit.Updated)
-        assertTrue(wrote)
-        assertEquals("colour", (updated as SharedEdit.Updated).pack.values["style"])
-        wrote = false
-        val unchanged = applySharedEdit(pack, mapOf("iconStyle" to "mono"), { error("no read") }) { wrote = true }
-        assertTrue(unchanged is SharedEdit.Unchanged)
-        assertTrue(wrote)
+    @Test fun refreshReadsOnlyWhenAReadPlumeValueChanged() {
+        val styleOnly = ThemeFile.parse("""{"schema":1,"id":"sample","name":"Sample",
+            "states":{"style":{"from":"iconStyle"}},
+            "layout":{"type":"column","children":[{"component":"apps","width":"fill"}]}}""".toByteArray(), "sample", ThemeFileTest.VOCAB)
+        val none = ThemeFile.parse("""{"schema":1,"id":"sample","name":"Sample",
+            "layout":{"type":"column","children":[{"component":"apps","width":"fill"}]}}""".toByteArray(), "sample", ThemeFileTest.VOCAB)
+        var reads = 0
+        fun check(pack: Pack, used: Map<String, String>, now: Map<String, String>) =
+            refreshSharedIfChanged(pack, used, now) { reads++; pack }
+        assertNull(check(styleOnly, mapOf("iconStyle" to "banner"), mapOf("iconStyle" to "banner")))
+        assertNull(check(styleOnly, mapOf("iconStyle" to "mono", "clockSize" to "medium"),
+            mapOf("iconStyle" to "mono", "clockSize" to "large")))
+        assertNull(check(none, mapOf("iconStyle" to "mono"), mapOf("iconStyle" to "banner")))
+        assertEquals(0, reads)
+        assertNotNull(check(styleOnly, mapOf("iconStyle" to "mono"), mapOf("iconStyle" to "banner")))
+        assertEquals(1, reads)
     }
 }
