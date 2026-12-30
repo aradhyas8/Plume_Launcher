@@ -247,14 +247,15 @@ internal fun menuBeside(left: Int, top: Int, width: Int, height: Int, w: Int, h:
         else -> null
     }
     val sideY = if (small) top else top + height - h
+    val up = small && above >= edge
     val y = when {
-        small && above >= edge -> above
+        up -> above
         sideX != null -> sideY
         below + h <= windowH - edge -> below
         above >= edge -> above
         else -> sideY
     }
-    return (sideX ?: x) to y.coerceIn(edge, maxOf(edge, windowH - edge - h))
+    return (if (up) x else sideX ?: x) to y.coerceIn(edge, maxOf(edge, windowH - edge - h))
 }
 
 /** A small Plume-styled menu just above [anchor] (under it when [below]); Back closes it. [rows] builds its rows. */

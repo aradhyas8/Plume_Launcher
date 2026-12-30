@@ -246,7 +246,7 @@ A D-pad key is judged on the boxes views have when their motion is done, not whe
 No component is mandatory beyond §2's "one of `apps`, `cards`, `topBar`", so the engine keeps Settings
 reachable:
 
-1. Hold **OK** on any app tile, card or theme control: the last hold-menu item is **Plume settings**.
+1. Hold **OK** on any app tile, card or theme control: the last hold-menu item is **Plume settings**. A control that opens a panel (`open:`) opens it directly and has no menu (§13.1).
 2. With nothing on Home to focus, **OK** opens Plume settings.
 3. The Settings panel is not part of a theme. Its Themes row returns to Classic.
 4. A pack that fails to parse or build falls back to Classic in the same start. Two consecutive deaths
