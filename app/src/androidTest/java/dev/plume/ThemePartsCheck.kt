@@ -144,6 +144,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                     test("board/hidden banner is not built") { hiddenBanner() }
                     test("board/edit mode moves an item") { editMode() }
                     test("board/keys reach and leave Cue") { cueReach() }
+                    test("board/hold actions run and return focus") { holdActions() }
                     test("board/mono icon style") { mono() }
                     test("board/custom item keeps its own fill and shadow") { ownItemFill() }
                 }
@@ -480,6 +481,100 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             check(main { texts(home.activeMenu!!.contentView).any { it.contains(title) } }) { "The menu on ${name(v)} has no Plume settings" }
             key(KeyEvent.KEYCODE_BACK)
             await("Back did not return to ${name(v)}") { home.activeMenu == null && home.hasWindowFocus() && v.isFocused }
+        }
+    }
+
+    /**
+     * A theme control's hold menu runs its rows: Clock & weather, Theme settings and Plume settings open their pages; a
+     * control that opens a panel does so on hold OK. Closing the menu, settings or panel returns focus to the held control.
+     */
+    private fun holdActions() {
+        val json = """{"schema":1,"id":"hold","name":"Hold","layout":{"type":"stack","children":[
+            {"type":"column","width":"fill","height":"fill","padding":[48,48,48,48],"gap":8,"children":[
+              {"type":"stack","id":"firstControl","width":200,"height":48,"action":"openPlumeSettings","label":"First",
+                "children":[{"type":"text","text":"First"}]},
+              {"type":"stack","id":"clockControl","width":200,"height":48,"action":"openPlumeSettings","label":"{clock.time}",
+                "children":[{"type":"text","text":"{clock.time}"}]},
+              {"type":"stack","id":"panelControl","width":200,"height":48,"action":"open:menu","label":"Open panel",
+                "children":[{"type":"text","text":"Open panel"}]} ]},
+            {"type":"stack","id":"menuPanel","panel":"menu","width":240,"height":120,"gravity":"center","children":[
+              {"type":"stack","id":"closeControl","width":200,"height":48,"gravity":"center","action":"close","label":"Close",
+                "children":[{"type":"text","text":"Close"}]} ]} ]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "hold", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID // Home's own tree has this id
+                    content.addView(it, ViewGroup.LayoutParams(1200, 500))
+                }
+                parts.start()
+            }
+            val clock = main { parts.controls.first { it.getTag(R.id.themePart) == "clockControl" } }
+            val panel = main { parts.controls.first { it.getTag(R.id.themePart) == "panelControl" } }
+            val close = main { parts.controls.first { it.getTag(R.id.themePart) == "closeControl" } }
+            await("The hold action controls did not show") { clock.width > 0 && panel.width > 0 }
+            val clockRow = context.getString(R.string.section_clock_weather)
+            val themeRow = context.getString(R.string.theme_settings)
+            val plumeRow = context.getString(R.string.plume_settings)
+
+            focus(clock)
+            hold()
+            await("No hold menu on the clock control") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+            val labels = main { texts(home.activeMenu!!.contentView) }
+            check(labels.containsAll(listOf(clockRow, themeRow, plumeRow))) { "The clock control menu has $labels" }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not return focus to the held control") { home.activeMenu == null && home.hasWindowFocus() && clock.isFocused }
+
+            fun actionRow(rowText: String, what: String) {
+                focus(clock)
+                main { home.lastSettings = 0 }
+                hold()
+                await("No hold menu on the clock control") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+                main {
+                    val label = checkNotNull(findText(home.activeMenu!!.contentView, rowText)) { "The hold menu has no $rowText" }
+                    var v: View? = label
+                    while (v != null && !v.isClickable) v = v.parent as? View
+                    checkNotNull(v) { "$rowText is not clickable" }.performClick()
+                }
+                await("$what did not open") {
+                    home.settingsScrim.isShown && home.activeMenu == null &&
+                        home.findViewById<TextView>(R.id.settingsTitle).text.toString() == rowText
+                }
+                main { home.closeLauncherSettings() }
+                await("Closing $what did not return focus to the held control") {
+                    !home.settingsScrim.isShown && home.activeMenu == null && home.hasWindowFocus() && clock.isFocused
+                }
+            }
+            actionRow(clockRow, "Clock & weather")
+            actionRow(themeRow, "Theme settings")
+            actionRow(plumeRow, "Plume settings")
+
+            focus(panel)
+            hold()
+            await("Holding OK did not open the panel") {
+                parts.panel == "menu" && home.activeMenu == null && home.currentFocus === close
+            }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not close the panel and return focus to the held control") {
+                parts.panel == null && home.hasWindowFocus() && panel.isFocused
+            }
+        } finally {
+            main {
+                home.activeMenu?.dismiss()
+                if (home.settingsScrim.visibility == View.VISIBLE) home.closeLauncherSettings()
+                if (parts.panel != null) parts.closePanel()
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
+                home.homeApps.first()?.requestFocus()
+            }
+            await("The hold menu did not close") { home.activeMenu == null }
+            await("Home did not get focus back") { home.currentFocus != null }
         }
     }
 

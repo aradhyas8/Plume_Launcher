@@ -245,12 +245,14 @@ internal fun menuBeside(left: Int, top: Int, width: Int, height: Int, w: Int, h:
     val y = (if (width <= w) top else top + height - h).coerceIn(edge, maxOf(edge, windowH - edge - h))
     val after = left + width + gap
     val before = left - gap - w
+    val fitsAfter = after >= side && after + w <= windowW - side
+    val fitsBefore = before >= side && before + w <= windowW - side
     if (!rtl) {
-        if (after + w <= windowW - side) return after to y
-        if (before >= side) return before to y
+        if (fitsAfter) return after to y
+        if (fitsBefore) return before to y
     } else {
-        if (before >= side) return before to y
-        if (after + w <= windowW - side) return after to y
+        if (fitsBefore) return before to y
+        if (fitsAfter) return after to y
     }
     val below = top + height + gap
     return x to if (below + h <= windowH - edge) below else if (above >= edge) above else y
@@ -273,8 +275,9 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
     // As wide as the longest item, never narrower than the tile or card it opens from (up to 360 dp).
     // A very long translation wraps onto two lines instead of stretching across the screen.
     list.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+    val beside = homePack.besideMenus && !below
     // A large anchor (a wide card) must not make a menu wider than the screen.
-    menu.width = menuWidth(list.measuredWidth, if (homePack.besideMenus) 0 else anchor.width, dp(360), anchor.rootView.width - dp(96))
+    menu.width = menuWidth(list.measuredWidth, if (beside) 0 else anchor.width, dp(360), anchor.rootView.width - dp(96))
     list.measure(View.MeasureSpec.makeMeasureSpec(menu.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
     val at = IntArray(2).also { anchor.getLocationInWindow(it) }
     menu.elevation = if (dark) 0f else dp(8).toFloat()
@@ -284,8 +287,8 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
     // Above the anchor, or under it when [below]; never off the top or the bottom of the window.
     val y = (if (below) at[1] + anchor.height + dp(8) else at[1] - list.measuredHeight - dp(8))
         .coerceAtMost(anchor.rootView.height - list.measuredHeight - dp(8)).coerceAtLeast(dp(8))
-    val place = if (below || !homePack.besideMenus) x to y else menuBeside(at[0], at[1], anchor.width, anchor.height, menu.width, list.measuredHeight,
-        anchor.rootView.width, anchor.rootView.height, dp(48), dp(27), dp(24), rtl)
+    val place = if (beside) menuBeside(at[0], at[1], anchor.width, anchor.height, menu.width, list.measuredHeight,
+        anchor.rootView.width, anchor.rootView.height, dp(48), dp(27), dp(24), rtl) else x to y
     menu.showAtLocation(anchor, Gravity.NO_GRAVITY, place.first, place.second)
     list.getChildAt(0).requestFocus()
 }

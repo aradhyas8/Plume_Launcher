@@ -81,4 +81,35 @@ class HoldMenuGeometryTest {
         assertEquals("or at its foot", 360 to 316, beside(0, 70, 960, 382, h = 136))
         assertEquals("in either direction", 360 to 284, beside(0, 70, 960, 190, h = 136, rtl = true))
     }
+
+    @Test fun anAnchorClippedByTheLeftEdgeUsesNoSideThatCrossesIt() {
+        assertEquals("in left-to-right", 48 to 150, beside(-100, 150, 120, 97))
+        assertEquals("in right-to-left", 48 to 150, beside(-100, 150, 120, 97, rtl = true))
+    }
+
+    @Test fun anAnchorClippedByTheRightEdgeUsesNoSideThatCrossesIt() {
+        assertEquals("in left-to-right", 672 to 150, beside(950, 150, 200, 97))
+        assertEquals("in right-to-left", 672 to 150, beside(950, 150, 200, 97, rtl = true))
+    }
+
+    @Test fun anAnchorClippedByTheTopOrBottomKeepsTheMenuInside() {
+        assertEquals("below the top edge", 500 to 27, beside(348, -40, 128, 97))
+        assertEquals("mirrored", 84 to 27, beside(348, -40, 128, 97, rtl = true))
+        assertEquals("above the bottom edge", 292 to 216, beside(348, 500, 128, 97))
+        assertEquals("mirrored", 292 to 216, beside(348, 500, 128, 97, rtl = true))
+    }
+
+    @Test fun aMenuThatWouldEndBelowTheWindowStaysAboveOrAtTheBottom() {
+        assertEquals("side clears the bottom edge", 500 to 113, beside(348, 400, 128, 97, h = 400))
+        assertEquals("in right-to-left", 84 to 113, beside(348, 400, 128, 97, h = 400, rtl = true))
+        assertEquals("no room below goes above", 430 to 76, beside(300, 400, 500, 97, h = 300))
+        assertEquals("in right-to-left", 430 to 76, beside(300, 400, 500, 97, h = 300, rtl = true))
+    }
+
+    @Test fun whenNeitherSideFitsTheMenuStandsUnderOrAtTheItem() {
+        assertEquals("under it", 430 to 221, beside(300, 100, 500, 97))
+        assertEquals("in right-to-left", 430 to 221, beside(300, 100, 500, 97, rtl = true))
+        assertEquals("or at its foot", 430 to 27, beside(300, 150, 500, 97))
+        assertEquals("in right-to-left", 430 to 27, beside(300, 150, 500, 97, rtl = true))
+    }
 }
