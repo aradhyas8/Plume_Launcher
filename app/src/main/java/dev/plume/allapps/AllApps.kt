@@ -84,9 +84,7 @@ internal class AllApps(private val a: MainActivity) {
     fun syncSheet() {
         val parent = a.allApps.parent as? ViewGroup ?: return
         if (!a.homePack.sheetApps) {
-            sheet?.let { a.glass.remove(it); parent.removeView(it) }
-            sheet = null
-            sheetRev = -1
+            releaseSheet()
             return
         }
         if (sheet != null) return
@@ -211,22 +209,28 @@ internal class AllApps(private val a: MainActivity) {
         grid.removeAllViews()
     }
 
-    /** All apps closed: drop the drawer's items, stop the sheet's motion and release its views. */
-    fun closed() {
-        openRev++
-        if (a.homePack.drawerItem != null) clearGrid()
-        for (v in listOfNotNull(a.allApps, sheet)) {
-            v.animate().cancel()
-            v.translationY = 0f
-            v.alpha = 1f
-        }
+    /** Cancels the sheet's motion, drops its surface and detaches it. */
+    private fun releaseSheet() {
         sheet?.let {
+            it.animate().cancel()
+            it.translationY = 0f
+            it.alpha = 1f
             a.glass.remove(it)
             it.background = null
             (it.parent as? ViewGroup)?.removeView(it)
         }
         sheet = null
         sheetRev = -1
+    }
+
+    /** All apps closed: drop the drawer's items, stop the sheet's motion and release its views. */
+    fun closed() {
+        openRev++
+        if (a.homePack.drawerItem != null) clearGrid()
+        a.allApps.animate().cancel()
+        a.allApps.translationY = 0f
+        a.allApps.alpha = 1f
+        releaseSheet()
     }
 
     /** Focus the grid's tile for [tag], if it is there. */

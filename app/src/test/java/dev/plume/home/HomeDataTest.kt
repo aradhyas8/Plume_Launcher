@@ -76,6 +76,9 @@ class HomeDataTest {
         val itemOnly = Pack("t", "T", Node(NodeType.COLUMN), drawerItem = drawer)
         assertEquals(setOf("clock.time"), itemOnly.liveNames())
         assertTrue(itemOnly.accented())
+        val none = Pack("t", "T", Node(NodeType.COLUMN))
+        assertEquals(emptySet<String>(), none.liveNames())
+        assertFalse(none.accented())
     }
 
     @Test
