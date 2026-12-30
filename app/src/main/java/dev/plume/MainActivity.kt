@@ -1649,6 +1649,7 @@ class MainActivity : Activity() {
     }
 
     internal var activeMenu: PopupWindow? = null
+        set(v) { field = v; parts?.changed("menu") }
 
     // ---------- the top bar ----------
 

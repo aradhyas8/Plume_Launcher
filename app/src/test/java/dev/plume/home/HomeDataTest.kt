@@ -53,11 +53,12 @@ class HomeDataTest {
         val tree = Node(NodeType.STACK, children = listOf(
             Node(NodeType.TEXT, part = Part(Change(text = live("clock.time")), whens = listOf(
                 When(mapOf("focused" to "true", "timer.running" to "true"), Change(text = live("timer.left")))), label = live("clock.date"))),
+            Node(NodeType.TEXT, part = Part(Change(text = Template(listOf(Piece.Live("menu.open"), Piece.Fixed(" "), Piece.Live("inputs.names")))))),
             Node(NodeType.LIST, part = Part(source = Source.INPUTS, whens = listOf(When(mapOf("empty" to "true"), Change(visible = false)))),
                 item = Node(NodeType.TEXT, part = Part(Change(text = Template(listOf(Piece.Live("item.name"), Piece.Live("inputs.selected"))))))),
             Node(NodeType.LIST, part = Part(source = Source.CONTROLS, controls = listOf(Act.TIMER))),
         ))
-        assertEquals(setOf("clock.time", "timer.running", "timer.left", "clock.date", "inputs.count", "inputs.selected"), liveNames(tree))
+        assertEquals(setOf("clock.time", "timer.running", "timer.left", "clock.date", "menu.open", "inputs.names", "inputs.count", "inputs.selected"), liveNames(tree))
         assertEquals(emptySet<String>(), liveNames(Node(NodeType.STACK)))
     }
 

@@ -133,7 +133,9 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "topBar.name" -> focusedIcon()?.contentDescription?.toString()
         "cue.state" -> a.isl.run { cueState(cueList.isNotEmpty(), cueWant ?: cueOpen, peekKey != null) }
         "settings.area" -> settingsArea(a.settingsScrim.visibility == View.VISIBLE && a.wallPreview == null && a.photoPreview == null, a.settingsArea)
+        "menu.open" -> (a.activeMenu != null).toString()
         "inputs.count" -> count("inputs").toString()
+        "inputs.names" -> a.sources.filter { !it.offline }.joinToString(", ") { it.label }.ifEmpty { null }
         "controls.count" -> count("controls").toString()
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
             selected[group]?.let { place(group, it) }?.toString()

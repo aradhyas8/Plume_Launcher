@@ -88,14 +88,14 @@ internal object ThemeSchema {
     val LIVE_TEXT = setOf(
         "clock.time", "clock.date", "clock.hour1", "clock.hour2", "clock.minute1", "clock.minute2",
         "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "network.connected",
-        "apps.count", "apps.selected", "inputs.count", "inputs.selected", "controls.count", "controls.selected", "item.name",
-        "item.episode", "item.left", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
-        "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area",
+        "apps.count", "apps.selected", "inputs.count", "inputs.selected", "inputs.names", "controls.count", "controls.selected", "item.name",
+        "item.episode", "item.left", "item.started", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
+        "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area", "menu.open",
     )
     val LIVE_PICTURES = setOf("weather.icon", "network.icon", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
     val LIVE_NUMBERS = setOf("timer.progress", "item.progress", "show.progress")
     /** What only a show has. */
-    val SHOW_ITEM = setOf("item.episode", "item.left", "item.progress", "item.picture")
+    val SHOW_ITEM = setOf("item.episode", "item.left", "item.started", "item.progress", "item.picture")
     /** The live pictures that are a photo or a poster, not an icon. */
     val LIVE_PHOTOS = setOf("item.picture", "show.picture", "item.banner")
 

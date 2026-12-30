@@ -356,7 +356,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         return true
     }
 
-    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings". */
+    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings", "menu". */
     fun changed(vararg groups: String) {
         if (a.parts !== this) return
         val names = data.changed(groups)
@@ -461,6 +461,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         "item.name" -> b.group.item?.name
         "item.episode" -> b.group.item?.episode
         "item.left" -> b.group.item?.left
+        "item.started" -> b.group.item?.let { (it.progress != null).toString() }
         "item.progress" -> b.group.item?.progress?.toString()
         else -> value(name)
     }

@@ -398,6 +398,22 @@ class ValuesTest {
         assertNull(template.render(live(mapOf("apps.count" to "3"))))
     }
 
+    @Test fun menusInputNamesAndStartedShowsAreLiveValues() {
+        val text = parse(col("""{"type":"text","text":"{menu.open} {inputs.names}","when":[{"if":{"menu.open":true},"set":{"alpha":0.5}}]}"""))
+        val template = part(text).base.text!!
+        assertEquals(listOf("menu.open", "inputs.names"), template.live)
+        assertEquals("true HDMI 1, HDMI 2", template.render(live(mapOf("menu.open" to "true", "inputs.names" to "HDMI 1, HDMI 2"))))
+        assertNull(template.render(live(mapOf("menu.open" to "true"))))
+        assertEquals(mapOf("menu.open" to "true"), part(text).whens.single().tests)
+        val showItem = """{"type":"text","text":"{item.started}","when":[{"if":{"item.started":"true"},"set":{"alpha":0.5}}]}"""
+        val cardsItem = parse(cards(""""title":false""", showItem)).layout.children[0].item!!
+        assertEquals(listOf("item.started"), cardsItem.part!!.base.text!!.live)
+        assertEquals(mapOf("item.started" to "true"), cardsItem.whens.single().tests)
+        parse(dots("", showItem))
+        refused(col("""{"type":"text","text":"{item.started}"}"""), "", "only for inside an item")
+        refused(col("""{"component":"apps","width":"fill","item":{"type":"text","text":"{item.started}"}}"""), "", "only for inside an item of cards or shows")
+    }
+
     @Test fun controlsListsAndItemsReadBack() {
         val pack = parse(
             col(

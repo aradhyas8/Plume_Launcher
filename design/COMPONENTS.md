@@ -449,7 +449,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 - **Items.** `apps.item` and `list.item` are one node each, at most 13 nodes; `apps.item` is refused with `iconSize`.
   The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
   Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
-- **Live values.** Clock, weather, timer, network and list counts; a node whose value is missing is gone. Sibling
+- **Live values.** Clock, weather, timer, network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
   unowned `ink` texts in one parent container share one wallpaper measurement; separate parents can still differ. A
   tick changes the text of the view without laying Home out again when the new text keeps the same width (tnum
   clock/timer digits); width-changing updates still lay out.

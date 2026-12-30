@@ -513,8 +513,8 @@ there is lost, unless a `when` of the item tests `focused`. Put it on a child in
 ### 13.5 The cards item
 
 `cards` takes `item`, the author's look of one show, by the same rules. The show is the control and OK opens it. Its live
-values are `item.name` (the title), `item.episode`, `item.left` (time left), `item.progress` (0–1, missing when there is
-none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` list has the same ones.
+values are `item.name` (the title), `item.episode`, `item.left` (time left), `item.started` true / false (progress above
+zero), `item.progress` (0–1, missing when there is none), `item.picture` and `item.icon` (the app's mark). The item of a `shows` list has the same ones.
 
 ### 13.6 Defaults
 
@@ -561,12 +561,13 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
 | network | `network.connected` true / false, `network.icon` |
-| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
+| lists | `apps.count`, `apps.selected`, `inputs.count`, `inputs.selected`, `inputs.names` (the inputs that are on, with commas; missing without one), `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
 | top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
 | Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |
+| hold menu | `menu.open` true / false: a hold menu or another small menu is open |
 | Plume settings | `settings.area`: `none` (closed, or while a wallpaper is previewed), or what the focused setting changes: `all`, `clock`, `apps`, `shows`, `other` (no part of Home) |
-| item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.progress`, `item.picture` |
+| item (inside an `item` only) | `item.name`, `item.icon`; for apps `item.banner`; for shows `item.episode`, `item.left`, `item.started` true / false, `item.progress`, `item.picture` |
 
 A node whose live value is missing is gone and takes no space. Pictures go only in `src`; text only in `text` and
 `label`; a number only in `value`. A tick or an update changes the text of the view that shows it without a layout pass
