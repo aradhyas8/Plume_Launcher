@@ -640,6 +640,29 @@ class ValuesTest {
         assertEquals(setOf("topBar.focused", "cue.state", "settings.area"), part(text).whens.single().tests.keys)
     }
 
+    @Test fun allAppsMayBeASheetWithItsOwnItems() {
+        val plain = """{"type":"column","children":[{"component":"topBar"}]}"""
+        val allApps = { json: String -> parse(plain, """"style":{"allApps":$json},""") }
+        allApps("""{}""").let { assertFalse(it.sheetApps || it.downApps || it.custom); assertNull(it.drawerItem); assertNull(it.drawerColumns) }
+        allApps("""{"view":"full"}""").let { assertFalse(it.sheetApps) }
+        allApps("""{"open":"down"}""").let { assertTrue(it.downApps && !it.sheetApps) }
+        allApps("""{"view":"sheet","columns":3}""").let { assertTrue(it.sheetApps); assertEquals(3, it.drawerColumns); assertNull(it.drawerItem) }
+        refused(plain, """"style":{"allApps":{"view":"tall"}},""", "style.allApps.view has an unknown value")
+        refused(plain, """"style":{"allApps":{"open":"up"}},""", "style.allApps.open has an unknown value")
+        val defs = """"components":{"tile":{"type":"stack","children":[{"type":"text","text":"{item.name}"}]}},"""
+        val byUse = parse(plain, defs + """"style":{"allApps":{"view":"sheet","item":{"use":"tile"}}},""")
+        assertTrue(byUse.sheetApps && byUse.custom)
+        assertEquals(1, byUse.drawerItem!!.children.size)
+        refused(plain, """"style":{"allApps":{"columns":2}},""", "style.allApps.columns is only allowed with item or view \"sheet\"")
+        refused(plain, """"style":{"allApps":{"columns":9}},""", "style.allApps.columns must be 1-8")
+        refused(plain, """"style":{"allApps":{"item":1}},""", "style.allApps.item must be an object")
+        refused(plain, """"style":{"allApps":{"item":{"component":"nope"}}},""", "style.allApps.item.component is unknown")
+        refused(plain, """"style":{"allApps":{"size":1}},""", "Unknown key style.allApps.size")
+        // An item of its own needs parts, even when the layout has none.
+        val itemOnly = parse(plain, defs + """"style":{"allApps":{"item":{"use":"tile"}}},""")
+        assertTrue(itemOnly.custom)
+    }
+
     @Test fun aContainerMayTakeItsInkFromAnotherNode() {
         val tree = { from: String -> col("""{"id":"day","type":"text","text":"{clock.date}"},{"type":"row","inkFrom":"$from","children":[{"type":"text","text":"{clock.time}"}]}""") }
         assertEquals("day", parse(tree("day")).layout.children[1].part!!.inkFrom)

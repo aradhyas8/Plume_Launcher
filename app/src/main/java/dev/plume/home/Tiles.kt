@@ -546,6 +546,47 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
     })
 }
 
+/** A shape's fill with `glass`: the same surface wherever glass is painted, with Glass on or off. */
+internal fun MainActivity.glassFill(radius: Int, lit: Boolean = false): Drawable {
+    val look = this.look
+    val frosted = glassActive()
+    if (look.dark) return rimCard(radius, lit, frosted = frosted)
+    val gradient = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(if (lit) look.cardLitTop else look.cardRestTop, if (lit) look.cardLitBottom else look.cardRestBottom)).apply {
+        cornerRadius = radius.toFloat()
+        setDither(true)
+    }
+    return Baked(baked, cardBakeKey(look, lookRev, radius, lit), gradient)
+}
+
+/** [glassFill] drawn live, for a full-size surface that must not keep a full-screen baked bitmap. */
+internal fun MainActivity.directGlassFill(radius: Int, lit: Boolean = false): Drawable {
+    val look = this.look
+    val style = if (glassActive()) look.glass.active ?: FROSTED else null
+    if (look.dark) {
+        val top = if (lit) look.cardLitTop else look.cardRestTop
+        val bottom = if (lit) look.cardLitBottom else look.cardRestBottom
+        val stops = if (style != null) look.glass.tile(lit) to look.glass.tile(lit) else top to bottom
+        val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(stops.first, stops.second)).apply {
+            cornerRadius = radius.toFloat()
+            if (style == null) setStroke(1, if (lit) look.rimSideLit else look.rimSide)
+            setDither(true)
+        }
+        if (style != null) return body
+        return LayerDrawable(arrayOf(body, ColorDrawable(if (lit) look.rimTopLit else look.rimTop))).apply {
+            setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
+            setLayerHeight(1, 1)
+            setLayerInsetLeft(1, radius)
+            setLayerInsetRight(1, radius)
+        }
+    }
+    return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(if (lit) look.cardLitTop else look.cardRestTop, if (lit) look.cardLitBottom else look.cardRestBottom)).apply {
+        cornerRadius = radius.toFloat()
+        setDither(true)
+    }
+}
+
 /**
  * Draws [src] once into a bitmap, then only copies that bitmap. Drawn in software, so the dithering is real
  * and free afterwards; dithered on the GPU it costs every pixel on every frame, which tripled app-row jank on

@@ -29,9 +29,17 @@ internal data class Pack(
     val floatSettings: Boolean = false,
     /** The settings row in focus is a white plate with dark text, in dark mode too. */
     val solidSettings: Boolean = false,
+    /** All apps is drawn as a floating sheet. */
+    val sheetApps: Boolean = false,
+    /** All apps draws each entry with this node; null: the usual tile. */
+    val drawerItem: Node? = null,
+    /** All apps columns; null: as many as fit. */
+    val drawerColumns: Int? = null,
+    /** Down on the last line of apps opens All apps, and Up at its top closes it. */
+    val downApps: Boolean = false,
 ) {
     /** Any node has a part or an item. */
-    val custom: Boolean = layout.custom
+    val custom: Boolean = layout.custom || drawerItem != null
 }
 
 /** The value sets a pack may use, single-sourced from the app's own settings constants. */
@@ -232,7 +240,17 @@ internal object ThemeFile {
             val float = given(room, "panel", "style.settings.panel")?.let { choice(it, "style.settings.panel", ThemeSchema.STYLE_SETTINGS_PANELS) } == "float"
             if (float && !wide) fail("style.settings.panel: \"float\" is only for view \"wide\"")
             val solid = given(room, "focus", "style.settings.focus")?.let { choice(it, "style.settings.focus", ThemeSchema.STYLE_SETTINGS_FOCUS) } == "solid"
-            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid)
+            val drawer = given(styles, "allApps", "style.allApps")?.let { objectAt(it, "style.allApps") } ?: JSONObject()
+            keys(drawer, "style.allApps.", ThemeSchema.STYLE_ALL_APPS_KEYS)
+            val sheet = given(drawer, "view", "style.allApps.view")?.let { choice(it, "style.allApps.view", ThemeSchema.STYLE_ALL_APPS_VIEWS) } == "sheet"
+            val allAppsItem = given(drawer, "item", "style.allApps.item")?.let { item(it, "style.allApps.", 1) }
+            val drawerColumns = given(drawer, "columns", "style.allApps.columns")?.let {
+                integer(it, "style.allApps.columns").also { n -> if (n !in 1..MAX_COLUMNS) fail("style.allApps.columns must be 1-$MAX_COLUMNS") }
+            }
+            if (drawerColumns != null && !sheet && allAppsItem == null) fail("style.allApps.columns is only allowed with item or view \"sheet\"")
+            val opensDown = given(drawer, "open", "style.allApps.open")?.let { choice(it, "style.allApps.open", ThemeSchema.STYLE_ALL_APPS_OPEN) } == "down"
+            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, solidSettings = solid,
+                sheetApps = sheet, drawerItem = allAppsItem, drawerColumns = drawerColumns, downApps = opensDown)
         }
 
         // ---- motion and looks ----

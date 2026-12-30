@@ -20,6 +20,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - A small VPN icon shows beside the network icon while a VPN is active.
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.
+- A theme can draw **All apps** as a floating sheet with its own app item and columns. Press Down on the last line of apps to open it.
 - **Theme packs.** Give your home screen a new layout. Select **Style → Themes**, then select **Rail** or **Wall**.
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
 - **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.

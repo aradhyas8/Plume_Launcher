@@ -19,6 +19,7 @@ import android.widget.TextView
 import dev.plume.cue.CueTimers
 import dev.plume.home.App
 import dev.plume.home.AppPictures
+import dev.plume.home.Baked
 import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
 import dev.plume.home.ItemList
@@ -38,6 +39,7 @@ import dev.plume.theme.ThemeFile
 import dev.plume.theme.themeSettingKey
 import dev.plume.ui.CLEAR
 import dev.plume.ui.FROSTED
+import dev.plume.ui.dp
 import dev.plume.wallpaper.loadWallpaper
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -160,6 +162,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         test("classic/appearance waits for what is open") { appearanceWaits() }
         test("classic/appearance from the wallpaper in place") { appearanceFromWallpaper() }
         test("atlas/setting back to wallpaper clears the show cover") { coverCleared() }
+        test("sheet/all apps drawer") { sheetDrawer() }
     }
 
     /** Home shows [dark] everywhere the mode reaches, on the Activity and the Home tree it had. */
@@ -316,6 +319,62 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         }
     }
 
+    /** A theme with a floating sheet for All apps and its own item: tiles carry the app's package, Back and Up come home. */
+    private fun sheetDrawer() {
+        close()
+        open("classic", "light")
+        val json = """{"schema":1,"id":"sheet","name":"Sheet","style":{"allApps":{"view":"sheet","open":"down","item":{"type":"stack","width":60,"height":60,
+            "children":[{"type":"text","text":"{item.name}","size":12}]}}},"layout":{"type":"column","children":[
+            {"component":"topBar"},{"component":"apps","width":"fill"}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "sheet", main { home.themeVocab() })
+        runner.runOnMainSync { home.showPack(pack) }
+        awaitFocusedHome()
+        main { home.openAllApps() }
+        await("All apps did not open as a sheet") { home.allApps.visibility == View.VISIBLE && home.findViewById<ViewGroup>(R.id.allAppsGrid).childCount > 0 }
+        val sheet = main {
+            val parent = home.allApps.parent as ViewGroup
+            val at = parent.indexOfChild(home.allApps)
+            check(at > 0) { "All apps sheet has no surface" }
+            parent.getChildAt(at - 1)
+        }
+        main {
+            val lp = home.allApps.layoutParams as ViewGroup.MarginLayoutParams
+            check(lp.leftMargin == home.dp(48) && lp.topMargin == home.dp(27)) { "All apps sheet has the wrong margins" }
+            check(sheet.background != null && sheet.background !is Baked) { "All apps sheet drew a baked bitmap" }
+            val grid = home.findViewById<ViewGroup>(R.id.allAppsGrid)
+            for (i in 0 until grid.childCount) {
+                val tag = grid.getChildAt(i).tag as? String
+                check(tag != null && home.apps.any { it.pkg == tag }) { "Grid child $i has no app package tag" }
+            }
+        }
+        key(KeyEvent.KEYCODE_BACK)
+        await("Back did not close All apps") { home.allApps.visibility != View.VISIBLE && home.layout.content?.visibility == View.VISIBLE }
+        main { check(sheet.background == null && sheet.parent == null) { "All apps sheet kept its surface after close" } }
+        val from = main { home.homeApps.first()!!.also { it.requestFocus() }.tag }
+        // A held Down opens All apps and stops there until it is released.
+        val down = SystemClock.uptimeMillis()
+        runner.sendKeySync(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+        runner.waitForIdleSync()
+        await("Down on the last line did not open All apps") { home.allApps.visibility == View.VISIBLE }
+        val opened = main { home.currentFocus }
+        runner.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, 1))
+        runner.waitForIdleSync()
+        check(main { home.currentFocus === opened }) { "A held Down moved focus inside All apps" }
+        runner.sendKeySync(KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN, 0))
+        runner.waitForIdleSync()
+        // A held Up closes it once, restores the app, and stays there until released.
+        val up = SystemClock.uptimeMillis()
+        runner.sendKeySync(KeyEvent(up, up, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0))
+        runner.waitForIdleSync()
+        await("Up at the top did not go back to the app") { home.allApps.visibility != View.VISIBLE && home.currentFocus?.tag == from }
+        val restored = main { home.currentFocus }
+        runner.sendKeySync(KeyEvent(up, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 1))
+        runner.waitForIdleSync()
+        check(main { home.currentFocus === restored && home.currentFocus?.tag == from }) { "A held Up moved focus after All apps closed" }
+        runner.sendKeySync(KeyEvent(up, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP, 0))
+        runner.waitForIdleSync()
+    }
+
     /** A wide-settings theme keeps its new Home small beside the panel when a setting is changed on its own page. */
     private fun wideSettings() {
         open("atlas", "light")
@@ -383,6 +442,12 @@ class ThemePartsCheck(private val runner: Instrumentation) {
 
     internal fun awaitHome() {
         await("Home has no focus") { home.hasWindowFocus() && home.currentFocus != null && home.parts?.controls?.isNotEmpty() != false }
+        SystemClock.sleep(300)
+    }
+
+    /** Home has focus, though its parts may only be All apps drawer items and it has no Home controls. */
+    private fun awaitFocusedHome() {
+        await("Home has no focus") { home.hasWindowFocus() && home.currentFocus != null }
         SystemClock.sleep(300)
     }
 

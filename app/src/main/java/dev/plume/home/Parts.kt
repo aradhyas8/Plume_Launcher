@@ -60,11 +60,14 @@ private fun Part.tones() = (whens.map { it.set } + base).flatMap { listOf(it.col
 
 private fun Node.accented(): Boolean = Tone.Accent in part?.tones().orEmpty() || item?.accented() == true || children.any { it.accented() }
 
+/** Whether the theme's Home or All apps drawer item uses the accent. */
+internal fun Pack.accented(): Boolean = layout.accented() || drawerItem?.accented() == true
+
 /** The theme's own parts on screen. Only a theme that has some gets one. */
 internal class Parts(val a: MainActivity, val pack: Pack) {
     /** The theme uses the accent somewhere; without it no picture is looked at for one. */
-    val accented = pack.layout.accented()
-    val data: HomeData = HomeData(a, liveNames(pack.layout) + if (accented) setOf(SHOW_PICTURE) else emptySet())
+    val accented = pack.accented()
+    val data: HomeData = HomeData(a, pack.liveNames() + if (pack.layout.accented()) setOf(SHOW_PICTURE) else emptySet())
     private val bar = data.used.any { it.startsWith("topBar.") }
     /** Nodes with an action, in tree order; tag R.id.themePart holds the String key. */
     val controls: MutableList<View> = mutableListOf()
@@ -704,15 +707,13 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
             cornerRadius = r.toFloat()
             setDither(true)
         }
-        val look = a.look
         v.background = when (fill) {
             is Fill.Plain -> GradientDrawable().apply {
                 cornerRadius = r.toFloat()
                 tint(b, color!!, pace) { setColor(it) }
             }
             is Fill.Gradient -> gradient(*fill.colors.toIntArray())
-            Fill.Glass -> if (look.dark) a.rimCard(r, lit, frosted = frosted) else Baked(a.baked, cardBakeKey(look, a.lookRev, r, lit),
-                if (lit) gradient(look.cardLitTop, look.cardLitBottom) else gradient(look.cardRestTop, look.cardRestBottom))
+            Fill.Glass -> a.glassFill(r, lit)
         }
         if (color == null) untint(b)
         if (frosted) a.glass.add(v, r.toFloat()) else if (b.frosted) a.glass.remove(v)

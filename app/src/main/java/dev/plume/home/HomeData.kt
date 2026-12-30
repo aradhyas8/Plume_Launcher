@@ -31,6 +31,9 @@ internal fun liveNames(node: Node): Set<String> =
     (node.part?.names().orEmpty() + node.covers.flatMap { it.tests.keys }).filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
         node.children.flatMap { liveNames(it) } + node.item?.let { liveNames(it) }.orEmpty()
 
+/** Every live value the theme reads, including All apps' own drawer item. */
+internal fun Pack.liveNames(): Set<String> = liveNames(layout) + drawerItem?.let(::liveNames).orEmpty()
+
 /** A time pattern's letters, without its quoted text. */
 private fun letters(pattern: String) = pattern.replace(Regex("'[^']*'"), "")
 

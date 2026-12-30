@@ -85,7 +85,7 @@ internal fun MainActivity.applyTheme(mode: Boolean = modeNow()) {
     layout.root?.setBackgroundColor(ground)
     wide?.dress()
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
-    allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null) Color.TRANSPARENT else ground)
+    allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null || homePack.sheetApps) Color.TRANSPARENT else ground)
     layout.clock.applyType(clockSize(), clockFace())
     layout.clock.date?.textSize = look.type.dateSize.toFloat()
     layout.clock.weather?.textSize = look.type.weatherSize.toFloat()

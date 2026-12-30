@@ -595,16 +595,17 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             if (isBannerStyle(iconStyle())) minOf(gridWidth(), refTile(rowTiles())) else gridWidth()
         } else itemWidth(gridWidth(), columns, a.dp(a.look.space.gridGap), maxItem(), column)
 
+    /** [v] is an app with no line of apps under it. */
+    internal fun onLastLine(v: View?) = v != null && host != null && v.parent === host && (0 until host.childCount).none { host.getChildAt(it).top >= v.bottom }
+
     /** A custom item's own width and height in px, when the theme gave them in dp. */
     private fun fixedWidth() = itemNode?.width?.dp?.let { a.dp(it) }
     private fun fixedHeight() = itemNode?.height?.dp?.let { a.dp(it) }
 
     /** One app drawn by the theme's own item: the same picture as a tile, its banner baked at the item's width. */
-    private fun customTile(app: App, item: Node): View = with(a) {
+    private fun customTile(app: App, item: Node): View {
         val width = fixedWidth() ?: if (items == Items.ROW) rowTileWidth() else itemWidth(0)
-        val values = ItemValues(app.pkg, app.label, appMark(app), own = { ownIcon(app.pkg) }, banner = { appBannerDrawable(app, width) },
-            accent = if (parts!!.accented) cachedAccent(app) else null)
-        itemView(parts!!, item, values, BLEED_TOP, { it === lastApp }) { launch(app) }.apply { tag = app.pkg }
+        return a.appItemView(item, app, width) { it === lastApp }
     }
 
     /** The gap between a vertical list's rows: an icon-size column's lines and banners sit [ICON_ROW_GAP] apart. */
@@ -877,4 +878,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             glass.kick(600)
         }
     }
+}
+
+/** One app drawn by the theme's own item ([item]), with its banner baked at [width]. */
+internal fun MainActivity.appItemView(item: Node, app: App, width: Int, selected: (View) -> Boolean): View {
+    val values = ItemValues(app.pkg, app.label, appMark(app), own = { ownIcon(app.pkg) }, banner = { appBannerDrawable(app, width) },
+        accent = if (parts!!.accented) cachedAccent(app) else null)
+    return itemView(parts!!, item, values, BLEED_TOP, selected) { launch(app) }.apply { tag = app.pkg }
 }

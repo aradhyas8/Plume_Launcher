@@ -218,6 +218,16 @@ corners, and the name and the help of the focused row stand under it. Each row i
 `settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
 pictures keep the glass focus.
 
+`allApps`: keys `view`, `item`, `columns` and `open`. `view` is `full` (default) or `sheet`: with `sheet`, All apps is
+a floating sheet with 34 dp round corners and 48 dp sides, 27 dp top and 27 dp bottom. `item` is one item of an app, by
+the same rules as `apps.item` (§13.4): each app in All apps draws with it, 76 dp high when it gives no height, and its
+tag is the app's package. `item` is read with the same limits and `use`/`when` checks as an item of `apps`, and an app
+item anywhere makes the theme use parts. `columns` is 1–8 and gives the grid that many columns; it works with or
+without `item`. Without `columns`, the grid fits columns to the item's own width when it has one, else 130 dp, up to
+8. `columns` is refused without `item` or `view: "sheet"`. `open: "down"` puts All apps under the apps: Down on their
+last line opens it after the apps do not use the key, in the same column. Up at its top or Back closes it and returns
+to that app. The default `action` opens it only from a button or the remote.
+
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
 ## 7. Navigation

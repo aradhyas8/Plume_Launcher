@@ -681,6 +681,7 @@ class MainActivity : Activity() {
             openedFrom = null
             val row = homeCards
             val at = root.indexOfChild(old)
+            cancelContentMotion()
             root.removeView(old)
             glass.clearTiles()
             // The settings beside a small Home have their own places on the screen: they stay while the next theme has the same.
@@ -693,6 +694,7 @@ class MainActivity : Activity() {
                 pictures.clearPictures() // posters are kept by address alone, and another theme can show them bigger
             }
             homePack = pack
+            allAppsScreen.syncSheet()
             parts = own
             homeLayout = null
             cueView = null
@@ -706,6 +708,7 @@ class MainActivity : Activity() {
             startWaits = pack.start != null && pendingHomeRef == null
             homeTop.applyTopBar()
             applyTheme()
+            allAppsScreen.restyleSheet() // in the colours of the new look
             glassShown = glassShown?.let { look to it.second } // a theme does not change the glass itself, and the tiles are built for this look
             homeCards.setUpTitle()
             wireRows()
@@ -878,6 +881,8 @@ class MainActivity : Activity() {
             videoPreview?.stopPlayback()
             videoPreviewOwner?.let { releaseVideoDecoder(it) }
             layout.wallpaper?.alpha = 1f
+            cancelContentMotion()
+            heldKey = null
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
             ui.removeCallbacks(themeTick)
@@ -1565,6 +1570,7 @@ class MainActivity : Activity() {
 
     private fun routeKey(e: KeyEvent): Boolean {
         if (!ready) return super.dispatchKeyEvent(e)
+        if (consumeHeldKey(e)) return true
         photoPreview?.let { preview ->
             val released = e.action == KeyEvent.ACTION_UP && !e.isCanceled
             return when (e.keyCode) {
@@ -1641,9 +1647,25 @@ class MainActivity : Activity() {
             (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
             homeCards.pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
         ) return true
+        // style.allApps.open "down": All apps lies under the last line of apps. A held key stops at the boundary until release.
+        if (e.action == KeyEvent.ACTION_DOWN && homePack.downApps && settingsScrim.visibility != View.VISIBLE &&
+            allApps.visibility == View.VISIBLE && !recents.isOpen && e.keyCode == KeyEvent.KEYCODE_DPAD_UP && allAppsScreen.atTop(currentFocus)) {
+            if (e.repeatCount == 0) closeAllApps()
+            heldKey = e.keyCode
+            return true
+        }
         if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE) {
             isl.cueRepeat = e.repeatCount
-            currentFocus?.let { homeNav(it, e.keyCode) }?.let { it.requestFocus(); return true }
+            val from = currentFocus
+            val to = from?.let { homeNav(it, e.keyCode) }
+            if (to != null && to !== from) { to.requestFocus(); return true }
+            // Down only opens All apps after app navigation declines to move focus, e.g. at the last line.
+            if (homePack.downApps && e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && homeApps.onLastLine(from)) {
+                if (e.repeatCount == 0) openAllApps(below = true)
+                heldKey = e.keyCode
+                return true
+            }
+            if (to != null) { to.requestFocus(); return true }
         }
         return super.dispatchKeyEvent(e)
     }
@@ -1669,6 +1691,7 @@ class MainActivity : Activity() {
     }
 
     private var allAppsFrom: dev.plume.home.HomeRef? = null // the theme's own part that opened All apps or Recent apps
+    private var heldKey: Int? = null // a key that crossed the All apps boundary, swallowed until released
     internal var openedFrom: WeakReference<View>? = null // the tile or card an app was opened from, until we come back
 
     /** What Home goes back to: the pressed tile's package or the pressed card's [cardKey], and null for an app that Plume did not start. */
@@ -1683,14 +1706,16 @@ class MainActivity : Activity() {
     /**
      * All apps, or Recent apps ([recent]) with window [at] selected; both share one frame, so one hides the other.
      * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
+     * [below]: opened with Down from an app, so focus stays in its column and closing goes back to that app.
      */
-    internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false) {
+    internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false, below: Boolean = false) {
+        val x = currentFocus?.takeIf { below }?.let { v -> IntArray(2).also(v::getLocationInWindow)[0] + v.width / 2 }
         parts?.closePanel() // focus is back on what the panel was opened from: closing goes back there too
         // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
-        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { it.group == PART_GROUP }
+        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { below || it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)
         recents.hide()
-        allAppsScreen.open()
+        allAppsScreen.open(nearX = x)
     }
 
     /** Rebuilds every Home row with the current look. Other features call this, so they never reach into the rows. */
@@ -1699,6 +1724,7 @@ class MainActivity : Activity() {
         applyTheme(mode)
         baked.clear()
         glass.clearTiles()
+        allAppsScreen.restyleSheet()
         parts?.restyle()
         homeApps.renderApps()
         homeCards.redraw()
@@ -1706,10 +1732,35 @@ class MainActivity : Activity() {
         if (panelFrom?.isAttachedToWindow == false) panelFrom = homeViewFor(from) // its tile or card was built again
     }
 
+    private var contentMotion: View? = null
+
+    /** Cancels the Home content's settle motion and puts it at rest. */
+    internal fun cancelContentMotion() {
+        contentMotion?.let {
+            it.animate().cancel()
+            it.translationY = 0f
+            it.alpha = 1f
+        }
+        contentMotion = null
+    }
+
+    /** Swallows the rest of a key that crossed the All apps boundary until its release. */
+    private fun consumeHeldKey(e: KeyEvent): Boolean {
+        val held = heldKey ?: return false
+        if (e.keyCode == held) {
+            if (e.action == KeyEvent.ACTION_UP) heldKey = null
+            return true
+        }
+        if (e.action == KeyEvent.ACTION_DOWN) heldKey = null
+        return false
+    }
+
     internal fun closeAllApps() {
+        allAppsScreen.closed()
         allApps.visibility = View.GONE
         val back = recents.close()
-        findViewById<View>(R.id.content).visibility = View.VISIBLE
+        val content = findViewById<View>(R.id.content)
+        content.visibility = View.VISIBLE
         homeFocusable(true)
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
@@ -1717,6 +1768,25 @@ class MainActivity : Activity() {
         allAppsFrom = null
         homeFallback(again ?: layout.topIcons[R.id.allAppsButton])?.requestFocus() // back where it was opened from
         followMode()
+        cancelContentMotion()
+        if (homePack.sheetApps && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
+            content.translationY = -dp(20).toFloat()
+            content.alpha = 0f
+            contentMotion = content
+            content.postOnAnimation {
+                if (contentMotion !== content) return@postOnAnimation
+                content.animate().translationY(0f).alpha(1f).setDuration(180).setInterpolator(EASE).withLayer()
+                    .withEndAction {
+                        content.translationY = 0f
+                        content.alpha = 1f
+                        if (contentMotion === content) contentMotion = null
+                    }.start()
+                glass.kick(200)
+            }
+        } else {
+            content.translationY = 0f
+            content.alpha = 1f
+        }
     }
 
     /** Back closes Recent apps alone, or returns to All apps when its shortcut opened it. */

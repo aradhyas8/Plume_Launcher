@@ -6,10 +6,12 @@ import dev.plume.theme.Act
 import dev.plume.theme.Change
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
+import dev.plume.theme.Pack
 import dev.plume.theme.Part
 import dev.plume.theme.Piece
 import dev.plume.theme.Source
 import dev.plume.theme.Template
+import dev.plume.theme.Tone
 import dev.plume.theme.When
 import dev.plume.MainActivity
 import org.junit.Assert.assertEquals
@@ -59,6 +61,21 @@ class HomeDataTest {
         ))
         assertEquals(setOf("clock.time", "timer.running", "timer.left", "clock.date", "inputs.count", "inputs.selected"), liveNames(tree))
         assertEquals(emptySet<String>(), liveNames(Node(NodeType.STACK)))
+    }
+
+    @Test
+    fun aDrawerItemAloneSuppliesItsLiveNamesAndAccent() {
+        val drawer = Node(NodeType.TEXT, part = Part(base = Change(text = live("clock.time"), color = Tone.Accent)))
+        val layout = Node(NodeType.TEXT, part = Part(Change(text = live("clock.date"))))
+        val pack = Pack("t", "T", layout, drawerItem = drawer)
+        assertEquals(setOf("clock.date", "clock.time"), pack.liveNames())
+        assertTrue(pack.accented())
+        val plain = Pack("t", "T", layout)
+        assertEquals(setOf("clock.date"), plain.liveNames())
+        assertFalse(plain.accented())
+        val itemOnly = Pack("t", "T", Node(NodeType.COLUMN), drawerItem = drawer)
+        assertEquals(setOf("clock.time"), itemOnly.liveNames())
+        assertTrue(itemOnly.accented())
     }
 
     @Test
