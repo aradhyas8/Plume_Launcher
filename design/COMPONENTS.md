@@ -24,7 +24,7 @@ not a parser key and not usable in themes yet.
 | Theme file | UTF-8 JSON object ≤64 KB; depth ≤24; ≤200 nodes outside items after components are expanded, ≤12 in one item, ≤16 nested Views; 1–16 children | `ThemeFile.kt:40-49,61-125,367-377` |
 | Node sizing | `wrap`, `fill`, 0–960 dp; `weight` 1–100; `gap` 0–64 dp on row/column | `ThemeFile.kt:48,216-244,411-429` |
 | Unknown keys / duplicates | Refused with JSON path; duplicate keys refused in tests | `ThemeFile.kt:30-37,397-401` |
-| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); there are no fonts | `Look.kt:74-103`, `Appearance.kt:64-82` |
+| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); `style.font` can name `.ttf` files for text faces | `Look.kt:24-31,74-104`, `Appearance.kt:64-82`, `ThemeFile.kt` |
 
 Live style tokens (all optional; out-of-range numbers clamp):
 
@@ -261,6 +261,7 @@ the existing column behaviour.
 | `drop` | `true`, `false` | Row/column parent only; hidden bottom row lets apps drop into its place |
 | `title` | `true`, `false` | Hides heading, except when By title needs the switcher and the theme has no `showLists` list of its own |
 | `view` | `row`, `carousel` | Row = cards below; Carousel = expanding panels (below) |
+| `axis` | `horizontal`, `vertical` | Layers only; vertical steps Up/Down and leaves Left/Right to the boxes. Per-channel rows and Down reveal use the horizontal axis |
 
 Card art: 2:1 centre-cropped poster; 3 dp progress bar (always built, invisible
 when absent); 14 sp single-line title (marquee while focused); 12 sp metadata
@@ -306,8 +307,12 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   focus: the selection places the row.) Down from apps lands on focusable title else last
   card/first; Left or Right from apps, or entry from other rows, lands on last card/first. Title Down → first card; card Up →
   focusable title else geometry; Left/Right steps cards; Left at first falls to
-  geometry/edge; Right at last stays; Down stays. Hold OK: hide from CW, open
-  app, Plume settings (locked variant limits). In stack overlay, Down reveals;
+  geometry/edge; Right at last stays; Down stays. With `axis: "vertical"`, Down steps to the next show
+  (following `loop`), Up to the previous show, and Up on the first show leaves upward; Down on the last show
+  without `loop` leaves downward. Left/Right leave to boxes that way; with no box there, focus stays.
+  Per-channel rows (`rows: "stack"`) keep Up/Down for source switching and step cards horizontally.
+  `axis: "vertical"` is refused with `show: "down"`; when Show row is On Down, cards keep the horizontal axis.
+  Hold OK: hide from CW, open app, Plume settings (locked variant limits). In stack overlay, Down reveals;
   Up hides and returns to reveal origin. By-title title chip is focusable and
   cycles sources.
 - **Theme configuration:**
@@ -319,6 +324,7 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 | `cards.drop` | `true`, `false`; row/column only | `false` | `row_drop` | Yes |
 | `cards.title` | `true`, `false` | `true` | — | — |
 | `cards.view` | `row`, `carousel` | `row` | — | — |
+| `cards.axis` | `horizontal`, `vertical`; layers only, refused with `show:"down"` | `horizontal` | — | — |
 | `style.*` for cards | `gridGap`, `titleGap`, `cardRadius`, `rowTitleSize`, `focus.*` | See §1 | — | — |
 
 - **Dependencies and limitations:** **Limited** — 2:1 ratio, 180 dp min, 4 max,
@@ -327,7 +333,9 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   apps). `show:"down"` reveal is implemented for stack overlay; row/column `down`
   relies on focus slide/fade. Lock `show` when layout depends on overlay.
   Per-channel mode relies on separate Home key handling; test it in every theme
-  walkthrough. Data comes from TV listings/Watch Next/app channels. Text sits
+  walkthrough. The vertical axis is only for layered cards and uses the
+  conventional horizontal axis in per-channel mode or with Show row set to On
+  Down. Data comes from TV listings/Watch Next/app channels. Text sits
   below art except progress.
 - **Proposals (not built):** theme keys for aspect ratio/min width/card count;
   fixed-size loading placeholder.
@@ -437,19 +445,19 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 
 | Part | Shows | Takes focus |
 |---|---|---|
-| `text` | Text with live values; sp 8–240; `fit: scroll` moves a long text while its control has focus | No |
+| `text` | Text with live values; sp 8–240; faces from `style.font` (`regular`/`medium`/`bold`, `light` stays system); `spacing` em -0.1 to 0.2; `fit: scroll` moves a long text while its control has focus | No |
 | `image` | An icon (`icon:<name>`), a file of the theme's folder, or one live picture (`weather.icon`, `network.icon`, and inside an item `item.icon`/`item.banner`); icons take the node's colour | No |
 | `shape` | A fill (`glass`, `ink`, a colour or 2–3 colour gradient), radius, shadow | No |
 | `progress` | A bar or a ring from one live number 0–1 | No |
 | `list` | Inputs or a set of Plume's controls as items of the author's look (row, column or grid) | Each item |
 
 - **Controls.** A node with `action` (row, column, stack or any part except `list`) is a control: it takes focus, OK
-  runs the action, hold OK opens the menu with Plume settings, and it gets Plume's focus lift. No control inside a
+  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. No control inside a
   control; a control holds no component or `list`. Its spoken name is `label`, else the first text inside.
 - **Items.** `apps.item` and `list.item` are one node each, at most 13 nodes; `apps.item` is refused with `iconSize`.
   The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
   Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
-- **Live values.** Clock, weather, timer, network and list counts; a node whose value is missing is gone. Sibling
+- **Live values.** Clock, weather, timer, network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
   unowned `ink` texts in one parent container share one wallpaper measurement; separate parents can still differ. A
   tick changes the text of the view without laying Home out again when the new text keeps the same width (tnum
   clock/timer digits); width-changing updates still lay out.
@@ -457,9 +465,14 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   (so a setting swaps whole parts, components too). Focus, selection, `empty`, dark, glass, a plain state or a live
   value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y`, `clip` of the built view.
 - **States and settings.** A state with `setting` is a user setting: saved per theme, one row in Plume settings, building
-  Home again; a change that would leave the file unreadable is not stored. Settings hides rows that do nothing in the
-  theme (App animations without `apps`; App names when the custom apps item draws `item.name`). A plain state changes
-  through the actions `set:<state>=<value>` and `next:<state>`.
+  Home again; a change that would leave the file unreadable is not stored. A setting with `only` counts only while another
+  setting has its named value. A state with `from` reads one of Plume's own
+  settings (`iconStyle`, `rowSize`, `clockSize`, `clockFace`, `wallpaper`, `screen`) instead of declaring its own copy; it is not a
+  theme setting. A theme never blocks a Plume setting: Home is read again with stored settings and current values, else
+  start values and current values, else start values with the `from` defaults; wallpaper changes apply when settings
+  close. Settings hides rows that do nothing in the theme (App animations without `apps`; App names when the custom apps
+  item draws `item.name`), except a row whose source the theme reads with `from`; an app-row heading names only rows it
+  shows. A plain state changes through the actions `set:<state>=<value>` and `next:<state>`.
 - **Components and `use`.** A definition with `params` is used with values; the file is expanded before it is read, a
   cycle is refused, and an error names both the use and the definition. Every definition is structurally checked, used
   or not, without expanding it or counting its nodes against layout limits.
@@ -469,7 +482,8 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   is. Off with the system's animator setting, and with App animations off except Plume's own focus lift. Colour
   changes make small objects per frame; `alpha` on a container costs an offscreen buffer.
 - **Show cards of the theme.** `cards.item` draws each show; `items: "layers"` puts them one over the other, each at the
-  look its number of steps from the selected one has in `layers`, with or without `loop`. Only items near the selected one
+  look its number of steps from the selected one has in `layers`, with or without `loop`. Cards can add
+  `axis: "vertical"` to step shows with Up/Down; lists keep horizontal stepping. Only items near the selected one
   are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
   `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp, blurred or (`coverCrop: "fit"`)
   whole over its own blur, or blurs the wallpaper itself; text colours and frost follow. A `when` on `cards` may switch it live.
@@ -485,7 +499,9 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   out: focus, glass and the measured text colour inside keep the place of the layout.
 - **Panels.** A `stack` child with `panel` opens with `open:<name>` and closes with `close`, Back or Home. Focus stays inside,
   TalkBack skips the rest, and focus goes back to where it was.
-- **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; `start` names where focus
+- **Paged apps, first focus, wide settings.** `apps.paged` shows one row of the apps at a time; a row that is not full
+  follows the user's Row position, and Up and Down go to the nearest app; `apps.maxRows` (the user's **App rows**
+  setting wins) caps the rows Home has, and moving apps shows all rows; `start` names where focus
   starts; `style.settings.view: "wide"` shows Home small beside Plume settings (without frost while small),
   on the plain ground or, with `ground: "blur"`, on the blurred wallpaper; `settings.area` says what the focused setting changes.
 - **Strings.** `@name` texts in `en` and any other language; the lookup is language tag, language, `en`.
@@ -493,7 +509,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   a picture file is at most 1920 x 1080.
 - **Source.** `home/Parts.kt`, `home/HomeData.kt`, `home/HomeActions.kt`, `home/ItemList.kt`, `theme/Values.kt`,
   `theme/Node.kt` (`Part`).
-- **Limitations.** No fonts, no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
+- **Limitations.** Fonts are at most 3 static TrueType files named in `style.font`, at most 256 KB each; no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
   without a cause. The frost of a glass shape inside a `behindWallpaper` stack is not cut. A theme that has `apps.item` is as safe as the item's own contrast:
   the item must read on any wallpaper by `ink`, `onGlass` on a `glass` shape, or a solid fill.
 - **Samples.** `board` and `desk` in `app/src/debug/assets/themes/` (debug builds only) use every part;
@@ -505,12 +521,12 @@ These reuse the look/glass system but are not placed or sized by the theme.
 
 | Surface | Source | Sizing / behaviour | Limits |
 |---|---|---|---|
-| **All Apps** | `allapps/AllApps.kt:31-179`, `activity_main.xml:40-107` | Overlay ScrollView padding 48/28 dp; 20 sp title; columns `fitAcross(box,130 dp,gridGap,8)` (6 at 960 dp/gap16; 8 at 1280 dp); 76 dp labeled tiles; gap from `gridGap`; header actions with a **Recent apps** shortcut (opens Recent apps) and optional mobile-apps switch; transparent with glass else ground | Padding, 130 dp min column, 20 sp title are fixed; grid only, no dedicated empty copy; Back from Recent apps opened by the shortcut returns to All Apps with that shortcut focused |
+| **All Apps** | `allapps/AllApps.kt`, `allapps/EdgeScroll.kt`, `activity_main.xml` | Overlay ScrollView padding 48/28 dp; 20 sp title; columns `fitAcross(box,130 dp,gridGap,8)` (6 at 960 dp/gap16; 8 at 1280 dp); 76 dp labeled tiles; gap from `gridGap`; header actions with a **Recent apps** shortcut (opens Recent apps) and optional mobile-apps switch; transparent with glass else ground. With `style.allApps.view: "sheet"` (read by the sheet background, the parent's margins and outline): floating sheet radius 34 dp, margins 48/27/48/27 dp, padding 24/18/24/24 dp, transparent background, title sans-serif-medium, scroller edge 14 dp; `style.allApps.item` draws each app like an app item (tag = package, banner at the cell's width, height own dp else 76 dp); `style.allApps.columns` 1–8 gives the grid that many columns in a sheet or with an item, works without an item in a sheet; without it the grid fits to the item's own width when fixed, else 130 dp, up to 8; Back closes and restores Home; opening from Home raises the sheet 32 dp over 220 ms after its first draw, and closing settles Home from 20 dp over 180 ms, with animations on. `style.allApps.open: "down"` opens All apps in the same column only after app navigation declines Down on the last line, returns to the source app on Back or Up at the top, and consumes held-key repeats across the boundary until release | Padding, 130 dp min column, 20 sp title are fixed; grid only, no dedicated empty copy; Back from Recent apps opened by the shortcut returns to All Apps with that shortcut focused; sheet has fixed radius/margins/title face; drawer items are released when the grid is emptied or All apps closes |
 | **Recent Apps** | `allapps/RecentApps.kt`, `RecentWindows.kt` | Window width `min(45% container, 80% height)`; height 44 dp bar + `(width−16) × 9/16` + inset; side scale 0.78; gap `gridGap`; 300 ms glide; Clear all pill | Fixed formulas/scale; bare-wallpaper title; no theme keys; Back returns to All Apps when opened from its shortcut, else to the previous screen |
-| **Launcher Settings** | `activity_main.xml:100-167`, `settings/` | Fixed 440 dp panel over `#99000000` scrim; padding 28/32/40/24; one text edge 44 dp in and one arrow column; 24 sp title; rows 56/68 dp min, title 16 sp, value 15 sp, icon 24 dp; help max 3 lines; focus plate fade 140 ms. The list (`ui/PanelScrollView.kt`) has no scrollbar: rows dissolve over 28 dp where they leave it, and going up a group title stays with its row. The focused row's plate (`panelPlate()`) is 2.4–3.1:1 against a dark panel and 1.3–2:1 against a light one; menus and dialogs keep `plate()` | Fixed width/type/padding/focus; not theme-configurable. A row can be dimmed and made non-actionable with `RowStyle(enabled = false)` (used by Keep-one while shuffle runs) |
+| **Launcher Settings** | `activity_main.xml:100-167`, `settings/` | Fixed 440 dp panel over `#99000000` scrim; padding 28/32/40/24; one text edge 44 dp in and one arrow column; 24 sp title; rows 56/68 dp min, title 16 sp, value 15 sp, icon 24 dp; help max 3 lines; focus plate fade 140 ms. The list (`ui/PanelScrollView.kt`) has no scrollbar: rows dissolve over 28 dp where they leave it, and going up a group title stays with its row. The focused row's plate (`panelPlate()`) is 2.4–3.1:1 against a dark panel and 1.3–2:1 against a light one; menus and dialogs keep `plate()` | Fixed width/type/padding; `style.settings.focus`: `solid` gives a named focused row a white plate with dark ink in dark mode and a `#1D1F23` plate with light ink in light mode; `white` gives a white plate with dark ink in both modes; both remove the text shadow, lift 1.03× in the list, and apply to named rows in menus and dialogs too. A row can be dimmed and made non-actionable with `RowStyle(enabled = false)` (used by Keep-one while shuffle runs) |
 | **Themes page** | `settings/ThemeGallery.kt` | Full-screen dialog opened by **Style → Themes**: 4 pictures across (16:9, `preview.webp` of the theme, read at the size of its place; at most 8 KB each for bundled ones) with the name below; 32 sp title; names 16 sp. Focus starts on the theme in use; the focused picture grows 1.14× and lifts, with no ring; a check marks the theme in use. OK uses a theme (Home is built again on the same screen, with focus where it was; a new Activity only when that fails); OK on the one in use and Back only close it. A build with a Premium server has a **Premium** button at the end of the heading line; Up from the first row reaches it. Pictures decode off the UI thread and are released on close; the dialog closes when its Activity is destroyed | Valid packs only, bundled and installed; the list is read off the UI thread before the page opens. An installed theme that is not in use is read from its newest release, the one in use stays on its release until Home starts again; a release that does not read gives way to the older one (theme-format.md §8). A theme that no longer reads when it is chosen changes nothing. A missing picture leaves the empty card with its name. Home closes the page with the panel |
 | **Premium page** | `settings/PremiumPage.kt`, `PremiumClient.kt`, `TvSecret.kt` | Same full-screen page as Themes (`fullPage()`), its content centred in height: 32 sp title, 18 sp lines, 48 dp buttons (`pageButton()`, a plate that fills on focus). To connect it shows a QR code of up to 300 dp beside the address and the 8 letters (44 sp), and asks the server every 5 s until the code runs out (15 minutes). Then it installs the themes of the account one by one and says how many went in, with **Choose a theme** and **Check for new themes** or **Try again**. Every other state is one sentence and one button. Back and Home close it | Only in a build with `-PpremiumUrl` (https in a release) and `-PpremiumKeys`; a debug build asks the emulator's host. All work is on one thread that starts with the page and ends with it: Home does nothing for Premium. The TV's secret is encrypted with an Android Keystore key, or lies plain in the app's private folder where the Keystore is broken; it is not in backups. An account that no longer has this TV (401) makes it a new TV. What is installed stays, whatever the server says |
-| **Menus / popup / hold** | `home/HoldMenus.kt:190-225`, `settings/Rows.kt` | Glass radius 14 dp or solid radius 12 dp; padding 6 dp; row min height 40 dp; width `[anchor, max(anchor,360)]`; first row focused; anchored 8 dp above/below; Back/outside dismisses | 40 dp rows below 48 dp target; top-bar edit tray separate (min 360 dp); not layout nodes |
+| **Menus / popup / hold** | `home/HoldMenus.kt` (`popupMenu`, `holdMenu`, `menuBeside`), `settings/Rows.kt` | Glass radius 14 dp or solid radius 12 dp; padding 6 dp; row min height 40 dp; width `[anchor, max(anchor, 360)]` (with `style.menus: beside`, the rows up to 360 dp); `beside` puts it above a small item, beside a wider or blocked one, or under/over/at its foot, mirroring the side order in RTL (`menuBeside`); in themes built from parts, app, show and control menu rows have icons (themes without parts keep plain rows); first row focused; anchored 8 dp above/below; Back/outside dismisses | 40 dp rows below 48 dp target; top-bar edit tray separate (min 360 dp); not layout nodes |
 | **Column actions** | `home/ColumnActions.kt` | Hold OK on an app in an icon-size column (Rail, Reel): the app goes to the top of its column (160 ms), the others fade out, and its actions take their place on glass (radius 22 dp). Rows 44 dp with a 22 dp icon under the tile and a 14 sp name, solid ink while focused. Up and Down stop at the ends; Back, Left and Right close it. Ends 8 dp before the shows. No motion when Plume's animations (**Open from tile**) or the system's are off | Apps only: a show keeps the menu above it. Same actions as the menu in the other layouts |
 | **Dialogs** | `homePopup()` in `setup/HomeSetupFlow.kt` | Setup, Cue access, What's new, Recent previews; solid radius 16 dp or glass radius 20 dp over a dimmed Home; 480/600 dp wide | While one is open the focused view behind it is drawn at rest (`showsFocus()`), keeps the real focus, and lifts again when the dialog closes. Hold menus keep their tile lifted |
 | **Cue overlay** | `cue/CueOverlay.kt` | Solid-tint alert card over apps; opened with Up while visible; idle/Back closes; not focusable at rest | Separate styling from Home Cue; not theme-layout controlled |

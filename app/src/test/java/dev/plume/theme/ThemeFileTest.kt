@@ -75,6 +75,71 @@ class ThemeFileTest {
         rejected(spaceWith("""{"titleGapp":8}"""), "style.space.titleGapp")
     }
 
+    @Test fun fontFilesParseByFace() {
+        val pack = parse(classic().put("style", JSONObject("""{"font":{"regular":"body.ttf","medium":"title_bold-1.ttf"}}""")))
+        assertEquals(mapOf("regular" to "body.ttf", "medium" to "title_bold-1.ttf"), pack.style.fonts)
+        val all = parse(classic().put("style", JSONObject("""{"font":{"regular":"r.ttf","medium":"m.ttf","bold":"b.ttf"}}""")))
+        assertEquals(setOf("regular", "medium", "bold"), all.style.fonts.keys)
+    }
+
+    @Test fun wrongFontNamesOrKeysAreRefused() {
+        for (style in listOf(
+            """{"font":{}}""",
+            """{"font":"body.ttf"}""",
+            """{"font":{"italic":"body.ttf"}}""",
+            """{"font":{"regular":"Body.ttf"}}""",
+            """{"font":{"regular":"body.otf"}}""",
+            """{"font":{"regular":"../body.ttf"}}""",
+            """{"font":{"regular":".ttf"}}""",
+            """{"font":{"regular":1}}""",
+            """{"font":{"regular":null}}""",
+        )) {
+            val error = message(classic().put("style", JSONObject(style)))
+            assertTrue("$style: $error", error.contains("style.font"))
+        }
+        rejected(classic().put("style", JSONObject("""{"font":{"regular":"${"a".repeat(65)}.ttf"}}""")), "style.font.regular")
+    }
+
+    @Test fun aMaskStillRefusesAFontFile() {
+        rejectedLayout(
+            """{"type":"column","children":[{"type":"image","src":"bg.webp","mask":"body.ttf"},{"component":"cards","width":"fill"}]}""",
+            "layout.children[0].mask",
+        )
+    }
+
+    private fun textPart(attrs: String) =
+        column("""{"type":"text","text":"Hello"$attrs}""").layout.children[0].part!!
+
+    @Test fun textSpacingParsesAndDefaultsToZero() {
+        assertEquals(0f, textPart("").spacing)
+        assertEquals(0.12f, textPart(""","spacing":0.12""").spacing)
+        assertEquals(-0.1f, textPart(""","spacing":-0.1""").spacing)
+        assertEquals(0.2f, textPart(""","spacing":0.2""").spacing)
+    }
+
+    @Test fun textSpacingWorksWithFittedAndScrollingText() {
+        assertEquals(0.08f, textPart(""","spacing":0.08,"size":[24,16]""").spacing)
+        assertEquals(-0.08f, textPart(""","fit":"scroll","spacing":-0.08""").spacing)
+    }
+
+    @Test fun textSpacingOutsideItsLimitsOrNotANumberIsRefused() {
+        for (value in listOf("-0.11", "0.21", "1e400", "-1e400", "\"0.1\"", "true")) {
+            val error = assertThrows(ThemeException::class.java) {
+                column("""{"type":"text","text":"Hello","spacing":$value}""")
+            }.message!!
+            assertTrue(error, error.contains("layout.children[0].spacing"))
+            assertTrue(error, error.contains("number from -0.1 to 0.2"))
+        }
+    }
+
+    @Test fun nullTextSpacingIsRefused() {
+        val error = assertThrows(ThemeException::class.java) {
+            column("""{"type":"text","text":"Hello","spacing":null}""")
+        }.message!!
+        assertTrue(error, error.contains("layout.children[0].spacing"))
+        assertTrue(error, error.contains("must not be null"))
+    }
+
     @Test fun classicPackParsesToItsStructure() {
         val pack = ThemeFile.parse(classicBytes, "classic", VOCAB)
         assertEquals("classic", pack.id)
@@ -551,6 +616,13 @@ class ThemeFileTest {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","iconSize":64.5,"width":"fill","weight":1}]}""", "iconSize", "whole number")
     }
 
+    @Test fun maxRowsIsOnlyForPagedApps() {
+        assertEquals("2", column("""{"component":"apps","width":"fill","paged":true,"maxRows":"2"}""").layout.children[0].maxRows)
+        assertEquals("all", column("""{"component":"apps","width":"fill","paged":true,"maxRows":"all"}""").layout.children[0].maxRows)
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","maxRows":"2"}]}""", "maxRows", "paged")
+        rejectedLayout("""{"type":"column","children":[{"component":"apps","width":"fill","paged":true,"maxRows":"5"}]}""", "maxRows")
+    }
+
     @Test fun rowSizeAndAlignAreOnlyForARowOfApps() {
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","weight":1,"width":"fill","rowSize":"large"}]}""", "rowSize")
         rejectedLayout("""{"type":"column","children":[{"component":"apps","items":"column","weight":1,"width":"fill","align":"left"}]}""", "align")
@@ -675,6 +747,180 @@ class ThemeFileTest {
         )
         val pack = parse(classic().put("components", defs))
         assertEquals("classic", pack.id)
+    }
+
+    private fun withStates(json: String, shared: Map<String, String> = emptyMap(), layout: String? = null): Pack {
+        val root = classic().put("states", JSONObject(json))
+        if (layout != null) root.put("layout", JSONObject(layout))
+        return ThemeFile.parse(root.toString().toByteArray(), "classic", VOCAB, shared = shared)
+    }
+
+    private fun statesRefused(json: String, vararg anchors: String) {
+        val error = assertThrows(ThemeException::class.java) { withStates(json) }
+        val text = error.message.orEmpty()
+        for (anchor in anchors) assertTrue("\"$anchor\" in \"$text\"", text.contains(anchor))
+    }
+
+    @Test fun aStateReadsPlumeSetting() {
+        val pack = withStates("""{"style":{"from":"iconStyle"}}""", mapOf("iconStyle" to "banner"))
+        val state = pack.states.single()
+        assertEquals("style", state.name)
+        assertEquals("iconStyle", state.from)
+        assertEquals(listOf("mono", "colour", "banner", "bannermono"), state.values)
+        assertEquals(null, state.title)
+        assertEquals("banner", pack.values["style"])
+    }
+
+    @Test fun sharedStateSourcesTakeTheirDefaultsAndValues() {
+        val json = """{
+            "style":{"from":"iconStyle"},"size":{"from":"rowSize"},"clock":{"from":"clockSize"},
+            "face":{"from":"clockFace"},"wall":{"from":"wallpaper"}
+        }"""
+        val defaults = withStates(json).values
+        assertEquals(mapOf("style" to "mono", "size" to "standard", "clock" to "medium", "face" to "light", "wall" to "other"), defaults)
+        val shared = mapOf("iconStyle" to "bannermono", "rowSize" to "largest", "clockSize" to "large",
+            "clockFace" to "serif", "wallpaper" to "shows")
+        assertEquals(mapOf("style" to "bannermono", "size" to "largest", "clock" to "large", "face" to "serif", "wall" to "shows"),
+            withStates(json, shared).values)
+        val unknown = mapOf("iconStyle" to "nope", "rowSize" to "huge", "clockSize" to "tiny", "clockFace" to "comic", "wallpaper" to "maybe")
+        assertEquals(defaults, withStates(json, unknown).values)
+    }
+
+    @Test fun checkFindsAFaultBehindAPlumeSettingValue() {
+        val layout = JSONObject("""{"type":"column","children":[{"component":"apps","width":"fill",
+            "when":[{"if":{"style":"banner"},"set":{"width":"purple"}}]}]}""")
+        val bytes = classic().put("states", JSONObject("""{"style":{"from":"iconStyle"}}""")).put("layout", layout).toString().toByteArray()
+        ThemeFile.parse(bytes, "classic", VOCAB) // the start value is fine
+        assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
+    }
+
+    @Test fun checkReadsEachValueAloneNotTheirCombinations() {
+        val layout = JSONObject("""{"type":"column","children":[{"component":"apps","width":"fill",
+            "when":[{"if":{"style":"banner","clock":"large"},"set":{"width":"purple"}}]}]}""")
+        val states = JSONObject("""{"style":{"from":"iconStyle"},"clock":{"from":"clockSize"}}""")
+        val bytes = classic().put("states", states).put("layout", layout).toString().toByteArray()
+        // The two values fail only together, which check never tries; each alone passes.
+        assertThrows(ThemeException::class.java) {
+            ThemeFile.parse(bytes, "classic", VOCAB, shared = mapOf("iconStyle" to "banner", "clockSize" to "large"))
+        }
+        ThemeFile.check(bytes, "classic", VOCAB)
+    }
+
+    @Test fun sharedStateIsTestedLikeAnyStateAndRefusesUnknownValues() {
+        val layout = """{"type":"column","children":[{"component":"apps","width":"fill"},
+            {"component":"clock","when":[{"if":{"style":"banner"},"set":{"visible":false}}]}]}"""
+        val pack = withStates("""{"style":{"from":"iconStyle"}}""", mapOf("iconStyle" to "banner"), layout)
+        assertEquals("banner", pack.values["style"])
+        val bad = assertThrows(ThemeException::class.java) {
+            withStates("""{"style":{"from":"iconStyle"}}""", layout = layout.replace("banner", "purple"))
+        }
+        assertTrue(bad.message.orEmpty().contains("style"))
+    }
+
+    @Test fun aStateFromRefusesValuesSettingFocusUnknownSourceAndRepeats() {
+        statesRefused("""{"s":{"from":"iconStyle","values":["a","b"]}}""", "states.s.from", "values")
+        statesRefused("""{"s":{"from":"iconStyle","setting":{"title":"T","labels":["a","b"]}}}""", "states.s.from", "setting")
+        statesRefused("""{"s":{"from":"iconStyle","focus":true}}""", "states.s.from", "focus")
+        statesRefused("""{"s":{"from":"nope"}}""", "states.s.from", "unknown source")
+        statesRefused("""{"s":{"from":1}}""", "states.s.from", "string")
+        statesRefused("""{"a":{"from":"iconStyle"},"b":{"from":"iconStyle"}}""", "states.b.from", "repeats")
+    }
+
+    @Test fun settingOnlyNamesAnotherSettingAndItsValue() {
+        val pack = withStates("""{
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],
+                "only":{"state":"shape","value":"round","label":"Round only"}}},
+            "shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}}
+        }""")
+        assertEquals(Only("shape", "round", "Round only"), pack.states.first { it.name == "icon" }.only)
+        assertEquals(null, pack.states.first { it.name == "shape" }.only)
+    }
+
+    @Test fun settingOnlyNeedsStateValueAndLabel() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        for ((only, key) in listOf(
+            """{"value":"round","label":"R"}""" to "state",
+            """{"state":"shape","label":"R"}""" to "value",
+            """{"state":"shape","value":"round"}""" to "label",
+        )) {
+            statesRefused(base.format(only), "states.icon.setting.only.$key", "Missing")
+        }
+    }
+
+    @Test fun settingOnlyRefusesUnknownAndWronglyTypedKeys() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"shape","value":"round","label":"R","colour":"red"}"""),
+            "Unknown key states.icon.setting.only.colour")
+        statesRefused(base.format("""["shape","round","R"]"""), "states.icon.setting.only", "must be an object")
+        statesRefused(base.format("""{"state":1,"value":"round","label":"R"}"""), "states.icon.setting.only.state", "string")
+        statesRefused(base.format("""{"state":"shape","value":1,"label":"R"}"""), "states.icon.setting.only.value", "string")
+        statesRefused(base.format("""{"state":"shape","value":"round","label":1}"""), "states.icon.setting.only.label", "string")
+    }
+
+    @Test fun settingOnlyStateMustBeAnotherSettingOfTheTheme() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "plain":{"values":["x","y"]},
+            "external":{"from":"iconStyle"},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"ghost","value":"round","label":"R"}"""),
+            "states.icon.setting.only.state", "ghost", "no state")
+        statesRefused(base.format("""{"state":"plain","value":"x","label":"R"}"""),
+            "states.icon.setting.only.state", "not a setting")
+        statesRefused(base.format("""{"state":"external","value":"mono","label":"R"}"""),
+            "states.icon.setting.only.state", "not a setting")
+        statesRefused(base.format("""{"state":"icon","value":"a","label":"R"}"""),
+            "states.icon.setting.only.state", "cannot depend on itself")
+    }
+
+    @Test fun settingOnlyValueMustBeOneOfTheOtherSetting() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"shape","value":"oval","label":"R"}"""),
+            "states.icon.setting.only.value", "must be one of")
+    }
+
+    @Test fun settingOnlyCannotNameASettingThatCarriesOnly() {
+        statesRefused("""{
+            "mode":{"values":["a","b"],"setting":{"title":"Mode","labels":["A","B"]}},
+            "shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"],
+                "only":{"state":"mode","value":"a","label":"Off"}}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],
+                "only":{"state":"shape","value":"round","label":"Off"}}}
+        }""", "states.icon.setting.only.state", "shape", "only of its own")
+    }
+
+    @Test fun settingOnlyLabelIsAFixedText() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"shape","value":"round","label":"@missing"}"""),
+            "states.icon.setting.only.label", "no string")
+        statesRefused(base.format("""{"state":"shape","value":"round","label":""}"""),
+            "states.icon.setting.only.label", "1-${ThemeFile.MAX_TEXT}")
+        statesRefused(base.format("""{"state":"shape","value":"round","label":"${"x".repeat(201)}"}"""),
+            "states.icon.setting.only.label", "1-${ThemeFile.MAX_TEXT}")
+    }
+
+    @Test fun screenSourceReadsNormalAndLarge() {
+        val json = """{"screen":{"from":"screen"}}"""
+        assertEquals(listOf("normal", "large"), withStates(json).states.single().values)
+        assertEquals("normal", withStates(json).values["screen"])
+        assertEquals("large", withStates(json, mapOf("screen" to "large")).values["screen"])
+        assertEquals("normal", withStates(json, mapOf("screen" to "huge")).values["screen"])
+    }
+
+    @Test fun actionsCannotChangeAStateFromAPlumeSetting() {
+        val layout = """{"type":"column","children":[{"component":"apps","width":"fill"},
+            {"type":"shape","width":100,"height":100,"label":"x","action":"%s"}]}"""
+        for (action in listOf("set:style=colour", "next:style")) {
+            val root = classic().put("states", JSONObject("""{"style":{"from":"iconStyle"}}"""))
+                .put("layout", JSONObject(layout.format(action)))
+            val error = assertThrows(ThemeException::class.java) {
+                ThemeFile.parse(root.toString().toByteArray(), "classic", VOCAB)
+            }
+            assertTrue(error.message.orEmpty().contains("reads a Plume setting"))
+        }
     }
 
     @Test fun duplicateJsonKeysAreRefusedOnTheJvm() {

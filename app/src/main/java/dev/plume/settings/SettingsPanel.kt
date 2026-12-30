@@ -54,10 +54,11 @@ import dev.plume.home.channelKey
 import dev.plume.home.homeFallback
 import dev.plume.home.channelOn
 import dev.plume.home.clockFace
-import dev.plume.home.clockStyle
+import dev.plume.home.settingValue
 import dev.plume.home.setValue
 import dev.plume.theme.Component
 import dev.plume.theme.Prop
+import dev.plume.theme.ThemeSchema
 import dev.plume.home.component
 import dev.plume.home.clockSize
 import dev.plume.home.fitInk
@@ -245,31 +246,46 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
         R.string.clock_size to { d ->
-            setValue(Prop.CLOCK_SIZE, CLOCK_SIZES.keys.toList().step(clockSize(), d).toString())
-            layout.clock.time?.textSize = clockSize().toFloat()
-            layout.clock.time?.post { fitInk() } // the clock now covers other pixels
-            renderSettings(R.string.clock_size)
+            setValue(Prop.CLOCK_SIZE, CLOCK_SIZES.keys.toList().step(settingValue(Prop.CLOCK_SIZE).toIntOrNull() ?: 48, d).toString())
+            if (!refreshShared(R.string.clock_size)) {
+                layout.clock.time?.textSize = clockSize().toFloat()
+                layout.clock.time?.post { fitInk() } // the clock now covers other pixels
+                renderSettings(R.string.clock_size)
+            }
         },
         R.string.clock_style to { d ->
-            setValue(Prop.CLOCK_FACE, CLOCK_STYLES.keys.toList().step(clockStyle(), d))
-            layout.clock.time?.typeface = clockFace()
-            layout.clock.time?.post { fitInk() } // the clock now covers other pixels
-            renderSettings(R.string.clock_style)
+            setValue(Prop.CLOCK_FACE, CLOCK_STYLES.keys.toList().step(settingValue(Prop.CLOCK_FACE), d))
+            if (!refreshShared(R.string.clock_style)) {
+                layout.clock.time?.typeface = clockFace()
+                layout.clock.time?.post { fitInk() } // the clock now covers other pixels
+                renderSettings(R.string.clock_style)
+            }
         },
         R.string.icon_style to { d ->
             prefs.edit().putString("icon_style", ICON_STYLES.keys.toList().step(homeApps.iconStyle(), d)).apply()
-            homeApps.renderApps()
-            renderSettings(R.string.icon_style)
+            if (!refreshShared(R.string.icon_style)) {
+                homeApps.renderApps()
+                renderSettings(R.string.icon_style)
+            }
         },
         R.string.theme to { d ->
             prefs.edit().putString("theme", THEMES.step(theme, d)).apply()
-            applyGlass(wantDark())
-            renderSettings(R.string.theme)
+            if (!refreshShared(R.string.theme)) {
+                applyGlass(wantDark())
+                renderSettings(R.string.theme)
+            }
         },
         R.string.row_size to { d ->
-            setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(homeApps.rowSize(), d))
+            setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(settingValue(Prop.ROW_SIZE), d))
+            if (!refreshShared(R.string.row_size)) {
+                homeApps.renderApps()
+                renderSettings(R.string.row_size)
+            }
+        },
+        R.string.app_rows to { d ->
+            setValue(Prop.APP_ROWS, ThemeSchema.APP_ROWS.toList().step(homeApps.appRows(), d))
             homeApps.renderApps()
-            renderSettings(R.string.row_size)
+            renderSettings(R.string.app_rows)
         },
         R.string.row_position to { d ->
             setValue(Prop.ROW_ALIGN, ROW_ALIGN.keys.toList().step(homeApps.rowAlign(), d))
@@ -359,8 +375,11 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.icon_pack to Triple(getString(R.string.icon_pack),
             if (prefs.getString("icon_pack", null) == null) getString(R.string.icon_pack_default)
             else iconPack?.label ?: getString(R.string.icon_pack_unavailable)) { pickIconPack() },
-        R.string.row_size to Triple(getString(R.string.row_size), getString(ROW_SIZES.getValue(homeApps.rowSize()).first)) {
+        R.string.row_size to Triple(getString(R.string.row_size), getString((ROW_SIZES[settingValue(Prop.ROW_SIZE)] ?: ROW_SIZES.getValue("standard")).first)) {
             steps[R.string.row_size]!!(1)
+        },
+        R.string.app_rows to Triple(getString(R.string.app_rows), homeApps.appRows().let { if (it == "all") getString(R.string.all) else it }) {
+            steps[R.string.app_rows]!!(1)
         },
         R.string.restore_hidden to Triple(getString(R.string.restore_hidden), if (hidden == 0) getString(R.string.none_hidden) else resources.getQuantityString(R.plurals.show_again, hidden, hidden)) {
             prefs.edit().remove("hidden_watch").apply()
@@ -379,10 +398,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.apps_when_hidden to Triple(getString(R.string.apps_when_hidden), getString(if (homeCards.rowDrops()) R.string.moves_down else R.string.stays_put)) {
             steps[R.string.apps_when_hidden]!!(1)
         },
-        R.string.clock_size to Triple(getString(R.string.clock_size), getString(CLOCK_SIZES.getValue(clockSize()))) {
+        R.string.clock_size to Triple(getString(R.string.clock_size), getString(CLOCK_SIZES[settingValue(Prop.CLOCK_SIZE).toIntOrNull()] ?: R.string.clock_medium)) {
             steps[R.string.clock_size]!!(1)
         },
-        R.string.clock_style to Triple(getString(R.string.clock_style), getString(CLOCK_STYLES.getValue(clockStyle()))) {
+        R.string.clock_style to Triple(getString(R.string.clock_style), getString(CLOCK_STYLES[settingValue(Prop.CLOCK_FACE)] ?: R.string.clock_light)) {
             steps[R.string.clock_style]!!(1)
         },
         R.string.date_format to clockFormatRow(R.string.date_format, ClockFormat.DATE),
@@ -511,6 +530,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     }
     val on = { b: Boolean -> getString(if (b) R.string.on else R.string.off) }
     val uses = homePack.layout.uses()
+    val hasApps = component(Component.APPS) != null
+    val readsIconStyle = readsSharedRow(R.string.icon_style)
+    val readsRowSize = readsSharedRow(R.string.row_size)
     // The wallpaper has its own page of pictures; the photo timer and the shows sources live there too.
     if (at in WALLPAPER_KEYS) return pickWallpaper(dark)
     // In the order things sit on the home screen, top to bottom, then the TV itself.
@@ -518,12 +540,14 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // under the small Home.
     val plain = homePack.floatSettings
     val ownRows = listOfNotNull(R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.theme_pack)
+    val appRow = if (hasApps) listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
+        R.string.app_rows, R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()
+    else listOfNotNull(R.string.icon_style.takeIf { readsIconStyle }, R.string.row_size.takeIf { readsRowSize })
+    val appHeader = (if (hasApps) listOf(R.string.apps_in_row, R.string.row_position) else appRow).joinToString(" · ") { rows[it]!!.second }
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
             listOf(R.string.theme) + (if (plain) emptyList() else ownRows.reversed()) + listOfNotNull(R.string.glass, R.string.app_animations.takeIf { uses.apps })),
-        Triple(R.string.section_app_row, "${rows[R.string.apps_in_row]!!.second} · ${rows[R.string.row_position]!!.second}",
-            listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
-                R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()),
+        Triple(R.string.section_app_row, appHeader, appRow),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", bottomKeys.filter { it != R.string.apps_when_hidden || homeCards.rowShow() != "always" }),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
@@ -570,6 +594,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
             R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },
             R.string.row_size to ROW_SIZES.values.map { getString(it.first) to null },
+            R.string.app_rows to listOf(getString(R.string.all), "1", "2", "3", "4").map { it to null },
             R.string.row_position to ROW_ALIGN.values.map { getString(it.first) to null },
             R.string.show_row to ROW_SHOW.values.map { getString(it) to null },
             R.string.apps_when_hidden to listOf(R.string.stays_put, R.string.moves_down).map { getString(it) to null },
@@ -614,9 +639,9 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         group(R.string.group_home_screen) +
         listOfNotNull(
             R.string.section_style,
-            R.string.section_app_row.takeIf { component(Component.APPS) != null },
+            R.string.section_app_row.takeIf { hasApps || readsIconStyle || readsRowSize },
             R.string.bottom_row.takeIf { component(Component.CARDS) != null },
-            R.string.section_clock_weather.takeIf { uses.clockSection() },
+            R.string.section_clock_weather.takeIf { uses.clockSection() || readsSharedRow(R.string.clock_size) || readsSharedRow(R.string.clock_style) },
             R.string.isl_section, R.string.section_screensaver,
         ).map(sectionRow) +
         group(R.string.group_tv) +

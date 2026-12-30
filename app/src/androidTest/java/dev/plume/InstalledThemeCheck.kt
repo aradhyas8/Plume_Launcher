@@ -7,12 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.TextView
 import dev.plume.home.ICONS
 import dev.plume.home.ThemePictures
 import dev.plume.home.TopRow
@@ -28,6 +30,7 @@ import dev.plume.theme.THEME_PACK
 import dev.plume.theme.THEME_RELEASE
 import dev.plume.theme.ThemeAssets
 import dev.plume.theme.ThemeException
+import dev.plume.theme.ThemeFont
 import dev.plume.theme.ThemePackage
 import dev.plume.theme.Vocab
 import dev.plume.theme.themeSettingKey
@@ -67,6 +70,7 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
             test("theThemesPageUsesAnInstalledTheme", ::gallery)
             test("aFailedUpdateGoesBackToTheOlderRelease", ::rollback)
             test("restoredSettingsNeverKeepAThemeOut", ::restored)
+            test("anInstalledFontIsAppliedFallsBackAndFollowsTheRelease", ::fonts)
         } finally {
             zip.delete()
         }
@@ -417,6 +421,76 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
                 File(dir, "5.zip").writeText("damaged")
                 parts.start()
                 uses(4)
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * A real static system font is copied into a release: Home draws its text with the installed face, a release whose face
+     * the platform refuses falls back to the system face and Home still draws, and an update and rollback follow the face
+     * of the release in use.
+     */
+    private fun fonts() {
+        val real = File("/system/fonts").listFiles().orEmpty().sortedBy { it.name }.firstNotNullOfOrNull { file ->
+            if (!file.isFile || file.length() > ThemePackage.MAX_FONT) return@firstNotNullOfOrNull null
+            runCatching { file.readBytes() }.getOrNull()?.takeIf { ThemeFont.isTrueType(it) }
+        } ?: error("No static TrueType font of at most ${ThemePackage.MAX_FONT} bytes in /system/fonts")
+        val dir = File(ThemeAssets.folder(context), "installed")
+        val parts = ThemePartsCheck(runner)
+        val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+        val title = "Face test"
+        val theme = (
+            """{"schema":1,"id":"installed","name":"Installed","style":{"font":{"regular":"body.ttf"}},"layout":{"type":"column",""" +
+                """"padding":[48,48,48,48],"gap":12,"children":[""" +
+                """{"type":"text","text":"$title","size":28,"face":"normal","color":"#FFFFFF"},""" +
+                """{"type":"text","text":"Open","size":20,"face":"normal","color":"#FFFFFF","action":"openPlumeSettings","label":"Open"}]}}"""
+            ).toByteArray()
+        fun install(release: String, font: ByteArray) {
+            val entries = mapOf(
+                "manifest.json" to PackageBuilder.manifest("installed", release), "theme.json" to theme, "body.ttf" to font,
+            )
+            PackageBuilder.sign(PackageBuilder.zip(entries), key.private).inputStream().use { input ->
+                ThemePackage.install(input, ThemeAssets.folder(context), listOf(key.public), setOf("atlas"), app, vocab, { emptyMap() }, ::imageSize)
+            }
+        }
+        fun face(): Typeface = parts.main {
+            val text = checkNotNull(parts.findText(parts.home.window.decorView, title) as? TextView) { "The theme's text is not on Home" }
+            check(text.isShown) { "The theme's text is not shown" }
+            text.typeface
+        }
+        val system = Typeface.create("sans-serif", Typeface.NORMAL)
+        dir.deleteRecursively()
+        try {
+            parts.session {
+                install("1", PackageBuilder.font())
+                parts.open("installed", "dark")
+                parts.await("Home with a refused font did not draw") { File(dir, "1.ok").exists() }
+                check(parts.main { parts.home.themeAssets.typeface("installed", "body.ttf") } == null) { "The platform accepted the fake font" }
+                check(face() == system) { "A refused font did not fall back to the system face" }
+                parts.finish()
+
+                install("2", real)
+                parts.start()
+                parts.await("Release 2 was not marked") { File(dir, "2.ok").exists() }
+                val loaded = parts.main { parts.home.themeAssets.typeface("installed", "body.ttf") }
+                check(loaded != null) { "The installed font did not load" }
+                check(face() === loaded && loaded !== system) { "Release 2's face is not applied to its text" }
+                parts.finish()
+
+                install("3", PackageBuilder.font())
+                parts.start()
+                parts.await("Release 3 was not marked") { File(dir, "3.ok").exists() }
+                check(face() == system) { "Release 3's refused font did not fall back to the system face" }
+                parts.finish()
+
+                check(prefs.edit().putInt(THEME_FAILS, THEME_FAIL_LIMIT).remove(THEME_CRASH).commit())
+                parts.start()
+                check(parts.home.themeAssets.release("installed")?.name == "2.zip") { "Home did not roll back to release 2" }
+                val rolledBack = parts.main { parts.home.themeAssets.typeface("installed", "body.ttf") }
+                check(rolledBack != null && face() === rolledBack && rolledBack !== system) { "The rollback did not use release 2's face" }
+                parts.finish()
             }
         } finally {
             dir.deleteRecursively()

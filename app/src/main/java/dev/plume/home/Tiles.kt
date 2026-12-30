@@ -546,6 +546,31 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
     })
 }
 
+/** A shape's fill with `glass`: the same surface wherever glass is painted, with Glass on or off. */
+internal fun MainActivity.glassFill(radius: Int, lit: Boolean = false): Drawable =
+    if (look.dark) rimCard(radius, lit, frosted = glassActive())
+    else Baked(baked, cardBakeKey(look, lookRev, radius, lit), cardGradient(radius, lit))
+
+private fun MainActivity.cardGradient(radius: Int, lit: Boolean = false) = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+    intArrayOf(if (lit) look.cardLitTop else look.cardRestTop, if (lit) look.cardLitBottom else look.cardRestBottom)).apply {
+    cornerRadius = radius.toFloat()
+    setDither(true)
+}
+
+/** [glassFill] drawn live, for a full-size surface that must not keep a full-screen baked bitmap. */
+internal fun MainActivity.directGlassFill(radius: Int): Drawable {
+    val body = cardGradient(radius)
+    if (!look.dark) return body
+    if (glassActive()) return body.apply { setColor(look.glass.tile(false)) }
+    body.setStroke(1, look.rimSide)
+    return LayerDrawable(arrayOf(body, ColorDrawable(look.rimTop))).apply {
+        setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
+        setLayerHeight(1, 1)
+        setLayerInsetLeft(1, radius)
+        setLayerInsetRight(1, radius)
+    }
+}
+
 /**
  * Draws [src] once into a bitmap, then only copies that bitmap. Drawn in software, so the dithering is real
  * and free afterwards; dithered on the GPU it costs every pixel on every frame, which tripled app-row jank on

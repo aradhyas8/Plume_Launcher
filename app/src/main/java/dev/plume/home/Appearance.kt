@@ -17,6 +17,7 @@ import dev.plume.home.prefersDark
 import dev.plume.home.rimCard
 import dev.plume.home.sunPlace
 import dev.plume.home.tile
+import dev.plume.settings.refreshShared
 import dev.plume.ui.GLASS_GREY
 import dev.plume.ui.lookOf
 import java.util.Calendar
@@ -51,7 +52,13 @@ internal fun MainActivity.modeNow() =
 
 /** Home in the mode it should have now, on the same screen (see [applyGlass]); nothing to do in most calls. */
 internal fun MainActivity.followMode() {
-    if (modeNow() != dark) applyGlass()
+    val mode = modeNow() != dark
+    // Settings rows update Home themselves; a wallpaper picked in the panel is applied when it closes, and the mode still follows.
+    // All apps and an active edit stay as built until they close, as settings does: only the glass follows now.
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) {
+        if (mode) applyGlass(); return
+    }
+    if (!refreshShared() && mode) applyGlass()
 }
 
 /** The clock's digits only: the date keeps the system font, which has every language's month names. */
@@ -85,7 +92,7 @@ internal fun MainActivity.applyTheme(mode: Boolean = modeNow()) {
     layout.root?.setBackgroundColor(ground)
     wide?.dress()
     // With glass, the wallpaper and the frost behind the grid are the point of All apps: let them show.
-    allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null) Color.TRANSPARENT else ground)
+    allApps.setBackgroundColor(if (recents.isOpen || look.glass.active != null || homePack.sheetApps) Color.TRANSPARENT else ground)
     layout.clock.applyType(clockSize(), clockFace())
     layout.clock.date?.textSize = look.type.dateSize.toFloat()
     layout.clock.weather?.textSize = look.type.weatherSize.toFloat()

@@ -57,7 +57,6 @@ import dev.plume.theme.THEME_PACK
 import dev.plume.theme.THEME_RELEASE
 import dev.plume.theme.ThemeLoad
 import dev.plume.theme.Vocab
-import dev.plume.theme.loadThemePack
 import dev.plume.theme.themeGuard
 import dev.plume.ui.openStream
 import android.animation.ValueAnimator
@@ -204,8 +203,9 @@ import dev.plume.settings.WideHome
 import dev.plume.settings.keepFocusStates
 import dev.plume.settings.unlock
 import dev.plume.settings.themeLocale
-import dev.plume.settings.themeSettingKeys
 import dev.plume.settings.themeSettings
+import dev.plume.settings.sharedSettings
+import dev.plume.settings.readTheme
 import dev.plume.settings.openLauncherSettings
 import dev.plume.cue.overlayOn
 import dev.plume.settings.renderSettings
@@ -251,6 +251,8 @@ class MainActivity : Activity() {
     /** The single entry point for theme files, pictures and previews, bundled and installed. */
     internal val themeAssets by lazy { ThemeAssets(applicationContext) }
     internal lateinit var homePack: Pack
+    /** Plume's values used when [homePack] was last read; refresh parses only when one of its `from` values changes. */
+    internal var sharedUsed: Map<String, String> = emptyMap()
     /** The Themes page was asked for and its list is being read. */
     internal var readingThemes = false
     /** The theme's own parts; null unless the pack has some (Classic, Rail, Reel and Wall never do). */
@@ -609,7 +611,7 @@ class MainActivity : Activity() {
     private fun savePlace(outState: Bundle) {
         // In Settings, the view behind the panel is where focus returns; on Home it is the focused view.
         val from = if (settingsScrim.visibility == View.VISIBLE) panelFrom else currentFocus
-        (parts?.panelFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
+        (parts?.panelFrom ?: allAppsFrom ?: focusRef(from))?.let { ref -> // a theme's panel is closed after a recreate
             outState.putString("home_ref_group", ref.group)
             outState.putString("home_ref_key", ref.key)
         }
@@ -647,6 +649,7 @@ class MainActivity : Activity() {
      * that does not work, a new Activity reads the stored choice, as at any start.
      */
     internal fun showPack(next: Pack, reopenAt: Int? = null) {
+        sharedUsed = sharedSettings()
         if (wantDark() != dark) applyGlass(wantDark()) // an open settings page is closed or drawn again below
         if (swapHome(next, reopenAt)) return
         if (reopenAt != null) prefs.edit().putBoolean("reopen_settings", true).putInt("reopen_settings_at", reopenAt).commit()
@@ -681,6 +684,7 @@ class MainActivity : Activity() {
             openedFrom = null
             val row = homeCards
             val at = root.indexOfChild(old)
+            cancelContentMotion()
             root.removeView(old)
             glass.clearTiles()
             // The settings beside a small Home have their own places on the screen: they stay while the next theme has the same.
@@ -693,6 +697,7 @@ class MainActivity : Activity() {
                 pictures.clearPictures() // posters are kept by address alone, and another theme can show them bigger
             }
             homePack = pack
+            allAppsScreen.syncSheet()
             parts = own
             homeLayout = null
             cueView = null
@@ -706,6 +711,7 @@ class MainActivity : Activity() {
             startWaits = pack.start != null && pendingHomeRef == null
             homeTop.applyTopBar()
             applyTheme()
+            allAppsScreen.restyleSheet() // in the colours of the new look
             glassShown = glassShown?.let { look to it.second } // a theme does not change the glass itself, and the tiles are built for this look
             homeCards.setUpTitle()
             wireRows()
@@ -878,6 +884,8 @@ class MainActivity : Activity() {
             videoPreview?.stopPlayback()
             videoPreviewOwner?.let { releaseVideoDecoder(it) }
             layout.wallpaper?.alpha = 1f
+            cancelContentMotion()
+            heldKey = null
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
             ui.removeCallbacks(themeTick)
@@ -1014,22 +1022,17 @@ class MainActivity : Activity() {
         names = setOf("focus", "always", "never"), icons = ICONS.keys)
 
     /**
-     * The theme [id] with the user's settings, else with its start values, else from its older release, else Classic. Settings that
-     * do not read together are deleted for a theme in the APK. An installed theme keeps them: its next release may read with them.
+     * The theme [id] by the fallback order: stored settings with Plume's values, start settings with Plume's values, start
+     * settings with the `from` defaults; then its older release, then Classic. Settings are kept when Plume's values made
+     * the combination fail, and cleared for a theme in the APK only when they fail with the defaults too.
      */
-    private fun loadHome(id: String): ThemeLoad {
-        val all = prefs.all
-        val load = loadThemePack(id, themeVocab(), themeAssets::json, { themeSettings(all, it) }, themeLocale())
-        if (load.pack == id) return load
-        if (themeSettings(all, id).isNotEmpty()) {
-            val start = loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale())
-            if (start.reason == null) {
-                android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored: ${load.reason}")
-                if (themeAssets.bundled(id)) prefs.edit().apply { for (key in themeSettingKeys(all, id)) remove(key) }.apply()
-                return start
-            }
-        }
-        return if (olderRelease(id, load.reason)) loadHome(id) else load
+    internal fun loadHome(id: String, shared: Map<String, String> = sharedSettings()): ThemeLoad {
+        sharedUsed = shared
+        val read = readTheme(id, themeSettings(prefs.all, id), shared)
+        read.pack?.let { return ThemeLoad(it, id) }
+        if (olderRelease(id, read.reason)) return loadHome(id)
+        val classic = readTheme(CLASSIC_PACK, themeSettings(prefs.all, CLASSIC_PACK), shared)
+        return ThemeLoad(classic.pack, CLASSIC_PACK, if (classic.pack != null) read.reason else "${read.reason}; classic: ${classic.reason}")
     }
 
     /** True when an older release of the installed theme [id] takes over from the one that failed; it is counted as a new start. */
@@ -1057,7 +1060,7 @@ class MainActivity : Activity() {
         }
         if (!startValues && !themeAssets.bundled(id) && themeSettings(prefs.all, id).isNotEmpty()) {
             android.util.Log.e("PlumeTheme", "Settings of \"$id\" ignored", e)
-            homePack = checkNotNull(loadThemePack(id, themeVocab(), themeAssets::json, { emptyMap() }, themeLocale()).theme)
+            homePack = checkNotNull(readTheme(id, emptyMap(), sharedSettings()).pack)
             return buildHome(startValues = true)
         }
         return buildClassicHome(e)
@@ -1068,7 +1071,7 @@ class MainActivity : Activity() {
         if (homePack.id == CLASSIC_PACK) throw e
         android.util.Log.e("PlumeTheme", "Theme \"${homePack.id}\" failed to build, using Classic", e)
         toast(getString(R.string.theme_pack_fallback), long = true, system = true)
-        homePack = checkNotNull(loadThemePack(CLASSIC_PACK, themeVocab(), themeAssets::json).theme)
+        homePack = checkNotNull(readTheme(CLASSIC_PACK, emptyMap(), sharedSettings()).pack)
         parts = null
         return HomeBuilder.buildHome(this, homePack)
     }
@@ -1368,7 +1371,7 @@ class MainActivity : Activity() {
     internal class RowStyle(val icon: Int? = null, val sub: String? = null, val choices: List<Pair<String, Int?>>? = null,
                            val thumb: Pair<String, Boolean>? = null, val help: String? = null, val area: Int? = null,
                            val art: String? = null, val ext: Boolean = false, val header: Boolean = false, val hero: Boolean = false,
-                           val dim: String? = null, val logo: String? = null, val enabled: Boolean = true)
+                           val dim: String? = null, val logo: String? = null, val enabled: Boolean = true, val lead: Drawable? = null)
 
     // Settings colours, one set for each surface (dark or light, solid or glass), live on [Look] (see [Look.ink]).
 
@@ -1520,6 +1523,7 @@ class MainActivity : Activity() {
     internal val inputCallback = object : TvInputManager.TvInputCallback() {
         override fun onInputAdded(id: String) = reloadSoon()
         override fun onInputRemoved(id: String) = reloadSoon()
+        override fun onInputUpdated(id: String) = reloadSoon()
         override fun onInputStateChanged(id: String, state: Int) = reloadSoon()
     }
 
@@ -1565,6 +1569,7 @@ class MainActivity : Activity() {
 
     private fun routeKey(e: KeyEvent): Boolean {
         if (!ready) return super.dispatchKeyEvent(e)
+        if (consumeHeldKey(e)) return true
         photoPreview?.let { preview ->
             val released = e.action == KeyEvent.ACTION_UP && !e.isCanceled
             return when (e.keyCode) {
@@ -1641,14 +1646,34 @@ class MainActivity : Activity() {
             (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
             homeCards.pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
         ) return true
+        // style.allApps.open "down": All apps lies under the last line of apps. A held key stops at the boundary until release.
+        if (e.action == KeyEvent.ACTION_DOWN && homePack.downApps && settingsScrim.visibility != View.VISIBLE &&
+            allApps.visibility == View.VISIBLE && !recents.isOpen && e.keyCode == KeyEvent.KEYCODE_DPAD_UP && allAppsScreen.atTop(currentFocus)) {
+            if (e.repeatCount == 0) closeAllApps()
+            heldKey = e.keyCode
+            return true
+        }
         if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE) {
             isl.cueRepeat = e.repeatCount
-            currentFocus?.let { homeNav(it, e.keyCode) }?.let { it.requestFocus(); return true }
+            val from = currentFocus
+            val to = from?.let { homeNav(it, e.keyCode) }
+            if (to != null && to !== from) { to.requestFocus(); return true }
+            // Down only opens All apps after app navigation declines to move focus, e.g. at the last line.
+            if (homePack.downApps && e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && homeApps.onLastLine(from)) {
+                if (e.repeatCount == 0) openAllApps(below = true)
+                heldKey = e.keyCode
+                return true
+            }
+            if (to != null) { to.requestFocus(); return true }
         }
         return super.dispatchKeyEvent(e)
     }
 
     internal var activeMenu: PopupWindow? = null
+        set(v) {
+            val old = field.also { field = v }
+            if ((old == null) != (v == null) && !isDestroyed && parts?.data?.used?.contains("menu.open") == true) parts?.changed("menu")
+        }
 
     // ---------- the top bar ----------
 
@@ -1669,6 +1694,7 @@ class MainActivity : Activity() {
     }
 
     private var allAppsFrom: dev.plume.home.HomeRef? = null // the theme's own part that opened All apps or Recent apps
+    private var heldKey: Int? = null // a key that crossed the All apps boundary, swallowed until released
     internal var openedFrom: WeakReference<View>? = null // the tile or card an app was opened from, until we come back
 
     /** What Home goes back to: the pressed tile's package or the pressed card's [cardKey], and null for an app that Plume did not start. */
@@ -1683,14 +1709,16 @@ class MainActivity : Activity() {
     /**
      * All apps, or Recent apps ([recent]) with window [at] selected; both share one frame, so one hides the other.
      * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
+     * [below]: opened with Down from an app, so focus stays in its column and closing goes back to that app.
      */
-    internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false) {
+    internal fun openAllApps(recent: Boolean = false, at: Int = -1, fromAllApps: Boolean = false, below: Boolean = false) {
+        val x = currentFocus?.takeIf { below }?.let { v -> IntArray(2).also(v::getLocationInWindow)[0] + v.width / 2 }
         parts?.closePanel() // focus is back on what the panel was opened from: closing goes back there too
         // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
-        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { it.group == PART_GROUP }
+        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { below || it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)
         recents.hide()
-        allAppsScreen.open()
+        allAppsScreen.open(nearX = x)
     }
 
     /** Rebuilds every Home row with the current look. Other features call this, so they never reach into the rows. */
@@ -1699,6 +1727,7 @@ class MainActivity : Activity() {
         applyTheme(mode)
         baked.clear()
         glass.clearTiles()
+        allAppsScreen.restyleSheet()
         parts?.restyle()
         homeApps.renderApps()
         homeCards.redraw()
@@ -1706,10 +1735,35 @@ class MainActivity : Activity() {
         if (panelFrom?.isAttachedToWindow == false) panelFrom = homeViewFor(from) // its tile or card was built again
     }
 
+    private var contentMotion: View? = null
+
+    /** Cancels the Home content's settle motion and puts it at rest. */
+    internal fun cancelContentMotion() {
+        contentMotion?.let {
+            it.animate().cancel()
+            it.translationY = 0f
+            it.alpha = 1f
+        }
+        contentMotion = null
+    }
+
+    /** Swallows the rest of a key that crossed the All apps boundary until its release. */
+    private fun consumeHeldKey(e: KeyEvent): Boolean {
+        val held = heldKey ?: return false
+        if (e.keyCode == held) {
+            if (e.action == KeyEvent.ACTION_UP) heldKey = null
+            return true
+        }
+        if (e.action == KeyEvent.ACTION_DOWN) heldKey = null
+        return false
+    }
+
     internal fun closeAllApps() {
+        allAppsScreen.closed()
         allApps.visibility = View.GONE
         val back = recents.close()
-        findViewById<View>(R.id.content).visibility = View.VISIBLE
+        val content = findViewById<View>(R.id.content)
+        content.visibility = View.VISIBLE
         homeFocusable(true)
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
@@ -1717,6 +1771,25 @@ class MainActivity : Activity() {
         allAppsFrom = null
         homeFallback(again ?: layout.topIcons[R.id.allAppsButton])?.requestFocus() // back where it was opened from
         followMode()
+        cancelContentMotion()
+        if (homePack.sheetApps && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
+            content.translationY = -dp(20).toFloat()
+            content.alpha = 0f
+            contentMotion = content
+            content.postOnAnimation {
+                if (contentMotion !== content) return@postOnAnimation
+                content.animate().translationY(0f).alpha(1f).setDuration(180).setInterpolator(EASE).withLayer()
+                    .withEndAction {
+                        content.translationY = 0f
+                        content.alpha = 1f
+                        if (contentMotion === content) contentMotion = null
+                    }.start()
+                glass.kick(200)
+            }
+        } else {
+            content.translationY = 0f
+            content.alpha = 1f
+        }
     }
 
     /** Back closes Recent apps alone, or returns to All apps when its shortcut opened it. */
@@ -1839,7 +1912,7 @@ class MainActivity : Activity() {
             R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.theme_settings to R.drawable.ic_tune, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
             R.string.edit_apps_row to R.drawable.ms_swap_horiz, R.string.apps_in_row to R.drawable.ms_checklist, R.string.sort_apps to R.drawable.ms_sort,
             R.string.auto_add_apps to R.drawable.ms_apps,
-            R.string.icon_style to R.drawable.ms_apps, R.string.icon_pack to R.drawable.ms_apps, R.string.row_size to R.drawable.ms_format_size, R.string.app_names to R.drawable.ms_label,
+            R.string.icon_style to R.drawable.ms_apps, R.string.icon_pack to R.drawable.ms_apps, R.string.row_size to R.drawable.ms_format_size, R.string.app_rows to R.drawable.ms_view_carousel, R.string.app_names to R.drawable.ms_label,
             R.string.row_position to R.drawable.ms_format_align_left,
             R.string.show_row to R.drawable.ms_visibility, R.string.apps_when_hidden to R.drawable.ms_vertical_align_bottom, R.string.row_name to R.drawable.ms_edit,
             R.string.show_icons to R.drawable.ms_badge, R.string.cw_apps to R.drawable.ms_widgets, R.string.cw_channels to R.drawable.ms_podcasts,
@@ -1876,6 +1949,7 @@ class MainActivity : Activity() {
             R.string.weather_location to R.string.help_location,
             R.string.edit_apps_row to R.string.help_rearrange, R.string.apps_in_row to R.string.help_choose_apps,
             R.string.sort_apps to R.string.help_order, R.string.auto_add_apps to R.string.help_auto_add_apps, R.string.icon_style to R.string.help_icon_style, R.string.icon_pack to R.string.help_icon_pack, R.string.row_size to R.string.help_row_size,
+            R.string.app_rows to R.string.help_app_rows,
             R.string.apps_when_hidden to R.string.help_apps_when_hidden, R.string.row_name to R.string.help_row_name,
             R.string.show_icons to R.string.help_show_icons,
             R.string.cw_apps to R.string.help_from_apps, R.string.cw_channels to R.string.help_channels, R.string.cards_rows to R.string.help_cards_rows,

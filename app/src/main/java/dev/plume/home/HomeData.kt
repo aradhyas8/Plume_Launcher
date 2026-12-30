@@ -15,6 +15,7 @@ import dev.plume.cue.CueTimers
 import dev.plume.cue.cueClock
 import dev.plume.cue.islFraction
 import dev.plume.theme.Node
+import dev.plume.theme.Pack
 import dev.plume.theme.Part
 
 /** Everything the part's look depends on: live values, states and engine states. */
@@ -30,6 +31,9 @@ internal fun Part.names(): Set<String> {
 internal fun liveNames(node: Node): Set<String> =
     (node.part?.names().orEmpty() + node.covers.flatMap { it.tests.keys }).filterTo(HashSet()) { '.' in it && !it.startsWith("item.") } +
         node.children.flatMap { liveNames(it) } + node.item?.let { liveNames(it) }.orEmpty()
+
+/** Every live value the theme reads, including All apps' own drawer item. */
+internal fun Pack.liveNames(): Set<String> = liveNames(layout) + drawerItem?.let(::liveNames).orEmpty()
 
 /** A time pattern's letters, without its quoted text. */
 private fun letters(pattern: String) = pattern.replace(Regex("'[^']*'"), "")
@@ -133,7 +137,9 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "topBar.name" -> focusedIcon()?.contentDescription?.toString()
         "cue.state" -> a.isl.run { cueState(cueList.isNotEmpty(), cueWant ?: cueOpen, peekKey != null) }
         "settings.area" -> settingsArea(a.settingsScrim.visibility == View.VISIBLE && a.wallPreview == null && a.photoPreview == null, a.settingsArea)
+        "menu.open" -> (a.activeMenu != null).toString()
         "inputs.count" -> count("inputs").toString()
+        "inputs.names" -> a.sources.filter { !it.offline }.joinToString(", ") { it.label }.ifEmpty { null }
         "controls.count" -> count("controls").toString()
         "apps.selected", "inputs.selected", "controls.selected" -> name.substringBefore('.').let { group ->
             selected[group]?.let { place(group, it) }?.toString()

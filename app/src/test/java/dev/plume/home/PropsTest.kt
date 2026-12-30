@@ -1,5 +1,6 @@
 package dev.plume.home
 
+import dev.plume.FakePrefs
 import dev.plume.theme.Component
 import dev.plume.theme.Items
 import dev.plume.theme.Node
@@ -104,6 +105,16 @@ class PropsTest {
         assertEquals("standard", Prop.ROW_SIZE.value(gridded, "largest"))
     }
 
+    @Test fun appRowsApplyOnlyToPagedAppsAndDefaultToAll() {
+        assertEquals("all", Prop.APP_ROWS.value(null, null))
+        val paged = Node(component = Component.APPS, paged = true, maxRows = "2")
+        assertEquals("2", Prop.APP_ROWS.value(paged, null))
+        assertEquals("3", Prop.APP_ROWS.value(paged, "3"))
+        assertEquals("all", Prop.APP_ROWS.value(Node(component = Component.APPS, maxRows = "2"), null))
+        assertTrue(Prop.APP_ROWS.editable(paged))
+        assertFalse(Prop.APP_ROWS.editable(Node(component = Component.APPS)))
+    }
+
     @Test fun editableFollowsPlacementValidityAndLocks() {
         assertTrue(Prop.CLOCK_FACE.editable(clock("bold")))
         assertFalse(Prop.CLOCK_FACE.editable(clock("bold", setOf(Prop.CLOCK_FACE))))
@@ -119,5 +130,29 @@ class PropsTest {
         assertEquals("serif", Prop.CLOCK_FACE.overrideValue(clock("bold"), "serif"))
         assertNull(Prop.CLOCK_FACE.overrideValue(clock(), "light")) // Classic default: drop the pref
         assertEquals("bold", Prop.CLOCK_FACE.overrideValue(clock(), "bold"))
+    }
+
+    @Test fun choosingThePlumeDefaultForAThemeReadSettingRemovesThePreference() {
+        val cases = listOf(
+            Triple(Prop.CLOCK_SIZE, "clock_size", "48"),
+            Triple(Prop.CLOCK_FACE, "clock_style", "light"),
+            Triple(Prop.ROW_SIZE, "row_size", "standard"),
+        )
+        for ((prop, key, default) in cases) {
+            val prefs = FakePrefs().apply { values[key] = "something-else" }
+            prop.storeValue(prefs, null, default, read = true)
+            assertFalse(key, prefs.values.containsKey(key))
+            prop.storeValue(prefs, null, "not-default", read = true)
+            assertEquals(key, "not-default", prefs.values[key])
+        }
+        val prefs = FakePrefs().apply { values["clock_style"] = "bold" }
+        Prop.CLOCK_FACE.storeValue(prefs, clock("bold"), "bold", read = false)
+        assertFalse(prefs.values.containsKey("clock_style"))
+    }
+
+    @Test fun choosingThePlumeDefaultForAReadSettingKeepsItWhenTheThemeSetsItsOwn() {
+        val prefs = FakePrefs().apply { values["row_size"] = "large" }
+        Prop.ROW_SIZE.storeValue(prefs, Node(component = Component.APPS, rowSize = "large"), "standard", read = true)
+        assertEquals("standard", prefs.values["row_size"])
     }
 }

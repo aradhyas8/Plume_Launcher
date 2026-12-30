@@ -20,6 +20,14 @@ internal class TurnRow(context: Context, private val room: Int, private val hide
             field = v
             requestLayout()
         }
+
+    /** Row position: a row that is not full stands at the start, in the middle or at the end; mirrored in right-to-left. */
+    var align = "left"
+        set(v) {
+            if (field == v) return
+            field = v
+            requestLayout()
+        }
     private var row = 0f
     private val shown = Rect()
 
@@ -55,11 +63,17 @@ internal class TurnRow(context: Context, private val room: Int, private val hide
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val widths = IntArray((childCount + across - 1) / across)
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            val p = v.layoutParams as LayoutParams
+            widths[i / across] += p.marginStart + v.measuredWidth + p.marginEnd
+        }
         var x = 0
         for (i in 0 until childCount) {
             val v = getChildAt(i)
             val p = v.layoutParams as LayoutParams
-            if (i % across == 0) x = 0
+            if (i % across == 0) x = rowOffset(r - l, widths[i / across], align)
             x += p.marginStart
             val left = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) r - l - x - v.measuredWidth else x
             val top = i / across * (b - t + room)
@@ -68,4 +82,11 @@ internal class TurnRow(context: Context, private val room: Int, private val hide
         }
         turn(row) // the height may be another one now
     }
+}
+
+/** Where a row of [width] px stands in a [box] px row: at the start, in the middle or at the end. */
+internal fun rowOffset(box: Int, width: Int, align: String): Int = when (align) {
+    "centre" -> (box - width) / 2
+    "right" -> box - width
+    else -> 0
 }

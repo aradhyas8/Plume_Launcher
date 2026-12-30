@@ -79,6 +79,8 @@
     <string name="size_large">Large</string>
     <string name="size_largest">Largest</string>
     <string name="help_row_size">Bigger apps, and fewer across the screen. Press Left or Right to try each size.</string>
+    <string name="app_rows">App rows</string>
+    <string name="help_app_rows">How many rows of apps Home has. The rest are in All apps.</string>
     <string name="manual">Manual</string>
     <string name="most_used">Most used</string>
     <string name="apps_in_row">Choose apps</string>

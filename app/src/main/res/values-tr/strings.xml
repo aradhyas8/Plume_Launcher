@@ -58,6 +58,8 @@
     <string name="size_large">Büyük</string>
     <string name="size_largest">En büyük</string>
     <string name="help_row_size">Satırdaki uygulamaları büyütür. Ekrana daha az uygulama sığar. Her boyutu denemek için ‹ › tuşlarına basın.</string>
+    <string name="app_rows">Uygulama satırları</string>
+    <string name="help_app_rows">Ana ekranda kaç uygulama satırı görüneceğini seçer. Kalanlar Tümü bölümündedir.</string>
     <string name="manual">Manuel</string>
     <string name="most_used">En çok kullanılanlar</string>
     <string name="apps_in_row">Satırdaki uygulamalar</string>

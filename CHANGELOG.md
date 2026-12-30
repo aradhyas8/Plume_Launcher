@@ -16,16 +16,30 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 ## Unreleased
 
+- In themes that show one row of apps at a time, select how many rows Home has with **App rows**. A short last row follows **Row position**.
 - **Cue** has a new solid look. Each item has its own colour, and the selected button is white.
+- A theme can read if a small menu is open and the names of the inputs that are on. It can read if a show has started.
+- A theme can read Plume's icon style, row size, clock size, clock face and wallpaper settings; changing them is never blocked.
+- A theme can change its layout on large screens, and can turn one of its settings off while another has a certain value.
+- A theme can put layered show cards on a vertical axis and move them with Up and Down.
 - A small VPN icon shows beside the network icon while a VPN is active.
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.
+- A theme can draw **All apps** as a floating sheet with its own app item and columns. **Down** opens **All apps** on the last line of apps only in themes that choose it.
 - **Theme packs.** Give your home screen a new layout. Select **Style → Themes**, then select **Rail** or **Wall**.
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
 - **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.
 - A theme can add its own choices to **Plume settings**.
+- A theme pack can bring up to three TrueType fonts for its text.
+- A theme can change the space between letters in its text.
+- A theme can set the focused settings row to `solid` or `white`.
+- `solid` uses a white plate in dark mode, and a dark plate with light text in light mode.
+- `white` uses a white plate with dark text in light mode and dark mode.
 - Light and dark now change without a restart of the home screen. Your place in **Plume settings** stays.
 - Hold **OK** on any item on the home screen to open **Plume settings**.
+- Hold **OK** on a control in a theme: the menu has **Theme settings** and **Clock & weather** when they apply. A control that opens a panel opens it.
+- In themes built from parts, holding **OK** on an app, a show or a control gives each menu item an icon.
+- A theme can place a hold menu beside the held item with `style.menus: "beside"`.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 - Fixed: an icon pack you selected could be lost when an app updated at the same moment.
 - Fixed: a photo you selected as wallpaper could be missing after the TV restarted.

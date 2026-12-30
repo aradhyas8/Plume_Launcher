@@ -111,16 +111,22 @@ internal enum class Source(val storedName: String) { INPUTS("inputs"), CONTROLS(
  * One of the theme's states. With a [title] it is a user setting; [labels] name its values, [help] says what it is for and
  * [icon] names one of Plume's icons. Texts are already translated.
  * [focus]: the values are ids of nodes, and the state is the one that has focus in it; it keeps the last when none has.
+ * [from]: the name of one of Plume's own settings; [values] are its values, the first the default.
+ * [only]: another setting and its value that must hold for this setting to count.
  */
 internal data class State(
     val name: String, val values: List<String>, val title: String? = null, val labels: List<String> = emptyList(), val focus: Boolean = false,
-    val help: String? = null, val icon: String? = null,
+    val help: String? = null, val icon: String? = null, val from: String? = null, val only: Only? = null,
 )
+
+/** The other setting that must have [value] for this setting to count; [label] is shown while it does not. */
+internal data class Only(val state: String, val value: String, val label: String)
 
 /** Every default of the parts, in one place; the documentation prints [table]. */
 internal object Defaults {
     const val TEXT_SIZE = 15
     const val TEXT_FACE = "normal"
+    const val TEXT_SPACING = 0f
     const val TEXT_LINES = 1
     const val TEXT_ALIGN = "start"
     const val TEXT_FIT = "ellipsis"
@@ -136,7 +142,7 @@ internal object Defaults {
     const val OFFSET = 0
 
     val table: List<Pair<String, String>> = listOf(
-        "text.size" to "$TEXT_SIZE", "text.face" to TEXT_FACE, "text.color" to "ink", "text.lines" to "$TEXT_LINES",
+        "text.size" to "$TEXT_SIZE", "text.face" to TEXT_FACE, "text.spacing" to "$TEXT_SPACING", "text.color" to "ink", "text.lines" to "$TEXT_LINES",
         "text.align" to TEXT_ALIGN, "text.fit" to TEXT_FIT,
         "image.crop" to IMAGE_CROP, "image.color" to "ink for icons, none for pictures", "image.radius" to "style tileRadius for pictures, 0 for icons",
         "shape.fill" to "glass", "shape.radius" to "style tileRadius", "shape.shadow" to "$SHAPE_SHADOW",

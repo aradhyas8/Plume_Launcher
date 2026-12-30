@@ -1,15 +1,20 @@
 package dev.plume.settings
 
+import dev.plume.FakePrefs
 import dev.plume.theme.Change
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
+import dev.plume.theme.Only
 import dev.plume.theme.Pack
 import dev.plume.theme.Part
 import dev.plume.theme.Piece
 import dev.plume.theme.State
 import dev.plume.theme.Template
+import dev.plume.theme.ThemeFile
+import dev.plume.theme.ThemeFileTest
 import dev.plume.theme.When
+import dev.plume.theme.readThemeFallback
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -43,6 +48,27 @@ class ThemeSettingsTest {
         assertEquals("small", size.stepped("big", 1))
         assertEquals("big", size.stepped("tiny", 1))
         assertEquals("tiny", size.stepped("big", -1))
+    }
+
+    @Test fun onlySettingIsOffUntilTheNamedSettingHasItsValue() {
+        val shape = State("shape", listOf("round", "square"), "Shape", listOf("Round", "Square"))
+        val icon = State("icon", listOf("a", "b"), "Icon", listOf("A", "B"), only = Only("shape", "round", "Round only"))
+        assertFalse(shape.isOff(mapOf("shape" to "square")))
+        assertFalse(icon.isOff(mapOf("shape" to "round")))
+        assertTrue(icon.isOff(mapOf("shape" to "square")))
+        assertTrue(icon.isOff(emptyMap()))
+        val both = listOf(shape, icon)
+        assertEquals(both, both.settings())
+        assertEquals(mapOf("icon" to "b"), settingsAfter(both, mapOf("icon" to "b"), "shape", "round"))
+        assertEquals(mapOf("icon" to "b", "shape" to "square"), settingsAfter(both, mapOf("icon" to "b"), "shape", "square"))
+        assertTrue(canReset(both, mapOf("shape" to "round", "icon" to "b")))
+    }
+
+    @Test fun screenSourceReadsLargeFrom1280Dp() {
+        val prefs = FakePrefs()
+        assertEquals("normal", SharedSource.SCREEN.read(prefs, 1279))
+        assertEquals("large", SharedSource.SCREEN.read(prefs, 1280))
+        assertEquals("normal", SharedSource.SCREEN.read(prefs))
     }
 
     @Test fun resetIsActiveOnlyWhenSomethingDiffers() {
@@ -121,5 +147,106 @@ class ThemeSettingsTest {
         assertEquals(mapOf("later" to "x"), shownSettings(states, mapOf("size" to "big", "tab" to "a"), stored))
         val newer = mapOf("size" to "huge") // a value of another release
         assertEquals(newer, shownSettings(states, mapOf("size" to "big"), newer))
+    }
+
+    @Test fun statesFromPlumeSettingsAreNotThemeSettings() {
+        val shared = State("style", listOf("mono", "colour", "banner", "bannermono"), from = "iconStyle")
+        val all = listOf(size, plain, shared)
+        assertEquals(listOf(size), all.settings())
+        assertFalse(canReset(all, mapOf("size" to "big", "style" to "banner")))
+        assertTrue(canReset(all, mapOf("size" to "tiny", "style" to "banner")))
+        assertEquals(emptyMap<String, String>(), shownSettings(all, mapOf("size" to "big", "style" to "banner"), mapOf("style" to "banner")))
+    }
+
+    @Test fun everySharedSourceMapsValuesUnknownAndLegacy() {
+        for (source in SharedSource.entries) {
+            val prefs = FakePrefs().apply { values[source.pref] = "not-a-value" }
+            assertEquals(source.source, source.default, source.read(prefs))
+        }
+        fun read(source: String, vararg entries: Pair<String, Any>) =
+            sharedSource(source)!!.read(FakePrefs().apply { values.putAll(entries.toMap()) })
+        assertEquals("banner", read("iconStyle", "icon_style" to "banner"))
+        assertEquals("colour", read("iconStyle", "colour_icons" to true)) // the old Colour switch
+        assertEquals("largest", read("rowSize", "row_size" to "largest"))
+        assertEquals("small", read("clockSize", "clock_size" to "38")) // the stored sp values
+        assertEquals("large", read("clockSize", "clock_size" to "60"))
+        assertEquals("serif", read("clockFace", "clock_style" to "serif"))
+        assertEquals("shows", read("wallpaper", "wp_light" to "shows"))
+        assertEquals("shows", read("wallpaper", "theme" to "dark", "wp_dark" to "shows"))
+        assertEquals("other", read("wallpaper", "theme" to "dark", "wp_light" to "shows", "wp_dark" to "bing"))
+    }
+
+    private val fallbackBytes = """{"schema":1,"id":"sample","name":"Sample",
+        "states":{
+          "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
+          "style":{"from":"iconStyle"},
+          "clock":{"from":"clockSize"}},
+        "layout":{"type":"column","children":[
+          {"component":"apps","width":"fill",
+           "when":[
+             {"if":{"size":"small","style":"banner"},"set":{"width":"purple"}},
+             {"if":{"style":"bannermono","clock":"large"},"set":{"width":"purple"}}]}]}}""".toByteArray()
+
+    private val ownFaultBytes = """{"schema":1,"id":"sample","name":"Sample",
+        "states":{
+          "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
+          "style":{"from":"iconStyle"}},
+        "layout":{"type":"column","children":[
+          {"component":"apps","width":"fill","when":[{"if":{"size":"small"},"set":{"width":"purple"}}]}]}}""".toByteArray()
+
+    @Test fun fallbackEndsAtStoredThenStartWithPlumeThenStartWithDefaults() {
+        val vocab = ThemeFileTest.VOCAB
+        fun read(stored: Map<String, String>, shared: Map<String, String>, bytes: ByteArray = fallbackBytes) =
+            readThemeFallback("sample", vocab, { bytes }, stored, "en", shared)
+
+        val first = read(mapOf("size" to "big"), mapOf("iconStyle" to "banner"))
+        assertEquals("big", first.pack!!.values["size"])
+        assertEquals("banner", first.pack!!.values["style"])
+        assertNull(first.reason)
+
+        // Stored settings + a failing Plume value end at step 2 and keep the stored settings.
+        val stored = mapOf("size" to "small")
+        val second = read(stored, mapOf("iconStyle" to "banner"))
+        assertEquals("big", second.pack!!.values["size"])
+        assertEquals("banner", second.pack!!.values["style"])
+        assertFalse(second.settingsFault)
+        assertEquals("small", stored["size"])
+        assertNotNull(second.reason)
+
+        // A failing Plume combination with the start values ends at step 3.
+        val third = read(mapOf("size" to "big"), mapOf("iconStyle" to "bannermono", "clockSize" to "large"))
+        assertEquals("mono", third.pack!!.values["style"])
+        assertEquals("medium", third.pack!!.values["clock"])
+        assertFalse(third.settingsFault)
+
+        // A stored setting that fails with the Plume defaults too is flagged.
+        val own = read(mapOf("size" to "small"), emptyMap(), ownFaultBytes)
+        assertEquals("big", own.pack!!.values["size"])
+        assertTrue(own.settingsFault)
+
+        // All three failing returns null without throwing.
+        val broken = """{"schema":1,"id":"sample","name":"Sample","layout":{"type":"column","children":[
+            {"component":"apps","width":"purple"}]}}""".toByteArray()
+        val fail = read(mapOf("size" to "small"), mapOf("iconStyle" to "banner"), broken)
+        assertNull(fail.pack)
+        assertNotNull(fail.reason)
+    }
+
+    @Test fun refreshReadsOnlyWhenAReadPlumeValueChanged() {
+        val styleOnly = ThemeFile.parse("""{"schema":1,"id":"sample","name":"Sample",
+            "states":{"style":{"from":"iconStyle"}},
+            "layout":{"type":"column","children":[{"component":"apps","width":"fill"}]}}""".toByteArray(), "sample", ThemeFileTest.VOCAB)
+        val none = ThemeFile.parse("""{"schema":1,"id":"sample","name":"Sample",
+            "layout":{"type":"column","children":[{"component":"apps","width":"fill"}]}}""".toByteArray(), "sample", ThemeFileTest.VOCAB)
+        var reads = 0
+        fun check(pack: Pack, used: Map<String, String>, now: Map<String, String>) =
+            refreshSharedIfChanged(pack, used, now) { reads++; pack }
+        assertNull(check(styleOnly, mapOf("iconStyle" to "banner"), mapOf("iconStyle" to "banner")))
+        assertNull(check(styleOnly, mapOf("iconStyle" to "mono", "clockSize" to "medium"),
+            mapOf("iconStyle" to "mono", "clockSize" to "large")))
+        assertNull(check(none, mapOf("iconStyle" to "mono"), mapOf("iconStyle" to "banner")))
+        assertEquals(0, reads)
+        assertNotNull(check(styleOnly, mapOf("iconStyle" to "mono"), mapOf("iconStyle" to "banner")))
+        assertEquals(1, reads)
     }
 }

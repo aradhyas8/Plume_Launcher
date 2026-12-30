@@ -1,6 +1,7 @@
 package dev.plume.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WatchTest {
@@ -84,5 +85,10 @@ class WatchTest {
         val cards = splitCards(listOf(source("watchnext", ShowRows.Kind.WATCH_NEXT) to rows(prog("w1", "netflix")),
             source("x") to rows(prog("x1", "x", image = null), prog("x2", "x"))), emptySet(), null)
         assertEquals(listOf("img/x2"), cards.ahead)
+    }
+
+    @Test fun aShowHasStartedOnlyWhenItsProgressIsAboveZero() {
+        assertNull(Prog("new", "", 0, null, null, null).share)
+        assertEquals(0.5f, Prog("started", "", 50, null, null, null).share!!, 0f)
     }
 }
