@@ -64,7 +64,7 @@ private class Look(
 )
 
 /** The one place a kind picks its surface, picture and type. */
-private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, tone: Int?): Look = when (item.kind) {
+private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, wide: Boolean, tone: Int?): Look = when (item.kind) {
     CueKind.MEDIA, CueKind.MEDIA_PAUSED -> when {
         cover && open -> Look(tone ?: CueLook.SLATE, null, -1, 0, 0, 0, 20, 20f, MEDIUM, padTop = CueLook.TOP, titleEnd = 24)
         cover -> Look(tone ?: CueLook.SLATE, null, 40, 0, 0, 0, 10, 15f, MEDIUM, padEnd = 0)
@@ -78,7 +78,9 @@ private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, 
         Look(CueLook.TIMER_FILL, null, 0, 0, 0, 0, 0, 50f, LIGHT, -1f / 50f, padStart = 22, padTop = 16, padEnd = 22, moreTop = 10)
     else Look(CueLook.REST_TIMER, null, 20, 0, 14, 0, 10, 15f, MEDIUM, padEnd = 16)
     CueKind.SPORTS, CueKind.SPORTS_LIVE -> when {
-        scores && open -> Look(CueLook.GAME, null, 80, 0, 20, 24, 8, 48f, MEDIUM, padTop = 28, padEnd = 0, artistTop = 16, capsule = true)
+        scores && open && wide -> Look(CueLook.GAME, null, 80, 0, 20, 24, 8, 44f, MEDIUM, padTop = 30, padEnd = 0, artistTop = 16, capsule = true)
+        // Under the full width, smaller: two three-digit scores still fit between the logos at 300 dp.
+        scores && open -> Look(CueLook.GAME, null, 56, 0, 20, 34, 8, 28f, MEDIUM, padTop = 38, padEnd = 0, artistTop = 16, capsule = true)
         scores -> Look(CueLook.GAME, null, 28, 0, 12, 0, 6, 18f, MEDIUM, restWidth = 244, padEnd = 0)
         // No simple score (cricket, a race): its title and detail as text between the logos.
         open -> Look(CueLook.GAME, null, 64, 0, 20, 24, 16, 20f, MEDIUM, padTop = 36)
@@ -190,9 +192,10 @@ internal fun cueBind(
     val timerCard = item.kind == CueKind.TIMER || item.kind == CueKind.STOPWATCH || item.kind == CueKind.TIMER_DONE
     val cover = music && picture != null
     val scores = sports && item.leftScore != null && item.rightScore != null
-    val look = look(item, open, cover, scores, tone)
-    val shown = getTag(R.id.cue) as? Shown ?: Shown().also { setTag(R.id.cue, it) }
     val width = if (open) (layoutParams?.width?.takeIf { it > 0 } ?: dp(CueLook.WIDE)) else 0
+    val look = look(item, open, cover, scores, width >= dp(CueLook.WIDE), tone)
+    contentDescription = item.description ?: listOfNotNull(item.title, item.sub).joinToString(", ")
+    val shown = getTag(R.id.cue) as? Shown ?: Shown().also { setTag(R.id.cue, it) }
     val body = listOf(item.key, item.kind, item.icon, item.mono, item.photo, picture, picture2, open, bar, scores, width) +
         item.actions.map { "${it.id}|${it.icon}|${it.label}|${it.description}" }
     val full = body != shown.body
