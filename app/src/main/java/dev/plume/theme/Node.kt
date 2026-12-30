@@ -160,7 +160,7 @@ internal data class Part(
     val base: Change = Change(), val whens: List<When> = emptyList(), val action: Action? = null, val label: Template? = null,
     val size: Int = Defaults.TEXT_SIZE, val face: String = Defaults.TEXT_FACE, val lines: Int = Defaults.TEXT_LINES,
     /** Letter spacing in em: -0.1 to 0.2. */
-    val spacing: Float = 0f,
+    val spacing: Float = Defaults.TEXT_SPACING,
     val align: String = Defaults.TEXT_ALIGN, val fit: String = Defaults.TEXT_FIT,
     /** `size: [large, small]`: the size of a text that does not fit on one line in [size]; null: one size. */
     val small: Int? = null,

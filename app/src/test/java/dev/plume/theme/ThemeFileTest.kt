@@ -87,17 +87,25 @@ class ThemeFileTest {
 
     @Test fun textSpacingWorksWithFittedAndScrollingText() {
         assertEquals(0.08f, textPart(""","spacing":0.08,"size":[24,16]""").spacing)
-        assertEquals(-0.08f, textPart(""","spacing":-0.08,"fit":"scroll""").spacing)
+        assertEquals(-0.08f, textPart(""","fit":"scroll","spacing":-0.08""").spacing)
     }
 
     @Test fun textSpacingOutsideItsLimitsOrNotANumberIsRefused() {
-        for (value in listOf("-0.11", "0.21", "\"0.1\"", "true", "null")) {
+        for (value in listOf("-0.11", "0.21", "\"0.1\"", "true")) {
             val error = assertThrows(ThemeException::class.java) {
                 column("""{"type":"text","text":"Hello","spacing":$value}""")
             }.message!!
             assertTrue(error, error.contains("layout.children[0].spacing"))
             assertTrue(error, error.contains("number from -0.1 to 0.2"))
         }
+    }
+
+    @Test fun nullTextSpacingIsRefused() {
+        val error = assertThrows(ThemeException::class.java) {
+            column("""{"type":"text","text":"Hello","spacing":null}""")
+        }.message!!
+        assertTrue(error, error.contains("layout.children[0].spacing"))
+        assertTrue(error, error.contains("must not be null"))
     }
 
     @Test fun classicPackParsesToItsStructure() {

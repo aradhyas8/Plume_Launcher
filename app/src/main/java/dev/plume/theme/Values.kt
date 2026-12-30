@@ -121,6 +121,7 @@ internal data class State(
 internal object Defaults {
     const val TEXT_SIZE = 15
     const val TEXT_FACE = "normal"
+    const val TEXT_SPACING = 0f
     const val TEXT_LINES = 1
     const val TEXT_ALIGN = "start"
     const val TEXT_FIT = "ellipsis"
@@ -136,7 +137,7 @@ internal object Defaults {
     const val OFFSET = 0
 
     val table: List<Pair<String, String>> = listOf(
-        "text.size" to "$TEXT_SIZE", "text.face" to TEXT_FACE, "text.color" to "ink", "text.lines" to "$TEXT_LINES",
+        "text.size" to "$TEXT_SIZE", "text.face" to TEXT_FACE, "text.spacing" to "$TEXT_SPACING", "text.color" to "ink", "text.lines" to "$TEXT_LINES",
         "text.align" to TEXT_ALIGN, "text.fit" to TEXT_FIT,
         "image.crop" to IMAGE_CROP, "image.color" to "ink for icons, none for pictures", "image.radius" to "style tileRadius for pictures, 0 for icons",
         "shape.fill" to "glass", "shape.radius" to "style tileRadius", "shape.shadow" to "$SHAPE_SHADOW",
