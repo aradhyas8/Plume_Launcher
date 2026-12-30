@@ -292,7 +292,7 @@ internal object ThemeFile {
         /** `layers` and what goes with it, for a list or cards; null when its [items] is something else. */
         private fun layers(json: JSONObject, key: String, items: Items?, item: Node?): Layers? {
             if (items != Items.LAYERS) {
-                for (k in listOf("layers", "loop")) if (present(json, k)) fail("$key$k is only allowed when items is \"layers\"")
+                for (k in listOf("layers", "loop", "axis")) if (present(json, k)) fail("$key$k is only allowed when items is \"layers\"")
                 return null
             }
             if (item == null) fail("Missing ${key}item")
@@ -1329,20 +1329,25 @@ internal object ThemeFile {
             val item = given(json, "item", "${key}item")?.let { item(it, key, depth, show = true, layers = items == Items.LAYERS) }
             val view = given(json, "view", "${key}view")?.let { choice(it, "${key}view", ThemeSchema.CARDS_VIEWS) }
             if (item != null && view == "carousel") fail("${key}view cannot be \"carousel\" with an item")
+            val axis = given(json, "axis", "${key}axis")?.let { choice(it, "${key}axis", ThemeSchema.CARDS_AXES) }
+            val show = given(json, "show", "${key}show")?.let {
+                val value = string(it, "${key}show")
+                ShowMode.ofStoredName(value) ?: fail("${key}show is unknown")
+            }
+            val layers = layers(json, key, items, item)
+            if (axis == "vertical" && show == ShowMode.DOWN) fail("${key}axis cannot be \"vertical\" with show \"down\"")
             return node.copy(
                 items = items,
                 item = item,
-                layers = layers(json, key, items, item),
+                layers = layers,
                 cover = given(json, "cover", "${key}cover")?.let { choice(it, "${key}cover", ThemeSchema.CARDS_COVERS) },
                 coverCrop = given(json, "coverCrop", "${key}coverCrop")?.let { choice(it, "${key}coverCrop", ThemeSchema.IMAGE_CROPS) },
-                show = given(json, "show", "${key}show")?.let {
-                    val value = string(it, "${key}show")
-                    ShowMode.ofStoredName(value) ?: fail("${key}show is unknown")
-                },
+                show = show,
                 rows = given(json, "rows", "${key}rows")?.let { choice(it, "${key}rows", vocab.cardsRows) },
                 drop = drop,
                 title = given(json, "title", "${key}title")?.let { bool(it, "${key}title") },
                 view = view,
+                axis = axis,
             )
         }
 

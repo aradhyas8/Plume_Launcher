@@ -261,6 +261,7 @@ the existing column behaviour.
 | `drop` | `true`, `false` | Row/column parent only; hidden bottom row lets apps drop into its place |
 | `title` | `true`, `false` | Hides heading, except when By title needs the switcher and the theme has no `showLists` list of its own |
 | `view` | `row`, `carousel` | Row = cards below; Carousel = expanding panels (below) |
+| `axis` | `horizontal`, `vertical` | Layers only; vertical steps Up/Down and leaves Left/Right to the boxes. Per-channel rows and Down reveal use the horizontal axis |
 
 Card art: 2:1 centre-cropped poster; 3 dp progress bar (always built, invisible
 when absent); 14 sp single-line title (marquee while focused); 12 sp metadata
@@ -306,8 +307,12 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   focus: the selection places the row.) Down from apps lands on focusable title else last
   card/first; Left or Right from apps, or entry from other rows, lands on last card/first. Title Down → first card; card Up →
   focusable title else geometry; Left/Right steps cards; Left at first falls to
-  geometry/edge; Right at last stays; Down stays. Hold OK: hide from CW, open
-  app, Plume settings (locked variant limits). In stack overlay, Down reveals;
+  geometry/edge; Right at last stays; Down stays. With `axis: "vertical"`, Down steps to the next show
+  (following `loop`), Up to the previous show, and Up on the first show leaves upward; Down on the last show
+  without `loop` leaves downward. Left/Right leave to boxes that way; with no box there, focus stays.
+  Per-channel rows (`rows: "stack"`) keep Up/Down for source switching and step cards horizontally.
+  `axis: "vertical"` is refused with `show: "down"`; when Show row is On Down, cards keep the horizontal axis.
+  Hold OK: hide from CW, open app, Plume settings (locked variant limits). In stack overlay, Down reveals;
   Up hides and returns to reveal origin. By-title title chip is focusable and
   cycles sources.
 - **Theme configuration:**
@@ -319,6 +324,7 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 | `cards.drop` | `true`, `false`; row/column only | `false` | `row_drop` | Yes |
 | `cards.title` | `true`, `false` | `true` | — | — |
 | `cards.view` | `row`, `carousel` | `row` | — | — |
+| `cards.axis` | `horizontal`, `vertical`; layers only, refused with `show:"down"` | `horizontal` | — | — |
 | `style.*` for cards | `gridGap`, `titleGap`, `cardRadius`, `rowTitleSize`, `focus.*` | See §1 | — | — |
 
 - **Dependencies and limitations:** **Limited** — 2:1 ratio, 180 dp min, 4 max,
@@ -327,7 +333,9 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   apps). `show:"down"` reveal is implemented for stack overlay; row/column `down`
   relies on focus slide/fade. Lock `show` when layout depends on overlay.
   Per-channel mode relies on separate Home key handling; test it in every theme
-  walkthrough. Data comes from TV listings/Watch Next/app channels. Text sits
+  walkthrough. The vertical axis is only for layered cards and uses the
+  conventional horizontal axis in per-channel mode or with Show row set to On
+  Down. Data comes from TV listings/Watch Next/app channels. Text sits
   below art except progress.
 - **Proposals (not built):** theme keys for aspect ratio/min width/card count;
   fixed-size loading placeholder.
@@ -469,7 +477,8 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   is. Off with the system's animator setting, and with App animations off except Plume's own focus lift. Colour
   changes make small objects per frame; `alpha` on a container costs an offscreen buffer.
 - **Show cards of the theme.** `cards.item` draws each show; `items: "layers"` puts them one over the other, each at the
-  look its number of steps from the selected one has in `layers`, with or without `loop`. Only items near the selected one
+  look its number of steps from the selected one has in `layers`, with or without `loop`. Cards can add
+  `axis: "vertical"` to step shows with Up/Down; lists keep horizontal stepping. Only items near the selected one
   are built. `list` takes `layers` too, and the sources `shows` (follows the cards, takes no focus) and `showLists`.
   `cards.cover` lets the selected show's picture stand in for the wallpaper, sharp, blurred or (`coverCrop: "fit"`)
   whole over its own blur, or blurs the wallpaper itself; text colours and frost follow. A `when` on `cards` may switch it live.

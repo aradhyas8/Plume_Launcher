@@ -29,7 +29,7 @@ internal enum class Component(val keys: Set<String>) {
     CLOCK(setOf("size", "face")),
     TOP_BAR(setOf("order", "focus")),
     APPS(setOf("items", "columns", "iconSize", "rowSize", "align", "names", "item", "paged", "all")),
-    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover", "coverCrop")),
+    CARDS(setOf("show", "rows", "drop", "title", "view", "item", "items", "layers", "loop", "motion", "cover", "coverCrop", "axis")),
     CUE(emptySet()),
     ;
 
@@ -144,6 +144,8 @@ internal data class Node(
     val covers: List<When> = emptyList(),
     /** Cards only: "fit" shows a cover's whole picture, over its own blur; null: "fill", it is cut to the screen. */
     val coverCrop: String? = null,
+    /** Layered cards only: "vertical" steps with Up and Down; null is "horizontal", the ordinary row. */
+    val axis: String? = null,
     /** Apps in a row only: one row as wide as the box shows, and Up and Down turn to the next. */
     val paged: Boolean = false,
     /** Apps only: after the apps kept on Home come all others that All apps lists, by name. */

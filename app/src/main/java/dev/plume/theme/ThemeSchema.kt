@@ -71,6 +71,7 @@ internal object ThemeSchema {
     val PROGRESS_SHAPES = setOf("bar", "ring")
     val CARDS_VIEWS = setOf("row", "carousel")
     val CARDS_COVERS = setOf("none", "picture", "blur", "wallpaperBlur")
+    val CARDS_AXES = setOf("horizontal", "vertical")
     /** The only property of a component that a live condition may change. */
     val CARDS_LIVE = setOf("cover")
     val TOP_BAR_FOCUS = setOf("glass", "solid")

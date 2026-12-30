@@ -545,6 +545,19 @@ class ValuesTest {
         refused(col("""{"component":"clock","when":[{"if":{"dark":true},"set":{"cover":"blur"}}]}"""), "", "cover cannot change while the theme runs")
     }
 
+    @Test fun cardsTakeAVerticalAxisInLayers() {
+        val layers = """"items":"layers","layers":{"0":{},"1":{"y":80}}"""
+        assertNull(parse(cards(layers)).layout.children[0].axis)
+        assertEquals("horizontal", parse(cards("""$layers,"axis":"horizontal"""")).layout.children[0].axis)
+        assertEquals("vertical", parse(cards("""$layers,"axis":"vertical"""")).layout.children[0].axis)
+        refused(cards("""$layers,"axis":"sideways""""), "", "axis has an unknown value")
+        refused(cards(""""axis":"vertical"""", box), "", "axis is only allowed when items is \"layers\"")
+        refused(cards("""$layers,"axis":"vertical","when":[{"if":{"dark":true},"set":{"axis":"horizontal"}}]"""), "", "axis cannot change while the theme runs")
+        refused(cards("""$layers,"axis":"vertical","show":"down""""), "", "axis cannot be \"vertical\" with show \"down\"")
+        parse(cards("""$layers,"axis":"horizontal","show":"down""""))
+        refused(dots("""$layers,"axis":"vertical""""), "", "axis is not a property of a list")
+    }
+
     @Test fun cardsTakeAnItemAndACover() {
         val item = """{"type":"column","width":200,"height":120,"children":[{"type":"image","src":"{item.picture}"},{"type":"image","src":"{item.icon}"},
             {"type":"text","text":"{item.name} {item.episode} {item.left}"},{"type":"progress","value":"{item.progress}"}]}"""

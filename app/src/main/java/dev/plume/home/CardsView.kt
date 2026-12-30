@@ -106,8 +106,10 @@ internal class ThemeCards(
         return root(i)
     }
 
-    /** Where Left (-1) or Right (1) goes from card [i]: past the cards the theme hides; -1 at the ends. */
-    fun next(i: Int, dir: Int): Int = nextItem(i, dir, host.childCount, node.layers?.loop == true) { root(it)?.visibility == View.VISIBLE }
+    /** Where cards key [key] goes from card [i]: past the cards the theme hides; -1 at the ends or on a key the cards leave to the boxes. */
+    fun next(i: Int, key: Int): Int = watchStep(i, key, host.childCount, row.verticalCards(), node.layers?.loop == true) {
+        root(it)?.visibility == View.VISIBLE
+    }
 
     override fun select(i: Int, dir: Int) {
         val before = row.selected

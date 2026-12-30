@@ -17,6 +17,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 ## Unreleased
 
 - **Cue** has a new solid look. Each item has its own colour, and the selected button is white.
+- A theme can put layered show cards on a vertical axis and move them with Up and Down.
 - A small VPN icon shows beside the network icon while a VPN is active.
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.

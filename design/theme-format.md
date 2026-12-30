@@ -125,6 +125,7 @@ refused.
 | | `view` | `row` (default), `carousel` | none (theme-only: no pref, not lockable) | `carousel`: without `item` |
 | | `items` | `row` (default), `layers` (§19) | none | `layers`: with `item` |
 | | `layers`, `loop`, `motion` | §19 | none | `items` = `layers` |
+| | `axis` | `horizontal` (default), `vertical` | none | `items` = `layers`; `vertical` is refused with `show: "down"` |
 | | `cover` | `none` (default), `picture`, `blur`, `wallpaperBlur` | none | always |
 | | `coverCrop` | `fill` (default), `fit` | none | always |
 | `cue` | none | | | parent must be a `stack` |
@@ -678,7 +679,11 @@ used as `"motion": "soft"`, or written out on the node: `"motion": { "duration":
 ## 19. Layers
 
 `items: "layers"`, on `cards` or a `list`, puts the items over each other, each by its place: 0 is the selected one, 1 the
-next, −1 the one before. Left and Right step.
+next, −1 the one before. Left and Right step. On `cards`, `axis: "vertical"` steps with Up and Down instead: Down goes to
+the next show, following `loop`; Up goes to the previous show. Up on the first show leaves the cards upward, and Down on
+the last show without `loop` leaves downward; with no box there, focus stays. Left and Right leave to the boxes.
+`axis: "vertical"` is refused with `show: "down"`. Per-channel rows (`rows: "stack"`) and Show row On Down keep the
+conventional horizontal axes.
 
 ```json
 { "component": "cards", "width": "fill", "height": 260, "items": "layers", "loop": true, "motion": "soft",

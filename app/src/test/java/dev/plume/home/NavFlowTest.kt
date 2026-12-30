@@ -262,6 +262,39 @@ class NavFlowTest {
         assertEquals("cards.3", nav.view)
     }
 
+    private fun verticalCardsStop(box: Box, count: Int = 4) = stop(
+        "cards", box = box,
+        step = { v, key ->
+            val at = v.removePrefix("cards.").toIntOrNull() ?: -1
+            watchStep(at, key, count, vertical = true).takeIf { it >= 0 }?.let { "cards.$it" }
+        },
+        edge = { v, key -> v.takeIf { focusDir(key) != 0 } },
+    )
+
+    @Test fun verticalCardsEnterAndLeaveVerticalBoxes() {
+        val vertical = verticalCardsStop(cardsBox)
+        assertEquals("apps.entry", navFlow(listOf(apps, vertical, topBar), "cards.0", KeyEvent.KEYCODE_DPAD_UP, srcBox = Box(96, 703, 536, 805)).view)
+        assertEquals("cards.1", navFlow(listOf(apps, vertical, topBar), "cards.0", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = Box(96, 703, 536, 805)).view)
+        val side = stop("side", box = Box(0, 703, 60, 805), entry = { _, _ -> "side.1" })
+        assertEquals("side.1", navFlow(listOf(vertical, side), "cards.1", KeyEvent.KEYCODE_DPAD_LEFT, srcBox = Box(96, 703, 536, 805)).view)
+        val below = control("#0", Box(1408, 1100, 1824, 1180))
+        assertEquals("#0", navFlow(listOf(apps, vertical, below), "cards.3", KeyEvent.KEYCODE_DPAD_DOWN, srcBox = Box(1408, 703, 1824, 805)).view)
+    }
+
+    @Test fun verticalCardEndsStayWhenNoBoxLiesThatWay() {
+        val vertical = verticalCardsStop(cardsBox)
+        for ((key, at) in listOf(
+            KeyEvent.KEYCODE_DPAD_UP to "cards.0",
+            KeyEvent.KEYCODE_DPAD_DOWN to "cards.3",
+            KeyEvent.KEYCODE_DPAD_LEFT to "cards.1",
+            KeyEvent.KEYCODE_DPAD_RIGHT to "cards.1",
+        )) {
+            val nav = navFlow(listOf(vertical), at, key, srcBox = Box(96, 703, 536, 805))
+            assertTrue(nav is Nav.Focus<*>)
+            assertEquals(at, nav.view)
+        }
+    }
+
     // Cue Down (HomeNav.homeNav): the source is the Cue's box, and only the apps and cards stops are candidates.
     @Test fun cueDownRailPicksTheCardsBelowItBesideTheAppsSidebar() {
         // Rail on the emulator (1080p @320). The apps scroller's whole box, Box(24, 178, 688, 1024), reaches 32 px past
