@@ -220,7 +220,8 @@ corners, and the name and the help of the focused row stand under it. Each row i
 pictures keep the glass focus.
 `menus`: where a hold menu stands. `above` (default) puts it over the start edge of what is held. With `beside` it is centred above a
 small item; at the end side (or the other side) of an item that is wider than the menu or has no room above; under one as wide as
-the screen, or at its foot when there is no room. Right-to-left layouts mirror the side order.
+the screen, or at its foot when there is no room. Right-to-left layouts mirror the side order. In themes built from parts, app,
+show and control menu rows have icons; themes without parts keep plain rows.
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 

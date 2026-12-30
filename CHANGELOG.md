@@ -27,7 +27,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Light and dark now change without a restart of the home screen. Your place in **Plume settings** stays.
 - Hold **OK** on any item on the home screen to open **Plume settings**.
 - Hold **OK** on a control in a theme: the menu has **Theme settings** and **Clock & weather** when they apply. A control that opens a panel opens it.
-- Hold **OK** on an app or a show: each menu item has an icon.
+- In themes built from parts, holding **OK** on an app, a show or a control gives each menu item an icon.
 - A theme can place a hold menu beside the held item with `style.menus: "beside"`.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
 - Fixed: an icon pack you selected could be lost when an app updated at the same moment.

@@ -489,7 +489,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
      * control that opens a panel does so on hold OK. Closing the menu, settings or panel returns focus to the held control.
      */
     private fun holdActions() {
-        val json = """{"schema":1,"id":"hold","name":"Hold","layout":{"type":"stack","children":[
+        val json = """{"schema":1,"id":"hold","name":"Hold","states":{"mode":{"values":["one","two"],"setting":{"title":"Mode","labels":["One","Two"]}}},"layout":{"type":"stack","children":[
             {"type":"column","width":"fill","height":"fill","padding":[48,48,48,48],"gap":8,"children":[
               {"type":"stack","id":"firstControl","width":200,"height":48,"action":"openPlumeSettings","label":"First",
                 "children":[{"type":"text","text":"First"}]},
@@ -502,11 +502,13 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 "children":[{"type":"text","text":"Close"}]} ]} ]}}"""
         val pack = ThemeFile.parse(json.toByteArray(), "hold", main { home.themeVocab() })
         val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realPack = main { home.homePack }
         val realParts = main { home.parts }
         val parts = main { Parts(home, pack) }
         var built: View? = null
         try {
             main {
+                home.homePack = pack
                 setParts(parts)
                 built = HomeBuilder.buildHome(home, pack, parts).also {
                     it.id = View.NO_ID // Home's own tree has this id
@@ -514,6 +516,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 }
                 parts.start()
             }
+            val first = main { parts.controls.first { it.getTag(R.id.themePart) == "firstControl" } }
             val clock = main { parts.controls.first { it.getTag(R.id.themePart) == "clockControl" } }
             val panel = main { parts.controls.first { it.getTag(R.id.themePart) == "panelControl" } }
             val close = main { parts.controls.first { it.getTag(R.id.themePart) == "closeControl" } }
@@ -521,6 +524,14 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             val clockRow = context.getString(R.string.section_clock_weather)
             val themeRow = context.getString(R.string.theme_settings)
             val plumeRow = context.getString(R.string.plume_settings)
+
+            focus(first)
+            hold()
+            await("No hold menu on the first control") { home.activeMenu?.contentView?.hasWindowFocus() == true }
+            val firstLabels = main { texts(home.activeMenu!!.contentView) }
+            check(firstLabels == listOf(themeRow, plumeRow)) { "The first control menu has $firstLabels" }
+            key(KeyEvent.KEYCODE_BACK)
+            await("Back did not return focus to the first control") { home.activeMenu == null && home.hasWindowFocus() && first.isFocused }
 
             focus(clock)
             hold()
@@ -568,6 +579,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
                 home.activeMenu?.dismiss()
                 if (home.settingsScrim.visibility == View.VISIBLE) home.closeLauncherSettings()
                 if (parts.panel != null) parts.closePanel()
+                home.homePack = realPack
                 setParts(realParts)
                 parts.stop()
                 built?.let { content.removeView(it) }

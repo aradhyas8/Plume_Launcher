@@ -3,10 +3,9 @@ package dev.plume.home
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Hold-menu width, x and beside placement: content size, the anchor's capped minimum, RTL and the window's edges. */
+/** Hold-menu width and beside placement: content size, the anchor's minimum, RTL and the window's edges. */
 class HoldMenuGeometryTest {
     private val min = 360
-    private val inset = 48
 
     @Test fun smallAnchorKeepsItsWidthAsTheMinimum() {
         assertEquals(200, menuWidth(120, 200, min, 800))
@@ -14,39 +13,14 @@ class HoldMenuGeometryTest {
         assertEquals(360, menuWidth(500, 200, min, 800))
     }
 
-    @Test fun wideAnchorDoesNotForceTheMenuWiderThan360() {
-        assertEquals(360, menuWidth(120, 560, min, 800))
-        assertEquals(500, menuWidth(500, 560, min, 800))
-        assertEquals(560, menuWidth(700, 560, min, 800))
+    @Test fun wideAnchorSetsTheMenuWidth() {
+        assertEquals(400, menuWidth(120, 400, min, 800))
+        assertEquals(400, menuWidth(500, 400, min, 800))
+        assertEquals(400, menuWidth(700, 400, min, 800))
     }
 
     @Test fun menuWidthStaysInsideTheScreenLimit() {
         assertEquals(300, menuWidth(700, 200, min, 300))
-    }
-
-    @Test fun menuStartsAtTheAnchorWhenTheAnchorIsNotWider() {
-        assertEquals(100, menuX(100, 200, 360, 1920, inset))
-    }
-
-    @Test fun menuCentresOnAWiderAnchor() {
-        assertEquals(100, menuX(0, 560, 360, 1920, inset))
-        assertEquals(260, menuX(160, 560, 360, 1920, inset))
-    }
-
-    @Test fun menuStaysOffTheWindowEdgesWhenTheAnchorIsPartlyOffScreen() {
-        assertEquals(0, menuX(-500, 560, 360, 1920, inset))
-        assertEquals(0, menuX(-100, 200, 360, 1920, inset))
-        assertEquals(1512, menuX(1800, 560, 360, 1920, inset))
-        assertEquals(1072, menuX(1200, 560, 800, 1920, inset))
-    }
-
-    @Test fun rightToLeftMenuAlignsItsStartEdgeAndMirrorsTheWindowEdges() {
-        assertEquals(1460, menuX(1620, 200, 360, 1920, inset, rtl = true))
-        assertEquals(1440, menuX(1320, 600, 360, 1920, inset, rtl = true))
-        assertEquals(1560, menuX(1720, 200, 360, 1920, inset, rtl = true))
-        assertEquals(1560, menuX(1860, 560, 360, 1920, inset, rtl = true))
-        assertEquals(48, menuX(-440, 560, 360, 1920, inset, rtl = true))
-        assertEquals(48, menuX(160, 560, 800, 1920, inset, rtl = true))
     }
 
     private fun beside(left: Int, top: Int, width: Int, height: Int, h: Int = 260, rtl: Boolean = false) =
@@ -97,6 +71,7 @@ class HoldMenuGeometryTest {
         assertEquals("mirrored", 84 to 27, beside(348, -40, 128, 97, rtl = true))
         assertEquals("above the bottom edge", 292 to 216, beside(348, 500, 128, 97))
         assertEquals("mirrored", 292 to 216, beside(348, 500, 128, 97, rtl = true))
+        assertEquals("below the bottom edge", 292 to 253, beside(348, 600, 128, 97))
     }
 
     @Test fun aMenuThatWouldEndBelowTheWindowStaysAboveOrAtTheBottom() {

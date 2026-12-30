@@ -29,6 +29,7 @@ import dev.plume.wallpaper.UploadServer
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 import dev.plume.wallpaper.lanAddress
 import dev.plume.wallpaper.qrBitmap
 import dev.plume.wallpaper.glassActive
@@ -75,7 +76,7 @@ internal fun MainActivity.onHold(v: View) {
             if (part?.action?.act == Act.OPEN) return runAction(part.action, v) // a button of a panel: held is pressed
             val rows = listOfNotNull(
                 if (part?.label?.live.orEmpty().any { it.startsWith("clock.") }) AppAction(R.drawable.ms_partly_cloudy_day, getString(R.string.section_clock_weather)) {
-                    unlock { showPanel(); renderSettings(R.string.weather) }
+                    unlock { showPanel(); renderSettings(R.string.date_format) }
                 } else null,
                 if (part != null && homePack.states.settings().isNotEmpty()) AppAction(R.drawable.ms_palette, getString(R.string.theme_settings)) {
                     unlock { showPanel(); showThemeSettings(-1) }
@@ -220,18 +221,9 @@ internal fun MainActivity.menuSurface(glassRound: Int = 14, solidRound: Int = 12
     elevation = if (dark) 0f else dp(8).toFloat()
 }
 
-/** Menu width: as wide as its rows, at least as wide as the anchor up to [minWidth], and never wider than [limit]. */
+/** Menu width: its rows, between the anchor and max(anchor, [minWidth]), never wider than [limit]. */
 internal fun menuWidth(measured: Int, anchor: Int, minWidth: Int, limit: Int): Int =
-    measured.coerceIn(minOf(anchor, minWidth), maxOf(anchor, minWidth)).coerceAtMost(limit)
-
-/** Menu left edge: over the anchor's start edge, or centred on an anchor wider than the menu; inside the window and [inset] on the end edge. */
-internal fun menuX(anchorLeft: Int, anchorWidth: Int, menuWidth: Int, windowWidth: Int, inset: Int, rtl: Boolean = false): Int {
-    val natural = if (anchorWidth > menuWidth) anchorLeft + (anchorWidth - menuWidth) / 2
-        else if (rtl) anchorLeft + anchorWidth - menuWidth else anchorLeft
-    val low = if (rtl) inset else 0
-    val high = if (rtl) windowWidth - menuWidth else windowWidth - inset - menuWidth
-    return natural.coerceIn(minOf(low, high), maxOf(low, high))
-}
+    measured.coerceIn(anchor, maxOf(anchor, minWidth)).coerceAtMost(limit)
 
 /**
  * Where a menu of [w] x [h] stands with `style.menus: "beside"`: centred above a small item; at the end side (or the other side)
@@ -241,21 +233,28 @@ internal fun menuX(anchorLeft: Int, anchorWidth: Int, menuWidth: Int, windowWidt
 internal fun menuBeside(left: Int, top: Int, width: Int, height: Int, w: Int, h: Int, windowW: Int, windowH: Int, side: Int, edge: Int, gap: Int, rtl: Boolean = false): Pair<Int, Int> {
     val x = (left + (width - w) / 2).coerceIn(side, maxOf(side, windowW - side - w))
     val above = top - gap - h
-    if (width <= w && above >= edge) return x to above
-    val y = (if (width <= w) top else top + height - h).coerceIn(edge, maxOf(edge, windowH - edge - h))
+    val below = top + height + gap
+    val small = width <= w
     val after = left + width + gap
     val before = left - gap - w
     val fitsAfter = after >= side && after + w <= windowW - side
     val fitsBefore = before >= side && before + w <= windowW - side
-    if (!rtl) {
-        if (fitsAfter) return after to y
-        if (fitsBefore) return before to y
-    } else {
-        if (fitsBefore) return before to y
-        if (fitsAfter) return after to y
+    val sideX = when {
+        !rtl && fitsAfter -> after
+        !rtl && fitsBefore -> before
+        rtl && fitsBefore -> before
+        rtl && fitsAfter -> after
+        else -> null
     }
-    val below = top + height + gap
-    return x to if (below + h <= windowH - edge) below else if (above >= edge) above else y
+    val sideY = if (small) top else top + height - h
+    val y = when {
+        small && above >= edge -> above
+        sideX != null -> sideY
+        below + h <= windowH - edge -> below
+        above >= edge -> above
+        else -> sideY
+    }
+    return (sideX ?: x) to y.coerceIn(edge, maxOf(edge, windowH - edge - h))
 }
 
 /** A small Plume-styled menu just above [anchor] (under it when [below]); Back closes it. [rows] builds its rows. */
@@ -272,7 +271,7 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
         })
         row.minimumHeight = dp(40)
     }
-    // As wide as the longest item, never narrower than the tile or card it opens from (up to 360 dp).
+    // As wide as the longest item, never narrower than the tile or card it opens from.
     // A very long translation wraps onto two lines instead of stretching across the screen.
     list.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
     val beside = homePack.besideMenus && !below
@@ -281,14 +280,14 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
     list.measure(View.MeasureSpec.makeMeasureSpec(menu.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
     val at = IntArray(2).also { anchor.getLocationInWindow(it) }
     menu.elevation = if (dark) 0f else dp(8).toFloat()
-    val rtl = anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL
-    // Over the anchor's start edge, or centred on an anchor wider than the menu; kept 48 dp inside the window's end edge.
-    val x = menuX(at[0], anchor.width, menu.width, anchor.rootView.width, dp(48), rtl)
+    // Over the anchor's left edge, but kept 48 dp inside the window's right edge.
+    val x = minOf(at[0], anchor.rootView.width - dp(48) - menu.width).coerceAtLeast(0)
     // Above the anchor, or under it when [below]; never off the top or the bottom of the window.
     val y = (if (below) at[1] + anchor.height + dp(8) else at[1] - list.measuredHeight - dp(8))
         .coerceAtMost(anchor.rootView.height - list.measuredHeight - dp(8)).coerceAtLeast(dp(8))
-    val place = if (beside) menuBeside(at[0], at[1], anchor.width, anchor.height, menu.width, list.measuredHeight,
-        anchor.rootView.width, anchor.rootView.height, dp(48), dp(27), dp(24), rtl) else x to y
+    val place = if (beside) menuBeside(at[0], at[1], (anchor.width * anchor.scaleX).roundToInt(), (anchor.height * anchor.scaleY).roundToInt(),
+        menu.width, list.measuredHeight, anchor.rootView.width, anchor.rootView.height, dp(48), dp(27), dp(24),
+        anchor.layoutDirection == View.LAYOUT_DIRECTION_RTL) else x to y
     menu.showAtLocation(anchor, Gravity.NO_GRAVITY, place.first, place.second)
     list.getChildAt(0).requestFocus()
 }
@@ -297,7 +296,8 @@ internal fun MainActivity.popupMenu(anchor: View, below: Boolean = false, rows: 
 internal fun MainActivity.holdMenu(anchor: View, items: List<Pair<String, () -> Unit>>, below: Boolean = false, holds: List<(() -> Unit)?> = emptyList(), icons: List<Int?> = emptyList()) =
     popupMenu(anchor, below) { dismiss ->
         items.mapIndexed { i, (name, action) ->
-            settingsRow(name, "", style = icons.getOrNull(i)?.let { RowStyle(icon = it) }) { dismiss(); action() }.also { row -> holds.getOrNull(i)?.let { onHoldOk(row) { dismiss(); it() } } }
+            val icon = icons.getOrNull(i)?.takeIf { homePack.custom }
+            settingsRow(name, "", style = icon?.let { RowStyle(icon = it) }) { dismiss(); action() }.also { row -> holds.getOrNull(i)?.let { onHoldOk(row) { dismiss(); it() } } }
         }
     }
 
