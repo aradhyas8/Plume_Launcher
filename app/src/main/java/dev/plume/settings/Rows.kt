@@ -232,7 +232,7 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
                     val ink = rowLook(f).valueInk(f)
                     shown.setTextColor(ink)
                     // A row stepped with Left and Right shows its arrows while focused.
-                    if (step != null) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, ink) else null, null,
+                    if (step != null && style?.enabled != false) shown.setCompoundDrawablesRelative(if (f) arrow(R.drawable.ms_chevron_left, ink) else null, null,
                         if (f) arrow(R.drawable.ms_chevron_right, ink) else null, null)
                 }
             }
