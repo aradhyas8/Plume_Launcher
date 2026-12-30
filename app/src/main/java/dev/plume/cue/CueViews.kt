@@ -23,6 +23,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import dev.plume.R
+import dev.plume.ui.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -41,7 +42,8 @@ internal object CueLook {
     const val NOTE = 0x1FFFFFFF
     const val CAPSULE = 0xFF0B0D10.toInt()
     const val SHADOW = 6
-    const val REST_H = 40
+    /** As high as the top icons: a higher pill would push the rows below and reach the hint under the bar. */
+    const val REST_H = 36
     const val CARD_H = 144
     const val WIDE = 420
     const val RIGHT = 18
@@ -67,7 +69,7 @@ private class Look(
 private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, wide: Boolean, tone: Int?): Look = when (item.kind) {
     CueKind.MEDIA, CueKind.MEDIA_PAUSED -> when {
         cover && open -> Look(tone ?: CueLook.SLATE, null, -1, 0, 0, 0, 20, 20f, MEDIUM, padTop = CueLook.TOP, titleEnd = 24)
-        cover -> Look(tone ?: CueLook.SLATE, null, 40, 0, 0, 0, 10, 15f, MEDIUM, padEnd = 0)
+        cover -> Look(tone ?: CueLook.SLATE, null, CueLook.REST_H, 0, 0, 0, 10, 15f, MEDIUM, padEnd = 0)
         open -> Look(CueLook.SLATE, null, 72, 16, 20, CueLook.TOP, 14, 20f, MEDIUM, padTop = CueLook.TOP, titleEnd = 24)
         else -> Look(CueLook.SLATE, null, 28, 8, 6, 0, 10, 15f, MEDIUM, padEnd = 0)
     }
@@ -87,7 +89,7 @@ private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, 
         else -> Look(CueLook.GAME, null, 28, 0, 12, 0, 8, 15f, MEDIUM, padEnd = 12)
     }
     else -> if (open) Look(CueLook.SLATE, null, 64, 14, 20, CueLook.TOP, 16, 20f, MEDIUM, padTop = CueLook.TOP)
-    else Look(CueLook.SLATE, null, 32, 8, 4, 0, 8, 15f, MEDIUM, padEnd = 16)
+    else Look(CueLook.SLATE, null, 28, 8, 4, 0, 8, 15f, MEDIUM, padEnd = 16)
 }
 
 private fun View.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -175,7 +177,6 @@ private fun cueShape(root: ViewGroup, open: Boolean, look: Look) = with(root) {
     }
     (more.layoutParams as LinearLayout.LayoutParams).apply {
         width = if (open) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
-        topMargin = dp(if (open) look.moreTop else 0)
     }
     (actions.layoutParams as LinearLayout.LayoutParams).topMargin = dp(if (look.face === LIGHT) 0 else 6)
     // Set again: a start or end margin only counts once the view has resolved it for its layout direction.
@@ -191,7 +192,7 @@ internal fun cueBind(
     val sports = item.kind == CueKind.SPORTS || item.kind == CueKind.SPORTS_LIVE
     val timerCard = item.kind == CueKind.TIMER || item.kind == CueKind.STOPWATCH || item.kind == CueKind.TIMER_DONE
     val cover = music && picture != null
-    val scores = sports && item.leftScore != null && item.rightScore != null
+    val scores = sports && picture2 != null && item.leftScore != null && item.rightScore != null
     val width = if (open) (layoutParams?.width?.takeIf { it > 0 } ?: dp(CueLook.WIDE)) else 0
     val look = look(item, open, cover, scores, width >= dp(396), tone)
     contentDescription = item.description ?: listOfNotNull(item.title, item.sub).joinToString(", ")
@@ -236,7 +237,7 @@ internal fun cueBind(
             if (photo.drawable != null) { photo.setImageDrawable(null); photo.tag = null }
         }
         val art = findViewById<ImageView>(R.id.cueArt)
-        val showArt = look.art != 0 && !(sports && picture == null)
+        val showArt = look.art != 0
         art.vis(showArt)
         if (showArt) {
             art.setPadding(0, 0, 0, 0)
@@ -244,7 +245,7 @@ internal fun cueBind(
             art.clipToOutline = false
             art.outlineProvider = null
             when {
-                sports -> { art.background = null; art.setImageBitmap(picture); art.scaleType = ImageView.ScaleType.FIT_CENTER }
+                sports && picture != null -> { art.background = null; art.setImageBitmap(picture); art.scaleType = ImageView.ScaleType.FIT_CENTER }
                 picture != null -> {
                     art.background = null; art.setImageBitmap(picture); art.scaleType = ImageView.ScaleType.CENTER_CROP
                     if (look.radius > 0) art.roundClip(look.radius)
@@ -264,7 +265,6 @@ internal fun cueBind(
             art2.background = null
         } else art2.vis(false)
         eq.vis(music && !open)
-        eq.color = CueLook.WHITE
         eq.playing = item.kind == CueKind.MEDIA
         title.letterSpacing = look.spacing
         if (look.capsule) {
@@ -275,7 +275,6 @@ internal fun cueBind(
         times.vis(open && bar)
         actions.vis(open && item.actions.isNotEmpty())
         left.vis(open && bar && music)
-        progress.color = CueLook.WHITE
         if (open) {
             (more.layoutParams as LinearLayout.LayoutParams).topMargin = dp(
                 when { bar -> 4; look.face === LIGHT -> look.moreTop; else -> 22 }
@@ -347,24 +346,20 @@ private fun buildActions(row: LinearLayout, item: CueItem, music: Boolean, timer
     }
 }
 
-private fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-/** Cue's progress: a rounded track with the played part filled, both in [color]. */
+/** Cue's progress: a rounded track with the played part filled. */
 internal class CueBar @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    var color = 0xFFFFFFFF.toInt()
-        set(v) { if (field != v) { field = v; invalidate() } }
     var fraction = 0f
         set(v) { val c = v.coerceIn(0f, 1f); if (field != c) { field = c; invalidate() } }
 
     override fun onDraw(c: Canvas) {
         val h = height.toFloat()
         val r = h / 2
-        paint.color = color and 0xFFFFFF or 0x40000000
+        paint.color = 0x40FFFFFF
         rect.set(0f, 0f, width.toFloat(), h)
         c.drawRoundRect(rect, r, r, paint)
-        paint.color = color
+        paint.color = CueLook.WHITE
         rect.right = maxOf(h, width * fraction)
         c.drawRoundRect(rect, r, r, paint)
     }
@@ -377,13 +372,11 @@ internal class CueBar @JvmOverloads constructor(context: Context, attrs: Attribu
 internal class EqBars @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
-    var color = 0xFFFFFFFF.toInt()
-        set(v) { if (field != v) { field = v; invalidate() } }
     var playing = false
         set(v) { if (field != v) { field = v; invalidate() } }
 
     override fun onDraw(c: Canvas) {
-        paint.color = color
+        paint.color = CueLook.WHITE
         val w = width / 6f
         val gap = (width - 3 * w) / 2
         val heights = if (playing) PLAYING else PAUSED

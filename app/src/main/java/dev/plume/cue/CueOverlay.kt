@@ -93,6 +93,7 @@ internal object CueOverlay {
         val margin = dp(c, CueLook.OVERLAY_MARGIN)
         val v = FrameLayout(c).apply {
             setPadding(margin, margin, margin, margin)
+            clipToPadding = false // the shadow falls on the padding
             isFocusable = true
             setOnKeyListener { _, code, e -> card(code, e) }
         }

@@ -94,7 +94,7 @@ internal fun cueAccent(mean: Int): Int {
 }
 
 /** Cue's sizes and choices, shared by its view and its settings. */
-internal const val CUE_ROUND = 20 // dp; the rest pill is 40 high, so it stays a full pill
+internal const val CUE_ROUND = 18 // dp; the rest pill is 36 high, so it stays a full pill
 internal const val CUE_ROUND_OPEN = 26 // dp; the open card is softly round
 internal const val CUE_IDLE_MS = 5 * 60_000L // paused this long, the pill steps aside
 internal val CUE_TIMERS = listOf(1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120) // minutes Plume settings offers

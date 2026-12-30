@@ -32,16 +32,14 @@
     <LinearLayout
         android:id="@+id/cueTop"
         android:layout_width="wrap_content"
-        android:layout_height="40dp"
-        android:gravity="center_vertical"
+        android:layout_height="36dp"
         android:orientation="horizontal">
 
         <ImageView
             android:id="@+id/cueArt"
             android:layout_width="28dp"
             android:layout_height="28dp"
-            android:importantForAccessibility="no"
-            android:scaleType="centerCrop" />
+            android:importantForAccessibility="no" />
 
         <LinearLayout
             android:id="@+id/cueText"
@@ -54,30 +52,24 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textSize="20sp" />
+                android:maxLines="1" />
 
             <TextView
                 android:id="@+id/cueArtist"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="15sp"
                 android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/cueMore"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:orientation="vertical"
@@ -107,6 +99,7 @@
                         android:gravity="end"
                         android:includeFontPadding="false"
                         android:maxLines="1"
+                        android:textColor="#FFFFFFFF"
                         android:textSize="13sp" />
                 </LinearLayout>
 
@@ -115,7 +108,6 @@
                     android:id="@+id/cueActions"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
                     android:clipChildren="false"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
@@ -128,7 +120,6 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:importantForAccessibility="no"
-            android:scaleType="fitCenter"
             android:visibility="gone" />
 
         <dev.plume.cue.EqBars

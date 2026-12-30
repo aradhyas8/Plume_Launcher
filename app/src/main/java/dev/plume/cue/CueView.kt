@@ -5,15 +5,12 @@ import dev.plume.setup.homeSetUp
 import dev.plume.setup.homePopup
 import android.content.ComponentName
 import android.graphics.Bitmap
-import android.graphics.Typeface
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.SystemClock
-import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.InputFilter
@@ -24,12 +21,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -91,10 +86,7 @@ internal class CueView(private val a: MainActivity) {
         }
     }
     val cueTop by lazy { a.findViewById<View>(R.id.cueTop) }
-    val cueMore by lazy { a.findViewById<View>(R.id.cueMore) }
     val cueChips by lazy { a.findViewById<LinearLayout>(R.id.cueChips) }
-    val cueArt by lazy { a.findViewById<ImageView>(R.id.cueArt) }
-    val cueArt2 by lazy { a.findViewById<ImageView>(R.id.cueArt2) }
     val cueActions by lazy { a.findViewById<LinearLayout>(R.id.cueActions) }
     val cueBar by lazy { a.findViewById<CueBar>(R.id.cueProgress) }
 
@@ -103,9 +95,7 @@ internal class CueView(private val a: MainActivity) {
     var cueOpen = false // the shape the tile has now; the wanted shape can be ahead of it while content fades
     var cueWant: Boolean? = null // the shape the running fade is heading for
     var cueList: List<CueItem> = emptyList() // everything on Cue, in order, as last shown
-    private var marksKeys: List<String> = emptyList()
-    private var marksPick: String? = null
-    private var marksSel: Boolean? = null
+    private var marks: List<Any?> = emptyList() // what the marks show now, so they are only made again for a change
     var cueItem: CueItem? = null // the one the tile shows
     var cuePick: String? = null // while Cue is open, the key of the thing it stays on: only the marks change it
     private var cueFocused = false // Cue had the focus at the last focus change
@@ -128,6 +118,7 @@ internal class CueView(private val a: MainActivity) {
     var artSharp: Bitmap? = null
     var artTone: Pair<Bitmap, Int>? = null // the art's mean colour, worked out once per picture
     var media: MediaController? = null
+    private var mediaMeta: MediaMetadata? = null // read once per change: each read copies the cover out of the player again
     // Application context, and a listener that reaches the screen only weakly: the framework wraps the
     // listener with this manager's context, and a failed binder add orphans that wrapper in the service
     // with both held (T4a heap dump). Application context + weak reach leave nothing screen-bound to hold.
@@ -219,6 +210,7 @@ internal class CueView(private val a: MainActivity) {
         mediaSessions.removeOnActiveSessionsChangedListener(sessionsChanged)
         media?.unregisterCallback(mediaChanged)
         media = null
+        mediaMeta = null
         clearSeek()
         ui.removeCallbacks(cueTick)
     }
@@ -234,6 +226,7 @@ internal class CueView(private val a: MainActivity) {
             pausedAt = 0L
             pick?.registerCallback(mediaChanged, ui)
         } else if (seekTo >= 0 && media?.track() != seekTrack) clearSeek()
+        mediaMeta = pick?.metadata
         showCue()
     }
 
@@ -273,7 +266,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.mediaItem(now: Long): CueItem? {
         if (!on("isl_music")) return null
         val c = media ?: return null
-        val m = c.metadata ?: return null
+        val m = mediaMeta ?: return null
         val title = mediaTitle(m) ?: return null
         val playing = mediaPlaying(c)
         val clock = android.os.SystemClock.elapsedRealtime()
@@ -308,10 +301,10 @@ internal class CueView(private val a: MainActivity) {
                 R.drawable.ms_system_update, progress = updateDone, since = now) else null,
     )
 
-    /** Everything on Cue now, in order. */
     /** What "Hide this" hides: the item, or for music the track, so the next song shows again. */
     fun MainActivity.hideKey(i: CueItem) = if (i.kind == CueKind.MEDIA || i.kind == CueKind.MEDIA_PAUSED) "media:${i.title}" else i.key
 
+    /** Everything on Cue now, in order. */
     fun MainActivity.cueAll(now: Long): List<CueItem> {
         if (!on("isl_on")) return emptyList()
         val all = ArrayList<CueItem>()
@@ -386,9 +379,8 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.shapeCue(open: Boolean) {
         if (cueWant == open) return
         cueWant = open
-        for (v in listOf(cueTop, cueMore, cueChips)) v.animate().cancel()
+        for (v in listOf(cueTop, cueChips)) v.animate().cancel()
         cueChips.animate().alpha(0f).setStartDelay(0).setDuration(70).start()
-        cueMore.animate().alpha(0f).setStartDelay(0).setDuration(70).start()
         cueTop.animate().alpha(0f).setStartDelay(0).setDuration(70).withEndAction {
             val want = cueWant ?: return@withEndAction
             cueWant = null
@@ -415,7 +407,6 @@ internal class CueView(private val a: MainActivity) {
         cue.requestLayout()
         cueChips.animate().alpha(1f).setStartDelay(140).setDuration(150).start()
         cueTop.animate().alpha(1f).setStartDelay(140).setDuration(150).withEndAction(null).start()
-        cueMore.animate().alpha(1f).setStartDelay(170).setDuration(150).withEndAction { cueItem?.let { bindCue(it, cueOpen) } }.start()
     }
 
     /** The tile hangs over the screen: its extra height (and any drop below the bar) is taken back, so nothing moves. */
@@ -504,7 +495,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.bindCue(item: CueItem, open: Boolean) {
         val music = item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED
         val timerLike = item.kind == CueKind.TIMER || item.kind == CueKind.STOPWATCH || item.kind == CueKind.TIMER_DONE
-        val bar = if (music) (media?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L
+        val bar = if (music) (mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L
             else item.progress != null && !timerLike
         val selRow = if (showsFocus(cue)) cueAt?.row else null
         val (picture, picture2) = cuePictures(item)
@@ -540,23 +531,16 @@ internal class CueView(private val a: MainActivity) {
         scroll.visibility = if (multi) View.VISIBLE else View.GONE
         if (!multi) {
             if (cueChips.childCount > 0) cueChips.removeAllViews()
-            marksKeys = emptyList(); marksPick = null; marksSel = null
+            marks = emptyList()
             return
         }
         val sel = showsFocus(cue) && cueAt?.row == CueRow.MARKS
-        val pick = item?.key
-        var same = marksPick == pick && marksSel == sel && marksKeys.size == cueList.size
-        if (same) for (i in cueList.indices) if (marksKeys[i] != cueList[i].key) { same = false; break }
-        if (same) {
-            for (i in cueList.indices) {
-                val o = cueList[i]
-                ((cueChips.getChildAt(i) as ViewGroup).getChildAt(0)).contentDescription = o.description ?: o.title
-            }
+        val want = listOf(item?.key, sel) + cueList.map { listOf(it.key, it.kind, it.icon, cuePictures(it).first) }
+        if (marks == want) {
+            cueList.forEachIndexed { i, o -> (cueChips.getChildAt(i) as ViewGroup).getChildAt(0).contentDescription = o.description ?: o.title }
             return
         }
-        marksKeys = cueList.map { it.key }
-        marksPick = pick
-        marksSel = sel
+        marks = want
         cueChips.removeAllViews()
         cueList.forEachIndexed { i, o ->
             val active = o.key == item?.key
@@ -618,13 +602,12 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.showProgress() {
         val c = media ?: return
         val s = c.playbackState
-        val length = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val length = mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         if (s == null || length <= 0L) return
         val at = if (seekTo >= 0) seekTo
             else cuePosition(s.position, s.lastPositionUpdateTime, android.os.SystemClock.elapsedRealtime(), s.playbackSpeed, mediaPlaying(c), length)
-        cueBar.color = CueLook.WHITE
         cueBar.fraction = at.toFloat() / length
-        cue.findViewById<TextView>(R.id.cueLeft).apply { text = "-" + cueTime(length - at); setTextColor(CueLook.WHITE) }
+        cue.findViewById<TextView>(R.id.cueLeft).text = "-" + cueTime(length - at)
     }
 
     /**
