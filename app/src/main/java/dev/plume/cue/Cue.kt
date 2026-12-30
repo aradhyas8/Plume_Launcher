@@ -1,5 +1,6 @@
 package dev.plume.cue
 
+import dev.plume.ui.luminance
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
@@ -80,80 +81,16 @@ internal fun cueClock(ms: Long, countdown: Boolean = true): String {
 }
 
 /**
- * A cover's colour onto a solid surface that keeps white text at 6:1 and 80% white at 4.5:1. A grey cover stays
- * grey; a colour keeps its hue, at half or less saturation and in a dark value, darkened further if it must.
+ * A cover's mean colour as Cue's solid surface: a little stronger (a mean is dull; a grey stays grey), then darkened
+ * until white text reads at 6.5:1, which leaves 80% white above 4.5:1.
  */
 internal fun cueAccent(mean: Int): Int {
-    val r = (mean shr 16 and 0xFF) / 255f
-    val g = (mean shr 8 and 0xFF) / 255f
-    val b = (mean and 0xFF) / 255f
-    val max = maxOf(r, g, b)
-    val min = minOf(r, g, b)
-    var l = (max + min) / 2f
-    var s = 0f
-    var h = 0f
-    if (max != min) {
-        val d = max - min
-        s = if (l > 0.5f) d / (2f - max - min) else d / (max + min)
-        h = when (max) {
-            r -> ((g - b) / d + if (g < b) 6f else 0f)
-            g -> (b - r) / d + 2f
-            else -> (r - g) / d + 4f
-        } / 6f
-    }
-    s = if (s < 0.12f) 0f else s.coerceIn(0.36f, 0.50f)
-    l = l.coerceIn(0.22f, 0.34f)
-    val rgb = hsl(h, s, l)
-    var out = pack(rgb)
-    var k = 0
-    while (k < 24 && (contrast(out, 0xFFFFFFFF.toInt()) < 6.0 || contrast(out, white80(out)) < 4.5)) {
-        rgb[0] *= 0.94f
-        rgb[1] *= 0.94f
-        rgb[2] *= 0.94f
-        out = pack(rgb)
-        k++
-    }
-    return out
-}
-
-private fun hsl(h: Float, s: Float, l: Float): FloatArray {
-    val q = if (l < 0.5f) l * (1f + s) else l + s - l * s
-    val p = 2f * l - q
-    fun channel(t0: Float): Float {
-        var t = t0
-        if (t < 0f) t += 1f
-        if (t > 1f) t -= 1f
-        return when {
-            t < 1f / 6f -> p + (q - p) * 6f * t
-            t < 0.5f -> q
-            t < 2f / 3f -> p + (q - p) * (2f / 3f - t) * 6f
-            else -> p
-        }
-    }
-    return floatArrayOf(channel(h + 1f / 3f), channel(h), channel(h - 1f / 3f))
-}
-
-private fun pack(rgb: FloatArray): Int =
-    (0xFF shl 24) or (rgb[0].coerceIn(0f, 1f) * 255f + 0.5f).toInt().shl(16) or
-        (rgb[1].coerceIn(0f, 1f) * 255f + 0.5f).toInt().shl(8) or (rgb[2].coerceIn(0f, 1f) * 255f + 0.5f).toInt()
-
-private fun white80(surface: Int): Int {
-    fun mix(c: Int) = (c * 0.2f + 255f * 0.8f + 0.5f).toInt().coerceIn(0, 255)
-    return (0xFF shl 24) or (mix(surface shr 16 and 0xFF) shl 16) or (mix(surface shr 8 and 0xFF) shl 8) or mix(surface and 0xFF)
-}
-
-private fun contrast(a: Int, b: Int): Double {
-    val la = luminance(a)
-    val lb = luminance(b)
-    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
-}
-
-private fun luminance(c: Int): Double {
-    fun channel(v: Int): Double {
-        val x = v / 255.0
-        return if (x <= 0.04045) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4)
-    }
-    return 0.2126 * channel(c shr 16 and 0xFF) + 0.7152 * channel(c shr 8 and 0xFF) + 0.0722 * channel(c and 0xFF)
+    val rgb = intArrayOf(mean shr 16 and 0xFF, mean shr 8 and 0xFF, mean and 0xFF)
+    val grey = rgb.sum() / 3f
+    val c = FloatArray(3) { (grey + (rgb[it] - grey) * 1.3f).coerceIn(0f, 255f) }
+    fun colour() = (0xFF shl 24) or (c[0].toInt() shl 16) or (c[1].toInt() shl 8) or c[2].toInt()
+    while (luminance(colour()) > 0.11f) for (i in 0..2) c[i] *= 0.95f
+    return colour()
 }
 
 /** Cue's sizes and choices, shared by its view and its settings. */

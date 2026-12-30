@@ -73,8 +73,7 @@ private const val MIN_OPEN = 300
  */
 internal class CueView(private val a: MainActivity) {
     // ---------- Cue ----------
-    // A solid tile at the top centre, coloured by what it shows, for what is
-    // going on now: music, timers, alerts, live scores, the weather turning, an update, the network, Bluetooth. Each
+    // A solid tile at the top centre, coloured by what it shows, for what is going on now: music, timers, alerts, live scores, the weather turning, an update, the network, Bluetooth. Each
     // source turns its state into CueItems (see Cue.kt); cueArrange orders them, the first shows in the pill
     // and the others as small marks beside it. Selected, the tile opens down into rows: the marks (Left and Right
     // pick which thing shows), the music's progress bar (Left and Right seek) and the shown thing's buttons. An alert
@@ -431,11 +430,11 @@ internal class CueView(private val a: MainActivity) {
      */
     fun MainActivity.cueOpenWidth(): Int {
         val bar = cue.parent as View
-        if (bar.width == 0) return dp(420)
+        if (bar.width == 0) return dp(CueLook.WIDE)
         val at = IntArray(2)
         bar.getLocationInWindow(at)
         val mid = at[0] + bar.width / 2
-        val column = layout.clock.column ?: return dp(420) // no clock to measure against: the widest the tile can be
+        val column = layout.clock.column ?: return dp(CueLook.WIDE) // no clock to measure against: the widest the tile can be
         var left = 0
         for (i in 0 until column.childCount) column.getChildAt(i).takeIf { it.isShown }?.let { v ->
             // A wrap-content child's right edge is where its text ends; the date row's last child ends the weather.
@@ -450,7 +449,7 @@ internal class CueView(private val a: MainActivity) {
         }
         if (right == Int.MAX_VALUE) right = at[0] + bar.width
         val half = minOf(mid - left, right - mid) - dp(16)
-        return minOf(dp(420), half * 2)
+        return minOf(dp(CueLook.WIDE), half * 2)
     }
 
     /**
@@ -516,17 +515,13 @@ internal class CueView(private val a: MainActivity) {
         val pkg = media?.packageName
         val logo = pkg?.let { LOGOS[it] }?.takeIf { !it.second }
         cue.findViewById<ImageView>(R.id.cueApp).apply {
-            val visible = open && music
-            if (this.visibility != (if (visible) View.VISIBLE else View.GONE)) visibility = if (visible) View.VISIBLE else View.GONE
-            if (visible) {
-                val colour = homeCards.cwColour()
-                if (tag != pkg || isSelected != colour) {
-                    tag = pkg
-                    isSelected = colour
-                    setImageDrawable(if (pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply {
-                        setTint(BRAND_COLOURS[pkg]?.takeIf { colour } ?: CueLook.WHITE)
-                    } else homeCards.sourceIcon(pkg))
-                }
+            visibility = if (open && music) View.VISIBLE else View.GONE
+            val look = pkg to homeCards.cwColour()
+            if (visibility == View.VISIBLE && tag != look) {
+                tag = look
+                setImageDrawable(if (pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply {
+                    setTint(BRAND_COLOURS[pkg]?.takeIf { look.second } ?: CueLook.WHITE)
+                } else homeCards.sourceIcon(pkg))
             }
         }
         bindMarks(open)
@@ -630,7 +625,6 @@ internal class CueView(private val a: MainActivity) {
             else cuePosition(s.position, s.lastPositionUpdateTime, android.os.SystemClock.elapsedRealtime(), s.playbackSpeed, mediaPlaying(c), length)
         cueBar.color = CueLook.WHITE
         cueBar.fraction = at.toFloat() / length
-        cue.findViewById<TextView>(R.id.cueElapsed).apply { text = cueTime(at); setTextColor(CueLook.WHITE) }
         cue.findViewById<TextView>(R.id.cueLeft).apply { text = "-" + cueTime(length - at); setTextColor(CueLook.WHITE) }
     }
 

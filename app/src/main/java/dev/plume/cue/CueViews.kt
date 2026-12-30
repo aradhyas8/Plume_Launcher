@@ -10,7 +10,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.text.SpannableString
 import android.text.TextUtils
+import android.text.style.RelativeSizeSpan
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -62,7 +64,7 @@ private class Look(
 )
 
 /** The one place a kind picks its surface, picture and type. */
-private fun look(item: CueItem, open: Boolean, cover: Boolean, tone: Int?): Look = when (item.kind) {
+private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, tone: Int?): Look = when (item.kind) {
     CueKind.MEDIA, CueKind.MEDIA_PAUSED -> when {
         cover && open -> Look(tone ?: CueLook.SLATE, null, -1, 0, 0, 0, 20, 20f, MEDIUM, padTop = CueLook.TOP, titleEnd = 24)
         cover -> Look(tone ?: CueLook.SLATE, null, 40, 0, 0, 0, 10, 15f, MEDIUM, padEnd = 0)
@@ -74,11 +76,14 @@ private fun look(item: CueItem, open: Boolean, cover: Boolean, tone: Int?): Look
     else Look(CueLook.REST_DRAIN, CueLook.REST_TIMER, 20, 0, 14, 0, 10, 17f, MEDIUM, minWidth = 118, padEnd = 16)
     CueKind.TIMER_DONE -> if (open)
         Look(CueLook.TIMER_FILL, null, 0, 0, 0, 0, 0, 50f, LIGHT, -1f / 50f, padStart = 22, padTop = 16, padEnd = 22, moreTop = 10)
-    else Look(CueLook.REST_TIMER, null, 20, 0, 14, 0, 10, 15f, MEDIUM, minWidth = 156, padEnd = 16)
-    CueKind.SPORTS, CueKind.SPORTS_LIVE -> if (open)
-        Look(CueLook.GAME, null, 80, 0, 20, 24, 8, 48f, MEDIUM, padTop = 28, artistTop = 16,
-            capsule = item.leftScore != null && item.rightScore != null)
-    else Look(CueLook.GAME, null, 28, 0, 12, 0, 6, 18f, MEDIUM, restWidth = 244, padEnd = 0)
+    else Look(CueLook.REST_TIMER, null, 20, 0, 14, 0, 10, 15f, MEDIUM, padEnd = 16)
+    CueKind.SPORTS, CueKind.SPORTS_LIVE -> when {
+        scores && open -> Look(CueLook.GAME, null, 80, 0, 20, 24, 8, 48f, MEDIUM, padTop = 28, padEnd = 0, artistTop = 16, capsule = true)
+        scores -> Look(CueLook.GAME, null, 28, 0, 12, 0, 6, 18f, MEDIUM, restWidth = 244, padEnd = 0)
+        // No simple score (cricket, a race): its title and detail as text between the logos.
+        open -> Look(CueLook.GAME, null, 64, 0, 20, 24, 16, 20f, MEDIUM, padTop = 36)
+        else -> Look(CueLook.GAME, null, 28, 0, 12, 0, 8, 15f, MEDIUM, padEnd = 12)
+    }
     else -> if (open) Look(CueLook.SLATE, null, 64, 14, 20, CueLook.TOP, 16, 20f, MEDIUM, padTop = CueLook.TOP)
     else Look(CueLook.SLATE, null, 32, 8, 4, 0, 8, 15f, MEDIUM, padEnd = 16)
 }
@@ -90,8 +95,8 @@ private fun View.vis(show: Boolean) {
     if (visibility != want) visibility = want
 }
 
-private fun TextView.cueText(text: String, size: Float, color: Int, face: Typeface, gravity: Int = Gravity.START) {
-    if (this.text.toString() != text) this.text = text
+private fun TextView.cueText(text: CharSequence, size: Float, color: Int, face: Typeface, gravity: Int = Gravity.START) {
+    if (this.text.toString() != text.toString()) this.text = text
     val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
     if (abs(textSize - px) > 0.5f) setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
     if (currentTextColor != color) setTextColor(color)
@@ -107,36 +112,21 @@ private fun ImageView.roundClip(radius: Int) {
     clipToOutline = true
 }
 
+/** An icon standing in for a picture, on a soft tile; the timer's ([radius] 0) stands alone. */
 private fun ImageView.tile(size: Int, radius: Int, icon: Int, white: Boolean) {
-    background = GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(CueLook.NOTE) }
-    clipToOutline = false
-    outlineProvider = null
+    background = if (radius == 0) null else GradientDrawable().apply { cornerRadius = dp(radius).toFloat(); setColor(CueLook.NOTE) }
     setImageResource(icon)
-    if (white) setColorFilter(CueLook.WHITE) else clearColorFilter()
+    if (white) setColorFilter(CueLook.WHITE)
     scaleType = ImageView.ScaleType.FIT_CENTER
-    val p = dp(size / 4)
+    val p = if (radius == 0) 0 else dp(size / 4)
     setPadding(p, p, p, p)
 }
 
-private class State {
-    var surface = 0
-    var fill: Int? = null
-    var radius = 0
-    var clip: ClipDrawable? = null
-    var key: String? = null
-    var kind: CueKind? = null
-    var open = false
-    var picture: Bitmap? = null
-    var picture2: Bitmap? = null
-    var photo: Bitmap? = null
-    var actions: List<CueAction>? = null
-    var tone: Int? = null
-    var cover = false
-    var bar = false
-    var px = -1
-    var icon = 0
-    var mono = false
-    var capsule = false
+/** What a Cue body shows now, kept on it, so a tick changes only its text, fill and bar. */
+private class Shown {
+    var surface: List<Any?>? = null
+    var fill: ClipDrawable? = null
+    var body: List<Any?>? = null
 }
 
 /** Sizes for [open] (the tile) or the pill at rest. */
@@ -149,7 +139,6 @@ private fun cueShape(root: ViewGroup, open: Boolean, look: Look) = with(root) {
     val more = findViewById<View>(R.id.cueMore)
     val actions = findViewById<View>(R.id.cueActions)
     val art2 = findViewById<ImageView>(R.id.cueArt2)
-    val app = findViewById<ImageView>(R.id.cueApp)
     val W = if (open) (layoutParams?.width?.takeIf { it > 0 } ?: dp(CueLook.WIDE)) else 0
     (top.layoutParams as LinearLayout.LayoutParams).apply {
         width = when { !open && look.restWidth > 0 -> dp(look.restWidth); open -> ViewGroup.LayoutParams.MATCH_PARENT; else -> ViewGroup.LayoutParams.WRAP_CONTENT }
@@ -172,7 +161,7 @@ private fun cueShape(root: ViewGroup, open: Boolean, look: Look) = with(root) {
         height = if (open) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
         weight = if (open || look.restWidth > 0) 1f else 0f
     }
-    text.setPaddingRelative(dp(if (open) look.padStart else 0), dp(if (open) look.padTop else 0), dp(if (open) look.padEnd else 0), 0)
+    text.setPaddingRelative(dp(if (open) look.padStart else 0), dp(if (open) look.padTop else 0), dp(look.padEnd), 0)
     (title.layoutParams as LinearLayout.LayoutParams).width = if (open) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
     title.maxWidth = if (open) Int.MAX_VALUE else dp(260)
     title.setPaddingRelative(0, 0, dp(if (open) look.titleEnd else 0), 0)
@@ -187,9 +176,8 @@ private fun cueShape(root: ViewGroup, open: Boolean, look: Look) = with(root) {
         topMargin = dp(if (open) look.moreTop else 0)
     }
     (actions.layoutParams as LinearLayout.LayoutParams).topMargin = dp(if (look.face === LIGHT) 0 else 6)
-    (app.layoutParams as LinearLayout.LayoutParams).apply {
-        width = dp(20); height = dp(20); marginStart = -dp(38); marginEnd = dp(CueLook.RIGHT); topMargin = dp(16)
-    }
+    // Set again: a start or end margin only counts once the view has resolved it for its layout direction.
+    for (v in listOf(top, art, art2, text, title, artist, more, actions)) v.layoutParams = v.layoutParams
 }
 
 /** [item]'s text, pictures and buttons in [root], open or as the pill. */
@@ -201,48 +189,40 @@ internal fun cueBind(
     val sports = item.kind == CueKind.SPORTS || item.kind == CueKind.SPORTS_LIVE
     val timerCard = item.kind == CueKind.TIMER || item.kind == CueKind.STOPWATCH || item.kind == CueKind.TIMER_DONE
     val cover = music && picture != null
-    val look = look(item, open, cover, tone)
-    val st = getTag(R.id.cue) as? State ?: State().also { setTag(R.id.cue, it) }
-    val Wpx = if (open) (layoutParams?.width?.takeIf { it > 0 } ?: dp(CueLook.WIDE)) else 0
-    var sameActions = st.actions != null && st.actions!!.size == item.actions.size
-    if (sameActions) for (i in item.actions.indices) {
-        val a = st.actions!![i]; val b = item.actions[i]
-        if (a.icon != b.icon || a.label != b.label || a.description != b.description || a.id != b.id) { sameActions = false; break }
-    }
-    val full = st.key != item.key || st.kind != item.kind || st.open != open || st.picture !== picture ||
-        st.picture2 !== picture2 || st.photo !== item.photo || !sameActions || st.tone != tone || st.cover != cover ||
-        st.bar != bar || st.px != Wpx || st.icon != item.icon || st.mono != item.mono || st.capsule != look.capsule
+    val scores = sports && item.leftScore != null && item.rightScore != null
+    val look = look(item, open, cover, scores, tone)
+    val shown = getTag(R.id.cue) as? Shown ?: Shown().also { setTag(R.id.cue, it) }
+    val width = if (open) (layoutParams?.width?.takeIf { it > 0 } ?: dp(CueLook.WIDE)) else 0
+    val body = listOf(item.key, item.kind, item.icon, item.mono, item.photo, picture, picture2, open, bar, scores, width) +
+        item.actions.map { "${it.id}|${it.icon}|${it.label}|${it.description}" }
+    val full = body != shown.body
 
-    val level = look.fill?.let { ((1f - (item.progress ?: 0f).coerceIn(0f, 1f)) * 10000f).roundToInt() } ?: 10000
-    val radius = if (open) CUE_ROUND_OPEN else CUE_ROUND
-    if (st.surface != look.surface || st.fill != look.fill || st.radius != radius) {
-        val r = dp(radius).toFloat()
-        val base = GradientDrawable().apply { cornerRadius = r; setColor(look.surface) }
-        val clip = look.fill?.let {
-            ClipDrawable(GradientDrawable().apply { cornerRadius = r; setColor(it) }, Gravity.START, ClipDrawable.HORIZONTAL)
-        }
-        background = if (clip != null) LayerDrawable(arrayOf(base, clip)) else base
+    val surface = listOf(look.surface, look.fill, open)
+    if (surface != shown.surface) {
+        shown.surface = surface
+        val r = dp(if (open) CUE_ROUND_OPEN else CUE_ROUND).toFloat()
+        fun solid(colour: Int) = GradientDrawable().apply { cornerRadius = r; setColor(colour) }
+        shown.fill = look.fill?.let { ClipDrawable(solid(it), Gravity.START, ClipDrawable.HORIZONTAL) }
+        background = shown.fill?.let { LayerDrawable(arrayOf(solid(look.surface), it)) } ?: solid(look.surface)
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, r)
         }
         clipToOutline = true
         elevation = dp(CueLook.SHADOW).toFloat()
-        st.surface = look.surface; st.fill = look.fill; st.radius = radius; st.clip = clip
     }
-    if (look.fill != null) st.clip?.level = level
+    shown.fill?.level = ((1f - (item.progress ?: 0f)) * 10000f).roundToInt().coerceIn(0, 10000) // progress is the time gone
 
-    val scores = sports && item.leftScore != null && item.rightScore != null
     val title = findViewById<TextView>(R.id.cueTitle)
     val artist = findViewById<TextView>(R.id.cueArtist)
     val more = findViewById<LinearLayout>(R.id.cueMore)
     val times = findViewById<LinearLayout>(R.id.cueTimes)
-    val elapsed = findViewById<TextView>(R.id.cueElapsed)
     val left = findViewById<TextView>(R.id.cueLeft)
     val progress = findViewById<CueBar>(R.id.cueProgress)
     val actions = findViewById<LinearLayout>(R.id.cueActions)
     val eq = findViewById<EqBars>(R.id.cueEq)
 
     if (full) {
+        shown.body = body
         cueShape(this, open, look)
         val photo = findViewById<ImageView>(R.id.cuePhoto)
         if (open && item.photo != null) {
@@ -266,22 +246,10 @@ internal fun cueBind(
                     art.background = null; art.setImageBitmap(picture); art.scaleType = ImageView.ScaleType.CENTER_CROP
                     if (look.radius > 0) art.roundClip(look.radius)
                 }
-                look.radius > 0 -> {
-                    val paused = item.kind == CueKind.TIMER && item.actions.any { it.id == "toggle" && it.icon == R.drawable.ic_play }
-                    val icon = when {
-                        music -> R.drawable.ic_music_note
-                        paused -> R.drawable.ic_pause
-                        item.icon != 0 -> item.icon
-                        else -> R.drawable.ic_music_note
-                    }
-                    art.tile(look.art, look.radius, icon, item.mono || music || item.icon == 0)
-                }
                 else -> {
                     val paused = item.kind == CueKind.TIMER && item.actions.any { it.id == "toggle" && it.icon == R.drawable.ic_play }
-                    art.background = null
-                    art.setImageResource(if (paused) R.drawable.ic_pause else if (item.icon != 0) item.icon else R.drawable.ic_music_note)
-                    art.setColorFilter(CueLook.WHITE)
-                    art.scaleType = ImageView.ScaleType.FIT_CENTER
+                    val icon = if (paused) R.drawable.ic_pause else item.icon.takeIf { it != 0 && !music } ?: R.drawable.ic_music_note
+                    art.tile(look.art, look.radius, icon, item.mono || music)
                 }
             }
         }
@@ -303,24 +271,24 @@ internal fun cueBind(
         more.vis(showMore)
         times.vis(open && bar)
         actions.vis(open && item.actions.isNotEmpty())
-        elapsed.vis(false)
         left.vis(open && bar && music)
         progress.color = CueLook.WHITE
         if (open) {
             (more.layoutParams as LinearLayout.LayoutParams).topMargin = dp(
                 when { bar -> 4; look.face === LIGHT -> look.moreTop; else -> 22 }
             )
-            if (item.actions.isNotEmpty()) buildActions(actions, item, music, timerCard, Wpx < dp(360))
+            if (item.actions.isNotEmpty()) buildActions(actions, item, music, timerCard, width < dp(360))
         }
-        st.key = item.key; st.kind = item.kind; st.open = open; st.picture = picture; st.picture2 = picture2
-        st.photo = item.photo; st.actions = item.actions; st.tone = tone; st.cover = cover; st.bar = bar
-        st.px = Wpx; st.icon = item.icon; st.mono = item.mono; st.capsule = look.capsule
-        requestLayout()
     }
 
-    val titleText = when {
+    val titleText: CharSequence = when {
         scores && open -> "${item.leftScore}    ${item.rightScore}"
-        scores -> listOfNotNull(item.leftScore, item.clock, item.rightScore).joinToString("  ")
+        scores -> "${item.leftScore}     ${item.clock.orEmpty()}     ${item.rightScore}".let {
+            SpannableString(it).apply {
+                val at = item.leftScore!!.length + 5
+                setSpan(RelativeSizeSpan(0.72f), at, at + item.clock.orEmpty().length, 0)
+            }
+        }
         !open && (item.kind == CueKind.ALERT || item.kind == CueKind.CALL) -> item.sub ?: item.title
         else -> item.title
     }

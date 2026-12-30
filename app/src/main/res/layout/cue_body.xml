@@ -6,7 +6,8 @@
         android:id="@+id/cueChipsScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
         android:focusable="false"
         android:scrollbars="none"
         android:visibility="gone">
@@ -23,7 +24,6 @@
         android:id="@+id/cuePhoto"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
         android:adjustViewBounds="true"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
@@ -65,7 +65,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:alpha="0.8"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:fontFeatureSettings="tnum"
@@ -91,17 +90,6 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/cueElapsed"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif"
-                        android:fontFeatureSettings="tnum"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
 
                     <dev.plume.cue.CueBar
                         android:id="@+id/cueProgress"
@@ -157,6 +145,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:layout_marginStart="-38dp"
+            android:layout_marginTop="16dp"
             android:layout_marginEnd="18dp"
             android:importantForAccessibility="no"
             android:scaleType="fitCenter"
