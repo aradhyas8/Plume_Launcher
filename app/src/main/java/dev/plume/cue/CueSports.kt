@@ -437,16 +437,26 @@ internal object CueSports {
                     image2Uri = home, icon = icon, since = since, peekUntil = s.peekUntil,
                     description = "${g.away?.name} ${g.away?.score}, ${g.home?.name} ${g.home?.score}, $line")
             }
-            live -> CueItem(key = key, kind = kind, title = g.name ?: sportsScore(g),
-                sub = ctx.getString(R.string.isl_score_live, if (g.name != null) g.shortDetail else sportsDetail(g.shortDetail)), imageUri = away,
-                image2Uri = home, icon = icon, since = since, peekUntil = s.peekUntil,
-                description = describe(ctx, g, if (g.name != null) g.detail else sportsDetail(g.detail)))
+            live -> {
+                val pair = g.name == null
+                CueItem(key = key, kind = kind, title = g.name ?: sportsScore(g),
+                    sub = ctx.getString(R.string.isl_score_live, if (g.name != null) g.shortDetail else sportsDetail(g.shortDetail)), imageUri = away,
+                    image2Uri = home, icon = icon, since = since, peekUntil = s.peekUntil,
+                    description = describe(ctx, g, if (g.name != null) g.detail else sportsDetail(g.detail)),
+                    leftScore = if (pair) g.away?.score.orEmpty().ifEmpty { "0" } else null,
+                    rightScore = if (pair) g.home?.score.orEmpty().ifEmpty { "0" } else null,
+                    clock = if (pair) sportsDetail(g.shortDetail) else null)
+            }
             // A postponed or cancelled game is "post" but not completed; it has no result to show.
             g.state == "post" && g.completed -> {
                 val final = if (g.name != null) g.shortDetail else ctx.getString(R.string.isl_sports_final)
+                val pair = g.name == null && !g.cricket
                 CueItem(key = key, kind = kind, title = if (g.cricket) cricketScore(g) else g.name ?: sportsScore(g), sub = final,
                     imageUri = away, image2Uri = home, icon = icon, since = since, until = s.until, peekUntil = s.peekUntil,
-                    description = describe(ctx, g, final))
+                    description = describe(ctx, g, final),
+                    leftScore = if (pair) g.away?.score.orEmpty().ifEmpty { "0" } else null,
+                    rightScore = if (pair) g.home?.score.orEmpty().ifEmpty { "0" } else null,
+                    clock = if (pair) final else null)
             }
             else -> null
         }

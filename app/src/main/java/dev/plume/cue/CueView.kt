@@ -5,22 +5,15 @@ import dev.plume.setup.homeSetUp
 import dev.plume.setup.homePopup
 import android.content.ComponentName
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.SystemClock
-import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.InputFilter
-import android.text.SpannableString
-import android.text.style.ForegroundColorSpan
-import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
@@ -28,12 +21,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -48,22 +39,17 @@ import dev.plume.home.BRAND_COLOURS
 import dev.plume.home.HomeRef
 import dev.plume.home.LOGOS
 import dev.plume.ui.decode
+import dev.plume.home.fireHold
 import dev.plume.home.holdMenu
 import dev.plume.home.homeFallback
 import dev.plume.home.homeViewFor
-import dev.plume.home.ink
-import dev.plume.home.inkBehind
 import dev.plume.home.showsFocus
-import dev.plume.home.style
-import dev.plume.ui.CLEAR
 import dev.plume.ui.dp
 import dev.plume.ui.label
 import dev.plume.ui.meanColour
 import android.os.Handler
 import android.os.Looper
 import dev.plume.ui.panelShadow
-import dev.plume.wallpaper.glassActive
-import dev.plume.wallpaper.glassLook
 import dev.plume.settings.showPanel
 import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.openLauncherSettings
@@ -82,12 +68,11 @@ private const val MIN_OPEN = 300
  */
 internal class CueView(private val a: MainActivity) {
     // ---------- Cue ----------
-    // A glass tile at the top centre, the same tile as the app row (it follows its Glass style and theme), for what is
-    // going on now: music, timers, alerts, live scores, the weather turning, an update, the network, Bluetooth. Each
+    // A solid tile at the top centre, coloured by what it shows, for what is going on now: music, timers, alerts, live scores, the weather turning, an update, the network, Bluetooth. Each
     // source turns its state into CueItems (see Cue.kt); cueArrange orders them, the first shows in the pill
     // and the others as small marks beside it. Selected, the tile opens down into rows: the marks (Left and Right
     // pick which thing shows), the music's progress bar (Left and Right seek) and the shown thing's buttons. An alert
-    // opens it for a few seconds by itself, without taking focus. Only on the home screen: Plume draws over no app.
+    // opens it for a few seconds by itself, without taking focus. Only on the home screen, and over apps for alerts.
     /** False in a theme that places no Cue: nothing below then styles, shows or polls it. */
     val hasCue by lazy { a.findViewById<View>(R.id.cue) != null }
     /** The pill; without one in the theme, the same views held by a parent that is never attached, so every lookup still works. */
@@ -101,10 +86,7 @@ internal class CueView(private val a: MainActivity) {
         }
     }
     val cueTop by lazy { a.findViewById<View>(R.id.cueTop) }
-    val cueMore by lazy { a.findViewById<View>(R.id.cueMore) }
     val cueChips by lazy { a.findViewById<LinearLayout>(R.id.cueChips) }
-    val cueArt by lazy { a.findViewById<ImageView>(R.id.cueArt) }
-    val cueArt2 by lazy { a.findViewById<ImageView>(R.id.cueArt2) }
     val cueActions by lazy { a.findViewById<LinearLayout>(R.id.cueActions) }
     val cueBar by lazy { a.findViewById<CueBar>(R.id.cueProgress) }
 
@@ -112,8 +94,8 @@ internal class CueView(private val a: MainActivity) {
 
     var cueOpen = false // the shape the tile has now; the wanted shape can be ahead of it while content fades
     var cueWant: Boolean? = null // the shape the running fade is heading for
-    var accent = 0 // the music art's colour (else the ink): its bars and its progress
     var cueList: List<CueItem> = emptyList() // everything on Cue, in order, as last shown
+    private var marks: List<Any?> = emptyList() // what the marks show now, so they are only made again for a change
     var cueItem: CueItem? = null // the one the tile shows
     var cuePick: String? = null // while Cue is open, the key of the thing it stays on: only the marks change it
     private var cueFocused = false // Cue had the focus at the last focus change
@@ -136,6 +118,7 @@ internal class CueView(private val a: MainActivity) {
     var artSharp: Bitmap? = null
     var artTone: Pair<Bitmap, Int>? = null // the art's mean colour, worked out once per picture
     var media: MediaController? = null
+    private var mediaMeta: MediaMetadata? = null // read once per change: each read copies the cover out of the player again
     // Application context, and a listener that reaches the screen only weakly: the framework wraps the
     // listener with this manager's context, and a failed binder add orphans that wrapper in the service
     // with both held (T4a heap dump). Application context + weak reach leave nothing screen-bound to hold.
@@ -178,13 +161,17 @@ internal class CueView(private val a: MainActivity) {
         cue.setOnClickListener { cueOk() }
     }
 
-    /** A glass tile like the app row's, open or not: the same Glass style, theme, tint and focus light. */
+    /** Cue's own solid surface: it keeps its shape, colour and focus mark apart from the theme's tiles. */
     fun MainActivity.styleCue() {
         if (!hasCue) return
-        style(cue, dp(CUE_ROUND), card = true, lift = 1f, rise = false, sheen = false) { _ ->
+        cue.foreground = null
+        cue.isFocusable = true
+        cue.isClickable = true
+        cue.setOnLongClickListener { if (!holdFired) fireHold(cue); true }
+        cue.setOnFocusChangeListener { _, _ ->
             // A dialog over Home changes only the look (see showsFocus): the item, the button and a held alert stay as they are.
             val focused = cue.isFocused
-            if (focused == cueFocused) return@style showCue()
+            if (focused == cueFocused) return@setOnFocusChangeListener showCue()
             cueFocused = focused
             // An alert selected stays while Cue is selected, then goes if its time is over.
             CueAlerts.held = if (focused) cueItem?.key else null
@@ -223,6 +210,7 @@ internal class CueView(private val a: MainActivity) {
         mediaSessions.removeOnActiveSessionsChangedListener(sessionsChanged)
         media?.unregisterCallback(mediaChanged)
         media = null
+        mediaMeta = null
         clearSeek()
         ui.removeCallbacks(cueTick)
     }
@@ -238,6 +226,7 @@ internal class CueView(private val a: MainActivity) {
             pausedAt = 0L
             pick?.registerCallback(mediaChanged, ui)
         } else if (seekTo >= 0 && media?.track() != seekTrack) clearSeek()
+        mediaMeta = pick?.metadata
         showCue()
     }
 
@@ -247,7 +236,7 @@ internal class CueView(private val a: MainActivity) {
 
     /** The app can take a seek, and the track has a length to seek in. */
     fun MainActivity.mediaSeekable(c: MediaController?) = c != null && (c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L &&
-        (c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L
+        (mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L
 
     /** The picture to show: the full-size art when the app gives its address (loaded once), else the session's bitmap. */
     fun MainActivity.cueArtwork(m: MediaMetadata): Bitmap? {
@@ -261,13 +250,13 @@ internal class CueView(private val a: MainActivity) {
             ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
     }
 
-    /** The art's mean colour, or null when its pixels can't be read (a hardware bitmap). */
+    /** The cover's surface colour, or null when its pixels can't be read (a hardware bitmap). Worked out once per cover. */
     fun MainActivity.artTone(b: Bitmap): Int? {
         artTone?.takeIf { it.first === b }?.let { return it.second }
         return try {
             val small = Bitmap.createScaledBitmap(b, 8, 8, true)
             val px = IntArray(64).also { small.getPixels(it, 0, 8, 0, 0, 8, 8) }
-            meanColour(px).also { artTone = b to it }
+            cueAccent(meanColour(px)).also { artTone = b to it }
         } catch (e: Exception) {
             null
         }
@@ -277,7 +266,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.mediaItem(now: Long): CueItem? {
         if (!on("isl_music")) return null
         val c = media ?: return null
-        val m = c.metadata ?: return null
+        val m = mediaMeta ?: return null
         val title = mediaTitle(m) ?: return null
         val playing = mediaPlaying(c)
         val clock = android.os.SystemClock.elapsedRealtime()
@@ -312,10 +301,10 @@ internal class CueView(private val a: MainActivity) {
                 R.drawable.ms_system_update, progress = updateDone, since = now) else null,
     )
 
-    /** Everything on Cue now, in order. */
     /** What "Hide this" hides: the item, or for music the track, so the next song shows again. */
     fun MainActivity.hideKey(i: CueItem) = if (i.kind == CueKind.MEDIA || i.kind == CueKind.MEDIA_PAUSED) "media:${i.title}" else i.key
 
+    /** Everything on Cue now, in order. */
     fun MainActivity.cueAll(now: Long): List<CueItem> {
         if (!on("isl_on")) return emptyList()
         val all = ArrayList<CueItem>()
@@ -390,9 +379,8 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.shapeCue(open: Boolean) {
         if (cueWant == open) return
         cueWant = open
-        for (v in listOf(cueTop, cueMore, cueChips)) v.animate().cancel()
+        for (v in listOf(cueTop, cueChips)) v.animate().cancel()
         cueChips.animate().alpha(0f).setStartDelay(0).setDuration(70).start()
-        cueMore.animate().alpha(0f).setStartDelay(0).setDuration(70).start()
         cueTop.animate().alpha(0f).setStartDelay(0).setDuration(70).withEndAction {
             val want = cueWant ?: return@withEndAction
             cueWant = null
@@ -411,18 +399,14 @@ internal class CueView(private val a: MainActivity) {
         val below = open && fit < dp(MIN_OPEN)
         // At rest the pill is one line, as high as the top bar's icons (36 dp), on their line.
         (cue.layoutParams as FrameLayout.LayoutParams).topMargin = if (below) (cue.parent as View).height else 0
-        cueShape(cue, open)
         bindCue(item, open)
         // The tile hangs over the screen: its extra height is taken back by the margin, so the rows below never move.
         cue.measure(View.MeasureSpec.makeMeasureSpec(cue.layoutParams.width.coerceAtLeast(0),
             if (open) View.MeasureSpec.EXACTLY else View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.UNSPECIFIED)
         cueHang()
         cue.requestLayout()
-        glass.kick(500) // the glass under it follows the new size
         cueChips.animate().alpha(1f).setStartDelay(140).setDuration(150).start()
         cueTop.animate().alpha(1f).setStartDelay(140).setDuration(150).withEndAction(null).start()
-        // At its full size now: on Clear glass the picked button's colour comes from the wallpaper under the tile.
-        cueMore.animate().alpha(1f).setStartDelay(170).setDuration(150).withEndAction { cueItem?.let { bindCue(it, cueOpen) } }.start()
     }
 
     /** The tile hangs over the screen: its extra height (and any drop below the bar) is taken back, so nothing moves. */
@@ -433,15 +417,15 @@ internal class CueView(private val a: MainActivity) {
 
     /**
      * The widest the open tile can be, centred, without covering the clock column or the first top bar icon: at most
-     * 400 dp. Measured on the screen, as the clock's text, the date and the icons the user picked all change it.
+     * 420 dp. Measured on the screen, as the clock's text, the date and the icons the user picked all change it.
      */
     fun MainActivity.cueOpenWidth(): Int {
         val bar = cue.parent as View
-        if (bar.width == 0) return dp(400)
+        if (bar.width == 0) return dp(CueLook.WIDE)
         val at = IntArray(2)
         bar.getLocationInWindow(at)
         val mid = at[0] + bar.width / 2
-        val column = layout.clock.column ?: return dp(400) // no clock to measure against: the widest the tile can be
+        val column = layout.clock.column ?: return dp(CueLook.WIDE) // no clock to measure against: the widest the tile can be
         var left = 0
         for (i in 0 until column.childCount) column.getChildAt(i).takeIf { it.isShown }?.let { v ->
             // A wrap-content child's right edge is where its text ends; the date row's last child ends the weather.
@@ -456,7 +440,7 @@ internal class CueView(private val a: MainActivity) {
         }
         if (right == Int.MAX_VALUE) right = at[0] + bar.width
         val half = minOf(mid - left, right - mid) - dp(16)
-        return minOf(dp(400), half * 2)
+        return minOf(dp(CueLook.WIDE), half * 2)
     }
 
     /**
@@ -509,95 +493,97 @@ internal class CueView(private val a: MainActivity) {
 
     /** Puts [item] on the tile in its [open] or resting form. */
     fun MainActivity.bindCue(item: CueItem, open: Boolean) {
-        val glassy = glassActive()
-        val ink = fg // Match the monochrome app tiles on the same themed surface.
         val music = item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED
+        val timerLike = item.kind == CueKind.TIMER || item.kind == CueKind.STOPWATCH || item.kind == CueKind.TIMER_DONE
+        val bar = if (music) (mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L
+            else item.progress != null && !timerLike
         val selRow = if (showsFocus(cue)) cueAt?.row else null
-        // The bars move with the music, in the art's colour: pale on a light ink and deep on a dark one.
-        accent = item.image?.takeIf { music }?.let { artTone(it) }?.let { cueAccent(it, Color.luminance(ink) > 0.5f) } ?: ink
         val (picture, picture2) = cuePictures(item)
-        cueBind(cue, item, open, ink, { if (glassy) ink(it, ink) else { it.setShadowLayer(0f, 0f, 0f, 0); it.setTextColor(fg) } },
-            picture, picture2, if (selRow == CueRow.ACTIONS) item.actions.indexOfFirst { it.id == cueAt?.button } else -1,
-            // Clear glass shows the wallpaper, where the theme's ink can vanish: the picked button takes the ink that stands out.
-            if (open && glassLook().active == CLEAR) inkBehind(listOf(cue)) else ink)
-        // The music's mark as the Shows row shows it: a plain mark in the ink, or its brand colour with Colour on.
+        val tone = item.image?.takeIf { music }?.let { artTone(it) }
+        cueBind(cue, item, open, picture, picture2,
+            if (selRow == CueRow.ACTIONS) item.actions.indexOfFirst { it.id == cueAt?.button } else -1, tone, bar)
+        // The music's mark as the Shows row shows it: a plain mark in white, or its brand colour with Colour on.
         val pkg = media?.packageName
         val logo = pkg?.let { LOGOS[it] }?.takeIf { !it.second }
         cue.findViewById<ImageView>(R.id.cueApp).apply {
             visibility = if (open && music) View.VISIBLE else View.GONE
-            setImageDrawable(if (!music || pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply { setTint(BRAND_COLOURS[pkg]?.takeIf { homeCards.cwColour() } ?: ink) } else homeCards.sourceIcon(pkg))
+            if (visibility != View.VISIBLE) return@apply
+            val look = pkg to homeCards.cwColour()
+            if (tag != look) {
+                tag = look
+                setImageDrawable(if (pkg == null) null else if (logo != null) getDrawable(logo.first)!!.mutate().apply {
+                    setTint(BRAND_COLOURS[pkg]?.takeIf { look.second } ?: CueLook.WHITE)
+                } else homeCards.sourceIcon(pkg))
+            }
         }
-        cue.findViewById<EqBars>(R.id.cueEq).apply {
-            visibility = if (!open && music) View.VISIBLE else View.GONE
-            color = accent
-            playing = item.kind == CueKind.MEDIA
+        bindMarks(open)
+        (cueBar.layoutParams as LinearLayout.LayoutParams).apply {
+            val want = dp(if (open && selRow == CueRow.BAR) 8 else 4)
+            if (height != want) { height = want; cueBar.layoutParams = this }
         }
-        bindMarks(open, ink)
-        val bar = if (music) (media?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L) > 0L else item.progress != null
-        // Open: the bar with its times and the buttons. The pill at rest has none of them.
-        if (open && bar) cueMore.visibility = View.VISIBLE
-        cue.findViewById<View>(R.id.cueTimes).visibility = if (bar) View.VISIBLE else View.GONE
-        cue.findViewById<View>(R.id.cueElapsed).visibility = if (music && open) View.VISIBLE else View.GONE
-        cue.findViewById<View>(R.id.cueLeft).visibility = if (music && open) View.VISIBLE else View.GONE
-        cueBar.layoutParams = (cueBar.layoutParams as LinearLayout.LayoutParams).apply {
-            height = dp(if (!open) 2 else if (selRow == CueRow.BAR) 8 else 4)
-            marginStart = if (open) dp(10) else 0
-            marginEnd = if (open) dp(10) else 0
-        }
-        if (music) showProgress() else item.progress?.let { cueBar.color = ink; cueBar.fraction = it }
+        if (music) showProgress()
     }
 
     /** A row of items to choose from while Cue is open. */
-    fun MainActivity.bindMarks(open: Boolean, ink: Int) {
+    fun MainActivity.bindMarks(open: Boolean) {
         val item = cueItem
         val scroll = cueChips.parent as android.widget.HorizontalScrollView
-        scroll.visibility = if (open && cueList.size > 1) View.VISIBLE else View.GONE
+        val multi = open && cueList.size > 1
+        scroll.visibility = if (multi) View.VISIBLE else View.GONE
+        if (!multi) {
+            if (cueChips.childCount > 0) cueChips.removeAllViews()
+            marks = emptyList()
+            return
+        }
+        val sel = showsFocus(cue) && cueAt?.row == CueRow.MARKS
+        val want = listOf(item?.key, sel) + cueList.map { listOf(it.key, it.kind, it.icon, cuePictures(it).first) }
+        if (marks == want) {
+            cueList.forEachIndexed { i, o -> (cueChips.getChildAt(i) as ViewGroup).getChildAt(0).contentDescription = o.description ?: o.title }
+            return
+        }
+        marks = want
         cueChips.removeAllViews()
-        if (open && cueList.size > 1) {
-            val sel = showsFocus(cue) && cueAt?.row == CueRow.MARKS
-            cueList.forEachIndexed { i, o ->
-                val active = o.key == item?.key
-                val chip = LinearLayout(this).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(cueMark(o, ink, dp(24)), LinearLayout.LayoutParams(dp(24), dp(24)))
-                    if (active || cueList.size <= 3) {
-                        val name = when (o.kind) {
-                            CueKind.CALL, CueKind.ALERT -> R.string.isl_alerts
-                            CueKind.TIMER, CueKind.TIMER_DONE -> R.string.isl_timer
-                            CueKind.STOPWATCH -> R.string.isl_stopwatch
-                            CueKind.MEDIA, CueKind.MEDIA_PAUSED -> R.string.isl_music
-                            CueKind.SPORTS, CueKind.SPORTS_LIVE -> R.string.isl_games
-                            CueKind.UPDATE -> R.string.isl_update_row
-                            CueKind.WEATHER -> R.string.isl_wx_rain_row
-                        }
-                        addView(TextView(context).apply {
-                            setText(name)
-                            textSize = 12f
-                            maxLines = 1
-                            maxWidth = dp(72)
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                            setPadding(dp(4), 0, 0, 0)
-                            setTextColor(ink)
-                        })
+        cueList.forEachIndexed { i, o ->
+            val active = o.key == item?.key
+            val chip = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(cueMark(o, dp(24), if (active && sel) CueLook.FOCUS_INK else CueLook.WHITE), LinearLayout.LayoutParams(dp(24), dp(24)))
+                if (active || cueList.size <= 3) {
+                    val name = when (o.kind) {
+                        CueKind.CALL, CueKind.ALERT -> R.string.isl_alerts
+                        CueKind.TIMER, CueKind.TIMER_DONE -> R.string.isl_timer
+                        CueKind.STOPWATCH -> R.string.isl_stopwatch
+                        CueKind.MEDIA, CueKind.MEDIA_PAUSED -> R.string.isl_music
+                        CueKind.SPORTS, CueKind.SPORTS_LIVE -> R.string.isl_games
+                        CueKind.UPDATE -> R.string.isl_update_row
+                        CueKind.WEATHER -> R.string.isl_wx_rain_row
                     }
-                    setPadding(dp(6), 0, dp(6), 0)
-                    alpha = if (active) 1f else 0.72f
-                    if (active) background = GradientDrawable().apply {
-                        cornerRadius = dp(15).toFloat()
-                        // No ring (see PR 191): the picked mark only gets a stronger disc.
-                        setColor(ink and 0xFFFFFF or if (sel) 0x40000000 else 0x22000000)
-                    }
+                    addView(TextView(context).apply {
+                        setText(name)
+                        textSize = 12f
+                        maxLines = 1
+                        maxWidth = dp(72)
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setPadding(dp(4), 0, 0, 0)
+                        setTextColor(if (active && sel) CueLook.FOCUS_INK else CueLook.WHITE)
+                    })
                 }
-                cueChips.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
-                    if (i > 0) marginStart = dp(4)
-                })
-                if (active) chip.post { if (chip.parent != null) chip.requestRectangleOnScreen(Rect(0, 0, chip.width, chip.height), true) }
+                setPadding(dp(6), 0, dp(6), 0)
+                if (active) background = GradientDrawable().apply {
+                    cornerRadius = dp(15).toFloat()
+                    // No ring (see PR 191): the focused mark turns white, as the buttons do.
+                    setColor(if (sel) CueLook.WHITE else 0x3DFFFFFF)
+                }
             }
+            cueChips.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                if (i > 0) marginStart = dp(4)
+            })
+            if (active) chip.post { if (chip.parent != null) chip.requestRectangleOnScreen(Rect(0, 0, chip.width, chip.height), true) }
         }
     }
 
-    /** One item's mark: its picture in a circle, or its icon in the ink. */
-    fun MainActivity.cueMark(o: CueItem, ink: Int, size: Int) = ImageView(this).apply {
+    /** One item's mark: its picture in a circle, or its icon in [ink]. */
+    fun MainActivity.cueMark(o: CueItem, size: Int, ink: Int) = ImageView(this).apply {
         val picture = cuePictures(o).first
         if (picture != null) {
             setImageBitmap(picture)
@@ -617,14 +603,12 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.showProgress() {
         val c = media ?: return
         val s = c.playbackState
-        val length = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val length = mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         if (s == null || length <= 0L) return
         val at = if (seekTo >= 0) seekTo
             else cuePosition(s.position, s.lastPositionUpdateTime, android.os.SystemClock.elapsedRealtime(), s.playbackSpeed, mediaPlaying(c), length)
-        cueBar.color = accent
         cueBar.fraction = at.toFloat() / length
-        cue.findViewById<TextView>(R.id.cueElapsed).apply { text = cueTime(at); if (glassActive()) ink(this, fg) else setTextColor(fg) }
-        cue.findViewById<TextView>(R.id.cueLeft).apply { text = "-" + cueTime(length - at); if (glassActive()) ink(this, fg) else setTextColor(fg) }
+        cue.findViewById<TextView>(R.id.cueLeft).text = "-" + cueTime(length - at)
     }
 
     /**
@@ -634,7 +618,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.seekBy(dir: Int) {
         val c = media ?: return
         val s = c.playbackState ?: return
-        val length = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: return
+        val length = mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: return
         val from = if (seekTo >= 0) seekTo
             else cuePosition(s.position, s.lastPositionUpdateTime, android.os.SystemClock.elapsedRealtime(), s.playbackSpeed, mediaPlaying(c), length)
         seekTrack = c.track()
@@ -694,7 +678,6 @@ internal class CueView(private val a: MainActivity) {
             cue.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
             cueHang()
             cue.requestLayout()
-            glass.kick(300)
         } else cueItem?.let {
             cueAt = CueCursor(CueRow.ACTIONS, it.actions.getOrNull(at)?.id)
             bindCue(it, cueOpen)
@@ -856,10 +839,6 @@ internal class CueView(private val a: MainActivity) {
     }
 }
 
-/**
- * The music art's colour, strong enough to read as a colour on the glass: the art's mean hue, at least half
- * saturated, bright over a dark wallpaper (light ink) and deep over a light one. A grey cover stays grey.
- */
 /** The button the cursor starts on, by its id: music's middle one (Play), anything else's first. */
 internal fun cueFirstButton(item: CueItem) =
     item.actions.getOrNull(if (item.kind == CueKind.MEDIA || item.kind == CueKind.MEDIA_PAUSED) item.actions.size / 2 else 0)?.id
@@ -885,14 +864,6 @@ internal fun cueCursor(at: CueCursor?, item: CueItem, same: Boolean, rows: List<
         item.actions.none { it.id == at.button } -> CueCursor(at.row)
         else -> at
     }
-}
-
-internal fun cueAccent(mean: Int, lightInk: Boolean): Int {
-    val hsv = FloatArray(3)
-    Color.colorToHSV(mean, hsv)
-    if (hsv[1] > 0.12f) hsv[1] = maxOf(hsv[1], 0.55f)
-    hsv[2] = if (lightInk) 0.95f else 0.45f
-    return Color.HSVToColor(hsv)
 }
 
 /** Cue's change of shape: quick to start, a long soft landing. */
