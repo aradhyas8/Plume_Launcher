@@ -611,13 +611,17 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val cards = groups[null]?.nodes.orEmpty().filter { it.inkCard }.map { it.view.parent }
         val sources = groups[null]?.nodes.orEmpty().mapNotNull { b -> b.part.inkFrom?.let { places[it] }?.let { b.view to it } }.toMap()
         val seen = HashMap<View, Int?>()
+        // A sheet, or All apps without glass, covers the wallpaper: its items take the theme's text colour.
+        val covered = a.homePack.sheetApps || !a.glassActive()
+        fun inDrawer(v: View) = generateSequence(v) { it.parent as? View }.any { it === a.allApps }
         mover.atEnd { for (b in all()) if (b.inked && b.now != null && !leaving(b.view)) {
             val own = b.group.view ?: b.view
             val card = if (b.onCard && cards.isNotEmpty()) generateSequence(own.parent) { it.parent }.firstOrNull { it in cards } else null
             val from = if (sources.isEmpty()) null else generateSequence(b.view) { it.parent as? View }.firstNotNullOfOrNull { sources[it] }?.takeIf { it.isShown && it.width > 0 }
             val base = from ?: card as? View ?: if (b.group.view == null) (b.view.parent as? View ?: b.view) else own
-            seen.getOrPut(base) { if (base.isShown && base.width > 0) a.inkBehind(listOf(base)) else null }?.let { b.ink = it }
-            if (b.group.item != null) itemInk = b.ink
+            val plain = covered && b.group.item != null && inDrawer(own)
+            seen.getOrPut(base) { if (!base.isShown || base.width <= 0) null else if (plain) a.fg else a.inkBehind(listOf(base)) }?.let { b.ink = it }
+            if (b.group.item != null && !plain) itemInk = b.ink // Home's items sit on the wallpaper
             if (b.view is TextView) b.paint = null // the shadow can change alone
             // A colour that a condition can change meanwhile must not still be fading, unless the node has its own motion for it.
             paint(b, if (b.part.motion != null && fade || mover.tinting(b.view)) Pace.OWN else Pace.NOW,
