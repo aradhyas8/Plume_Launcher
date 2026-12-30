@@ -26,7 +26,6 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - A theme can add its own choices to **Plume settings**.
 - A theme can set the focused settings row to `solid` or `white`.
 - `solid` uses a white plate in dark mode, and a dark plate with light text in light mode.
-- `solid` in light mode now uses a dark plate, not a white plate.
 - `white` uses a white plate with dark text in light mode and dark mode.
 - Light and dark now change without a restart of the home screen. Your place in **Plume settings** stays.
 - Hold **OK** on any item on the home screen to open **Plume settings**.

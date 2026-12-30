@@ -1368,7 +1368,7 @@ class MainActivity : Activity() {
     internal class RowStyle(val icon: Int? = null, val sub: String? = null, val choices: List<Pair<String, Int?>>? = null,
                            val thumb: Pair<String, Boolean>? = null, val help: String? = null, val area: Int? = null,
                            val art: String? = null, val ext: Boolean = false, val header: Boolean = false, val hero: Boolean = false,
-                           val dim: String? = null, val logo: String? = null, val enabled: Boolean = true)
+                           val dim: String? = null, val logo: String? = null, val enabled: Boolean = true, val lead: Drawable? = null)
 
     // Settings colours, one set for each surface (dark or light, solid or glass), live on [Look] (see [Look.ink]).
 

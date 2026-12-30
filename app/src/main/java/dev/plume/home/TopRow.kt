@@ -4,7 +4,6 @@ import dev.plume.setup.turnOnHomeButton
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Rect
-import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -23,7 +22,6 @@ import dev.plume.R
 import dev.plume.ui.secondary
 import dev.plume.ui.panelShadow
 import dev.plume.ui.label
-import dev.plume.ui.DARK_TEXT_2
 import dev.plume.home.TopBar
 import dev.plume.home.holdMenu
 import dev.plume.home.menuSurface
@@ -194,16 +192,6 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
                 return
             }
             Remap.powerMenu(service)
-        }
-    }
-
-    /** A menu row with [icon] before its name. The row is a column (name line, then choices), so the icon goes in the name line. */
-    internal fun rowIcon(row: View, icon: Drawable?) = row.also {
-        with(a) {
-            ((it as ViewGroup).getChildAt(0) as LinearLayout).addView(ImageView(this).apply {
-                setImageDrawable(icon)
-                setColorFilter(if (dark) DARK_TEXT_2 else fg)
-            }, 0, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) })
         }
     }
 
@@ -544,7 +532,7 @@ class TopRow(private val a: MainActivity, internal val bar: LinearLayout?, inter
                         if (src.offline) getString(R.string.no_signal) else null,
                         if (src.pkg in pinned) getString(R.string.in_row) else null,
                     ).joinToString(" · ")
-                    rowIcon(settingsRow(src.label, state) { dismiss(); launch(src) }, src.icon).also { row ->
+                    settingsRow(src.label, state, style = MainActivity.RowStyle(lead = src.icon)) { dismiss(); launch(src) }.also { row ->
                         row.setOnLongClickListener { dismiss(); unlock { togglePin(src) }; true } // hold OK: in or out of the home row
                     }
                 }

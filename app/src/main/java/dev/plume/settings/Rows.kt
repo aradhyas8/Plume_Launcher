@@ -59,6 +59,7 @@ import dev.plume.MainActivity.Companion.TOGGLE_ON
 import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.ui.DARK_BG
+import dev.plume.ui.DARK_TEXT_2
 
 /** A component-backed row is available only while its property can be edited. */
 internal fun MainActivity.showPropertyRow(row: Int): Boolean {
@@ -198,9 +199,21 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
     val sub = style?.sub?.let { label(it, 13f, look).apply { setTextColor(look.valueInk()); rowShadow(this) } }
     // A team's or an event's logo, fetched once and kept (see CueView.logo); else the row's icon.
     val iconView = style?.logo?.let { url -> ImageView(this).apply { isl.logo(url, this) } } ?: style?.icon?.let { icon(it, 24, look.iconInk(false)) }
+    val lead = style?.lead?.let { d ->
+        ImageView(this).apply {
+            setImageDrawable(d)
+            setColorFilter(if (dark) DARK_TEXT_2 else fg)
+        }.also { v ->
+            restyle += { focused ->
+                val plate = if (focused) rowPlate() else null
+                v.setColorFilter(plate?.look?.iconInk(true) ?: if (dark) DARK_TEXT_2 else fg)
+            }
+        }
+    }
     val line = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        lead?.let { addView(it, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) }) }
         iconView?.let { addView(it, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) }) }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
