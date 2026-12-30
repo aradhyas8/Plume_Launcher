@@ -14,11 +14,17 @@ import java.io.FileNotFoundException
 import java.io.InputStream
 import java.util.concurrent.Executor
 
-/** What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. [own]: the app's icon in its own colours. */
+/**
+ * What one list item shows and does. [picture]: a uri. [accent]: the app's own colour; a show's comes from its picture. [own]: the app's icon in its own colours.
+ * The icon is [icon], or what [iconOf] makes, and only when an item asks for it.
+ */
 internal class ItemValues(
-    val key: String, val name: String, val icon: Mark, val banner: (() -> Drawable?)? = null, val picture: String? = null,
+    val key: String, val name: String, icon: Mark? = null, val banner: (() -> Drawable?)? = null, val picture: String? = null,
     val episode: String? = null, val left: String? = null, val progress: Float? = null, val accent: Int? = null, val own: (() -> Drawable?)? = null,
-)
+    iconOf: (() -> Mark)? = null,
+) {
+    val icon: Mark by lazy(LazyThreadSafetyMode.NONE) { icon ?: iconOf!!() }
+}
 
 /** A picture and how to colour it. [mono]: takes the node's colour, or [tint] when set; else [filter] is its own (a mono style's greyscale). */
 internal class Mark(val drawable: Drawable, val mono: Boolean, val tint: Int? = null, val filter: ColorFilter? = null)
