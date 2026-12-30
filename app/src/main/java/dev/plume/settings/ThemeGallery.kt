@@ -90,7 +90,7 @@ internal fun MainActivity.openThemes(packs: List<ThemePack>) {
                     // One that no longer reads is not stored. Else it is committed first, so a start after a crash reads it, and
                     // with the crash-guard count cleared: picking a pack is a fresh start for it (§4.8). User prefs are untouched.
                     if (next == null || !prefs.edit().putString(THEME_PACK, pack.id).putInt(THEME_FAILS, 0).commit()) toast(getString(R.string.theme_pack_failed))
-                    else { closeLauncherSettings(); showPack(next) }
+                    else { sharedUsed = sharedSettings(); closeLauncherSettings(); showPack(next) }
                 }
             }
             cells += cell

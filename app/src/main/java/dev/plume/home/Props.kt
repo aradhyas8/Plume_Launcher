@@ -42,7 +42,11 @@ internal fun MainActivity.settingValue(prop: Prop): String =
 /** Keeps the same global keys and types used by existing installs and settings backups. */
 internal fun Prop.storeValue(prefs: SharedPreferences, node: Node?, chosen: String, read: Boolean) {
     val prop = this
-    val override = overrideValue(if (read) null else node, chosen)
+    val override = if (read) {
+        chosen.takeUnless { it == classic && (themeValue(node) ?: classic) == classic }
+    } else {
+        overrideValue(node, chosen)
+    }
     prefs.edit().apply {
         when {
             override == null -> remove(prop.prefKey)

@@ -722,16 +722,16 @@ class ThemeFileTest {
         assertThrows(ThemeException::class.java) { ThemeFile.check(bytes, "classic", VOCAB) }
     }
 
-    @Test fun checkReadsEachValueAloneAndItsParseCountIsLinear() {
-        val states = JSONObject("""{
-            "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
-            "style":{"from":"iconStyle"},"row":{"from":"rowSize"},"clock":{"from":"clockSize"},
-            "face":{"from":"clockFace"},"wall":{"from":"wallpaper"}}""")
-        val bytes = classic().put("states", states).toString().toByteArray()
-        var parses = 0
-        ThemeFile.check(bytes, "classic", VOCAB) { parses++ }
-        // defaults, one other value of the setting, and each other value of each `from` state alone
-        assertEquals(1 + 1 + 3 + 2 + 2 + 2 + 1, parses)
+    @Test fun checkReadsEachValueAloneNotTheirCombinations() {
+        val layout = JSONObject("""{"type":"column","children":[{"component":"apps","width":"fill",
+            "when":[{"if":{"style":"banner","clock":"large"},"set":{"width":"purple"}}]}]}""")
+        val states = JSONObject("""{"style":{"from":"iconStyle"},"clock":{"from":"clockSize"}}""")
+        val bytes = classic().put("states", states).put("layout", layout).toString().toByteArray()
+        // The two values fail only together, which check never tries; each alone passes.
+        assertThrows(ThemeException::class.java) {
+            ThemeFile.parse(bytes, "classic", VOCAB, shared = mapOf("iconStyle" to "banner", "clockSize" to "large"))
+        }
+        ThemeFile.check(bytes, "classic", VOCAB)
     }
 
     @Test fun sharedStateIsTestedLikeAnyStateAndRefusesUnknownValues() {

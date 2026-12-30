@@ -112,17 +112,14 @@ internal object ThemeFile {
      * Reads the file with the start values, each other value of each theme setting, and each other value of each
      * `from` state alone; throws at the first fault. For tests and tools; linear in the settings and `from` values.
      */
-    fun check(bytes: ByteArray, folder: String, vocab: Vocab, onParse: () -> Unit = {}) {
-        onParse()
+    fun check(bytes: ByteArray, folder: String, vocab: Vocab) {
         val base = parse(bytes, folder, vocab)
         for (state in base.states) {
             if (state.title != null) for (value in state.values.drop(1)) {
-                onParse()
                 parse(bytes, folder, vocab, mapOf(state.name to value))
             }
             val source = state.from ?: continue
             for (value in state.values.drop(1)) {
-                onParse()
                 parse(bytes, folder, vocab, shared = mapOf(source to value))
             }
         }

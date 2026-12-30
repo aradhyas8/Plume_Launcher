@@ -175,14 +175,14 @@ internal fun MainActivity.sharedSettings(): Map<String, String> =
     SharedSource.entries.associate { it.source to it.read(prefs) }
 
 /** The values [pack] reads from Plume's settings, only for its `from` states. */
-internal fun Pack.readsShared(shared: Map<String, String>): Map<String, String> =
+internal fun Pack.sharedValues(shared: Map<String, String>): Map<String, String> =
     states.filter { it.from != null }.associate { s ->
         s.from!! to (shared[s.from]?.takeIf { it in s.values } ?: s.values.first())
     }
 
 /** Runs [read] once when a Plume value [pack] reads differs from [used], the values it was last read with. */
 internal fun <T> refreshSharedIfChanged(pack: Pack, used: Map<String, String>, now: Map<String, String>, read: () -> T): T? =
-    if (pack.readsShared(used) == pack.readsShared(now)) null else read()
+    if (pack.sharedValues(used) == pack.sharedValues(now)) null else read()
 
 /** Parses pack [id] with [settings] as the person's choices; failure means they would leave its file unreadable. */
 internal fun MainActivity.readSettings(id: String, settings: Map<String, String>, shared: Map<String, String> = sharedSettings()) = runCatching {

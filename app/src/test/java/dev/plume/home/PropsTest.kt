@@ -139,4 +139,10 @@ class PropsTest {
         Prop.CLOCK_FACE.storeValue(prefs, clock("bold"), "bold", read = false)
         assertFalse(prefs.values.containsKey("clock_style"))
     }
+
+    @Test fun choosingThePlumeDefaultForAReadSettingKeepsItWhenTheThemeSetsItsOwn() {
+        val prefs = FakePrefs().apply { values["row_size"] = "large" }
+        Prop.ROW_SIZE.storeValue(prefs, Node(component = Component.APPS, rowSize = "large"), "standard", read = true)
+        assertEquals("standard", prefs.values["row_size"])
+    }
 }

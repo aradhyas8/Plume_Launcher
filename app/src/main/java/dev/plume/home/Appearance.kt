@@ -54,7 +54,10 @@ internal fun MainActivity.modeNow() =
 internal fun MainActivity.followMode() {
     val mode = modeNow() != dark
     // Settings rows update Home themselves; a wallpaper picked in the panel is applied when it closes, and the mode still follows.
-    if (settingsScrim.visibility == View.VISIBLE) { if (mode) applyGlass(); return }
+    // All apps and an active edit stay as built until they close, as settings does: only the glass follows now.
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) {
+        if (mode) applyGlass(); return
+    }
     if (!refreshShared() && mode) applyGlass()
 }
 
