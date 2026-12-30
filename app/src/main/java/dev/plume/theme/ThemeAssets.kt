@@ -67,8 +67,9 @@ internal class ThemeAssets(private val context: Context) {
         synchronized(fonts) {
             fonts[id]?.let { faces -> if (faces.containsKey(file)) return faces[file] }
             val loaded = try {
-                if (bundled(id)) Typeface.createFromAsset(context.assets, "$THEMES/$id/$file")
+                val face = if (bundled(id)) Typeface.createFromAsset(context.assets, "$THEMES/$id/$file")
                 else release(id)?.let { zip -> ThemePackage.fontFile(zip, file) }?.let { Typeface.createFromFile(it) }
+                face?.takeIf { it !== Typeface.DEFAULT } // a font it cannot parse returns DEFAULT, not null
             } catch (_: Exception) {
                 null
             }
