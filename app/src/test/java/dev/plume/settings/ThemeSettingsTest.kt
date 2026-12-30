@@ -5,6 +5,7 @@ import dev.plume.theme.Change
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.NodeType
+import dev.plume.theme.Only
 import dev.plume.theme.Pack
 import dev.plume.theme.Part
 import dev.plume.theme.Piece
@@ -47,6 +48,27 @@ class ThemeSettingsTest {
         assertEquals("small", size.stepped("big", 1))
         assertEquals("big", size.stepped("tiny", 1))
         assertEquals("tiny", size.stepped("big", -1))
+    }
+
+    @Test fun onlySettingIsOffUntilTheNamedSettingHasItsValue() {
+        val shape = State("shape", listOf("round", "square"), "Shape", listOf("Round", "Square"))
+        val icon = State("icon", listOf("a", "b"), "Icon", listOf("A", "B"), only = Only("shape", "round", "Round only"))
+        assertFalse(shape.isOff(mapOf("shape" to "square")))
+        assertFalse(icon.isOff(mapOf("shape" to "round")))
+        assertTrue(icon.isOff(mapOf("shape" to "square")))
+        assertTrue(icon.isOff(emptyMap()))
+        val both = listOf(shape, icon)
+        assertEquals(both, both.settings())
+        assertEquals(mapOf("icon" to "b"), settingsAfter(both, mapOf("icon" to "b"), "shape", "round"))
+        assertEquals(mapOf("icon" to "b", "shape" to "square"), settingsAfter(both, mapOf("icon" to "b"), "shape", "square"))
+        assertTrue(canReset(both, mapOf("shape" to "round", "icon" to "b")))
+    }
+
+    @Test fun screenSourceReadsLargeFrom1280Dp() {
+        val prefs = FakePrefs()
+        assertEquals("normal", SharedSource.SCREEN.read(prefs, 1279))
+        assertEquals("large", SharedSource.SCREEN.read(prefs, 1280))
+        assertEquals("normal", SharedSource.SCREEN.read(prefs))
     }
 
     @Test fun resetIsActiveOnlyWhenSomethingDiffers() {

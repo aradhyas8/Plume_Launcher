@@ -457,8 +457,9 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   (so a setting swaps whole parts, components too). Focus, selection, `empty`, dark, glass, a plain state or a live
   value change only `text`, `src`, `value`, `color`, `fill`, `visible`, `alpha`, `scale`, `x`, `y`, `clip` of the built view.
 - **States and settings.** A state with `setting` is a user setting: saved per theme, one row in Plume settings, building
-  Home again; a change that would leave the file unreadable is not stored. A state with `from` reads one of Plume's own
-  settings (`iconStyle`, `rowSize`, `clockSize`, `clockFace`, `wallpaper`) instead of declaring its own copy; it is not a
+  Home again; a change that would leave the file unreadable is not stored. A setting with `only` counts only while another
+  setting has its named value. A state with `from` reads one of Plume's own
+  settings (`iconStyle`, `rowSize`, `clockSize`, `clockFace`, `wallpaper`, `screen`) instead of declaring its own copy; it is not a
   theme setting. A theme never blocks a Plume setting: Home is read again with stored settings and current values, else
   start values and current values, else start values with the `from` defaults; wallpaper changes apply when settings
   close. Settings hides rows that do nothing in the theme (App animations without `apps`; App names when the custom apps

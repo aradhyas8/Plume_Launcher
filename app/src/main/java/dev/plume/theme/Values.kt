@@ -112,11 +112,15 @@ internal enum class Source(val storedName: String) { INPUTS("inputs"), CONTROLS(
  * [icon] names one of Plume's icons. Texts are already translated.
  * [focus]: the values are ids of nodes, and the state is the one that has focus in it; it keeps the last when none has.
  * [from]: the name of one of Plume's own settings; [values] are its values, the first the default.
+ * [only]: another setting and its value that must hold for this setting to count.
  */
 internal data class State(
     val name: String, val values: List<String>, val title: String? = null, val labels: List<String> = emptyList(), val focus: Boolean = false,
-    val help: String? = null, val icon: String? = null, val from: String? = null,
+    val help: String? = null, val icon: String? = null, val from: String? = null, val only: Only? = null,
 )
+
+/** The other setting that must have [value] for this setting to count; [label] is shown while it does not. */
+internal data class Only(val state: String, val value: String, val label: String)
 
 /** Every default of the parts, in one place; the documentation prints [table]. */
 internal object Defaults {

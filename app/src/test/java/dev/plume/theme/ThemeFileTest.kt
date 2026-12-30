@@ -754,6 +754,90 @@ class ThemeFileTest {
         statesRefused("""{"a":{"from":"iconStyle"},"b":{"from":"iconStyle"}}""", "states.b.from", "repeats")
     }
 
+    @Test fun settingOnlyNamesAnotherSettingAndItsValue() {
+        val pack = withStates("""{
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],
+                "only":{"state":"shape","value":"round","label":"Round only"}}},
+            "shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}}
+        }""")
+        assertEquals(Only("shape", "round", "Round only"), pack.states.first { it.name == "icon" }.only)
+        assertEquals(null, pack.states.first { it.name == "shape" }.only)
+    }
+
+    @Test fun settingOnlyNeedsStateValueAndLabel() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        for ((only, key) in listOf(
+            """{"value":"round","label":"R"}""" to "state",
+            """{"state":"shape","label":"R"}""" to "value",
+            """{"state":"shape","value":"round"}""" to "label",
+        )) {
+            statesRefused(base.format(only), "states.icon.setting.only.$key", "Missing")
+        }
+    }
+
+    @Test fun settingOnlyRefusesUnknownAndWronglyTypedKeys() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"shape","value":"round","label":"R","colour":"red"}"""),
+            "Unknown key states.icon.setting.only.colour")
+        statesRefused(base.format("""["shape","round","R"]"""), "states.icon.setting.only", "must be an object")
+        statesRefused(base.format("""{"state":1,"value":"round","label":"R"}"""), "states.icon.setting.only.state", "string")
+        statesRefused(base.format("""{"state":"shape","value":1,"label":"R"}"""), "states.icon.setting.only.value", "string")
+        statesRefused(base.format("""{"state":"shape","value":"round","label":1}"""), "states.icon.setting.only.label", "string")
+    }
+
+    @Test fun settingOnlyStateMustBeAnotherSettingOfTheTheme() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "plain":{"values":["x","y"]},
+            "external":{"from":"iconStyle"},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"ghost","value":"round","label":"R"}"""),
+            "states.icon.setting.only.state", "ghost", "no state")
+        statesRefused(base.format("""{"state":"plain","value":"x","label":"R"}"""),
+            "states.icon.setting.only.state", "not a setting")
+        statesRefused(base.format("""{"state":"external","value":"mono","label":"R"}"""),
+            "states.icon.setting.only.state", "not a setting")
+        statesRefused(base.format("""{"state":"icon","value":"a","label":"R"}"""),
+            "states.icon.setting.only.state", "cannot depend on itself")
+    }
+
+    @Test fun settingOnlyValueMustBeOneOfTheOtherSetting() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"shape","value":"oval","label":"R"}"""),
+            "states.icon.setting.only.value", "must be one of")
+    }
+
+    @Test fun settingOnlyCannotNameASettingThatCarriesOnly() {
+        statesRefused("""{
+            "mode":{"values":["a","b"],"setting":{"title":"Mode","labels":["A","B"]}},
+            "shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"],
+                "only":{"state":"mode","value":"a","label":"Off"}}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],
+                "only":{"state":"shape","value":"round","label":"Off"}}}
+        }""", "states.icon.setting.only.state", "shape", "only of its own")
+    }
+
+    @Test fun settingOnlyLabelIsAFixedText() {
+        val base = """{"shape":{"values":["round","square"],"setting":{"title":"Shape","labels":["Round","Square"]}},
+            "icon":{"values":["a","b"],"setting":{"title":"Icon","labels":["A","B"],"only":%s}}}"""
+        statesRefused(base.format("""{"state":"shape","value":"round","label":"@missing"}"""),
+            "states.icon.setting.only.label", "no string")
+        statesRefused(base.format("""{"state":"shape","value":"round","label":""}"""),
+            "states.icon.setting.only.label", "1-${ThemeFile.MAX_TEXT}")
+        statesRefused(base.format("""{"state":"shape","value":"round","label":"${"x".repeat(201)}"}"""),
+            "states.icon.setting.only.label", "1-${ThemeFile.MAX_TEXT}")
+    }
+
+    @Test fun screenSourceReadsNormalAndLarge() {
+        val json = """{"screen":{"from":"screen"}}"""
+        assertEquals(listOf("normal", "large"), withStates(json).states.single().values)
+        assertEquals("normal", withStates(json).values["screen"])
+        assertEquals("large", withStates(json, mapOf("screen" to "large")).values["screen"])
+        assertEquals("normal", withStates(json, mapOf("screen" to "huge")).values["screen"])
+    }
+
     @Test fun actionsCannotChangeAStateFromAPlumeSetting() {
         val layout = """{"type":"column","children":[{"component":"apps","width":"fill"},
             {"type":"shape","width":100,"height":100,"label":"x","action":"%s"}]}"""

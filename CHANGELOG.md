@@ -18,6 +18,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 - **Cue** has a new solid look. Each item has its own colour, and the selected button is white.
 - A theme can read Plume's icon style, row size, clock size, clock face and wallpaper settings; changing them is never blocked.
+- A theme can change its layout on large screens, and can turn one of its settings off while another has a certain value.
 - A small VPN icon shows beside the network icon while a VPN is active.
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.

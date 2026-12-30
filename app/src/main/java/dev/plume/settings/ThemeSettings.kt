@@ -57,6 +57,9 @@ internal fun State.stepped(current: String, dir: Int): String =
 /** The settings of a pack in file order. A state that reads a Plume setting is not one of them. */
 internal fun List<State>.settings() = filter { it.title != null && it.from == null }
 
+/** True while a setting that names another with `only` does not have that value: its row is off. */
+internal fun State.isOff(values: Map<String, String>): Boolean = only?.let { values[it.state] != it.value } == true
+
 /** Reset has something to do when a setting is not at its start value. */
 internal fun canReset(states: List<State>, values: Map<String, String>) =
     states.settings().any { values[it.name]?.let { v -> v != it.values.first() } == true }
@@ -111,13 +114,15 @@ internal fun MainActivity.showThemeSettings(at: Int) {
         val value = homePack.values[s.name] ?: s.values.first()
         changeSetting(settingsAfter(homePack.states, chosenSettings(), s.name, s.stepped(value, d)), -1 - i)
     }
+    val off = states.map { it.isOff(homePack.values) }
     val rows = states.mapIndexed { i, s ->
         val value = homePack.values[s.name] ?: s.values.first()
-        Triple(s.title!!, s.labels.getOrNull(s.values.indexOf(value)) ?: value) { step(i, 1) }
+        Triple(s.title!!, if (off[i]) s.only!!.label else s.labels.getOrNull(s.values.indexOf(value)) ?: value) { step(i, 1) }
     } + Triple(getString(R.string.theme_reset), "") { changeSetting(emptyMap(), -1) }
     val steps = states.indices.map { i -> { d: Int -> step(i, d) } }
-    val styles = states.map { RowStyle(it.icon?.let(ICONS::get), choices = it.choices().takeIf { !homePack.floatSettings }, help = it.help) } +
-        RowStyle(R.drawable.ms_restart_alt.takeIf { homePack.floatSettings }, enabled = canReset(homePack.states, homePack.values))
+    val styles = states.mapIndexed { i, s ->
+        RowStyle(s.icon?.let(ICONS::get), choices = s.choices().takeIf { !off[i] && !homePack.floatSettings }, enabled = !off[i], help = s.help)
+    } + RowStyle(R.drawable.ms_restart_alt.takeIf { homePack.floatSettings }, enabled = canReset(homePack.states, homePack.values))
     showPage(getString(R.string.theme_settings), rows, -at - 1, steps = steps, styles = styles, crumb = getString(R.string.section_style)) {
         renderSettings(R.string.theme_settings)
     }
@@ -137,23 +142,29 @@ internal fun MainActivity.storeSettings(next: Map<String, String>): Boolean = pr
     }
 }.commit()
 
+/** The window width in dp from which the `screen` source reads `large`. */
+private const val LARGE_SCREEN_DP = 1280
+
 /**
  * The table of Plume's own settings a theme state may read with `from`: preference, allowed values (first is the
  * default), settings row, component property and how a stored preference maps to a value.
  */
-internal enum class SharedSource(val source: String, val pref: String, val values: List<String>, val row: Int, val prop: Prop? = null) {
+internal enum class SharedSource(val source: String, val pref: String = "", val values: List<String>, val row: Int = 0, val prop: Prop? = null) {
     ICON_STYLE("iconStyle", "icon_style", listOf("mono", "colour", "banner", "bannermono"), R.string.icon_style),
     ROW_SIZE("rowSize", Prop.ROW_SIZE.prefKey, listOf("standard", "large", "largest"), R.string.row_size, Prop.ROW_SIZE),
     CLOCK_SIZE("clockSize", Prop.CLOCK_SIZE.prefKey, listOf("medium", "small", "large"), R.string.clock_size, Prop.CLOCK_SIZE),
     CLOCK_FACE("clockFace", Prop.CLOCK_FACE.prefKey, listOf("light", "bold", "serif"), R.string.clock_style, Prop.CLOCK_FACE),
-    WALLPAPER("wallpaper", "wp_light", listOf("other", "shows"), R.string.wallpaper);
+    WALLPAPER("wallpaper", "wp_light", listOf("other", "shows"), R.string.wallpaper),
+    /** The window's width, not a setting, so it has no preference and no row. */
+    SCREEN("screen", values = listOf("normal", "large"));
 
     val default: String get() = values.first()
-    fun read(prefs: SharedPreferences): String {
+    fun read(prefs: SharedPreferences, widthDp: Int = 0): String {
         val value = when (this) {
             ICON_STYLE -> iconStyleOf(prefs.getString(pref, null), prefs.getBoolean("colour_icons", false))
             CLOCK_SIZE -> when (prefs.getString(pref, null)) { "38" -> "small"; "60" -> "large"; else -> "medium" }
             WALLPAPER -> if (prefs.getString(if (prefersDark(prefs)) "wp_dark" else pref, null) == ShowsWall.CHOICE) values[1] else default
+            SCREEN -> if (widthDp >= LARGE_SCREEN_DP) values[1] else default
             else -> prefs.getString(pref, null)
         }
         return value?.takeIf { it in values } ?: default
@@ -172,7 +183,7 @@ internal fun MainActivity.readsSharedRow(row: Int): Boolean = readsShared(shared
 
 /** Plume's own settings that a theme state may read with `from`; reads no views, so it also works before Home is built. */
 internal fun MainActivity.sharedSettings(): Map<String, String> =
-    SharedSource.entries.associate { it.source to it.read(prefs) }
+    SharedSource.entries.associate { it.source to it.read(prefs, resources.configuration.screenWidthDp) }
 
 /** The values [pack] reads from Plume's settings, only for its `from` states. */
 internal fun Pack.sharedValues(shared: Map<String, String>): Map<String, String> =

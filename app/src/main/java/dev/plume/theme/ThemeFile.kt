@@ -408,12 +408,31 @@ internal object ThemeFile {
                 if (result.count { it.title != null } >= MAX_SETTINGS) fail("More than $MAX_SETTINGS states are settings")
                 val labels = required(setting, "labels", "$path.setting.labels") as? JSONArray ?: fail("$path.setting.labels must be an array")
                 if (labels.length() != list.size) fail("$path.setting.labels needs one label per value")
+                val only = given(setting, "only", "$path.setting.only")?.let { raw ->
+                    val at = "$path.setting.only"
+                    val obj = checkedObject(raw, at, ThemeSchema.ONLY_KEYS)
+                    Only(
+                        string(required(obj, "state", "$at.state"), "$at.state"),
+                        string(required(obj, "value", "$at.value"), "$at.value"),
+                        plain(required(obj, "label", "$at.label"), "$at.label"),
+                    )
+                }
                 result.add(State(
                     name, list, plain(required(setting, "title", "$path.setting.title"), "$path.setting.title"),
                     (0 until labels.length()).map { plain(labels.get(it), "$path.setting.labels[$it]") },
                     help = given(setting, "help", "$path.setting.help")?.let { plain(it, "$path.setting.help") },
                     icon = given(setting, "icon", "$path.setting.icon")?.let { string(it, "$path.setting.icon") }?.also { if (it !in vocab.icons) fail("$path.setting.icon: no icon \"$it\"") },
+                    only = only,
                 ))
+            }
+            for (state in result) {
+                val only = state.only ?: continue
+                val path = "states.${state.name}.setting.only"
+                val other = result.firstOrNull { it.name == only.state } ?: fail("$path.state: no state \"${only.state}\"")
+                if (other === state) fail("$path.state: a setting cannot depend on itself")
+                if (other.title == null) fail("$path.state: \"${only.state}\" is not a setting")
+                if (other.only != null) fail("$path.state: \"${only.state}\" has an only of its own")
+                if (only.value !in other.values) fail("$path.value must be one of ${other.values}")
             }
             return result
         }
