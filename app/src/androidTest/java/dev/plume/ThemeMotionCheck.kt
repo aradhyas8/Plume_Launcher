@@ -18,7 +18,7 @@ import android.widget.TextView
 import dev.plume.home.Cards
 import dev.plume.home.Prog
 import dev.plume.home.outOfSight
-import dev.plume.theme.loadThemePack
+import dev.plume.theme.readThemeFallback
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -779,8 +779,8 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         val good = home.assets.open("themes/atlas/theme.json").use { it.readBytes() }
         val vocab = main { home.themeVocab() }
         val read = { id: String -> if (id == "atlas") String(good).replace("\"layers\"", "\"layerz\"").toByteArray() else home.assets.open("themes/$id/theme.json").use { it.readBytes() } }
-        val load = loadThemePack("atlas", vocab, read)
-        check(load.pack == "classic" && load.theme?.id == "classic") { "a broken atlas gave ${load.pack}, not Classic" }
+        val load = readThemeFallback("atlas", vocab, read, emptyMap(), "en", emptyMap())
+        check(load.pack == null) { "a broken atlas was read" }
         check(load.reason?.contains("atlas") == true) { "the fault does not name the pack: ${load.reason}" }
         // A stored pack that does not exist: Home builds Classic, with no parts.
         parts.close()

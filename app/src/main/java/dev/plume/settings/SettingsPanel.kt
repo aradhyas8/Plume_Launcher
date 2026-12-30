@@ -534,8 +534,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val appRow = if (hasApps) listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
         R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()
     else listOfNotNull(R.string.icon_style.takeIf { readsIconStyle }, R.string.row_size.takeIf { readsRowSize })
-    val appHeader = listOf(R.string.apps_in_row, R.string.row_position, R.string.icon_style, R.string.row_size)
-        .filter { it in appRow && showPropertyRow(it) }.mapNotNull { rows[it]?.second }.joinToString(" · ")
+    val appHeader = (if (hasApps) listOf(R.string.apps_in_row, R.string.row_position) else appRow).joinToString(" · ") { rows[it]!!.second }
     val sections = listOf(
         Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
             listOf(R.string.theme) + (if (plain) emptyList() else ownRows.reversed()) + listOfNotNull(R.string.glass, R.string.app_animations.takeIf { uses.apps })),
