@@ -95,6 +95,7 @@ internal object ThemeFile {
     private val LIVE_REF = Regex("\\{([^{}]*)\\}")
     private val PARAM_REF = Regex("\\{param\\.([^{}]*)\\}")
     internal val FILE = Regex("[a-z0-9_-]{1,64}\\.(webp|png)")
+    internal val FONT = Regex("[a-z0-9_-]{1,64}\\.ttf")
     private val HEX = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
 
     fun parse(bytes: ByteArray, folder: String, vocab: Vocab, settings: Map<String, String> = emptyMap(), locale: String = "en"): Pack {
@@ -105,12 +106,13 @@ internal object ThemeFile {
     }
 
     /** Reads the file once with the start values and once for each other value of each setting; throws at the first fault. For tests and tools. */
-    fun check(bytes: ByteArray, folder: String, vocab: Vocab) {
+    fun check(bytes: ByteArray, folder: String, vocab: Vocab): Pack {
         val base = parse(bytes, folder, vocab)
         for (state in base.states) {
             if (state.title == null) continue
             for (value in state.values.drop(1)) parse(bytes, folder, vocab, mapOf(state.name to value))
         }
+        return base
     }
 
     /** Counts `{` outside strings; org.json would recurse without a bound. Arrays are not counted: the
@@ -597,6 +599,13 @@ internal object ThemeFile {
             val space = group("space", ThemeSchema.STYLE_SPACE_KEYS)
             val shape = group("shape", ThemeSchema.STYLE_SHAPE_KEYS)
             val focus = group("focus", ThemeSchema.STYLE_FOCUS_KEYS)
+            val fontGiven = given(json, "font", "style.font")
+            val font = group("font", ThemeSchema.STYLE_FONT_KEYS)
+            if (fontGiven != null && font.length() == 0) fail("style.font must name a font file")
+            val fonts = font.keys().asSequence().associateWith { key ->
+                val path = "style.font.$key"
+                string(font.get(key), path).also { if (!FONT.matches(it)) fail("$path must match ${FONT.pattern}") }
+            }
             fun sp(key: String, default: Int) = type.clamped("type", key, default, 8..48)
             val liftPath = "style.focus.lift"
             val lift = given(focus, "lift", liftPath)?.let {
@@ -618,6 +627,7 @@ internal object ThemeFile {
                     Focus(lift ?: this.lift, focus.clamped("focus", "rise", rise, 0..16),
                         focus.clamped("focus", "duration", duration.toInt(), 0..500).toLong())
                 },
+                fonts = fonts,
             )
         }
 

@@ -10,8 +10,17 @@ is the bug.
 - One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. An installed theme has the same files in one signed package (`theme/ThemePackage.kt`), installed by the Premium page from the configured server. Bundled packs are always read from the APK.
 - The file is UTF-8 JSON, one object, at most 64 KB.
 - The `id` inside the file must equal the folder name.
-- Pictures a theme uses sit in the same folder (§13). Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),
+- Pictures a theme uses sit in the same folder (§13). A theme may also bring font files named in `style.font` (§6).
+  Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),
   in `app/src/debug/assets/themes/` (§17).
+- Package files: a signed package holds `manifest.json`, `theme.json`, picture files
+  (`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080) and at most 3 font files
+  (`[a-z0-9_-]{1,64}\.ttf`, at most 256 KB, first four bytes `00 01 00 00`, a valid table directory
+  with its tables inside the file, each named in `style.font`). A `theme.json` that names a font the
+  package lacks is refused, and a font file `style.font` does not name is refused. Pictures are still
+  checked as before; `src` and `mask` accept pictures only. An installed release's fonts are extracted
+  beside its ZIP as `<release>.fonts/` during install, so an update, fallback or removal keeps each
+  release's fonts with it and no font is unpacked on the UI thread.
 - The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
 
@@ -197,6 +206,7 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | `focus` | `lift` | scale | 1.0–1.25 | 1.08 |
 | | `rise` | dp | 0–16 | 4 |
 | | `duration` | ms | 0–500 | 160 |
+| `font` | `regular`, `medium`, `bold` | | `[a-z0-9_-]{1,64}\.ttf` | none |
 | `settings` | `view` | | `side`, `wide` | `side` |
 | | `ground` | | `plain`, `blur` (only with `view: "wide"`) | `plain` |
 | | `panel` | | `edge`, `float` (only with `view: "wide"`) | `edge` |
@@ -217,6 +227,13 @@ corners, and the name and the help of the focused row stand under it. Each row i
 **Theme settings** and **Themes** are on the first page. The pane follows the user's **Glass** setting.
 `settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
 pictures keep the glass focus.
+
+`font`: an optional object with one or more of `regular`, `medium` and `bold`. Each value is a `.ttf` file of the
+theme folder matching `[a-z0-9_-]{1,64}\.ttf`. An empty object, another key or another name is refused. A text with
+`face: "normal"` uses `regular`, `face: "medium"` uses `medium`, and `face: "bold"` uses `bold`; a face without a file
+stays Plume's system face, and `light` always stays the system face. A glyph the font lacks falls back to the system
+font. A missing or unreadable font never stops the screen: the text falls back to the system face. In a signed
+package a font file must be named in `style.font`, and a named font must be in the package (§1).
 
 Clock size and face are not style keys: they are the `clock` component's `size` and `face`.
 
@@ -421,8 +438,8 @@ Parts are the `type` values `text`, `image`, `shape`, `progress` and `list`. The
 | `progress` | `value` (required), `shape` bar / ring (bar), `thickness` dp 1–32 (4), `color` (ink), `track` (color at 25%) |
 | `list` | `source` inputs / controls / shows / showLists (required), `controls` (1–12 action names, no repeats, no `set`, `next`, `open` or `close`; required with `controls`, refused otherwise), `items` row / column / grid / layers (row), `columns` 1–8 (required with `grid`, refused otherwise), `gap` dp 0–64 (0; refused with `layers`), `layers` and `loop` (§19), `item` (required: one node, usually a `use`) |
 
-A text's `face` is how thick its letters are; `weight` is always the layout weight of §3.1. There are no fonts: the text
-is Plume's.
+A text's `face` is how thick its letters are; `weight` is always the layout weight of §3.1. A text uses the theme's
+font for its `face` when `style.font` names one (§6), else Plume's system text.
 
 - `fit: scroll` is ignored on a text that ticks (a `clock.` or `timer.` value): it ends with an ellipsis, so a tick stays
   free of a layout pass.
@@ -637,7 +654,7 @@ One small component, as in `board`:
 }
 ```
 
-What there is not: no fonts, no motion that runs by itself or repeats, no glass or blur of what is behind a node other than
+What there is not: no motion that runs by itself or repeats, no glass or blur of what is behind a node other than
 Plume's glass, no component in an item or a panel. Do not use a gradient or a dark layer over the wallpaper; text and glass adapt to it.
 
 ## 18. Motion

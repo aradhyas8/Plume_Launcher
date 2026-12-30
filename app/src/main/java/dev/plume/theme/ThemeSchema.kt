@@ -53,7 +53,8 @@ internal object ThemeSchema {
     val SETTING_KEYS = setOf("title", "labels", "help", "icon")
     val WHEN_KEYS = setOf("if", "set")
 
-    val STYLE_KEYS = setOf("type", "space", "shape", "focus", "settings")
+    val STYLE_KEYS = setOf("type", "space", "shape", "focus", "font", "settings")
+    val STYLE_FONT_KEYS = setOf("regular", "medium", "bold")
     val STYLE_SETTINGS_KEYS = setOf("view", "ground", "panel", "focus")
     val STYLE_SETTINGS_VIEWS = setOf("side", "wide")
     val STYLE_SETTINGS_GROUNDS = setOf("plain", "blur")

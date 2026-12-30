@@ -75,6 +75,38 @@ class ThemeFileTest {
         rejected(spaceWith("""{"titleGapp":8}"""), "style.space.titleGapp")
     }
 
+    @Test fun fontFilesParseByFace() {
+        val pack = parse(classic().put("style", JSONObject("""{"font":{"regular":"body.ttf","medium":"title_bold-1.ttf"}}""")))
+        assertEquals(mapOf("regular" to "body.ttf", "medium" to "title_bold-1.ttf"), pack.style.fonts)
+        val all = parse(classic().put("style", JSONObject("""{"font":{"regular":"r.ttf","medium":"m.ttf","bold":"b.ttf"}}""")))
+        assertEquals(setOf("regular", "medium", "bold"), all.style.fonts.keys)
+    }
+
+    @Test fun wrongFontNamesOrKeysAreRefused() {
+        for (style in listOf(
+            """{"font":{}}""",
+            """{"font":"body.ttf"}""",
+            """{"font":{"italic":"body.ttf"}}""",
+            """{"font":{"regular":"Body.ttf"}}""",
+            """{"font":{"regular":"body.otf"}}""",
+            """{"font":{"regular":"../body.ttf"}}""",
+            """{"font":{"regular":".ttf"}}""",
+            """{"font":{"regular":1}}""",
+            """{"font":{"regular":null}}""",
+        )) {
+            val error = message(classic().put("style", JSONObject(style)))
+            assertTrue("$style: $error", error.contains("style.font"))
+        }
+        rejected(classic().put("style", JSONObject("""{"font":{"regular":"${"a".repeat(65)}.ttf"}}""")), "style.font.regular")
+    }
+
+    @Test fun aMaskStillRefusesAFontFile() {
+        rejectedLayout(
+            """{"type":"column","children":[{"type":"image","src":"bg.webp","mask":"body.ttf"},{"component":"cards","width":"fill"}]}""",
+            "layout.children[0].mask",
+        )
+    }
+
     @Test fun classicPackParsesToItsStructure() {
         val pack = ThemeFile.parse(classicBytes, "classic", VOCAB)
         assertEquals("classic", pack.id)

@@ -168,9 +168,12 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                 (if (part.fit == "scroll" && !ticks) FittingLabel(a) else PartText(a)).apply {
                     typeface = when (part.face) {
                         "light" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
-                        "medium" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        "bold" -> Typeface.create("sans-serif", Typeface.BOLD)
-                        else -> Typeface.create("sans-serif", Typeface.NORMAL)
+                        "medium" -> pack.style.fonts["medium"]?.let { a.themeAssets.typeface(pack.id, it) }
+                            ?: Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        "bold" -> pack.style.fonts["bold"]?.let { a.themeAssets.typeface(pack.id, it) }
+                            ?: Typeface.create("sans-serif", Typeface.BOLD)
+                        else -> pack.style.fonts["regular"]?.let { a.themeAssets.typeface(pack.id, it) }
+                            ?: Typeface.create("sans-serif", Typeface.NORMAL)
                     }
                     textSize = part.size.toFloat()
                     maxLines = part.lines

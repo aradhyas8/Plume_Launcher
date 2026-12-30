@@ -1,6 +1,7 @@
 package dev.plume.theme
 
 import android.content.Context
+import android.graphics.Typeface
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -8,10 +9,13 @@ import java.io.InputStream
 /**
  * The one place that knows where a theme's files live: `themes/<id>/...` in the APK, else the installed release
  * ([ThemePackage]). Storage is not touched for a file that is in the APK. An installed theme stays on the release it was
- * first read from, so an update never mixes the files of two releases; see [lookAgain].
+ * first read from, so an update never mixes the files of two releases; see [lookAgain]. Fonts of an installed release are
+ * extracted beside its ZIP when it is installed, so loading a face never unpacks the archive on the UI thread.
  */
 internal class ThemeAssets(private val context: Context) {
     private val releases = HashMap<String, File>()
+    /** Loaded faces by theme id, then by the exact release file they came from. */
+    private val fonts = HashMap<String, HashMap<String, Typeface>>()
     @Suppress("DEPRECATION") // longVersionCode needs Android 9
     private val app by lazy { context.packageManager.getPackageInfo(context.packageName, 0).versionCode }
 
@@ -21,6 +25,7 @@ internal class ThemeAssets(private val context: Context) {
     /** Every theme but [inUse], the one on screen, is read from its newest release from now on. */
     fun lookAgain(inUse: String) {
         synchronized(releases) { releases.keys.retainAll(setOf(inUse)) }
+        synchronized(fonts) { fonts.keys.retainAll(setOf(inUse)) }
     }
 
     fun json(id: String): ByteArray? = open(id, "theme.json")?.use { it.readBytes() }
@@ -41,12 +46,38 @@ internal class ThemeAssets(private val context: Context) {
     }
 
     /** The release of [id] in use failed: true when an older one takes its place, false when there is none or the theme is in the APK. */
-    fun fallBack(id: String, vocab: Vocab): Boolean = synchronized(releases) {
-        release(id)?.let { ThemePackage.fallBack(it, app, vocab) }?.also { releases[id] = it } != null
+    fun fallBack(id: String, vocab: Vocab): Boolean {
+        val fellBack = synchronized(releases) {
+            release(id)?.let { ThemePackage.fallBack(it, app, vocab) }?.also { releases[id] = it } != null
+        }
+        if (fellBack) synchronized(fonts) { fonts.remove(id) }
+        return fellBack
     }
 
     /** Theme [id] is on screen. */
     fun shown(id: String) { release(id)?.let(ThemePackage::shown) }
+
+    /**
+     * The font [file] of theme [id], or null when it cannot be loaded; the system face is the fallback. The cache is
+     * keyed by the exact release file, so an update or a rollback never reuses another release's face.
+     */
+    fun typeface(id: String, file: String): Typeface? {
+        if (!ThemeFile.ID.matches(id) || !ThemeFile.FONT.matches(file)) return null
+        val bundled = bundled(id)
+        val zip = if (bundled) null else release(id) ?: return null
+        val source = if (zip == null) null else ThemePackage.fontFile(zip, file) ?: return null
+        val key = if (source == null) "asset:$id/$file"
+        else "${source.absolutePath}|${source.length()}|${source.lastModified()}"
+        synchronized(fonts) { fonts[id]?.get(key)?.let { return it } }
+        val loaded = try {
+            if (source == null) Typeface.createFromAsset(context.assets, "$THEMES/$id/$file")
+            else Typeface.createFromFile(source)
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        synchronized(fonts) { fonts.getOrPut(id) { HashMap() }[key] = loaded }
+        return loaded
+    }
 
     fun bundled(id: String) = try {
         context.assets.open("$THEMES/$id/theme.json").close()

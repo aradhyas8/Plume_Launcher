@@ -26,6 +26,8 @@ internal data class Style(
     val space: Space = Space(),
     val shape: Shape = Shape(),
     val focus: Focus = Focus(),
+    /** Font files of the theme by face name: regular, medium and bold. */
+    val fonts: Map<String, String> = emptyMap(),
 )
 
 /**

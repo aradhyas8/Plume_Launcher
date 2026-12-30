@@ -7,8 +7,10 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
@@ -27,7 +29,8 @@ internal data class ThemeManifest(val id: String, val release: Int, val minApp: 
  * The ZIP is flat: manifest.json, theme.json and pictures. It is read with [ZipFile] only, so what is checked here is
  * what is read later.
  *
- * Installed, only the ZIP stays, as `<id>/<release>.zip`. The highest release of a theme is the one in use, so the rename
+ * Installed, the ZIP stays as `<id>/<release>.zip`, with the release's fonts extracted beside it as
+ * `<id>/<release>.fonts/` during install. The highest release of a theme is the one in use, so the rename
  * that puts a release there also makes it active. Two marks can stand beside it: `<release>.ok` once it was on screen, and
  * `<release>.bad` with the version code of the Plume it failed on. That Plume uses it only when no other release is left.
  */
@@ -36,6 +39,9 @@ internal object ThemePackage {
     const val MAX_EXPANDED = 12 * 1024 * 1024
     const val MAX_ENTRIES = 64
     const val MAX_MANIFEST = 4 * 1024
+    const val MAX_FONT = 256 * 1024
+    const val MAX_FONTS = 3
+    private const val FONT_DIR = ".fonts"
     private const val MAX_SIGNATURE = 256
     private const val MARKER = "PLTH"
     private const val FORMAT = 1
@@ -73,14 +79,22 @@ internal object ThemePackage {
             }
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
             bad(dir, manifest.release).delete() // it stood for a file that no longer reads
-            Files.move(part.toPath(), file(dir, manifest.release).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            installFonts(part, dir, manifest.release)
+            try {
+                Files.move(part.toPath(), file(dir, manifest.release).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (e: IOException) {
+                fontDir(dir, manifest.release).deleteRecursively()
+                throw e
+            }
             val older = good.map { it.first }.filter { it < manifest.release }
             val before = older.firstOrNull { ok(dir, it).exists() && !isBad(dir, it, app) } ?: older.firstOrNull()
             for (release in there) if (release != manifest.release && release != before) {
                 file(dir, release).delete() // before its marks: without them it would be in use again
                 ok(dir, release).delete()
                 bad(dir, release).delete()
+                fontDir(dir, release).deleteRecursively()
             }
+            sweepFonts(dir)
             return manifest
         } finally {
             part.delete()
@@ -128,6 +142,61 @@ internal object ThemePackage {
 
     private fun ok(dir: File, release: Int) = File(dir, "$release.ok")
     private fun bad(dir: File, release: Int) = File(dir, "$release.bad")
+    private fun fontDir(dir: File, release: Int) = File(dir, "$release$FONT_DIR")
+
+    /** The extracted font [name] of an installed release [zip], or null when the release has none. */
+    fun fontFile(zip: File, name: String): File? {
+        if (!ThemeFile.FONT.matches(name)) return null
+        return File(fontDir(zip.parentFile!!, zip.nameWithoutExtension.toIntOrNull() ?: return null), name).takeIf { it.isFile }
+    }
+
+    /** Extracts the checked fonts of [source] into `<release>.fonts/` before the ZIP becomes active. */
+    private fun installFonts(source: File, dir: File, release: Int) {
+        val target = fontDir(dir, release)
+        val temp = File(dir, "$release$FONT_DIR.tmp")
+        temp.deleteRecursively()
+        val names = ZipFile(source).use { zip -> zip.entries().toList().map { it.name }.filter { ThemeFile.FONT.matches(it) } }
+        if (names.isEmpty()) {
+            target.deleteRecursively()
+            return
+        }
+        if (!temp.mkdirs()) throw IOException("Cannot create $temp")
+        try {
+            ZipFile(source).use { zip ->
+                for (name in names) {
+                    val entry = zip.getEntry(name) ?: throw IOException("$source has no $name")
+                    val out = File(temp, name)
+                    FileOutputStream(out).use { file ->
+                        zip.getInputStream(entry).use { input -> input.copyTo(file) }
+                        file.fd.sync()
+                    }
+                }
+            }
+            target.deleteRecursively()
+            try {
+                Files.move(temp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            } catch (e: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), target.toPath(), REPLACE_EXISTING)
+            }
+        } finally {
+            if (temp.exists()) temp.deleteRecursively()
+        }
+    }
+
+    /** Removes a release's font files when its ZIP is gone. A cut-off install can leave either behind. */
+    private fun sweepFonts(dir: File) {
+        for (f in dir.listFiles().orEmpty()) {
+            val name = f.name
+            if (!f.isDirectory) continue
+            if (name.endsWith("$FONT_DIR.tmp")) {
+                f.deleteRecursively()
+                continue
+            }
+            if (!name.endsWith(FONT_DIR)) continue
+            val release = name.removeSuffix(FONT_DIR).toIntOrNull()
+            if (release == null || !file(dir, release).isFile) f.deleteRecursively()
+        }
+    }
 
     /** Another Plume may have fixed what made it fail. */
     private fun isBad(dir: File, release: Int, app: Int) = try {
@@ -238,17 +307,21 @@ internal object ThemePackage {
         val limits = mapOf("manifest.json" to MAX_MANIFEST, "theme.json" to ThemeFile.MAX_FILE)
         val names = HashSet<String>()
         for (entry in entries) {
-            if (entry.name !in limits && !ThemeFile.FILE.matches(entry.name)) fail("Theme package has a file it may not have: ${entry.name}")
+            if (entry.name !in limits && !ThemeFile.FILE.matches(entry.name) && !ThemeFile.FONT.matches(entry.name)) {
+                fail("Theme package has a file it may not have: ${entry.name}")
+            }
             if (!names.add(entry.name)) fail("Theme package has ${entry.name} twice")
         }
         for (name in limits.keys) if (name !in names) fail("Theme package has no $name")
+        val fontFiles = entries.map { it.name }.filter { ThemeFile.FONT.matches(it) }
+        if (fontFiles.size > MAX_FONTS) fail("Theme package has more than $MAX_FONTS fonts")
 
-        // The sizes a ZIP states may lie, so the bytes are counted as they come out. Only the two JSON files are kept.
+        // The sizes a ZIP states may lie, so the bytes are counted as they come out. Only JSON and fonts are kept.
         val kept = HashMap<String, ByteArray>()
         val buffer = ByteArray(16 * 1024)
         var expanded = 0
         for (entry in entries) {
-            val limit = limits[entry.name]
+            val limit = limits[entry.name] ?: MAX_FONT.takeIf { ThemeFile.FONT.matches(entry.name) }
             val out = ByteArrayOutputStream()
             var size = 0
             file.getInputStream(entry).use { stream ->
@@ -267,9 +340,15 @@ internal object ThemePackage {
         }
 
         val manifest = manifest(kept.getValue("manifest.json"), bundled, app)
-        ThemeFile.check(kept.getValue("theme.json"), manifest.id, vocab)
+        val pack = ThemeFile.check(kept.getValue("theme.json"), manifest.id, vocab)
+        val namedFonts = pack.style.fonts.values.toSet()
+        for (name in namedFonts) if (name !in names) fail("Theme package has no font $name")
+        for (name in fontFiles) {
+            if (name !in namedFonts) fail("Font $name is not named in style.font")
+            if (!ThemeFont.isTrueType(kept.getValue(name))) fail("$name is not a TrueType font")
+        }
         for (entry in entries) {
-            if (entry.name in limits) continue
+            if (entry.name in limits || ThemeFile.FONT.matches(entry.name)) continue
             val size = file.getInputStream(entry).use(imageSize) ?: fail("${entry.name} is not a picture Plume can read")
             val (w, h) = size
             if (w !in 1..MAX_PICTURE_W || h !in 1..MAX_PICTURE_H) fail("${entry.name} is ${w}x$h px, the most is ${MAX_PICTURE_W}x$MAX_PICTURE_H")

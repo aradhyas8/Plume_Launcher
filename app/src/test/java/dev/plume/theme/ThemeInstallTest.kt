@@ -2,6 +2,7 @@ package dev.plume.theme
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -40,6 +41,19 @@ class ThemeInstallTest {
         ThemePackage.install(input, root, listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { id -> if (id == "sample") saved else error(id) }) { 8 to 8 }
 
     private fun install(release: Int, states: String = size) = install(packed(release, states).inputStream())
+
+    private fun fontSize() = """{"schema":1,"id":"sample","name":"Sample","style":{"font":{"regular":"body.ttf","medium":"title.ttf"}},"layout":{"type":"column","children":[{"component":"apps","width":"fill"}]}}""".toByteArray()
+
+    private fun fontFiles(release: Int, mark: Int) = mapOf(
+        "manifest.json" to PackageBuilder.manifest("sample", "$release"), "theme.json" to fontSize(),
+        "bg.png" to "$release".toByteArray(), "body.ttf" to PackageBuilder.font(mark), "title.ttf" to PackageBuilder.font(mark + 10),
+    )
+
+    private fun installFont(release: Int, mark: Int) =
+        ThemePackage.install(PackageBuilder.sign(PackageBuilder.zip(fontFiles(release, mark)), key.private).inputStream(), root,
+            listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { emptyMap() }) { 8 to 8 }
+
+    private fun fontInUse(name: String) = ThemePackage.installed(dir, app)?.let { ThemePackage.fontFile(it, name)?.readBytes() }
 
     /** Puts a release there without an install. */
     private fun put(release: Int, bytes: ByteArray = PackageBuilder.zip(files(release))) {
@@ -219,5 +233,66 @@ class ThemeInstallTest {
         for (name in listOf("0.zip", "02.zip", "x.zip", "3.zip.tmp", "99999999999.zip", "4294967297.zip")) File(dir, name).writeText("x")
         assertEquals("1", inUse())
         assertNull(ThemePackage.open(ThemePackage.installed(dir, app)!!, "none.png"))
+    }
+
+    @Test fun fontsFollowTheReleaseInUseThroughSameLengthUpdatesAndRollback() {
+        val first = PackageBuilder.font(1)
+        val second = PackageBuilder.font(2)
+        val third = PackageBuilder.font(3)
+        val fourth = PackageBuilder.font(4)
+        assertEquals(first.size, second.size)
+        assertTrue(!first.contentEquals(second))
+        installFont(1, 1)
+        assertArrayEquals(first, fontInUse("body.ttf"))
+        assertArrayEquals(PackageBuilder.font(11), fontInUse("title.ttf"))
+        assertEquals("1", inUse())
+        shown()
+
+        installFont(2, 2)
+        assertEquals("2", inUse())
+        assertArrayEquals(second, fontInUse("body.ttf"))
+        assertArrayEquals(first, File(dir, "1.fonts/body.ttf").readBytes()) // release 1 stays for the open Home and rollback
+
+        assertEquals("1.zip", fails())
+        assertEquals("1", inUse())
+        assertArrayEquals(first, fontInUse("body.ttf"))
+        assertArrayEquals(second, File(dir, "2.fonts/body.ttf").readBytes()) // failed release keeps its files with its ZIP
+
+        installFont(3, 3)
+        assertArrayEquals(third, fontInUse("body.ttf"))
+        assertTrue(!File(dir, "2.fonts").exists()) // the dropped release goes with its fonts
+        assertTrue(File(dir, "1.fonts/body.ttf").isFile)
+        assertEquals(setOf("body.ttf", "title.ttf"), File(dir, "3.fonts").list()!!.toSet())
+
+        shown()
+        installFont(4, 4)
+        assertArrayEquals(fourth, fontInUse("body.ttf"))
+        assertTrue(!File(dir, "1.fonts").exists())
+        assertTrue(!File(dir, "3.fonts").exists())
+        assertFalse(File(dir, "4.fonts/body.ttf").readBytes().contentEquals(third))
+    }
+
+    @Test fun aReleaseWithoutFontsAndInterruptedFontFilesLeaveNoStaleFonts() {
+        installFont(1, 1)
+        shown()
+        File(dir, "99.fonts").mkdirs()
+        File(dir, "99.fonts/body.ttf").writeBytes(PackageBuilder.font(9))
+        File(dir, "2.fonts.tmp").mkdirs()
+        install(2)
+        assertFalse(File(dir, "2.fonts").exists())
+        assertFalse(File(dir, "99.fonts").exists())
+        assertFalse(File(dir, "2.fonts.tmp").exists())
+        assertTrue(File(dir, "1.fonts/body.ttf").isFile)
+
+        val brokenFont = PackageBuilder.font(5).copyOf(20)
+        val bad = PackageBuilder.sign(PackageBuilder.zip(mapOf(
+            "manifest.json" to PackageBuilder.manifest("sample", "3"), "theme.json" to fontSize(),
+            "body.ttf" to brokenFont, "title.ttf" to PackageBuilder.font(5),
+        )), key.private)
+        refused("not a TrueType font") { install(bad.inputStream()) }
+        assertFalse(File(dir, "3.fonts").exists())
+        assertFalse(File(root, "package.part").exists())
+        assertTrue(File(dir, "1.fonts/body.ttf").isFile && File(dir, "2.zip").isFile && !File(dir, "2.fonts").exists())
+        assertNull(ThemePackage.fontFile(File(dir, "1.zip"), "../body.ttf"))
     }
 }

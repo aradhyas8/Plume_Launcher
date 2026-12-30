@@ -24,7 +24,7 @@ not a parser key and not usable in themes yet.
 | Theme file | UTF-8 JSON object ≤64 KB; depth ≤24; ≤200 nodes outside items after components are expanded, ≤12 in one item, ≤16 nested Views; 1–16 children | `ThemeFile.kt:40-49,61-125,367-377` |
 | Node sizing | `wrap`, `fill`, 0–960 dp; `weight` 1–100; `gap` 0–64 dp on row/column | `ThemeFile.kt:48,216-244,411-429` |
 | Unknown keys / duplicates | Refused with JSON path; duplicate keys refused in tests | `ThemeFile.kt:30-37,397-401` |
-| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); there are no fonts | `Look.kt:74-103`, `Appearance.kt:64-82` |
+| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); `style.font` can name `.ttf` files for text faces | `Look.kt:24-31,74-104`, `Appearance.kt:64-82`, `ThemeFile.kt` |
 
 Live style tokens (all optional; out-of-range numbers clamp):
 
@@ -437,7 +437,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 
 | Part | Shows | Takes focus |
 |---|---|---|
-| `text` | Text with live values; sp 8–240; `fit: scroll` moves a long text while its control has focus | No |
+| `text` | Text with live values; sp 8–240; faces from `style.font` (`regular`/`medium`/`bold`, `light` stays system); `fit: scroll` moves a long text while its control has focus | No |
 | `image` | An icon (`icon:<name>`), a file of the theme's folder, or one live picture (`weather.icon`, `network.icon`, and inside an item `item.icon`/`item.banner`); icons take the node's colour | No |
 | `shape` | A fill (`glass`, `ink`, a colour or 2–3 colour gradient), radius, shadow | No |
 | `progress` | A bar or a ring from one live number 0–1 | No |
@@ -493,7 +493,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   a picture file is at most 1920 x 1080.
 - **Source.** `home/Parts.kt`, `home/HomeData.kt`, `home/HomeActions.kt`, `home/ItemList.kt`, `theme/Values.kt`,
   `theme/Node.kt` (`Part`).
-- **Limitations.** No fonts, no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
+- **Limitations.** Fonts are at most 3 TrueType files named in `style.font`, at most 256 KB each; no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
   without a cause. The frost of a glass shape inside a `behindWallpaper` stack is not cut. A theme that has `apps.item` is as safe as the item's own contrast:
   the item must read on any wallpaper by `ink`, `onGlass` on a `glass` shape, or a solid fill.
 - **Samples.** `board` and `desk` in `app/src/debug/assets/themes/` (debug builds only) use every part;
