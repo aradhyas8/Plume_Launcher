@@ -1,5 +1,6 @@
 package dev.plume.cue
 
+import dev.plume.ui.luminance
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
@@ -57,9 +58,12 @@ internal class CueItem(
     val actions: List<CueAction> = emptyList(),
     val description: String? = null,
     val photo: Bitmap? = null, // a camera's snapshot, shown wide above the text when open
+    val leftScore: String? = null,
+    val rightScore: String? = null,
+    val clock: String? = null,
 ) {
     /** What Cue shows of it: the same text and times mean nothing to redraw. */
-    val shown get() = "$key|$kind|$title|$sub|$progress|$since|$until|$peekUntil"
+    val shown get() = "$key|$kind|$title|$sub|$leftScore|$rightScore|$clock|$progress|$since|$until|$peekUntil"
 }
 
 /** The items still current at [now] (and an alert someone has open), the pill's first: lowest rank, then newest. */
@@ -76,8 +80,22 @@ internal fun cueClock(ms: Long, countdown: Boolean = true): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
+/**
+ * A cover's mean colour as Cue's solid surface: a little stronger (a mean is dull; a grey stays grey), then darkened
+ * until white text reads at 6.5:1, which leaves 80% white above 4.5:1.
+ */
+internal fun cueAccent(mean: Int): Int {
+    val rgb = intArrayOf(mean shr 16 and 0xFF, mean shr 8 and 0xFF, mean and 0xFF)
+    val grey = rgb.sum() / 3f
+    val c = FloatArray(3) { (grey + (rgb[it] - grey) * 1.3f).coerceIn(0f, 255f) }
+    fun colour() = (0xFF shl 24) or (c[0].toInt() shl 16) or (c[1].toInt() shl 8) or c[2].toInt()
+    while (luminance(colour()) > 0.11f) for (i in 0..2) c[i] *= 0.95f
+    return colour()
+}
+
 /** Cue's sizes and choices, shared by its view and its settings. */
-internal const val CUE_ROUND = 24 // dp; the pill is 36 high, so it stays a full pill, and the open card is softly round
+internal const val CUE_ROUND = 18 // dp; the rest pill is 36 high, so it stays a full pill
+internal const val CUE_ROUND_OPEN = 26 // dp; the open card is softly round
 internal const val CUE_IDLE_MS = 5 * 60_000L // paused this long, the pill steps aside
 internal val CUE_TIMERS = listOf(1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120) // minutes Plume settings offers
 internal val CUE_RECENT = listOf(1, 5, 10, 30) // the timer icon's lengths before people start their own

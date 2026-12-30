@@ -388,7 +388,7 @@ class FocusStateCheck(private val runner: Instrumentation) {
 
     private fun lifted(v: View) = v.isFocused && v.scaleX > 1.05f && v.translationY < -1f
 
-    private fun litButton() = home.isl.cueActions.let { row: ViewGroup? -> if (row == null) -1 else (0 until row.childCount).indexOfFirst { row.getChildAt(it).background != null } }
+    private fun litButton() = home.isl.cueActions.let { row: ViewGroup? -> if (row == null) -1 else (0 until row.childCount).indexOfFirst { row.getChildAt(it).isSelected } }
 
     private fun popup() = home.homePopup(0, "Dialog", "Text", null, "Close" to { home.setupDialog!!.dismiss() })
 
