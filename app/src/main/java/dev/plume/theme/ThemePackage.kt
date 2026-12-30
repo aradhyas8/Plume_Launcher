@@ -26,8 +26,8 @@ internal data class ThemeManifest(val id: String, val release: Int, val minApp: 
 /**
  * A signed theme package: "PLTH", the format (1 byte), the signature's length (2 bytes, big-endian), an ECDSA P-256
  * signature (DER, SHA-256), then a ZIP to the end. The signature covers the marker, the format and the ZIP.
- * The ZIP is flat: manifest.json, theme.json and pictures. It is read with [ZipFile] only, so what is checked here is
- * what is read later.
+ * The ZIP is flat: manifest.json, theme.json, pictures and TrueType fonts. It is read with [ZipFile] only, so what is
+ * checked here is what is read later.
  *
  * Installed, the ZIP stays as `<id>/<release>.zip`, with the release's fonts extracted beside it as
  * `<id>/<release>.fonts/` during install. The highest release of a theme is the one in use, so the rename
@@ -66,11 +66,24 @@ internal object ThemePackage {
         try {
             val manifest = check(input, part, keys, bundled, app, vocab, imageSize)
             val dir = File(root, manifest.id)
+            sweepFonts(dir)
             val there = releases(dir, app)
             // One that does not read counts as not there: it must not keep a good one out.
             val good = there.mapNotNull { release -> pack(file(dir, release), manifest.id, vocab)?.let { release to it } }
             good.firstOrNull()?.let { (release, old) ->
-                if (manifest.release == release && release == there.first()) return manifest // in use already: nothing changes
+                if (manifest.release == release) {
+                    if (release == there.first()) return manifest // in use already: nothing changes
+                    // Same readable release with a newer unreadable file above it: keep this release and its fonts.
+                    val older = good.map { it.first }.filter { it < manifest.release }
+                    val before = older.firstOrNull { ok(dir, it).exists() && !isBad(dir, it, app) } ?: older.firstOrNull()
+                    for (r in there) if (r != manifest.release && r != before) {
+                        file(dir, r).delete()
+                        ok(dir, r).delete()
+                        bad(dir, r).delete()
+                        fontDir(dir, r).deleteRecursively()
+                    }
+                    return manifest
+                }
                 val failed = good.map { it.first }.filter { isBad(dir, it, app) }.maxOrNull()
                 if (failed != null && !isBad(dir, release, app) && manifest.release <= failed) fail("Theme release $failed failed on this Plume, ${manifest.release} is not newer")
                 if (manifest.release < release) fail("Theme release ${manifest.release} is older than the installed $release")
@@ -94,7 +107,6 @@ internal object ThemePackage {
                 bad(dir, release).delete()
                 fontDir(dir, release).deleteRecursively()
             }
-            sweepFonts(dir)
             return manifest
         } finally {
             part.delete()
@@ -150,34 +162,33 @@ internal object ThemePackage {
         return File(fontDir(zip.parentFile!!, zip.nameWithoutExtension.toIntOrNull() ?: return null), name).takeIf { it.isFile }
     }
 
-    /** Extracts the checked fonts of [source] into `<release>.fonts/` before the ZIP becomes active. */
+    /** Extracts the checked fonts of [source] into `<release>.fonts/` before the ZIP becomes active. On any failure this release has no font folder. */
     private fun installFonts(source: File, dir: File, release: Int) {
         val target = fontDir(dir, release)
         val temp = File(dir, "$release$FONT_DIR.tmp")
         temp.deleteRecursively()
-        val names = ZipFile(source).use { zip -> zip.entries().toList().map { it.name }.filter { ThemeFile.FONT.matches(it) } }
-        if (names.isEmpty()) {
-            target.deleteRecursively()
-            return
-        }
-        if (!temp.mkdirs()) throw IOException("Cannot create $temp")
+        target.deleteRecursively()
         try {
             ZipFile(source).use { zip ->
+                val names = zip.entries().toList().map { it.name }.filter { ThemeFile.FONT.matches(it) }
+                if (names.isEmpty()) return
+                if (!temp.mkdirs()) throw IOException("Cannot create $temp")
                 for (name in names) {
                     val entry = zip.getEntry(name) ?: throw IOException("$source has no $name")
-                    val out = File(temp, name)
-                    FileOutputStream(out).use { file ->
+                    FileOutputStream(File(temp, name)).use { file ->
                         zip.getInputStream(entry).use { input -> input.copyTo(file) }
                         file.fd.sync()
                     }
                 }
             }
-            target.deleteRecursively()
             try {
                 Files.move(temp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
             } catch (e: AtomicMoveNotSupportedException) {
                 Files.move(temp.toPath(), target.toPath(), REPLACE_EXISTING)
             }
+        } catch (e: Exception) {
+            target.deleteRecursively()
+            throw e
         } finally {
             if (temp.exists()) temp.deleteRecursively()
         }

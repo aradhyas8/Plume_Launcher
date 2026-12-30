@@ -14,13 +14,14 @@ is the bug.
   Debug builds also carry sample themes (`board`, `desk`, `atlas`, `harbor`),
   in `app/src/debug/assets/themes/` (§17).
 - Package files: a signed package holds `manifest.json`, `theme.json`, picture files
-  (`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080) and at most 3 font files
+  (`[a-z0-9_-]{1,64}\.(webp|png)`, at most 1920 x 1080) and at most 3 static TrueType font files
   (`[a-z0-9_-]{1,64}\.ttf`, at most 256 KB, first four bytes `00 01 00 00`, a valid table directory
-  with its tables inside the file, each named in `style.font`). A `theme.json` that names a font the
-  package lacks is refused, and a font file `style.font` does not name is refused. Pictures are still
-  checked as before; `src` and `mask` accept pictures only. An installed release's fonts are extracted
-  beside its ZIP as `<release>.fonts/` during install, so an update, fallback or removal keeps each
-  release's fonts with it and no font is unpacked on the UI thread.
+  with its tables inside the file and no `fvar` table, each named in `style.font`). A `theme.json` that
+  names a font the package lacks is refused, and a font file `style.font` does not name is refused.
+  Pictures are still checked as before; `src` and `mask` accept pictures only. An installed release's
+  fonts are extracted beside its ZIP as `<release>.fonts/` during install, so an update, fallback or
+  removal keeps each release's fonts with it and no font is unpacked on the UI thread. Plume keeps the
+  release in use and one older release, with their fonts, for rollback.
 - The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
 
@@ -228,8 +229,8 @@ corners, and the name and the help of the focused row stand under it. Each row i
 `settings.focus`: with `solid`, the focused row is a white plate with dark text and a shadow, also in dark mode. Wallpaper
 pictures keep the glass focus.
 
-`font`: an optional object with one or more of `regular`, `medium` and `bold`. Each value is a `.ttf` file of the
-theme folder matching `[a-z0-9_-]{1,64}\.ttf`. An empty object, another key or another name is refused. A text with
+`font`: an optional object with one or more of `regular`, `medium` and `bold`. Each value is a static `.ttf` file
+(no `fvar` table) of the theme folder matching `[a-z0-9_-]{1,64}\.ttf`. An empty object, another key or another name is refused. A text with
 `face: "normal"` uses `regular`, `face: "medium"` uses `medium`, and `face: "bold"` uses `bold`; a face without a file
 stays Plume's system face, and `light` always stays the system face. A glyph the font lacks falls back to the system
 font. A missing or unreadable font never stops the screen: the text falls back to the system face. In a signed

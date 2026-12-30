@@ -14,15 +14,15 @@ import java.io.InputStream
  */
 internal class ThemeAssets(private val context: Context) {
     private val releases = HashMap<String, File>()
-    /** Loaded faces by theme id, then by the exact release file they came from. */
-    private val fonts = HashMap<String, HashMap<String, Typeface>>()
+    /** Faces by theme id, then font file name; a null value remembers a failed load. Cleared when the theme's pinned release changes. */
+    private val fonts = HashMap<String, HashMap<String, Typeface?>>()
     @Suppress("DEPRECATION") // longVersionCode needs Android 9
     private val app by lazy { context.packageManager.getPackageInfo(context.packageName, 0).versionCode }
 
     /** Every folder name, in the APK and installed; folders without a theme file are filtered by the caller. Not on the UI thread. */
     fun ids(): List<String> = (context.assets.list(THEMES)?.toList().orEmpty() + folder(context).list()?.toList().orEmpty()).distinct()
 
-    /** Every theme but [inUse], the one on screen, is read from its newest release from now on. */
+    /** Every theme but [inUse], the one on screen, is read from its newest release from now on, and its cached faces are forgotten. */
     fun lookAgain(inUse: String) {
         synchronized(releases) { releases.keys.retainAll(setOf(inUse)) }
         synchronized(fonts) { fonts.keys.retainAll(setOf(inUse)) }
@@ -45,7 +45,7 @@ internal class ThemeAssets(private val context: Context) {
         }
     }
 
-    /** The release of [id] in use failed: true when an older one takes its place, false when there is none or the theme is in the APK. */
+    /** The release of [id] in use failed: true when an older one takes its place (forgetting the faces of the failed one), false when there is none or the theme is in the APK. */
     fun fallBack(id: String, vocab: Vocab): Boolean {
         val fellBack = synchronized(releases) {
             release(id)?.let { ThemePackage.fallBack(it, app, vocab) }?.also { releases[id] = it } != null
@@ -58,25 +58,23 @@ internal class ThemeAssets(private val context: Context) {
     fun shown(id: String) { release(id)?.let(ThemePackage::shown) }
 
     /**
-     * The font [file] of theme [id], or null when it cannot be loaded; the system face is the fallback. The cache is
-     * keyed by the exact release file, so an update or a rollback never reuses another release's face.
+     * The font [file] of theme [id], or null when it cannot be loaded; the system face is the fallback. Each face is
+     * loaded at most once for the theme's pinned release and file name, a failed load is remembered, and a cache hit
+     * touches no file or asset. [lookAgain] and [fallBack] forget a theme's faces when its pinned release changes.
      */
     fun typeface(id: String, file: String): Typeface? {
         if (!ThemeFile.ID.matches(id) || !ThemeFile.FONT.matches(file)) return null
-        val bundled = bundled(id)
-        val zip = if (bundled) null else release(id) ?: return null
-        val source = if (zip == null) null else ThemePackage.fontFile(zip, file) ?: return null
-        val key = if (source == null) "asset:$id/$file"
-        else "${source.absolutePath}|${source.length()}|${source.lastModified()}"
-        synchronized(fonts) { fonts[id]?.get(key)?.let { return it } }
-        val loaded = try {
-            if (source == null) Typeface.createFromAsset(context.assets, "$THEMES/$id/$file")
-            else Typeface.createFromFile(source)
-        } catch (_: Exception) {
-            null
-        } ?: return null
-        synchronized(fonts) { fonts.getOrPut(id) { HashMap() }[key] = loaded }
-        return loaded
+        synchronized(fonts) {
+            fonts[id]?.let { faces -> if (faces.containsKey(file)) return faces[file] }
+            val loaded = try {
+                if (bundled(id)) Typeface.createFromAsset(context.assets, "$THEMES/$id/$file")
+                else release(id)?.let { zip -> ThemePackage.fontFile(zip, file) }?.let { Typeface.createFromFile(it) }
+            } catch (_: Exception) {
+                null
+            }
+            fonts.getOrPut(id) { HashMap() }[file] = loaded
+            return loaded
+        }
     }
 
     fun bundled(id: String) = try {

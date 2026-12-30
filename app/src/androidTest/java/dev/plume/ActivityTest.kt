@@ -404,13 +404,17 @@ class ActivityTest : Instrumentation() {
         }
         if (cueOnly) result.putInt("numtests", 1)
         if (cueFocusOnly) result.putInt("numtests", 9)
-        if (installedOnly) result.putInt("numtests", 6)
+        if (installedOnly) result.putInt("numtests", 10)
         if (premiumOnly) result.putInt("numtests", 6)
         if (inputOnly) result.putInt("numtests", 9)
         if (focusStateOnly) result.putInt("numtests", 11)
         sendStatus(1, result)
         try {
             action()
+            sendStatus(0, result)
+        } catch (e: AssumptionFailed) {
+            result.putString("stack", "skipped: ${e.message}")
+            android.util.Log.i("PlumeTest", "${result.getString("test")} skipped: ${e.message}")
             sendStatus(0, result)
         } catch (e: Throwable) {
             failures++

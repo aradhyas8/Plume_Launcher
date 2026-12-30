@@ -267,9 +267,17 @@ class ThemeInstallTest {
         shown()
         installFont(4, 4)
         assertArrayEquals(fourth, fontInUse("body.ttf"))
-        assertTrue(!File(dir, "1.fonts").exists())
-        assertTrue(!File(dir, "3.fonts").exists())
-        assertFalse(File(dir, "4.fonts/body.ttf").readBytes().contentEquals(third))
+        assertFalse(File(dir, "1.zip").exists())
+        assertFalse(File(dir, "1.fonts").exists())
+        assertTrue(File(dir, "3.zip").isFile)
+        assertArrayEquals(third, File(dir, "3.fonts/body.ttf").readBytes())
+        assertArrayEquals(PackageBuilder.font(13), File(dir, "3.fonts/title.ttf").readBytes())
+        assertArrayEquals(fourth, File(dir, "4.fonts/body.ttf").readBytes())
+
+        assertEquals("3.zip", fails())
+        assertEquals("3", inUse())
+        assertArrayEquals(third, fontInUse("body.ttf"))
+        assertArrayEquals(PackageBuilder.font(13), fontInUse("title.ttf"))
     }
 
     @Test fun aReleaseWithoutFontsAndInterruptedFontFilesLeaveNoStaleFonts() {
@@ -284,6 +292,13 @@ class ThemeInstallTest {
         assertFalse(File(dir, "2.fonts.tmp").exists())
         assertTrue(File(dir, "1.fonts/body.ttf").isFile)
 
+        // The sweep runs before this install refuses, so leftovers go even when it fails.
+        File(dir, "98.fonts").mkdirs()
+        File(dir, "5.fonts.tmp").mkdirs()
+        refused("older than the installed 2") { install(1) }
+        assertFalse(File(dir, "98.fonts").exists())
+        assertFalse(File(dir, "5.fonts.tmp").exists())
+
         val brokenFont = PackageBuilder.font(5).copyOf(20)
         val bad = PackageBuilder.sign(PackageBuilder.zip(mapOf(
             "manifest.json" to PackageBuilder.manifest("sample", "3"), "theme.json" to fontSize(),
@@ -294,5 +309,27 @@ class ThemeInstallTest {
         assertFalse(File(root, "package.part").exists())
         assertTrue(File(dir, "1.fonts/body.ttf").isFile && File(dir, "2.zip").isFile && !File(dir, "2.fonts").exists())
         assertNull(ThemePackage.fontFile(File(dir, "1.zip"), "../body.ttf"))
+    }
+
+    @Test fun aSameReleaseReinstallKeepsItsFontsAndDropsANewerUnreadableZip() {
+        installFont(1, 1)
+        shown()
+        put(2, "broken".toByteArray())
+        installFont(1, 5)
+        assertFalse(File(dir, "2.zip").exists())
+        assertArrayEquals(PackageBuilder.font(1), fontInUse("body.ttf"))
+        assertArrayEquals(PackageBuilder.font(11), fontInUse("title.ttf"))
+        assertEquals("1", inUse())
+    }
+
+    @Test fun aFailedZipMoveLeavesNoFontsForTheRelease() {
+        installFont(1, 1)
+        shown()
+        val blocker = File(dir, "2.zip").apply { mkdirs() }
+        File(blocker, "keep").writeText("x")
+        assertThrows(IOException::class.java) { installFont(2, 2) }
+        assertFalse(File(dir, "2.fonts").exists())
+        assertFalse(File(root, "package.part").exists())
+        assertTrue(File(dir, "2.zip").isDirectory && File(dir, "1.fonts/body.ttf").isFile)
     }
 }

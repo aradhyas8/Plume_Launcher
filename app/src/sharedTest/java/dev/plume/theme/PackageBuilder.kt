@@ -39,9 +39,9 @@ internal object PackageBuilder {
 
     /**
      * A small structurally valid TrueType fixture. [mark] changes bytes without changing its length, so tests can
-     * give two releases same-size fonts. [extra] appends trailing padding.
+     * give two releases same-size fonts.
      */
-    fun font(mark: Int = 0, extra: Int = 0): ByteArray {
+    fun font(mark: Int = 0): ByteArray {
         fun u16(out: ByteArrayOutputStream, value: Int) {
             out.write(value shr 8 and 0xff)
             out.write(value and 0xff)
@@ -96,7 +96,6 @@ internal object PackageBuilder {
             out.write(data)
             repeat((4 - data.size % 4) % 4) { out.write(0) }
         }
-        repeat(extra) { out.write(0) }
         return out.toByteArray()
     }
 }

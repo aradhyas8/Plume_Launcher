@@ -493,7 +493,7 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
   a picture file is at most 1920 x 1080.
 - **Source.** `home/Parts.kt`, `home/HomeData.kt`, `home/HomeActions.kt`, `home/ItemList.kt`, `theme/Values.kt`,
   `theme/Node.kt` (`Part`).
-- **Limitations.** Fonts are at most 3 TrueType files named in `style.font`, at most 256 KB each; no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
+- **Limitations.** Fonts are at most 3 static TrueType files named in `style.font`, at most 256 KB each; no shaders, no blur of what is behind a node other than Plume's glass, no motion that runs
   without a cause. The frost of a glass shape inside a `behindWallpaper` stack is not cut. A theme that has `apps.item` is as safe as the item's own contrast:
   the item must read on any wallpaper by `ink`, `onGlass` on a `glass` shape, or a solid fill.
 - **Samples.** `board` and `desk` in `app/src/debug/assets/themes/` (debug builds only) use every part;

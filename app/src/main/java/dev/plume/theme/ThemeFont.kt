@@ -1,9 +1,9 @@
 package dev.plume.theme
 
 /**
- * Minimal structural check of a TrueType font: signature, table directory bounds and the tables every
- * TrueType outline font needs. It refuses obviously cut-off or malformed files; the platform loader
- * still does the final check when a face is used.
+ * Minimal structural check of a static TrueType font: signature, table directory bounds and the tables every
+ * TrueType outline font needs. Fonts with an `fvar` table are refused. It refuses obviously cut-off or malformed
+ * files; the platform loader still does the final check when a face is used.
  */
 internal object ThemeFont {
     private val REQUIRED = setOf("cmap", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "name", "post")
@@ -29,6 +29,6 @@ internal object ThemeFont {
             val length = u32(p + 12)
             if (offset < directoryEnd || length > bytes.size || offset + length > bytes.size) return false
         }
-        return seen.containsAll(REQUIRED)
+        return seen.containsAll(REQUIRED) && "fvar" !in seen
     }
 }
