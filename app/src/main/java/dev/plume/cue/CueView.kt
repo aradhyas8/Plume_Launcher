@@ -562,7 +562,7 @@ internal class CueView(private val a: MainActivity) {
             val active = o.key == item?.key
             val chip = LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                addView(cueMark(o, dp(24)), LinearLayout.LayoutParams(dp(24), dp(24)))
+                addView(cueMark(o, dp(24), if (active && sel) CueLook.FOCUS_INK else CueLook.WHITE), LinearLayout.LayoutParams(dp(24), dp(24)))
                 if (active || cueList.size <= 3) {
                     val name = when (o.kind) {
                         CueKind.CALL, CueKind.ALERT -> R.string.isl_alerts
@@ -580,15 +580,14 @@ internal class CueView(private val a: MainActivity) {
                         maxWidth = dp(72)
                         ellipsize = android.text.TextUtils.TruncateAt.END
                         setPadding(dp(4), 0, 0, 0)
-                        setTextColor(CueLook.WHITE)
+                        setTextColor(if (active && sel) CueLook.FOCUS_INK else CueLook.WHITE)
                     })
                 }
                 setPadding(dp(6), 0, dp(6), 0)
-                alpha = if (active) 1f else 0.72f
                 if (active) background = GradientDrawable().apply {
                     cornerRadius = dp(15).toFloat()
-                    // No ring (see PR 191): the picked mark only gets a stronger disc.
-                    setColor(if (sel) 0x66FFFFFF else 0x3DFFFFFF)
+                    // No ring (see PR 191): the focused mark turns white, as the buttons do.
+                    setColor(if (sel) CueLook.WHITE else 0x3DFFFFFF)
                 }
             }
             cueChips.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
@@ -598,8 +597,8 @@ internal class CueView(private val a: MainActivity) {
         }
     }
 
-    /** One item's mark: its picture in a circle, or its icon in white. */
-    fun MainActivity.cueMark(o: CueItem, size: Int) = ImageView(this).apply {
+    /** One item's mark: its picture in a circle, or its icon in [ink]. */
+    fun MainActivity.cueMark(o: CueItem, size: Int, ink: Int) = ImageView(this).apply {
         val picture = cuePictures(o).first
         if (picture != null) {
             setImageBitmap(picture)
@@ -609,7 +608,7 @@ internal class CueView(private val a: MainActivity) {
             clipToOutline = true
         } else {
             setImageResource(o.icon.takeIf { it != 0 } ?: R.drawable.ic_music_note)
-            if (o.mono) setColorFilter(CueLook.WHITE)
+            if (o.mono) setColorFilter(ink)
             val p = size / 6
             setPadding(p, p, p, p)
         }

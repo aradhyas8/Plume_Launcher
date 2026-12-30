@@ -78,12 +78,12 @@ private fun look(item: CueItem, open: Boolean, cover: Boolean, scores: Boolean, 
         Look(CueLook.TIMER_FILL, null, 0, 0, 0, 0, 0, 50f, LIGHT, -1f / 50f, padStart = 22, padTop = 16, padEnd = 22, moreTop = 10)
     else Look(CueLook.REST_TIMER, null, 20, 0, 14, 0, 10, 15f, MEDIUM, padEnd = 16)
     CueKind.SPORTS, CueKind.SPORTS_LIVE -> when {
-        scores && open && wide -> Look(CueLook.GAME, null, 80, 0, 20, 24, 8, 44f, MEDIUM, padTop = 30, padEnd = 0, artistTop = 16, capsule = true)
-        // Under the full width, smaller: two three-digit scores still fit between the logos at 300 dp.
+        scores && open && wide -> Look(CueLook.GAME, null, 80, 0, 20, 24, 8, 40f, MEDIUM, padTop = 32, padEnd = 0, artistTop = 16, capsule = true)
+        // In a narrow tile, smaller: two three-digit scores still fit between the logos at 300 dp.
         scores && open -> Look(CueLook.GAME, null, 56, 0, 20, 34, 8, 28f, MEDIUM, padTop = 38, padEnd = 0, artistTop = 16, capsule = true)
         scores -> Look(CueLook.GAME, null, 28, 0, 12, 0, 6, 18f, MEDIUM, restWidth = 244, padEnd = 0)
         // No simple score (cricket, a race): its title and detail as text between the logos.
-        open -> Look(CueLook.GAME, null, 64, 0, 20, 24, 16, 20f, MEDIUM, padTop = 36)
+        open -> Look(CueLook.GAME, null, 52, 0, 20, 46, 12, 20f, MEDIUM, padTop = 50, padEnd = 12)
         else -> Look(CueLook.GAME, null, 28, 0, 12, 0, 8, 15f, MEDIUM, padEnd = 12)
     }
     else -> if (open) Look(CueLook.SLATE, null, 64, 14, 20, CueLook.TOP, 16, 20f, MEDIUM, padTop = CueLook.TOP)
@@ -156,7 +156,7 @@ private fun cueShape(root: ViewGroup, open: Boolean, look: Look) = with(root) {
     }
     (art2.layoutParams as LinearLayout.LayoutParams).apply {
         width = dp(if (look.art > 0) look.art else 28); height = width
-        marginStart = 0; marginEnd = dp(look.inset); topMargin = artTop
+        marginStart = dp(if (look.capsule) look.gap else 0); marginEnd = dp(look.inset); topMargin = artTop
     }
     (text.layoutParams as LinearLayout.LayoutParams).apply {
         width = if (open || look.restWidth > 0) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
@@ -193,7 +193,7 @@ internal fun cueBind(
     val cover = music && picture != null
     val scores = sports && item.leftScore != null && item.rightScore != null
     val width = if (open) (layoutParams?.width?.takeIf { it > 0 } ?: dp(CueLook.WIDE)) else 0
-    val look = look(item, open, cover, scores, width >= dp(CueLook.WIDE), tone)
+    val look = look(item, open, cover, scores, width >= dp(396), tone)
     contentDescription = item.description ?: listOfNotNull(item.title, item.sub).joinToString(", ")
     val shown = getTag(R.id.cue) as? Shown ?: Shown().also { setTag(R.id.cue, it) }
     val body = listOf(item.key, item.kind, item.icon, item.mono, item.photo, picture, picture2, open, bar, scores, width) +

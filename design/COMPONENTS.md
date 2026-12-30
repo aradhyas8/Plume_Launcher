@@ -340,7 +340,7 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   Home and over apps: cover colour for music, slate for alerts/weather/updates,
   game surface for scores, orange with a draining fill for timers. Rest pill
   40 dp high (radius 20 dp) with 15–17 sp text; open card when focused
-  (300–420 dp wide, 144 high, radius 26 dp) with 20 sp title (44 sp scores, 28 sp under 420 dp,
+  (300–420 dp wide, 144 high, radius 26 dp) with 20 sp title (40 sp scores, 28 sp under 396 dp,
   62 sp timer), 15 sp detail, marks, seek bar, action buttons; peek without
   focus for alerts; `GONE` when empty or disabled.
 - **Implementation and source:** `HomeBuilder.kt:183-191`,
@@ -354,8 +354,8 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 |---|---|
 | Rest / open | Height 40 / 144 dp; cover 40 / min(144 dp, width − 214 dp) |
 | Open width | Min 300 dp; measured fit up to 420 dp avoiding clock text and first top-bar icon; opens below bar if fit < 300 dp |
-| Art | Music cover full height; note tile 28/72 dp; alert icon 32/64 dp; game logos 28/80 dp (56 dp under 420 dp); timer icon 20 dp rest |
-| Text | Rest 15–17 sp; open 20 sp title (44 sp scores, 28 sp under 420 dp, 62/50 sp timer), 15 sp detail; ellipsizes in one line |
+| Art | Music cover full height; note tile 28/72 dp; alert icon 32/64 dp; game logos 28/80 dp (56 dp under 396 dp, 52 dp without a simple score); timer icon 20 dp rest |
+| Text | Rest 15–17 sp; open 20 sp title (40 sp scores, 28 sp under 396 dp, 62/50 sp timer), 15 sp detail; ellipsizes in one line |
 | Buttons / marks | 40 dp high (timer 38), radius 20/19; icon buttons 48 wide (play/pause 64); white selected pill; marks 24 dp with white-alpha active disc; gap 8 dp |
 | Progress / timer fill | White 4 dp bar (8 dp selected); timer fill `#ad5a00`/`#c46a00` over `#7a4000`/`#8a4b00` |
 
