@@ -21,6 +21,7 @@ import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.INSTALL_REQUEST
 import dev.plume.MainActivity.Companion.REPO
 import dev.plume.MainActivity.Companion.UPDATE_STATUS
+import dev.plume.MainActivity.Companion.updateToken
 import dev.plume.R
 import dev.plume.settings.openLauncherSettings
 import dev.plume.settings.page
@@ -35,7 +36,11 @@ import java.io.File
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 import org.json.JSONObject
+
+/** Extra on the update PendingIntent that proves the status came from our install session. */
+private const val UPDATE_TOKEN = "dev.plume.UPDATE_TOKEN"
 
 /**
  * Once after an update: the first six CHANGELOG.md entries of this version, so put the best ones first.
@@ -182,6 +187,8 @@ internal fun MainActivity.installUpdate(ver: String) {
         return openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
     }
     updating = true
+    val token = UUID.randomUUID().toString()
+    updateToken.set(token)
     renderSettings(R.string.updates)
     val installer = packageManager.packageInstaller
     val apk = File(cacheDir, ApkProvider.NAME)
@@ -227,14 +234,16 @@ internal fun MainActivity.installUpdate(ver: String) {
                     session.abandon()
                     throw e
                 }
-                val done = PendingIntent.getActivity(this, 0,
-                    Intent(this, MainActivity::class.java).setAction(UPDATE_STATUS),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                // A request code from the token gives each attempt its own PendingIntent, even across process restarts.
+                val done = PendingIntent.getActivity(this, token.hashCode(),
+                    Intent(this, MainActivity::class.java).setAction(UPDATE_STATUS).putExtra(UPDATE_TOKEN, token),
+                    PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE)
                 session.commit(done.intentSender)
             }
             true
         } catch (e: Exception) {
             android.util.Log.w("Plume", "update download failed ($e)")
+            updateToken.compareAndSet(token, null)
             apk.delete()
             false
         }
@@ -253,6 +262,8 @@ internal fun MainActivity.installUpdate(ver: String) {
 
 /** The install session reports back here: show Android's confirm box (or the TV's own installer), or say why it failed. */
 internal fun MainActivity.installStatus(intent: Intent) {
+    val token = intent.getStringExtra(UPDATE_TOKEN)
+    if (!isOurUpdateStatus(intent.action, token, updateToken.get())) return
     val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
     if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
         try {
@@ -261,9 +272,11 @@ internal fun MainActivity.installStatus(intent: Intent) {
             return
         } catch (_: ActivityNotFoundException) {
             // Some TVs (Xiaomi HyperOS) have no confirm box: their own installer takes the file instead.
+            updateToken.compareAndSet(token, null)
             return openApk()
         }
     }
+    updateToken.compareAndSet(token, null)
     updating = false
     isl.updateDone = -1f
     isl.show()

@@ -179,6 +179,7 @@ import java.lang.ref.WeakReference
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import dev.plume.wallpaper.packDir
 import dev.plume.wallpaper.glassLook
@@ -2003,6 +2004,8 @@ class MainActivity : Activity() {
         const val CHOSEN = "✓"
         const val REPO = "aradhyas8/Plume_Launcher"
         const val UPDATE_STATUS = "dev.plume.UPDATE_STATUS"
+        /** Random token in the update PendingIntent, so a forged UPDATE_STATUS intent cannot pass. */
+        internal val updateToken = AtomicReference<String?>(null)
         const val WRITE_EPG ="com.android.providers.tv.permission.WRITE_EPG_DATA"
         const val HDMI = "hdmi:" // App.pkg prefix for HDMI device tiles; the rest is the TV input id
         const val ROW_TILES = 8 // across at Standard size; the other sizes scale from it
