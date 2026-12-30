@@ -334,7 +334,8 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             -0.07f to text("{clock.time}", ""","spacing":-0.07"""),
             0f to text("No spacing", ""),
         )
-        val json = """{"schema":1,"id":"sp","name":"Sp","layout":{"type":"column","children":[${cases.joinToString(",") { it.second }}]}}"""
+        val button = """{"type":"shape","width":48,"height":48,"label":"x","action":"openTimer"}""" // a theme needs something that takes focus
+        val json = """{"schema":1,"id":"sp","name":"Sp","layout":{"type":"column","children":[${cases.joinToString(",") { it.second }},$button]}}"""
         val pack = ThemeFile.parse(json.toByteArray(), "sp", main { home.themeVocab() })
         val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
         val realParts = main { home.parts }
