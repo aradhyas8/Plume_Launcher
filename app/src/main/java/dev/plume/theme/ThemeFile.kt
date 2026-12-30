@@ -243,7 +243,7 @@ internal object ThemeFile {
             val drawer = given(styles, "allApps", "style.allApps")?.let { objectAt(it, "style.allApps") } ?: JSONObject()
             keys(drawer, "style.allApps.", ThemeSchema.STYLE_ALL_APPS_KEYS)
             val sheet = given(drawer, "view", "style.allApps.view")?.let { choice(it, "style.allApps.view", ThemeSchema.STYLE_ALL_APPS_VIEWS) } == "sheet"
-            val allAppsItem = given(drawer, "item", "style.allApps.item")?.let { item(it, "style.allApps.", 1) }
+            val allAppsItem = given(drawer, "item", "style.allApps.item")?.let { item(it, "style.allApps.", 2) }
             val drawerColumns = given(drawer, "columns", "style.allApps.columns")?.let {
                 integer(it, "style.allApps.columns").also { n -> if (n !in 1..MAX_COLUMNS) fail("style.allApps.columns must be 1-$MAX_COLUMNS") }
             }

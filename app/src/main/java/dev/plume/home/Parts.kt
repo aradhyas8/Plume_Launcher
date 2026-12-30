@@ -806,7 +806,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val name = b.src
         val small = if (part.blur != null && w > BLUR_W * 2) BLUR_W * 2f / w else 1f // a blur needs few pixels: read no more
         val store = pictures
-        val colour = uri != null && accented && !store.hasAccent(uri)
+        val colour = uri != null && pack.layout.accented() && !store.hasAccent(uri)
         val ui = Handler(Looper.getMainLooper())
         val me = WeakReference(this) // a slow server must not hold a Home that is gone
         store.background(local = file) {

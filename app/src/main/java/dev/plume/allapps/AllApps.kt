@@ -150,16 +150,14 @@ internal class AllApps(private val a: MainActivity) {
         val box = containerWidth - allApps.paddingLeft - allApps.paddingRight
         val drawerItem = a.homePack.drawerItem?.takeIf { a.parts != null }
         // An explicit count works with or without an item; otherwise fit the item's own width, else 130 dp.
-        val ownWidth = drawerItem?.width?.dp?.takeIf { a.homePack.drawerColumns == null }?.let { a.dp(it) }
+        val ownWidth = drawerItem?.width?.dp?.let { a.dp(it) }
         val columns = a.homePack.drawerColumns ?: fitAcross(box, ownWidth ?: a.dp(130), gap, ThemeFile.MAX_COLUMNS)
         grid.columnCount = columns
         val rows = (list.size + columns - 1) / columns
         for ((index, app) in list.withIndex()) {
-            val cellWidth = shareWidth(box, columns, gap, index)
-            val tileWidth = ownWidth ?: cellWidth
+            val (tileWidth, side) = drawerTile(box, columns, gap, ownWidth, index)
             val tile = if (drawerItem != null) a.appItemView(drawerItem, app, tileWidth) { false } else a.appTile(app)
             val cellHeight = if (drawerItem != null) drawerItem.height.dp?.let { a.dp(it) } ?: a.dp(76) else a.dp(76)
-            val side = if (ownWidth != null) (cellWidth - ownWidth).coerceAtLeast(0) else 0
             grid.addView(tile, GridLayout.LayoutParams().apply {
                 width = tileWidth
                 height = cellHeight
@@ -223,13 +221,20 @@ internal class AllApps(private val a: MainActivity) {
         sheetRev = -1
     }
 
+    /** Stops a pending or running opening motion of the frame and the sheet. */
+    private fun stopOpenMotion() {
+        openRev++
+        for (v in listOfNotNull(a.allApps, sheet)) {
+            v.animate().cancel()
+            v.translationY = 0f
+            v.alpha = 1f
+        }
+    }
+
     /** All apps closed: drop the drawer's items, stop the sheet's motion and release its views. */
     fun closed() {
-        openRev++
         if (a.homePack.drawerItem != null) clearGrid()
-        a.allApps.animate().cancel()
-        a.allApps.translationY = 0f
-        a.allApps.alpha = 1f
+        stopOpenMotion()
         releaseSheet()
     }
 
@@ -318,9 +323,8 @@ internal class AllApps(private val a: MainActivity) {
         // background covers it anyway. The sheet always keeps Home hidden.
         a.findViewById<View>(R.id.content).visibility = if (recent || a.glassActive() || sheetMode) View.INVISIBLE else View.VISIBLE
         a.homeFocusable(false)
+        stopOpenMotion()
         if (!sheetMode) return
-        val views = listOfNotNull(a.allApps, sheet)
-        for (v in views) v.animate().cancel()
         if (!wasOpen && a.homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
             val offset = a.dp(32).toFloat()
             a.allApps.translationY = offset
@@ -335,13 +339,14 @@ internal class AllApps(private val a: MainActivity) {
             }
             // The animation waits for the heavy first frame that builds the grid.
             a.allApps.postOnAnimation { a.allApps.postOnAnimation { start() } }
-        } else {
-            for (v in views) {
-                v.translationY = 0f
-                v.alpha = 1f
-            }
         }
     }
+}
+
+/** A drawer tile's width and the spare width beside it in a cell: the item's fixed [ownWidth], else the cell's share. */
+internal fun drawerTile(box: Int, columns: Int, gap: Int, ownWidth: Int?, index: Int): Pair<Int, Int> {
+    val cell = shareWidth(box, columns, gap, index)
+    return (ownWidth ?: cell) to (if (ownWidth != null) (cell - ownWidth).coerceAtLeast(0) else 0)
 }
 
 /** Whether All apps lists the TV maker's mobile apps (extras) too, beside TV apps and apps the user installed. */

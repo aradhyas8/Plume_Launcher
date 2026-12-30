@@ -661,6 +661,15 @@ class ValuesTest {
         // An item of its own needs parts, even when the layout has none.
         val itemOnly = parse(plain, defs + """"style":{"allApps":{"item":{"use":"tile"}}},""")
         assertTrue(itemOnly.custom)
+        // Its item has the same limit as an app item: 13 nodes pass, 14 do not.
+        val chain = { n: Int ->
+            List(n) { """{"type":"stack","children":[""" }.joinToString("") + """{"type":"text","text":"{item.name}"}""" + "]}".repeat(n)
+        }
+        val appsItem = { n: Int -> parse(col("""{"component":"apps","width":"fill","item":${chain(n)}}""")) }
+        val drawerItem = { n: Int -> parse(plain, """"style":{"allApps":{"item":${chain(n)}}},""") }
+        for (n in 1..12) { appsItem(n); drawerItem(n) }
+        refused(col("""{"component":"apps","width":"fill","item":${chain(13)}}"""), "", "An item has more than 13 nodes")
+        refused(plain, """"style":{"allApps":{"item":${chain(13)}}},""", "An item has more than 13 nodes")
     }
 
     @Test fun aContainerMayTakeItsInkFromAnotherNode() {
