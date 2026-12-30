@@ -408,7 +408,7 @@ class ValuesTest {
         val showItem = """{"type":"text","text":"{item.started}","when":[{"if":{"item.started":"true"},"set":{"alpha":0.5}}]}"""
         val cardsItem = parse(cards(""""title":false""", showItem)).layout.children[0].item!!
         assertEquals(listOf("item.started"), cardsItem.part!!.base.text!!.live)
-        assertEquals(mapOf("item.started" to "true"), cardsItem.whens.single().tests)
+        assertEquals(mapOf("item.started" to "true"), cardsItem.part!!.whens.single().tests)
         parse(dots("", showItem))
         refused(col("""{"type":"text","text":"{item.started}"}"""), "", "only for inside an item")
         refused(col("""{"component":"apps","width":"fill","item":{"type":"text","text":"{item.started}"}}"""), "", "only for inside an item of cards or shows")
