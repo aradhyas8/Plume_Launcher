@@ -155,6 +155,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             }
             finish()
         }
+        test("classic/text spacing") { open("classic", "light"); textSpacing(); finish() }
         test("atlas/wide settings keep the small Home in place") { wideSettings() }
         for (pack in listOf("classic", "board", "atlas")) test("$pack/appearance from settings in place") { appearanceStep(pack) }
         test("classic/appearance waits for what is open") { appearanceWaits() }
@@ -313,6 +314,61 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         } finally {
             release.countDown()
             picture.delete()
+        }
+    }
+
+    /**
+     * Real text views from a small theme: letter spacing on plain, two-size, scrolling and ticking text, positive and
+     * negative, 0 without the key; ticking text keeps its tabular digits.
+     */
+    private fun textSpacing() {
+        fun text(text: String, attrs: String) = """{"type":"text","text":"$text","width":320,"height":40$attrs}"""
+        val cases = listOf(
+            0.08f to text("Plain positive", ""","spacing":0.08"""),
+            -0.04f to text("Plain negative", ""","spacing":-0.04"""),
+            0.1f to text("Two sizes positive", ""","size":[24,16],"spacing":0.1"""),
+            -0.05f to text("Two sizes negative", ""","size":[24,16],"spacing":-0.05"""),
+            0.06f to text("Scroll positive", ""","fit":"scroll","spacing":0.06"""),
+            -0.06f to text("Scroll negative", ""","fit":"scroll","spacing":-0.06"""),
+            0.12f to text("{clock.time}", ""","spacing":0.12"""),
+            -0.07f to text("{clock.time}", ""","spacing":-0.07"""),
+            0f to text("No spacing", ""),
+        )
+        val json = """{"schema":1,"id":"sp","name":"Sp","layout":{"type":"column","children":[${cases.joinToString(",") { it.second }}]}}"""
+        val pack = ThemeFile.parse(json.toByteArray(), "sp", main { home.themeVocab() })
+        val content = main { home.findViewById<ViewGroup>(android.R.id.content) }
+        val realParts = main { home.parts }
+        val parts = main { Parts(home, pack) }
+        var built: View? = null
+        try {
+            main {
+                setParts(parts)
+                built = HomeBuilder.buildHome(home, pack, parts).also {
+                    it.id = View.NO_ID // Home's own tree has this id
+                    content.addView(it, ViewGroup.LayoutParams(1200, 600))
+                }
+                parts.start()
+            }
+            runner.waitForIdleSync()
+            main {
+                val views = collect(built!!) { it is TextView }.map { it as TextView }
+                check(views.size == cases.size) { "Built ${views.size} text views, not ${cases.size}" }
+                for ((i, case) in cases.withIndex()) {
+                    val (want, _) = case
+                    val v = views[i]
+                    check(kotlin.math.abs(v.letterSpacing - want) < 1e-4f) { "Text $i (${v.text}) has letterSpacing ${v.letterSpacing}, not $want" }
+                }
+                for (v in views.subList(6, 8)) {
+                    check(v.fontFeatureSettings == "tnum") { "Ticking text lost tnum: ${v.fontFeatureSettings}" }
+                }
+            }
+        } finally {
+            main {
+                setParts(realParts)
+                parts.stop()
+                built?.let { content.removeView(it) }
+            }
+            main { home.homeApps.first()?.requestFocus() }
         }
     }
 

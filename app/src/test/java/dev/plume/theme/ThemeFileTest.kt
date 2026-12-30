@@ -91,7 +91,7 @@ class ThemeFileTest {
     }
 
     @Test fun textSpacingOutsideItsLimitsOrNotANumberIsRefused() {
-        for (value in listOf("-0.11", "0.21", "\"0.1\"", "true")) {
+        for (value in listOf("-0.11", "0.21", "1e400", "-1e400", "\"0.1\"", "true")) {
             val error = assertThrows(ThemeException::class.java) {
                 column("""{"type":"text","text":"Hello","spacing":$value}""")
             }.message!!
