@@ -314,9 +314,11 @@ class ThemeInstallTest {
     @Test fun aSameReleaseReinstallKeepsItsFontsAndDropsANewerUnreadableZip() {
         installFont(1, 1)
         shown()
+        val zip = File(dir, "1.zip").readBytes()
         put(2, "broken".toByteArray())
         installFont(1, 5)
         assertFalse(File(dir, "2.zip").exists())
+        assertArrayEquals(zip, File(dir, "1.zip").readBytes())
         assertArrayEquals(PackageBuilder.font(1), fontInUse("body.ttf"))
         assertArrayEquals(PackageBuilder.font(11), fontInUse("title.ttf"))
         assertEquals("1", inUse())

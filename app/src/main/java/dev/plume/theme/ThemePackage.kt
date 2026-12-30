@@ -70,34 +70,28 @@ internal object ThemePackage {
             val there = releases(dir, app)
             // One that does not read counts as not there: it must not keep a good one out.
             val good = there.mapNotNull { release -> pack(file(dir, release), manifest.id, vocab)?.let { release to it } }
-            good.firstOrNull()?.let { (release, old) ->
-                if (manifest.release == release) {
-                    if (release == there.first()) return manifest // in use already: nothing changes
-                    // Same readable release with a newer unreadable file above it: keep this release and its fonts.
-                    val older = good.map { it.first }.filter { it < manifest.release }
-                    val before = older.firstOrNull { ok(dir, it).exists() && !isBad(dir, it, app) } ?: older.firstOrNull()
-                    for (r in there) if (r != manifest.release && r != before) {
-                        file(dir, r).delete()
-                        ok(dir, r).delete()
-                        bad(dir, r).delete()
-                        fontDir(dir, r).deleteRecursively()
-                    }
-                    return manifest
+            val existing = good.firstOrNull()
+            if (existing?.first == manifest.release) {
+                if (manifest.release == there.first()) return manifest // in use already: nothing changes
+                // Same readable release with a newer unreadable file above it: keep this release and its fonts.
+            } else {
+                if (existing != null) {
+                    val (release, old) = existing
+                    val failed = good.map { it.first }.filter { isBad(dir, it, app) }.maxOrNull()
+                    if (failed != null && !isBad(dir, release, app) && manifest.release <= failed) fail("Theme release $failed failed on this Plume, ${manifest.release} is not newer")
+                    if (manifest.release < release) fail("Theme release ${manifest.release} is older than the installed $release")
+                    val saved = settings(manifest.id).takeIf { pack(file(dir, release), manifest.id, vocab, it) != null }.orEmpty()
+                    keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, saved))
                 }
-                val failed = good.map { it.first }.filter { isBad(dir, it, app) }.maxOrNull()
-                if (failed != null && !isBad(dir, release, app) && manifest.release <= failed) fail("Theme release $failed failed on this Plume, ${manifest.release} is not newer")
-                if (manifest.release < release) fail("Theme release ${manifest.release} is older than the installed $release")
-                val saved = settings(manifest.id).takeIf { pack(file(dir, release), manifest.id, vocab, it) != null }.orEmpty()
-                keepsSettings(old, ThemeFile.parse(json(part), manifest.id, vocab, saved))
-            }
-            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
-            bad(dir, manifest.release).delete() // it stood for a file that no longer reads
-            installFonts(part, dir, manifest.release)
-            try {
-                Files.move(part.toPath(), file(dir, manifest.release).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-            } catch (e: IOException) {
-                fontDir(dir, manifest.release).deleteRecursively()
-                throw e
+                if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
+                bad(dir, manifest.release).delete() // it stood for a file that no longer reads
+                installFonts(part, dir, manifest.release)
+                try {
+                    Files.move(part.toPath(), file(dir, manifest.release).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                } catch (e: IOException) {
+                    fontDir(dir, manifest.release).deleteRecursively()
+                    throw e
+                }
             }
             val older = good.map { it.first }.filter { it < manifest.release }
             val before = older.firstOrNull { ok(dir, it).exists() && !isBad(dir, it, app) } ?: older.firstOrNull()

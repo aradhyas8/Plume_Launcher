@@ -40,9 +40,6 @@ import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.zip.ZipFile
 
-/** A device check that cannot run here; the runner logs it without counting a failure. */
-internal class AssumptionFailed(message: String) : RuntimeException(message)
-
 /**
  * Theme packages with Android's own ZIP, signature and picture code, which differ from the JVM's; the full table of
  * refusals is ThemePackageTest. Then an install, a start of Home with it, an update, and the Themes page with it. The package is the debug build's sample theme atlas under another id.
@@ -439,7 +436,7 @@ class InstalledThemeCheck(private val runner: Instrumentation) {
         val real = File("/system/fonts").listFiles().orEmpty().sortedBy { it.name }.firstNotNullOfOrNull { file ->
             if (!file.isFile || file.length() > ThemePackage.MAX_FONT) return@firstNotNullOfOrNull null
             runCatching { file.readBytes() }.getOrNull()?.takeIf { ThemeFont.isTrueType(it) }
-        } ?: throw AssumptionFailed("No static TrueType font of at most ${ThemePackage.MAX_FONT} bytes in /system/fonts")
+        } ?: error("No static TrueType font of at most ${ThemePackage.MAX_FONT} bytes in /system/fonts")
         val dir = File(ThemeAssets.folder(context), "installed")
         val parts = ThemePartsCheck(runner)
         val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)

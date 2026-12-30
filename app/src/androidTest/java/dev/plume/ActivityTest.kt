@@ -412,10 +412,6 @@ class ActivityTest : Instrumentation() {
         try {
             action()
             sendStatus(0, result)
-        } catch (e: AssumptionFailed) {
-            result.putString("stack", "skipped: ${e.message}")
-            android.util.Log.i("PlumeTest", "${result.getString("test")} skipped: ${e.message}")
-            sendStatus(0, result)
         } catch (e: Throwable) {
             failures++
             result.putString("stack", e.stackTraceToString().take(6000)) // a StackOverflowError's own trace is too big for the status
