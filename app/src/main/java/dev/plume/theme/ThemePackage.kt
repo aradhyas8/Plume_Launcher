@@ -54,17 +54,19 @@ internal object ThemePackage {
      * It must read with those too, unless the release in use does not either: then the user has the start values already.
      * One older release stays, for a Home that still shows it and as the one to go back to: the newest that was on screen.
      * A release that failed on this [app] is refused while an older one works.
+     * [expected] is the id and release that were asked for; another package is refused before anything changes.
      * Slow: never on the UI thread. For the rest see [check].
      */
     @Synchronized
     fun install(
         input: InputStream, root: File, keys: List<PublicKey>, bundled: Set<String>, app: Int, vocab: Vocab,
-        settings: (String) -> Map<String, String>, imageSize: (InputStream) -> Pair<Int, Int>?,
+        settings: (String) -> Map<String, String>, imageSize: (InputStream) -> Pair<Int, Int>?, expected: Pair<String, Int>? = null,
     ): ThemeManifest {
         if (!root.isDirectory && !root.mkdirs()) throw IOException("Cannot create $root")
         val part = File(root, "package.part") // always this name: what a power cut left is written over
         try {
             val manifest = check(input, part, keys, bundled, app, vocab, imageSize)
+            if (expected != null && expected != (manifest.id to manifest.release)) fail("Theme package is ${manifest.id} release ${manifest.release}, not ${expected.first} release ${expected.second}")
             val dir = File(root, manifest.id)
             sweepFonts(dir)
             val there = releases(dir, app)
