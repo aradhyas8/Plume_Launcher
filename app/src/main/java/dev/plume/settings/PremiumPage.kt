@@ -168,12 +168,12 @@ private class PremiumPage(private val home: MainActivity) {
                 openThemes = true
                 show(listOfNotNull(owner, home.getString(R.string.premium_installing, n, missing.size)))
             }
-        }) { input ->
-            ThemePackage.install(input, folder, keys, bundled, app, vocab, { themeSettings(prefs.all, it) }) { picture ->
+        }) { theme, input ->
+            ThemePackage.install(input, folder, keys, bundled, app, vocab, { themeSettings(prefs.all, it) }, { picture ->
                 val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeStream(picture, null, size)
                 if (size.outWidth > 0) size.outWidth to size.outHeight else null
-            }
+            }, expected = theme.id to theme.release)
         }
         val result = if (missing.isEmpty()) home.getString(R.string.premium_nothing_new) else home.getString(R.string.premium_installed, done, missing.size)
         val update = if (themes.needsUpdate) home.getString(R.string.premium_needs_update) else null

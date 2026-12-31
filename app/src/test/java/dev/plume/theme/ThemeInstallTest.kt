@@ -37,8 +37,8 @@ class ThemeInstallTest {
 
     private fun packed(release: Int, states: String = size) = PackageBuilder.sign(PackageBuilder.zip(files(release, states)), key.private)
 
-    private fun install(input: InputStream, saved: Map<String, String> = emptyMap()) =
-        ThemePackage.install(input, root, listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { id -> if (id == "sample") saved else error(id) }) { 8 to 8 }
+    private fun install(input: InputStream, saved: Map<String, String> = emptyMap(), expected: Pair<String, Int>? = null) =
+        ThemePackage.install(input, root, listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { id -> if (id == "sample") saved else error(id) }, { 8 to 8 }, expected)
 
     private fun install(release: Int, states: String = size) = install(packed(release, states).inputStream())
 
@@ -51,7 +51,7 @@ class ThemeInstallTest {
 
     private fun installFont(release: Int, mark: Int) =
         ThemePackage.install(PackageBuilder.sign(PackageBuilder.zip(fontFiles(release, mark)), key.private).inputStream(), root,
-            listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { emptyMap() }) { 8 to 8 }
+            listOf(key.public), setOf("classic"), app, ThemeFileTest.VOCAB, { emptyMap() }, { 8 to 8 })
 
     private fun fontInUse(name: String) = ThemePackage.installed(dir, app)?.let { ThemePackage.fontFile(it, name)?.readBytes() }
 
@@ -322,6 +322,16 @@ class ThemeInstallTest {
         assertArrayEquals(PackageBuilder.font(1), fontInUse("body.ttf"))
         assertArrayEquals(PackageBuilder.font(11), fontInUse("title.ttf"))
         assertEquals("1", inUse())
+    }
+
+    @Test fun aPackageThatIsNotTheOneAskedForIsRefused() {
+        install(1)
+        val release2 = packed(2)
+        refused("not sample release 3") { install(release2.inputStream(), expected = "sample" to 3) }
+        assertEquals("1", inUse())
+        assertEquals(setOf("1.zip"), there())
+        install(release2.inputStream(), expected = "sample" to 2)
+        assertEquals("2", inUse())
     }
 
     @Test fun aFailedZipMoveLeavesNoFontsForTheRelease() {

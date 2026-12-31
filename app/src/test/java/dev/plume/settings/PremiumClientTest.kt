@@ -37,8 +37,8 @@ class PremiumClientTest {
 
     private fun PremiumClient.install(root: File, vararg themes: Pair<String, Int>, stopped: () -> Boolean = { false }, isFull: (IOException) -> Boolean = { false }): Pair<Int, List<Int>> {
         val steps = ArrayList<Int>()
-        val done = install(themes.map { PremiumClient.Theme(it.first, it.second) }, stopped, isFull, { steps += it }) { input ->
-            ThemePackage.install(input, root, listOf(key.public), emptySet(), app, ThemeFileTest.VOCAB, { emptyMap() }) { 8 to 8 }
+        val done = install(themes.map { PremiumClient.Theme(it.first, it.second) }, stopped, isFull, { steps += it }) { theme, input ->
+            ThemePackage.install(input, root, listOf(key.public), emptySet(), app, ThemeFileTest.VOCAB, { emptyMap() }, { 8 to 8 }, expected = theme.id to theme.release)
         }
         return done to steps
     }
@@ -98,14 +98,15 @@ class PremiumClientTest {
                 "/v1/themes/cut/1" -> pack("cut", 1).let { Reply(200, it.copyOf(it.size - 20), declaredLength = it.size) }
                 "/v1/themes/fake/1" -> Reply(200, "not a package")
                 "/v1/themes/other/2" -> Reply(200, pack("other", 1)) // another release than the list said
+                "/v1/themes/swap/1" -> Reply(200, pack("stranger", 1)) // another theme than the list said
                 "/v1/themes/last/3" -> Reply(200, pack("last", 3))
                 else -> Reply(404, "{}")
             }
         }.use { server ->
-            val (done, steps) = PremiumClient(server.base, secret, app).install(root, "good" to 1, "cut" to 1, "gone" to 1, "fake" to 1, "other" to 2, "last" to 3)
+            val (done, steps) = PremiumClient(server.base, secret, app).install(root, "good" to 1, "cut" to 1, "gone" to 1, "fake" to 1, "other" to 2, "swap" to 1, "last" to 3)
             assertEquals(2, done)
-            assertEquals((1..6).toList(), steps)
-            for ((id, there) in mapOf("good" to true, "cut" to false, "fake" to false, "last" to true)) assertEquals(id, there, ThemePackage.installed(File(root, id), app) != null)
+            assertEquals((1..7).toList(), steps)
+            for ((id, there) in mapOf("good" to true, "cut" to false, "fake" to false, "last" to true, "other" to false, "swap" to false, "stranger" to false)) assertEquals(id, there, ThemePackage.installed(File(root, id), app) != null)
         }
     }
 
