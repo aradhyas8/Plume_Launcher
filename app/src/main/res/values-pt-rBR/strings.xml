@@ -138,6 +138,8 @@
     <string name="power_needs_home">Ative o botão Início</string>
     <string name="power_menu_failed">Esta TV não abre o menu de energia.</string>
     <string name="move">Mover</string>
+    <string name="group">Grupo</string>
+    <string name="no_group">Sem grupo</string>
     <string name="remove_from_row">Remover da fileira</string>
     <string name="removed_from_row">Removido da fileira. Ainda está em Todos os apps.</string>
     <string name="app_info">Informações do app</string>

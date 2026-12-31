@@ -52,6 +52,7 @@ internal object ThemeSchema {
     val STATE_KEYS = setOf("values", "from", "setting", "focus")
     val SETTING_KEYS = setOf("title", "labels", "help", "icon", "only")
     val ONLY_KEYS = setOf("state", "value", "label")
+    val APP_GROUP_KEYS = setOf("id", "title")
     val WHEN_KEYS = setOf("if", "set")
 
     val STYLE_KEYS = setOf("type", "space", "shape", "focus", "font", "settings", "menus", "allApps")
@@ -96,7 +97,7 @@ internal object ThemeSchema {
 
     val LIVE_TEXT = setOf(
         "clock.time", "clock.date", "clock.hour1", "clock.hour2", "clock.minute1", "clock.minute2",
-        "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "network.connected",
+        "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "timer.state", "network.connected",
         "apps.count", "apps.selected", "inputs.count", "inputs.selected", "inputs.names", "controls.count", "controls.selected", "item.name",
         "item.episode", "item.left", "item.started", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
         "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area", "menu.open",
@@ -108,8 +109,10 @@ internal object ThemeSchema {
     /** The live pictures that are a photo or a poster, not an icon. */
     val LIVE_PHOTOS = setOf("item.picture", "show.picture", "item.banner")
 
+    /** The timer actions, for a node's action only; never in a control list. */
+    val TIMER_ACTS = setOf(Act.START_TIMER, Act.ADD_TIMER, Act.TOGGLE_TIMER, Act.STOP_TIMER, Act.CUSTOM_TIMER)
     /** Actions that are a name alone. */
-    val PLAIN_ACTS = Act.entries - setOf(Act.SET, Act.NEXT, Act.OPEN)
+    val PLAIN_ACTS = Act.entries - setOf(Act.SET, Act.NEXT, Act.OPEN) - TIMER_ACTS
     /** Actions a control list can run: plain names except close. */
     val CONTROL_ACTS = PLAIN_ACTS - Act.CLOSE
 

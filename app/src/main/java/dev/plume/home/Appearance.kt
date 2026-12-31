@@ -100,6 +100,7 @@ internal fun MainActivity.applyTheme(mode: Boolean = modeNow()) {
     layout.appsTitle?.textSize = look.type.appsTitleSize.toFloat()
     layout.watchTitle?.textSize = look.type.rowTitleSize.toFloat()
     layout.rowLabel?.textSize = look.type.tileLabelSize.toFloat()
+    layout.groupRow?.let { row -> for (i in 0 until row.childCount) (row.getChildAt(i) as? TextView)?.textSize = look.type.tileLabelSize.toFloat() }
     applyClockFormats()
     for (v in layout.clock.inkViews + listOfNotNull(layout.appsTitle, layout.watchTitle, layout.allAppsTitle, layout.rowLabel)) v.setTextColor(fg)
     iconInk = fg

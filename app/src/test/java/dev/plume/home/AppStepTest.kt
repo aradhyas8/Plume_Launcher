@@ -24,6 +24,20 @@ class AppStepTest {
         assertEquals(-1, appStep(7, KeyEvent.KEYCODE_DPAD_RIGHT, 8, Items.ROW, perRow = 4))
     }
 
+    @Test fun aHeldAppMovesOnlyInsideItsOwnGroup() {
+        val ids = listOf("watch", "watch", null, "kids", "kids")
+        assertEquals(1, groupStep(0, KeyEvent.KEYCODE_DPAD_RIGHT, ids))
+        assertEquals(0, groupStep(1, KeyEvent.KEYCODE_DPAD_LEFT, ids))
+        assertEquals(-1, groupStep(1, KeyEvent.KEYCODE_DPAD_RIGHT, ids))
+        assertEquals(-1, groupStep(2, KeyEvent.KEYCODE_DPAD_LEFT, ids))
+        assertEquals(-1, groupStep(2, KeyEvent.KEYCODE_DPAD_RIGHT, ids))
+        assertEquals(-1, groupStep(3, KeyEvent.KEYCODE_DPAD_LEFT, ids))
+        assertEquals(4, groupStep(3, KeyEvent.KEYCODE_DPAD_RIGHT, ids))
+        assertEquals(-1, groupStep(4, KeyEvent.KEYCODE_DPAD_RIGHT, ids))
+        assertEquals(-1, groupStep(0, KeyEvent.KEYCODE_DPAD_UP, ids))
+        assertEquals(-1, groupStep(9, KeyEvent.KEYCODE_DPAD_RIGHT, ids))
+    }
+
     @Test fun aColumnStepsUpAndDownAndStopsAtBothEnds() {
         assertEquals(2, appStep(1, KeyEvent.KEYCODE_DPAD_DOWN, 4, Items.COLUMN))
         assertEquals(1, appStep(2, KeyEvent.KEYCODE_DPAD_UP, 4, Items.COLUMN))

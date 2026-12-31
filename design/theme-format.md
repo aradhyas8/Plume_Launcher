@@ -129,6 +129,7 @@ refused.
 | | `paged` | `true`, `false` | none | `items` = `row` |
 | | `maxRows` | `all` (default), `1`-`4` | `app_rows` | `paged` is `true` |
 | | `all` | `true`, `false` | none | always |
+| | `groups` | 2–6 `{ "id", "title" }`; ids match `id` and are unique; `title` may be `@name` | none | `items` = `row`, without `paged` or `all` |
 | `cards` | `show` | `always`, `down`, `never` | `row_show` | always |
 | | `rows` | `mixed`, `title`, `stack` | `cards_rows` | always |
 | | `drop` | `true`, `false` | `row_drop` | parent is `row` or `column` |
@@ -153,6 +154,12 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
 - `all`: after the apps the user keeps on Home come the others that All apps lists, by name (mobile apps only while
   All apps shows them). The user moves and takes out
   only the first ones. With `false`, the default, Home shows only those.
+- `groups`: named groups for a row of apps. Hold OK on a Home app, select **Group**, then a group or **No group**.
+  Groups are saved by id in `app_groups` as `package=id,package=id`; an id the theme lacks counts as no group and is
+  kept. Inputs cannot have a group. Home places groups in the theme's order, then apps without a group. The first tile
+  of each later group has a 44 dp start margin in place of `gridGap`, and a group name stands above its first tile,
+  aligned with the group and scrolling with the row. Without a grouped app on Home the row is as without `groups`.
+  A held app moves only inside its own group. Groups work inside a settings `when` like other keys of `apps`.
 - `cover`: once the selection rests (300 ms) the selected show's picture, as it is or blurred, stands in for the wallpaper,
   and text colours and glass follow it. Without a show or a picture the wallpaper stays. `wallpaperBlur` is the wallpaper
   itself, blurred (a video's first frame). `when` on `cards` may change `cover`, and only that, while the theme runs, by
@@ -216,6 +223,9 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `panel` | | `edge`, `float` (only with `view: "wide"`) | `edge` |
 | | `focus` | | `glass`, `solid`, `white` | `glass` |
 | `menus` | | | `above`, `beside` | `above` |
+
+`space`, `shape` and `focus` each accept a `when` list like a node. Its tests may only be settings and states with `from`, and
+its `set` may hold only keys of that group. It is decided while the file is read; other tests are refused.
 
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
@@ -606,7 +616,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 |---|---|
 | clock | `clock.time`, `clock.date` (the user's formats), `clock.hour1`, `clock.hour2`, `clock.minute1`, `clock.minute2` (one digit each; `hour1` is missing at 9:41 in 12-hour) |
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
-| timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
+| timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false, `timer.state` (`none`, `running`, `paused`, `done`) |
 | network | `network.connected` true / false, `network.icon` |
 | lists | `apps.count` (the apps that are drawn), `apps.selected`, `inputs.count`, `inputs.selected`, `inputs.names` (the inputs that are on, also ones a theme hides from its list, with commas; missing without one), `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
@@ -650,6 +660,9 @@ A node that has a live entry that sets `visible` is built and shown or hidden.
 `openAllApps`, `openRecentApps`, `openInputs`, `openTimer`, `openNetwork`, `openPlumeSettings`, `openTvSettings`,
 `startScreensaver`, `openPower` (the TV's power menu, or an offer to turn on the Home button; it opens from the pressed control, so a theme with no top bar can use it), `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
 round to the first), `open:<panel>` and `close` (§20). `openInputs` is usable only with inputs and `nextShowList` only with the `cards` component.
+`startTimer:<minutes>` (1–600), `addTimer:<minutes>` (1–60), `toggleTimer` (pauses a running timer, resumes a paused one,
+else does nothing), `stopTimer` and `customTimer` (Plume's page for a timer of any length) are for a node's `action`
+only; a control list does not take them.
 A `set` or `next` on a setting saves it and builds Home again on the same screen, with focus where it was; on a plain state it updates the views.
 
 ## 17. The samples

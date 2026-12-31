@@ -85,7 +85,8 @@ internal fun MainActivity.fitInk(fade: Boolean = true) {
         if (v === layout.vpnIndicator) v.setColorFilter(iconInk) else paintTopIcon(v)
         iconShadow(v)
     }
-    val names = layout.nameRow?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }.orEmpty()
+    val groupNames = layout.groupRow?.let { row -> (0 until row.childCount).mapNotNull { row.getChildAt(it) as? TextView } }.orEmpty()
+    val names = layout.nameRow?.let { row -> (0 until row.childCount).map { row.getChildAt(it) as TextView } }.orEmpty() + groupNames
     // Measured over the whole row, so the On focus name keeps one colour as it moves from tile to tile.
     appsInk = inkBehind(names + listOfNotNull(layout.appScroll))
     for (v in names) ink(v, appsInk, fade = fade)

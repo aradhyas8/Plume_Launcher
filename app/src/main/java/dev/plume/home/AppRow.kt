@@ -1,6 +1,7 @@
 package dev.plume.home
 
 import dev.plume.theme.AUTO_COLUMNS
+import dev.plume.theme.AppGroup
 import dev.plume.theme.Component
 import dev.plume.theme.Node
 import dev.plume.theme.Prop
@@ -21,6 +22,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -108,6 +110,17 @@ internal fun appStep(at: Int, key: Int, count: Int, items: Items, perRow: Int = 
     }
 }
 
+/** Where Left/Right moves tile [at] among tiles with group ids [ids]: only inside its own group, -1 at its edge. */
+internal fun groupStep(at: Int, key: Int, ids: List<String?>): Int {
+    if (at !in ids.indices) return -1
+    val to = when (key) {
+        KeyEvent.KEYCODE_DPAD_LEFT -> at - 1
+        KeyEvent.KEYCODE_DPAD_RIGHT -> at + 1
+        else -> return -1
+    }
+    return to.takeIf { it in ids.indices && ids[it] == ids[at] } ?: -1
+}
+
 /** Column [at] of a row of [from] tiles, moved to the nearest column of a row of [to] tiles, by [align]. */
 internal fun nearestColumn(at: Int, from: Int, to: Int, across: Int, align: String): Int {
     fun space(k: Int) = when (align) {
@@ -140,6 +153,12 @@ internal const val ICON_ROW_GAP = 6
 
 /** The standard home row's width in dp at 960 dp: the box the reference tile sizes come from. */
 internal const val REF_ROW_DP = 864
+
+/** The wide start margin of the first tile of each later app group, in place of `gridGap`, in dp. */
+internal const val GROUP_GAP = 44
+
+/** The height of the group names row, in dp: the same line as the row label. */
+internal const val GROUP_NAME_HEIGHT = 20
 
 /** How long a paged apps row takes to turn to another of its rows. */
 private const val TURN_MS = 250L
@@ -208,6 +227,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
     private val paged = rows != null
     /** `apps.all`: the first [kept] tiles are the apps on Home, which can be moved and taken out; the rest follow by name. */
     internal val all = appsNode?.all == true
+    private val themeGroups = appsNode?.groups.orEmpty()
+    /** True when at least one app on Home has a group of the theme now. */
+    private var groupsShown = false
+    /** The effective group of each tile in the row, in order; null for an app without one. */
+    private var groupIds: List<String?> = emptyList()
     internal var kept = 0
         private set
     /** The row on show, or in a grid the row of the last app, from 0; else it stays 0. */
@@ -255,10 +279,16 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     }
                     // A custom item bakes no row scale into itself, so it is only resized.
                     if (!custom && rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
-                    else for (i in 0 until host.childCount) {
-                        val tile = host.getChildAt(i)
-                        val w = rowWidth(i)
-                        if (tile.layoutParams.width != w) tile.layoutParams = tile.layoutParams.apply { width = w }
+                    else {
+                        var resized = false
+                        for (i in 0 until host.childCount) {
+                            val tile = host.getChildAt(i)
+                            val w = rowWidth(i)
+                            if (tile.layoutParams.width == w) continue
+                            tile.layoutParams = tile.layoutParams.apply { width = w }
+                            resized = true
+                        }
+                        if (resized) showGroupNames(groupIds) // the names are as wide as their tiles
                     }
                     return@addOnLayoutChangeListener
                 }
@@ -298,7 +328,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         val bottom = box(tile).bottom - over
         val above = a.layout.clock.inkViews.filter { it.visibility == View.VISIBLE && it.width > 0 }
             .map { box(it).bottom }.filter { it < bottom }.maxOrNull() ?: return
-        val height = fitCard(cardHeight, bottom - above - a.dp(LIFT_CLEAR), a.dp(76)) { reach(tile.width, it) }
+        val height = fitCard(cardHeight, bottom - above - a.dp(LIFT_CLEAR) - groupNamesHeight(), a.dp(76)) { reach(tile.width, it) }
         for (i in 0 until appTileCount()) host!!.getChildAt(i).let { t ->
             if (t.layoutParams.height == height) return@let
             t.layoutParams = t.layoutParams.apply { this.height = height }
@@ -427,6 +457,26 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
 
     internal fun sortedApps(): List<App> = with(a) { sortApps(listed(), prefs, { it.pkg }, { it.label }) }
 
+    internal fun hasGroups() = themeGroups.isNotEmpty()
+
+    internal fun groups(): List<AppGroup> = themeGroups
+
+    internal fun assignedGroups(): Map<String, String> = appGroups(a.prefs.getString("app_groups", null))
+
+    internal fun setGroup(pkg: String, id: String?) {
+        val assigned = assignedGroups().toMutableMap()
+        if (id == null) assigned.remove(pkg) else assigned[pkg] = id
+        a.prefs.edit().putString("app_groups", appGroupsText(assigned)).apply()
+    }
+
+    private fun groupNamesHeight(): Int {
+        val row = a.layout.groupRow ?: return 0
+        if (row.visibility != View.VISIBLE || row.childCount == 0) return 0
+        val lp = row.layoutParams as? LinearLayout.LayoutParams
+        val height = if (row.height > 0) row.height else a.dp(GROUP_NAME_HEIGHT)
+        return height + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0)
+    }
+
     /**
      * Every app, logo only, on the same 8-column grid as the Continue Watching cards (one card = two
      * tiles), so 8 show at once and the row scrolls for the rest. All apps and Settings are in the top bar.
@@ -442,7 +492,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         with(a) {
             val content = host?.parent as? View ?: return
             (content.layoutParams as FrameLayout.LayoutParams).gravity =
-                if (!paged && appTileCount() > rowTiles()) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
+                if (!paged && (appTileCount() > rowTiles() || groupsShown)) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
             content.requestLayout()
             val align = rowAlign()
             rows?.align = align
@@ -495,14 +545,21 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val lastTag = lastApp?.tag as? String // the rebuilt row remembers the same app, even when focus is elsewhere
             if (custom) for (i in 0 until appRow.childCount) parts?.release(appRow.getChildAt(i))
             appRow.removeAllViews()
+            layout.groupRow?.let { it.removeAllViews(); it.visibility = View.GONE }
             (appRow as? GridLayout)?.columnCount = columns // after removeAllViews: GridLayout rejects a count below its children's
             val hidden = rowHiddenSet()
             val nameMode = rowNames()
             val mobile = showMobileApps()
             val onHome = { app: App -> inRow(app.pkg, hidden, app.extra) }
             val shown = rowApps(sortedApps(), all, onHome, { mobile || !it.extra }) { it.label }
-            kept = if (all) shown.count(onHome) else shown.size
-            val drawn = shown.take(visibleAppCount(shown.size, columns, maxRows().takeUnless { editing }))
+            val assigned = if (themeGroups.isEmpty()) emptyMap() else assignedGroups()
+            val ordered = sortByGroups(shown, themeGroups, assigned) { it.pkg }
+            val appGroupIds = ordered.map { appGroupOf(it.pkg, themeGroups, assigned) }
+            kept = if (all) ordered.count(onHome) else ordered.size
+            val drawn = ordered.take(visibleAppCount(ordered.size, columns, maxRows().takeUnless { editing }))
+            val drawnGroups = appGroupIds.take(drawn.size)
+            groupsShown = themeGroups.isNotEmpty() && drawnGroups.any { it != null }
+            groupIds = if (groupsShown) drawnGroups else emptyList()
             val tiles = drawn.map {
                 if (itemNode != null) return@map customTile(it, itemNode)
                 // A banner in an icon-size column fills the line, as its picture carries the name.
@@ -519,7 +576,11 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             tiles.forEachIndexed { i, t ->
                 t.id = View.generateViewId()
                 val params = if (items == Items.ROW) {
-                    LinearLayout.LayoutParams(rowWidth(i), tileH).apply { if (if (paged) i % columns > 0 else i > 0) marginStart = gap }
+                    LinearLayout.LayoutParams(rowWidth(i), tileH).apply {
+                        if (if (paged) i % columns > 0 else i > 0) {
+                            marginStart = if (groupsShown && drawnGroups[i] != drawnGroups[i - 1]) dp(GROUP_GAP) else gap
+                        }
+                    }
                 } else {
                     GridLayout.LayoutParams(GridLayout.spec(i / columns), GridLayout.spec(i % columns)).apply {
                         this.width = itemWidth(i % columns)
@@ -545,6 +606,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             }
             lastApp = lastTag?.let { viewFor(it) }
             if (custom) lastApp?.let { parts?.itemFocus(it, it.isFocused, true) }
+            showGroupNames(drawnGroups)
             showNames()
             alignRow()
             // Paged, it stays on the row of the last app, or goes at once to the one a recreate brings focus back to.
@@ -695,6 +757,48 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             null
         } }
 
+    /** The group names above the row: one label per non-empty group, aligned with its tiles and scrolling with them. */
+    private fun showGroupNames(ids: List<String?>) {
+        val row = a.layout.groupRow ?: return
+        row.removeAllViews()
+        if (!groupsShown) {
+            row.visibility = View.GONE
+            return
+        }
+        val appRow = host ?: return
+        val labels = themeGroups.mapNotNull { group ->
+            val first = ids.indexOf(group.id)
+            if (first < 0) return@mapNotNull null
+            var last = first
+            while (last + 1 < ids.size && ids[last + 1] == group.id) last++
+            Triple(group, first, last)
+        }
+        labels.forEach { (group, first, last) ->
+            var width = 0
+            for (i in first..last) {
+                val lp = appRow.getChildAt(i).layoutParams as LinearLayout.LayoutParams
+                width += lp.width + if (i > first) lp.marginStart else 0
+            }
+            val firstLp = appRow.getChildAt(first).layoutParams as LinearLayout.LayoutParams
+            val label = TextView(a).apply {
+                text = group.title
+                textSize = a.look.type.tileLabelSize.toFloat()
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                includeFontPadding = false
+                isFocusable = false
+                a.ink(this, a.appsInk)
+            }
+            row.addView(label, LinearLayout.LayoutParams(width, a.dp(GROUP_NAME_HEIGHT)).apply { marginStart = firstLp.marginStart })
+        }
+        // Clear of a tile while it is moved, and no further from the row than that.
+        val tile = appRow.getChildAt(0).layoutParams
+        (row.layoutParams as LinearLayout.LayoutParams).bottomMargin =
+            if (tile.height > 0) minOf(a.dp(BLEED_TOP), reach(tile.width, tile.height.toFloat()).toInt() + a.dp(2)) else a.dp(BLEED_TOP)
+        row.visibility = View.VISIBLE
+    }
+
     /** "App names: Always": a name under every tile, same width and gap as the tiles, so they line up. */
     internal fun showNames() {
         with(a) {
@@ -787,7 +891,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         val apps = box(scroll)
         val left = apps.left + scroll.paddingLeft
         val lift = first()?.let { reach(it.width, it.height.toFloat()) } ?: 0f
-        val above = Point(left, apps.top + scroll.paddingTop - lift.toInt() - gap - h)
+        val top = apps.top + scroll.paddingTop - if (groupNamesHeight() > 0) 0 else lift.toInt()
+        val above = Point(left, top - gap - h)
         val bar = a.layout.topBar?.takeIf { it.isShown && it.width > 0 }?.let(::box)
         val free = above.y >= 0 && (a.layout.clock.inkViews + a.layout.topIcons.values +
             listOfNotNull(a.findViewById(R.id.cue), a.layout.watchTitle, a.homeCards.host))
@@ -852,7 +957,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             if (e.keyCode in EDIT_KEYS) {
                 // A held app moves among the apps on Home only: the others have no order of their own.
                 val count = if (grabbed === v) kept else appTileCount()
-                val j = appStep(i, e.keyCode, count, items, columns, paged, align = rowAlign(), total = appTileCount())
+                val j = if (grabbed === v && groupsShown) groupStep(i, e.keyCode, groupIds)
+                    else appStep(i, e.keyCode, count, items, columns, paged, align = rowAlign(), total = appTileCount())
                 if (j !in 0 until count) return true
                 if (grabbed === v) {
                     swapChildren(row, i, j)

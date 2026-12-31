@@ -115,6 +115,8 @@
     <string name="power_needs_home">Activez le bouton Accueil</string>
     <string name="power_menu_failed">Ce téléviseur n\'ouvre pas le menu d\'alimentation.</string>
     <string name="move">Déplacer</string>
+    <string name="group">Groupe</string>
+    <string name="no_group">Aucun groupe</string>
     <string name="remove_from_row">Retirer de la ligne</string>
     <string name="removed_from_row">Retirée de la ligne. Elle reste dans Toutes les applis.</string>
     <string name="app_info">Infos sur l\'appli</string>

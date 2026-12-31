@@ -35,6 +35,8 @@ Live style tokens (all optional; out-of-range numbers clamp):
 | `shape` | `tileRadius`, `cardRadius` (dp) | 0–32 | 8, 8 |
 | `focus` | `lift` (scale), `rise` (dp), `duration` (ms) | 1.0–1.25, 0–16, 0–500 | 1.08, 4, 160 |
 
+`space`, `shape` and `focus` groups take a setting `when` like a node (`theme-format.md` §6).
+
 Bundled pack reference geometry at 960×540 dp:
 
 | Pack | Layout | Geometry |
@@ -150,6 +152,14 @@ Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
 (`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
 center-cropped; missing/too-small system banners fall back to the normal tile.
 
+**App groups (`apps.groups`).** A row of 2–6 named groups (`{id,title}`) shows apps in the theme's order, then apps
+without a group. Hold OK on a Home app and select **Group** to pick a group or **No group**; the choice is saved by id
+in `app_groups` (`package=id,package=id`). An unknown id counts as no group and stays saved; inputs get no menu entry.
+Each later non-empty group starts with a 44 dp margin in place of `gridGap`; names above the tiles use
+`tileLabelSize`, `appsInk`, align with the group, ellipsize to it, clear a lifted tile by the 24 dp bleed, and scroll
+with the row. No grouped app on Home leaves the row unchanged. A held app moves only inside its own group. Backup
+saves, checks and restores `app_groups`.
+
 **Home membership.** An app is on Home unless it was removed with **Choose apps**
 (`row_hidden`); extra apps start out of the row. **Add new apps to Home**
 (`auto_add_apps`, default on) applies only to newly discovered packages: when
@@ -214,7 +224,8 @@ the existing column behaviour.
   leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
   geometry; Right on the last tile leaves from the grid's right edge, however
   short its row, and stays when nothing is there. Editing traps focus in the group, swaps grabbed tile with its
-  LayoutParams, OK places/grabs, Back ends/saves order. The grabbed tile stays
+  LayoutParams, OK places/grabs, Back ends/saves order. With `groups`, a held app moves only inside its own
+  group and stops at the group edge. The grabbed tile stays
   opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
   room above it ends (a Rail banner rises about 3 dp). Its name below the row
   hides while it moves. The hint lies over Home, outside the theme tree, so no
@@ -235,6 +246,7 @@ the existing column behaviour.
 | `apps.rowSize` | `standard`, `large`, `largest`; row or icon-size column banners | `standard` | `row_size` | Yes |
 | `apps.align` | `left`, `centre`, `right`; only row | `left` | `row_align` | Yes |
 | `apps.names` | `focus`, `always`, `never` | `focus` | `names` | Yes |
+| `apps.groups` | 2–6 `{id,title}`; `row` only, without `paged` or `all` | none | — | — |
 | `style.*` for apps | `gridGap`, `tileRadius`, `tileLabelSize`, `appsTitleSize`, `focus.*` | See §1 | — | — |
 
 - **Dependencies and limitations:** **Limited** — only gap/radius/label
@@ -452,12 +464,12 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 | `list` | Inputs or a set of Plume's controls as items of the author's look (row, column or grid) | Each item |
 
 - **Controls.** A node with `action` (row, column, stack or any part except `list`) is a control: it takes focus, OK
-  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. No control inside a
+  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. A node's `action` also takes `startTimer:<minutes>`, `addTimer:<minutes>`, `toggleTimer`, `stopTimer` and `customTimer`; a control list does not. While a theme's panel is open, a started timer does not move focus out of it. No control inside a
   control; a control holds no component or `list`. Its spoken name is `label`, else the first text inside.
 - **Items.** `apps.item` and `list.item` are one node each, at most 13 nodes; `apps.item` is refused with `iconSize`.
   The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
   Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
-- **Live values.** Clock, weather, timer, network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
+- **Live values.** Clock, weather, timer (`timer.left`, `timer.progress`, `timer.running`, `timer.state`: `none`, `running`, `paused`, `done`), network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
   unowned `ink` texts in one parent container share one wallpaper measurement; separate parents can still differ. A
   tick changes the text of the view without laying Home out again when the new text keeps the same width (tnum
   clock/timer digits); width-changing updates still lay out.

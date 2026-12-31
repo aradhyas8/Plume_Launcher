@@ -63,7 +63,7 @@ internal fun MainActivity.onHold(v: View) {
             homeApps.putInRow(tag, true)
             homeApps.saveOrder(listOf(tag) + homeApps.sortedApps().map { it.pkg }.filter { it != tag })
             closeAllApps()
-            homeApps.host?.getChildAt(0)?.requestFocus() // show the app just pinned
+            (homeApps.viewFor(tag) ?: homeApps.host?.getChildAt(0))?.requestFocus() // show the app just pinned
         }
         v.parent === layout.topBar -> homeTop.topMenu(v)
         v.parent === homeApps.host -> appMenu(v)
@@ -99,6 +99,7 @@ internal fun MainActivity.appMenu(v: View) {
         settings,
     ) else listOfNotNull(
         if (!own) null else AppAction(R.drawable.ms_swap_horiz, getString(R.string.move)) { homeApps.startEdit(grab = v, once = true) },
+        if (!own || !homeApps.hasGroups() || pkg.startsWith(HDMI)) null else AppAction(R.drawable.ms_folder, getString(R.string.group)) { groupMenu(v, pkg) },
         if (pkg.startsWith(HDMI)) null else AppAction(R.drawable.ms_add_photo_alternate, getString(R.string.change_app_picture)) {
             appPictures(pkg, v.contentDescription.toString())
         },
@@ -118,6 +119,19 @@ internal fun MainActivity.appMenu(v: View) {
         settings,
     )
     if (homeApps.iconColumn()) columnActions(v, actions) else holdMenu(v, actions.map { it.name to it.run }, icons = actions.map { it.icon })
+}
+
+/** The Group entry of a Home app's menu: choose one of the theme's groups or No group. */
+private fun MainActivity.groupMenu(v: View, pkg: String) {
+    val groups = homeApps.groups()
+    fun pick(id: String?) {
+        homeApps.setGroup(pkg, id)
+        homeApps.renderApps()
+        homeApps.viewFor(pkg)?.requestFocus()
+    }
+    val items = groups.map { group -> group.title to { pick(group.id) } } +
+        (getString(R.string.no_group) to { pick(null) })
+    holdMenu(v, items)
 }
 
 /** Apps the user installed, and system apps that have an update on top. Never Plume or an HDMI tile. */

@@ -20,6 +20,8 @@ import dev.plume.MainActivity.Companion.HDMI
 import dev.plume.allapps.clearTaskOnLaunch
 import dev.plume.home.focusKey
 import dev.plume.remote.Remap
+import dev.plume.theme.AppGroup
+import dev.plume.theme.ThemeFile
 import java.lang.ref.WeakReference
 
 private val TV_SETTINGS = setOf("com.android.settings", "com.android.tv.settings")
@@ -139,6 +141,39 @@ internal fun <T> sortApps(listed: List<T>, prefs: SharedPreferences, pkg: (T) ->
     return listed.sortedWith(compareBy<T> {
         order.indexOf(pkg(it)).let { i -> if (i >= 0) i else if (pkg(it).startsWith(HDMI)) -1 else Int.MAX_VALUE }
     }.then(byDefault))
+}
+
+private val APP_GROUP_PKG = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
+
+/** Reads the `app_groups` preference text: `package=id` pairs separated by commas. Bad entries are ignored. */
+internal fun appGroups(text: String?): Map<String, String> {
+    if (text.isNullOrEmpty()) return emptyMap()
+    val out = LinkedHashMap<String, String>()
+    for (part in text.split(',')) {
+        val at = part.indexOf('=')
+        if (at <= 0 || at == part.length - 1) continue
+        val pkg = part.substring(0, at)
+        val id = part.substring(at + 1)
+        if (APP_GROUP_PKG.matches(pkg) && ThemeFile.ID.matches(id)) out[pkg] = id
+    }
+    return out
+}
+
+/** The `app_groups` preference text for [groups]. */
+internal fun appGroupsText(groups: Map<String, String>): String =
+    groups.entries.joinToString(",") { "${it.key}=${it.value}" }
+
+/** The group id of [pkg]: null for an input, no group, or an id the theme does not have. */
+internal fun appGroupOf(pkg: String, groups: List<AppGroup>, assigned: Map<String, String>): String? {
+    if (pkg.startsWith(HDMI)) return null
+    return assigned[pkg]?.takeIf { id -> groups.any { it.id == id } }
+}
+
+/** [sorted] ordered by the theme's [groups], then apps without a group; the order inside each group stays. */
+internal fun <T> sortByGroups(sorted: List<T>, groups: List<AppGroup>, assigned: Map<String, String>, pkg: (T) -> String): List<T> {
+    if (groups.isEmpty()) return sorted
+    fun groupOf(app: T) = appGroupOf(pkg(app), groups, assigned)
+    return groups.flatMap { group -> sorted.filter { groupOf(it) == group.id } } + sorted.filter { groupOf(it) == null }
 }
 
 /** All apps' order: alphabetical by label, ignoring case. */

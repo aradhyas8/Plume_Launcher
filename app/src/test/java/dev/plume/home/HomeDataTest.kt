@@ -94,12 +94,14 @@ class HomeDataTest {
     fun theTimerIsReadInEveryState() {
         val prefs = FakePrefs()
         assertNull(CueTimers.timer(prefs, 1000))
+        fun state() = CueTimers.timer(prefs, 1000)?.state ?: "none"
+        assertEquals("none", state())
         prefs.edit().putInt("isl_t_state", 1).putLong("isl_t_end", 61_000).putLong("isl_t_total", 120_000)
-        CueTimers.timer(prefs, 1000)!!.let { assertEquals(60_000L, it.left); assertTrue(it.running); assertEquals(120_000L, it.total) }
+        CueTimers.timer(prefs, 1000)!!.let { assertEquals(60_000L, it.left); assertTrue(it.running); assertEquals(120_000L, it.total); assertEquals("running", it.state) }
         prefs.edit().putInt("isl_t_state", 2).putLong("isl_t_left", 30_000)
-        CueTimers.timer(prefs, 1000)!!.let { assertEquals(30_000L, it.left); assertFalse(it.running) }
+        CueTimers.timer(prefs, 1000)!!.let { assertEquals(30_000L, it.left); assertFalse(it.running); assertEquals("paused", it.state) }
         prefs.edit().putInt("isl_t_state", 3)
-        CueTimers.timer(prefs, 1000)!!.let { assertEquals(0L, it.left); assertFalse(it.running) }
+        CueTimers.timer(prefs, 1000)!!.let { assertEquals(0L, it.left); assertFalse(it.running); assertEquals("done", it.state) }
     }
 
     @Test fun cueHasOneStateAtATime() {

@@ -580,11 +580,15 @@ internal object ThemeFile {
             return WhenEntry(tests, set, at)
         }
 
-        /** Refuses keys a `when` set may not name, in file order. */
-        private fun checkSetKeys(set: JSONObject, at: String) {
+        /** Refuses keys a `when` set may not name, in file order; [allowed] narrows it to a style group's keys. */
+        private fun checkSetKeys(set: JSONObject, at: String, allowed: Set<String>? = null) {
             for (k in set.keys()) {
-                if (k !in ThemeSchema.ALL_KEYS) fail("Unknown key $at.set.$k")
-                if (k in ThemeSchema.NOT_SETTABLE) fail("$at.set.$k cannot be set")
+                if (allowed != null) {
+                    if (k !in allowed) fail("Unknown key $at.set.$k")
+                } else {
+                    if (k !in ThemeSchema.ALL_KEYS) fail("Unknown key $at.set.$k")
+                    if (k in ThemeSchema.NOT_SETTABLE) fail("$at.set.$k cannot be set")
+                }
             }
         }
 
@@ -654,20 +658,21 @@ internal object ThemeFile {
 
         private fun readStyle(json: JSONObject): Style {
             keys(json, "style.", ThemeSchema.STYLE_KEYS)
-            fun group(key: String, allowed: Set<String>): JSONObject {
+            fun group(key: String, allowed: Set<String>, whenable: Boolean = false): JSONObject {
                 val path = "style.$key"
                 val group = given(json, key, path)?.let { objectAt(it, path) } ?: JSONObject()
-                keys(group, "$path.", allowed)
-                return group
+                keys(group, "$path.", if (whenable) allowed + "when" else allowed)
+                if (!whenable) return group
+                return settle(group, "$path.", null, null, allowed).first
             }
             fun JSONObject.clamped(group: String, key: String, default: Int, range: IntRange): Int {
                 val path = "style.$group.$key"
                 return given(this, key, path)?.let { integer(it, path).coerceIn(range) } ?: default
             }
             val type = group("type", ThemeSchema.STYLE_TYPE_KEYS)
-            val space = group("space", ThemeSchema.STYLE_SPACE_KEYS)
-            val shape = group("shape", ThemeSchema.STYLE_SHAPE_KEYS)
-            val focus = group("focus", ThemeSchema.STYLE_FOCUS_KEYS)
+            val space = group("space", ThemeSchema.STYLE_SPACE_KEYS, whenable = true)
+            val shape = group("shape", ThemeSchema.STYLE_SHAPE_KEYS, whenable = true)
+            val focus = group("focus", ThemeSchema.STYLE_FOCUS_KEYS, whenable = true)
             val fontGiven = given(json, "font", "style.font")
             val font = group("font", ThemeSchema.STYLE_FONT_KEYS)
             if (fontGiven != null && font.length() == 0) fail("style.font must name a font file")
@@ -1128,8 +1133,12 @@ internal object ThemeFile {
         /**
          * Decides the `when` entries that test settings now. An entry with only settings, all true, merges its `set`
          * into the node; one with a false setting is dropped; the tests left in the others change the built View.
+         * With [allowed], the keys of a style group, only settings can be tested and only those keys set.
          */
-        private fun settle(json: JSONObject, key: String, type: NodeType?, component: Component?): Pair<JSONObject, List<When>> {
+        private fun settle(
+            json: JSONObject, key: String, type: NodeType?, component: Component?,
+            allowed: Set<String>? = null,
+        ): Pair<JSONObject, List<When>> {
             val array = whenArray(json, key) ?: return json to emptyList()
             val own = if (component == Component.CARDS) ThemeSchema.CARDS_LIVE else ThemeSchema.liveKeys(type)
             if (array.length() > MAX_WHEN) fail("${key}when has more than $MAX_WHEN entries")
@@ -1143,8 +1152,13 @@ internal object ThemeFile {
                 val tests = entry.tests
                 val set = entry.set
                 val at = entry.at
+                if (allowed != null) checkSetKeys(set, at, allowed)
                 val wanted = LinkedHashMap<String, String>()
-                for (name in tests.keys()) wanted[name] = test(name, tests.opt(name), "$at.if.$name", type, control)
+                for (name in tests.keys()) {
+                    val value = test(name, tests.opt(name), "$at.if.$name", type, control)
+                    if (allowed != null && !isSetting(name)) fail("$at.if.$name: only settings and states from Plume's settings can be tested here")
+                    wanted[name] = value
+                }
                 if (!wanted.all { (name, value) -> !isSetting(name) || values[name] == value }) continue
                 val rest = wanted.filterKeys { !isSetting(it) }
                 for ((name, value) in rest) { // only now: a setting that drops the entry may leave out what it is about too
@@ -1153,7 +1167,7 @@ internal object ThemeFile {
                 }
                 if (rest.isEmpty()) {
                     if (out === json) out = JSONObject().also { copy -> for (k in json.keys()) copy.put(k, json.get(k)) }
-                    checkSetKeys(set, at)
+                    if (allowed == null) checkSetKeys(set, at)
                     for (k in set.keys()) out.put(k, set.get(k))
                     if (type != null && type != NodeType.SPACER || component == Component.CARDS && lives.isNotEmpty()) {
                         val live = JSONObject()
@@ -1324,6 +1338,20 @@ internal object ThemeFile {
                 if (it == Act.NEXT_SHOWS) needCards("The action nextShowList")
                 return Action(it)
             }
+            for (act in ThemeSchema.TIMER_ACTS) {
+                when (act) {
+                    Act.START_TIMER, Act.ADD_TIMER -> {
+                        val prefix = act.storedName
+                        if (text.startsWith("$prefix:")) {
+                            val range = if (act == Act.START_TIMER) 1..600 else 1..60
+                            val minutes = text.removePrefix("$prefix:").toIntOrNull()?.takeIf { it in range }
+                                ?: fail("$path: $prefix needs minutes ${range.first}-${range.last}")
+                            return Action(act, value = minutes.toString())
+                        }
+                    }
+                    else -> if (text == act.storedName) return Action(act)
+                }
+            }
             if (text.startsWith("open:")) {
                 val panel = text.removePrefix("open:")
                 panelRefs.add(panel to "$path: no panel \"$panel\"")
@@ -1376,6 +1404,27 @@ internal object ThemeFile {
                 if (!paged) fail("${key}maxRows is only allowed when paged is true")
                 choice(it, "${key}maxRows", ThemeSchema.APP_ROWS)
             }
+            val groups = given(json, "groups", "${key}groups")?.let { raw ->
+                val array = raw as? JSONArray ?: fail("${key}groups must be an array")
+                if (array.length() !in 2..6) fail("${key}groups needs 2-6 groups")
+                val out = ArrayList<AppGroup>(array.length())
+                val ids = HashSet<String>()
+                for (i in 0 until array.length()) {
+                    val at = "${key}groups[$i]"
+                    val group = checkedObject(array.opt(i), at, ThemeSchema.APP_GROUP_KEYS)
+                    val id = string(required(group, "id", "$at.id"), "$at.id")
+                    if (!ID.matches(id)) fail("$at.id must match ${ID.pattern}")
+                    if (!ids.add(id)) fail("$at.id repeats \"$id\"")
+                    out.add(AppGroup(id, plain(required(group, "title", "$at.title"), "$at.title")))
+                }
+                out
+            }
+            val all = given(json, "all", "${key}all")?.let { bool(it, "${key}all") } ?: false
+            if (groups != null) {
+                if (items != Items.ROW) fail("${key}groups is only allowed when items is \"row\"")
+                if (paged) fail("${key}groups is not allowed with paged")
+                if (all) fail("${key}groups is not allowed with all")
+            }
             val result = node.copy(
                 items = items,
                 columns = columns,
@@ -1386,7 +1435,8 @@ internal object ThemeFile {
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
                 item = item,
                 paged = paged,
-                all = given(json, "all", "${key}all")?.let { bool(it, "${key}all") } ?: false,
+                all = all,
+                groups = groups.orEmpty(),
             )
             if (items == Items.ROW) {
                 // A weight under a row bounds the rendered width (the engine sets 0 + weight), so it

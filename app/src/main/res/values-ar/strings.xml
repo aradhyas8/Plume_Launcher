@@ -107,6 +107,8 @@
     <string name="tip_move">تلميح: اضغط مطوّلًا على OK فوق تطبيق لإعادة ترتيب الصف</string>
     <string name="open">فتح</string>
     <string name="move">نقل</string>
+    <string name="group">المجموعة</string>
+    <string name="no_group">بلا مجموعة</string>
     <string name="remove_from_row">إزالة من الصف</string>
     <string name="removed_from_row">أُزيل من الصف. ما زال في كل التطبيقات.</string>
     <string name="app_info">معلومات التطبيق</string>

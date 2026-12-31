@@ -435,6 +435,29 @@ class ValuesTest {
         assertFalse(list.item!!.fixedId)
     }
 
+    @Test fun timerActionsReadBackAndStayOutOfControlLists() {
+        fun action(text: String) = part(parse(col("""{"type":"text","text":"Go","action":"$text"}"""))).action
+        assertEquals(Action(Act.START_TIMER, value = "5"), action("startTimer:5"))
+        assertEquals(Action(Act.START_TIMER, value = "600"), action("startTimer:600"))
+        assertEquals(Action(Act.ADD_TIMER, value = "1"), action("addTimer:1"))
+        assertEquals(Action(Act.ADD_TIMER, value = "60"), action("addTimer:60"))
+        assertEquals(Action(Act.TOGGLE_TIMER), action("toggleTimer"))
+        assertEquals(Action(Act.STOP_TIMER), action("stopTimer"))
+        assertEquals(Action(Act.CUSTOM_TIMER), action("customTimer"))
+        for (bad in listOf("startTimer", "startTimer:0", "startTimer:601", "startTimer:5.0", "startTimer:", "addTimer:0", "addTimer:61", "addTimer:-1", "addTimer:x")) {
+            refused(col("""{"type":"text","text":"Go","action":"$bad"}"""), "", "layout.children[0].action")
+        }
+        for (name in listOf("toggleTimer", "stopTimer", "customTimer", "startTimer:5", "addTimer:5")) {
+            refused(col("""{"type":"list","source":"controls","controls":["$name"],"item":{"type":"stack","children":[{"type":"text","text":"a"}]}}"""), "", "controls[0]")
+        }
+    }
+
+    @Test fun timerStateIsALiveValue() {
+        val pack = parse(col("""{"type":"text","text":"{timer.state}","when":[{"if":{"timer.state":"running"},"set":{"alpha":0.5}}]}"""))
+        assertEquals(listOf("timer.state"), part(pack).base.text!!.live)
+        assertEquals(mapOf("timer.state" to "running"), part(pack).whens.single().tests)
+    }
+
     // ---- motion, layers, shows, baked pictures, panels ----
 
     /** As [col] with apps, for a theme without cards. */
@@ -771,6 +794,28 @@ class ValuesTest {
         refused(stack(List(8) { p -> panel("p$p", "", "$go," + List(3) { """{"type":"row","children":[${List(8) { """{"type":"shape","fill":"ink"}""" }.joinToString(",")}]}""" }.joinToString(",")) }.joinToString(",")),
             "", "more than 200")
         for (name in listOf("place", "panel")) refused(col(go), """"states":{"$name":{"values":["a","b"]}},""", "belongs to the engine")
+    }
+
+    @Test fun appsGroupsParseOnlyOnARowWithNoPagedOrAll() {
+        val groups = """[{"id":"watch","title":"@t"},{"id":"kids","title":"@a"}]"""
+        val apps = { more: String -> col("""{"component":"apps","width":"fill",$more}""") }
+        val pack = parse(apps(""""groups":$groups"""), strings + sizeState)
+        assertEquals(listOf(AppGroup("watch", "Size"), AppGroup("kids", "Big")), pack.layout.children[0].groups)
+        val whened = { value: String -> parse(apps(""""when":[{"if":{"size":"small"},"set":{"groups":$groups}}]"""), strings + sizeState, mapOf("size" to value)) }
+        assertEquals(2, whened("small").layout.children[0].groups.size)
+        assertTrue(whened("big").layout.children[0].groups.isEmpty())
+        for ((more, anchor) in listOf(
+            """"groups":[{"id":"watch","title":"Watch"}]""" to "needs 2-6 groups",
+            """"groups":${List(7) { """{"id":"g$it","title":"G"}""" }.joinToString(",", "[", "]")}""" to "needs 2-6 groups",
+            """"groups":[{"id":"a","title":"A"},{"id":"a","title":"B"}]""" to "repeats \"a\"",
+            """"groups":[{"id":"Bad","title":"A"},{"id":"b","title":"B"}]""" to "groups[0].id must match",
+            """"groups":[{"id":"a"},{"id":"b","title":"B"}]""" to "Missing layout.children[0].groups[0].title",
+            """"groups":[{"id":"a","title":"A","x":1},{"id":"b","title":"B"}]""" to "Unknown key layout.children[0].groups[0].x",
+            """"groups":[{"id":"a","title":"@nope"},{"id":"b","title":"B"}]""" to "no string \"nope\"",
+            """"items":"column","height":200,"groups":$groups""" to "groups is only allowed when items is \"row\"",
+            """"paged":true,"groups":$groups""" to "groups is not allowed with paged",
+            """"all":true,"groups":$groups""" to "groups is not allowed with all",
+        )) refused(apps(more), strings + sizeState, anchor)
     }
 
     @Test fun appsArePagedAndHomeHasAStart() {
