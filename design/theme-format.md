@@ -217,6 +217,9 @@ All keys optional. Numbers outside the range are clamped, not refused. Unknown k
 | | `focus` | | `glass`, `solid`, `white` | `glass` |
 | `menus` | | | `above`, `beside` | `above` |
 
+`space`, `shape` and `focus` each accept a `when` list like a node. Its tests may only be settings and states with `from`, and
+its `set` may hold only keys of that group. It is decided while the file is read; other tests are refused.
+
 `titleGap` is the visible space from the Continue watching title to its cards, not the gap between tiles.
 
 `lift` is how much a focused icon tile grows. Banners grow 1.5 times as much and Continue watching cards 1.25 times

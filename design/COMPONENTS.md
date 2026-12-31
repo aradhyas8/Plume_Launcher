@@ -35,6 +35,8 @@ Live style tokens (all optional; out-of-range numbers clamp):
 | `shape` | `tileRadius`, `cardRadius` (dp) | 0–32 | 8, 8 |
 | `focus` | `lift` (scale), `rise` (dp), `duration` (ms) | 1.0–1.25, 0–16, 0–500 | 1.08, 4, 160 |
 
+`space`, `shape` and `focus` groups take a setting `when` like a node (`theme-format.md` §6).
+
 Bundled pack reference geometry at 960×540 dp:
 
 | Pack | Layout | Geometry |

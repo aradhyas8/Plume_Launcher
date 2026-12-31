@@ -75,6 +75,53 @@ class ThemeFileTest {
         rejected(spaceWith("""{"titleGapp":8}"""), "style.space.titleGapp")
     }
 
+    @Test fun styleGroupsFollowSettingsAndFromStates() {
+        val states = JSONObject("""{
+            "gap":{"values":["tight","wide"],"setting":{"title":"Gap","labels":["Tight","Wide"]}},
+            "corner":{"values":["sharp","round"],"setting":{"title":"Corner","labels":["Sharp","Round"]}},
+            "style":{"from":"iconStyle"}
+        }""")
+        val style = JSONObject("""{
+            "space":{"gridGap":8,"when":[{"if":{"gap":"wide"},"set":{"gridGap":24}}]},
+            "shape":{"tileRadius":4,"when":[{"if":{"corner":"round","style":"banner"},"set":{"tileRadius":20}}]},
+            "focus":{"lift":1.05,"rise":2,"duration":100,"when":[{"if":{"gap":"wide"},"set":{"lift":1.2,"rise":8,"duration":200}}]}
+        }""")
+        val root = classic().put("states", states).put("style", style)
+        fun parse(settings: Map<String, String>, icon: String) =
+            ThemeFile.parse(root.toString().toByteArray(), "classic", VOCAB, settings, shared = mapOf("iconStyle" to icon))
+        val wide = parse(mapOf("gap" to "wide", "corner" to "round"), "banner").style
+        assertEquals(24, wide.space.gridGap)
+        assertEquals(20, wide.shape.tileRadius)
+        assertEquals(1.2f, wide.focus.lift, 0f)
+        assertEquals(8, wide.focus.rise)
+        assertEquals(200L, wide.focus.duration)
+        val tight = parse(mapOf("gap" to "tight", "corner" to "round"), "mono").style
+        assertEquals(8, tight.space.gridGap)
+        assertEquals(4, tight.shape.tileRadius)
+        assertEquals(1.05f, tight.focus.lift, 0f)
+        assertEquals(2, tight.focus.rise)
+        assertEquals(100L, tight.focus.duration)
+    }
+
+    @Test fun styleWhenTakesOnlySettingsAndKeysOfThatGroup() {
+        val states = JSONObject("""{
+            "size":{"values":["big","small"],"setting":{"title":"Size","labels":["Big","Small"]}},
+            "plain":{"values":["a","b"]}
+        }""")
+        fun withStyle(style: String) = classic().put("states", states).put("style", JSONObject(style))
+        for ((group, key) in listOf("space" to "gridGap", "shape" to "tileRadius", "focus" to "rise")) {
+            for ((test, value) in listOf("dark" to "true", "plain" to "\"a\"", "timer.running" to "true")) {
+                rejected(withStyle("""{"$group":{"when":[{"if":{"$test":$value},"set":{"$key":8}}]}}"""),
+                    "style.$group.when[0].if.$test")
+            }
+            val wrong = if (group == "space") "tileRadius" else "titleGap"
+            rejected(withStyle("""{"$group":{"when":[{"if":{"size":"big"},"set":{"$wrong":8}}]}}"""),
+                "style.$group.when[0].set.$wrong")
+        }
+        rejected(withStyle("""{"space":{"when":[{"if":{"size":"small"},"set":{"tileRadius":8}}]}}"""), "style.space.when[0].set.tileRadius")
+        rejected(withStyle("""{"type":{"when":[]}}"""), "style.type.when")
+    }
+
     @Test fun fontFilesParseByFace() {
         val pack = parse(classic().put("style", JSONObject("""{"font":{"regular":"body.ttf","medium":"title_bold-1.ttf"}}""")))
         assertEquals(mapOf("regular" to "body.ttf", "medium" to "title_bold-1.ttf"), pack.style.fonts)
