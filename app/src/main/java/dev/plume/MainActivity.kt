@@ -332,7 +332,7 @@ class MainActivity : Activity() {
             val loading = appsApplied != appGeneration
             if (!changesAppList(i.action, pkg, known, loading) { hasLauncherEntry(packageManager, pkg!!) }) return
             appGeneration++ // discard work that started before this package changed
-            i.data?.schemeSpecificPart?.let { GLYPHS.remove(it); ACCENTS.remove(it) } // an update may bring a new icon
+            i.data?.schemeSpecificPart?.let { GLYPHS.remove(it); ACCENTS.remove(it); FLAT_ICONS.remove(it); FLAT_ICONS.remove("$it own") } // an update may bring a new icon
             reloadSoon()
         }
     }
@@ -2040,5 +2040,7 @@ class MainActivity : Activity() {
         val GLYPHS = HashMap<String, Bitmap?>()
         /** accent() colours by package; null = no clear colour. Main thread only. */
         val ACCENTS = HashMap<String, Int?>()
+        /** App icons drawn once by flatIcon(), while a view shows them. Main thread only. */
+        val FLAT_ICONS = HashMap<String, WeakReference<Bitmap>>()
     }
 }
