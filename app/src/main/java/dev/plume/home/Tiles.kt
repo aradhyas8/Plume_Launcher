@@ -30,6 +30,7 @@ import android.widget.LinearLayout
 import dev.plume.MainActivity
 import dev.plume.MainActivity.Companion.ACCENTS
 import dev.plume.MainActivity.Companion.DECELERATE
+import dev.plume.MainActivity.Companion.FLAT_ICONS
 import dev.plume.MainActivity.Companion.GLYPHS
 import dev.plume.MainActivity.Companion.GREYSCALE
 import dev.plume.MainActivity.Companion.HDMI
@@ -40,6 +41,7 @@ import dev.plume.ui.FROSTED
 import dev.plume.ui.dp
 import dev.plume.ui.fittingLabel
 import dev.plume.wallpaper.glassActive
+import java.lang.ref.WeakReference
 
 /** The icon styles, in the order the setting steps through them. */
 internal val ICON_STYLE_KEYS = listOf("mono", "colour", "banner", "bannermono")
@@ -180,13 +182,31 @@ internal fun MainActivity.appMark(a: App): Mark = appPicture(a, labeled = false,
     if (logo?.second == true) Mark(InsetDrawable(mark.drawable, 0f, -1f, 0f, -1f), mark.mono, mark.tint, mark.filter) else mark
 }
 
+/**
+ * The icon from [load] as one small picture, shared by every view that shows [key]'s. An adaptive icon draws its layers again
+ * each time its view comes back, in software on the UI thread: 160 ms for an app that brings a layer as big as the screen.
+ */
+internal fun MainActivity.flatIcon(key: String, load: () -> Drawable): Drawable {
+    val flat = FLAT_ICONS[key]?.get() ?: load().let { icon ->
+        if (icon !is AdaptiveIconDrawable) return icon
+        val size = dp(128) // as big as a theme shows one
+        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+            icon.setBounds(0, 0, size, size)
+            icon.draw(Canvas(it))
+            it.setHasMipMap(true) // most views show it much smaller
+            FLAT_ICONS[key] = WeakReference(it)
+        }
+    }
+    return BitmapDrawable(resources, flat)
+}
+
 /** The icon of [pkg] in its own colours, whatever the icon style: the person's picture, the icon pack's, then the app's. Null for what is no app: an input has a mark only. */
 internal fun MainActivity.ownIcon(pkg: String): Drawable? {
     if (pkg.startsWith(HDMI)) return null
-    val app = apps.firstOrNull { it.pkg == pkg } ?: return try { packageManager.getApplicationIcon(pkg) } catch (_: PackageManager.NameNotFoundException) { null }
+    val app = apps.firstOrNull { it.pkg == pkg } ?: return try { flatIcon(pkg) { packageManager.getApplicationIcon(pkg) } } catch (_: PackageManager.NameNotFoundException) { null }
     return AppPictures.read(this, pkg, banner = false)
         ?: app.launch.component?.flattenToString()?.let { iconPack?.icon(resources, it) }
-        ?: app.icon.run { constantState?.newDrawable(resources) ?: this } // the app's icon is shared
+        ?: flatIcon("$pkg own") { app.icon.run { constantState?.newDrawable(resources) ?: this } } // the app's icon is shared
 }
 
 /** The home row shows marks only by default (see rowNames); the All apps grid always labels them. */

@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.util.TypedValue
@@ -18,6 +19,7 @@ import android.widget.TextView
 import dev.plume.home.App
 import dev.plume.home.HomeBuilder
 import dev.plume.home.Parts
+import dev.plume.home.flatIcon
 import dev.plume.theme.ThemeFile
 import kotlin.math.abs
 
@@ -268,6 +270,12 @@ class ThemeFocusCheck(private val runner: Instrumentation) {
         main { home.apps = listOf(App(pkg, "Own", Intent(), ColorDrawable(Color.RED))) + parts.fixture(11) }
         motion.seed(3, pkg = { if (it == 0) pkg else "dev.plume.test.card$it" })
         check(main { home.homeCards.sourceMark(pkg)?.filter } != null) { "show icons are not in greyscale: there is nothing to tell the own icon from" }
+        main { // two views with one adaptive icon share its picture, drawn once
+            var drawn = 0
+            val (one, two) = List(2) { home.flatIcon("check") { AdaptiveIconDrawable(ColorDrawable(Color.RED), null).also { drawn++ } } as BitmapDrawable }
+            check(drawn == 1 && one !== two && one.bitmap === two.bitmap) { "an adaptive icon was drawn $drawn times, not once for both views" }
+            MainActivity.FLAT_ICONS -= "check"
+        }
         val images = main { parts.collect(motion.rawShow(0)) { it is ImageView }.map { it as ImageView } }
         val (picture, baked, icon) = images.also { check(it.size == 3) { "the card has ${it.size} images, not 3" } }
         main {
