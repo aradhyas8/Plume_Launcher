@@ -546,7 +546,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             val mobile = showMobileApps()
             val onHome = { app: App -> inRow(app.pkg, hidden, app.extra) }
             val shown = rowApps(sortedApps(), all, onHome, { mobile || !it.extra }) { it.label }
-            val assigned = if (themeGroups.isEmpty()) emptyMap() else appGroups(prefs.getString("app_groups", null))
+            val assigned = if (themeGroups.isEmpty()) emptyMap() else assignedGroups()
             val ordered = sortByGroups(shown, themeGroups, assigned) { it.pkg }
             val appGroupIds = ordered.map { appGroupOf(it.pkg, themeGroups, assigned) }
             kept = if (all) ordered.count(onHome) else ordered.size
@@ -767,10 +767,6 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             while (last + 1 < ids.size && ids[last + 1] == group.id) last++
             Triple(group, first, last)
         }
-        if (labels.isEmpty()) {
-            row.visibility = View.GONE
-            return
-        }
         labels.forEach { (group, first, last) ->
             var width = 0
             for (i in first..last) {
@@ -790,6 +786,10 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             }
             row.addView(label, LinearLayout.LayoutParams(width, a.dp(GROUP_NAME_HEIGHT)).apply { marginStart = firstLp.marginStart })
         }
+        // Clear of a tile while it is moved, and no further from the row than that.
+        val tile = appRow.getChildAt(0).layoutParams
+        (row.layoutParams as LinearLayout.LayoutParams).bottomMargin =
+            if (tile.height > 0) minOf(a.dp(BLEED_TOP), reach(tile.width, tile.height.toFloat()).toInt() + a.dp(2)) else a.dp(BLEED_TOP)
         row.visibility = View.VISIBLE
     }
 

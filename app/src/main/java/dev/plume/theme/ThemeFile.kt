@@ -663,7 +663,7 @@ internal object ThemeFile {
                 val group = given(json, key, path)?.let { objectAt(it, path) } ?: JSONObject()
                 keys(group, "$path.", if (whenable) allowed + "when" else allowed)
                 if (!whenable) return group
-                return settle(group, "$path.", null, null, onlySettings = true, allowed = allowed).first
+                return settle(group, "$path.", null, null, allowed).first
             }
             fun JSONObject.clamped(group: String, key: String, default: Int, range: IntRange): Int {
                 val path = "style.$group.$key"
@@ -1133,10 +1133,11 @@ internal object ThemeFile {
         /**
          * Decides the `when` entries that test settings now. An entry with only settings, all true, merges its `set`
          * into the node; one with a false setting is dropped; the tests left in the others change the built View.
+         * With [allowed], the keys of a style group, only settings can be tested and only those keys set.
          */
         private fun settle(
             json: JSONObject, key: String, type: NodeType?, component: Component?,
-            onlySettings: Boolean = false, allowed: Set<String>? = null,
+            allowed: Set<String>? = null,
         ): Pair<JSONObject, List<When>> {
             val array = whenArray(json, key) ?: return json to emptyList()
             val own = if (component == Component.CARDS) ThemeSchema.CARDS_LIVE else ThemeSchema.liveKeys(type)
@@ -1155,7 +1156,7 @@ internal object ThemeFile {
                 val wanted = LinkedHashMap<String, String>()
                 for (name in tests.keys()) {
                     val value = test(name, tests.opt(name), "$at.if.$name", type, control)
-                    if (onlySettings && !isSetting(name)) fail("$at.if.$name: only settings and states from Plume's settings can be tested here")
+                    if (allowed != null && !isSetting(name)) fail("$at.if.$name: only settings and states from Plume's settings can be tested here")
                     wanted[name] = value
                 }
                 if (!wanted.all { (name, value) -> !isSetting(name) || values[name] == value }) continue

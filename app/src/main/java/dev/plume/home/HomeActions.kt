@@ -63,11 +63,8 @@ private fun MainActivity.actionMeta(act: Act): ActionMeta = when (act) {
     Act.SCREENSAVER -> ActionMeta(R.string.screensaver, R.drawable.ms_bedtime)
     Act.POWER -> ActionMeta(R.string.act_power, R.drawable.ic_power)
     Act.NEXT_SHOWS -> ActionMeta(R.string.next_show_list, R.drawable.ms_chevron_right) { it.component(Component.CARDS) != null }
-    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE -> ActionMeta(null, R.drawable.ms_check)
-    Act.START_TIMER, Act.ADD_TIMER -> ActionMeta(R.string.isl_timer, R.drawable.ms_timer)
-    Act.TOGGLE_TIMER -> ActionMeta(R.string.isl_timer_pause, R.drawable.ic_pause)
-    Act.STOP_TIMER -> ActionMeta(R.string.isl_timer_stop, R.drawable.ic_isl_stop)
-    Act.CUSTOM_TIMER -> ActionMeta(R.string.isl_custom, R.drawable.ms_timer)
+    Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE,
+    Act.START_TIMER, Act.ADD_TIMER, Act.TOGGLE_TIMER, Act.STOP_TIMER, Act.CUSTOM_TIMER -> ActionMeta(null, R.drawable.ms_check)
 }
 
 /** The existing translated name of the action. */
