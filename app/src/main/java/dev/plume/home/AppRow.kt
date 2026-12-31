@@ -279,10 +279,16 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
                     }
                     // A custom item bakes no row scale into itself, so it is only resized.
                     if (!custom && rowNeedsRebuild(rowBase, rowTileWidth())) renderApps()
-                    else for (i in 0 until host.childCount) {
-                        val tile = host.getChildAt(i)
-                        val w = rowWidth(i)
-                        if (tile.layoutParams.width != w) tile.layoutParams = tile.layoutParams.apply { width = w }
+                    else {
+                        var resized = false
+                        for (i in 0 until host.childCount) {
+                            val tile = host.getChildAt(i)
+                            val w = rowWidth(i)
+                            if (tile.layoutParams.width == w) continue
+                            tile.layoutParams = tile.layoutParams.apply { width = w }
+                            resized = true
+                        }
+                        if (resized) showGroupNames(groupIds) // the names are as wide as their tiles
                     }
                     return@addOnLayoutChangeListener
                 }
