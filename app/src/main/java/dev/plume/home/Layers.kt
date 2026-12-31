@@ -108,7 +108,7 @@ internal class LayerBox(private val a: MainActivity, private val parts: Parts, p
     private val rule = layers.motion ?: Motion()
     private val first = minOf(0, layers.places.keys.minOrNull() ?: 0)
     private val last = maxOf(0, layers.places.keys.maxOrNull() ?: 0)
-    private val mirror = if (a.resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL) -1 else 1
+    private val mirror get() = if (layoutDirection == LAYOUT_DIRECTION_RTL) -1 else 1 // the view's side, not the language's: Plume's window stays left to right
 
     val count: Int get() = slots.size
     var selected = 0
