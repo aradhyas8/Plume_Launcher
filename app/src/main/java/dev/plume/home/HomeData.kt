@@ -129,6 +129,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "timer.left" -> CueTimers.timer(a.prefs, now)?.let { cueClock(it.left) }
         "timer.progress" -> CueTimers.timer(a.prefs, now)?.let { islFraction(it.left, it.total).toString() }
         "timer.running" -> (CueTimers.timer(a.prefs, now)?.running == true).toString()
+        "timer.state" -> CueTimers.timer(a.prefs, now)?.state ?: "none"
         "network.connected" -> (a.netCaps != null).toString()
         "network.icon" -> networkIcon(a.netCaps).toString()
         "apps.count" -> count("apps").toString()

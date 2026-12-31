@@ -1337,6 +1337,20 @@ internal object ThemeFile {
                 if (it == Act.NEXT_SHOWS) needCards("The action nextShowList")
                 return Action(it)
             }
+            for (act in ThemeSchema.TIMER_ACTS) {
+                when (act) {
+                    Act.START_TIMER, Act.ADD_TIMER -> {
+                        val prefix = act.storedName
+                        if (text.startsWith("$prefix:")) {
+                            val range = if (act == Act.START_TIMER) 1..600 else 1..60
+                            val minutes = text.removePrefix("$prefix:").toIntOrNull()?.takeIf { it in range }
+                                ?: fail("$path: $prefix needs minutes ${range.first}-${range.last}")
+                            return Action(act, value = minutes.toString())
+                        }
+                    }
+                    else -> if (text == act.storedName) return Action(act)
+                }
+            }
             if (text.startsWith("open:")) {
                 val panel = text.removePrefix("open:")
                 panelRefs.add(panel to "$path: no panel \"$panel\"")

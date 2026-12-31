@@ -435,6 +435,29 @@ class ValuesTest {
         assertFalse(list.item!!.fixedId)
     }
 
+    @Test fun timerActionsReadBackAndStayOutOfControlLists() {
+        fun action(text: String) = part(parse(col("""{"type":"text","text":"Go","action":"$text"}"""))).action
+        assertEquals(Action(Act.START_TIMER, value = "5"), action("startTimer:5"))
+        assertEquals(Action(Act.START_TIMER, value = "600"), action("startTimer:600"))
+        assertEquals(Action(Act.ADD_TIMER, value = "1"), action("addTimer:1"))
+        assertEquals(Action(Act.ADD_TIMER, value = "60"), action("addTimer:60"))
+        assertEquals(Action(Act.TOGGLE_TIMER), action("toggleTimer"))
+        assertEquals(Action(Act.STOP_TIMER), action("stopTimer"))
+        assertEquals(Action(Act.CUSTOM_TIMER), action("customTimer"))
+        for (bad in listOf("startTimer", "startTimer:0", "startTimer:601", "startTimer:5.0", "startTimer:", "addTimer:0", "addTimer:61", "addTimer:-1", "addTimer:x")) {
+            refused(col("""{"type":"text","text":"Go","action":"$bad"}"""), "", "layout.children[0].action")
+        }
+        for (name in listOf("toggleTimer", "stopTimer", "customTimer", "startTimer:5", "addTimer:5")) {
+            refused(col("""{"type":"list","source":"controls","controls":["$name"],"item":{"type":"stack","children":[{"type":"text","text":"a"}]}}"""), "", "controls[0]")
+        }
+    }
+
+    @Test fun timerStateIsALiveValue() {
+        val pack = parse(col("""{"type":"text","text":"{timer.state}","when":[{"if":{"timer.state":"running"},"set":{"alpha":0.5}}]}"""))
+        assertEquals(listOf("timer.state"), part(pack).base.text!!.live)
+        assertEquals(mapOf("timer.state" to "running"), part(pack).whens.single().tests)
+    }
+
     // ---- motion, layers, shows, baked pictures, panels ----
 
     /** As [col] with apps, for a theme without cards. */

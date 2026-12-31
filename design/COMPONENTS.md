@@ -454,12 +454,12 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 | `list` | Inputs or a set of Plume's controls as items of the author's look (row, column or grid) | Each item |
 
 - **Controls.** A node with `action` (row, column, stack or any part except `list`) is a control: it takes focus, OK
-  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. No control inside a
+  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. A node's `action` also takes `startTimer:<minutes>`, `addTimer:<minutes>`, `toggleTimer`, `stopTimer` and `customTimer`; a control list does not. While a theme's panel is open, a started timer does not move focus out of it. No control inside a
   control; a control holds no component or `list`. Its spoken name is `label`, else the first text inside.
 - **Items.** `apps.item` and `list.item` are one node each, at most 13 nodes; `apps.item` is refused with `iconSize`.
   The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
   Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
-- **Live values.** Clock, weather, timer, network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
+- **Live values.** Clock, weather, timer (`timer.left`, `timer.progress`, `timer.running`, `timer.state`: `none`, `running`, `paused`, `done`), network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
   unowned `ink` texts in one parent container share one wallpaper measurement; separate parents can still differ. A
   tick changes the text of the view without laying Home out again when the new text keeps the same width (tnum
   clock/timer digits); width-changing updates still lay out.

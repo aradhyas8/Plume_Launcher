@@ -96,6 +96,7 @@ internal enum class Act(val storedName: String) {
     NETWORK("openNetwork"), PLUME_SETTINGS("openPlumeSettings"), TV_SETTINGS("openTvSettings"),
     SCREENSAVER("startScreensaver"), POWER("openPower"), NEXT_SHOWS("nextShowList"), SET("set"), NEXT("next"),
     OPEN("open"), CLOSE("close"),
+    START_TIMER("startTimer"), ADD_TIMER("addTimer"), TOGGLE_TIMER("toggleTimer"), STOP_TIMER("stopTimer"), CUSTOM_TIMER("customTimer"),
 }
 
 /** [state]: the state of set and next, or the panel of open. */

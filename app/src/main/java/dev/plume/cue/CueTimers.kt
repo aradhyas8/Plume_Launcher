@@ -134,7 +134,7 @@ internal object CueTimers {
     fun resetStopwatch(ctx: Context) = edit(ctx) { remove(W_STATE).remove(W_BASE).remove(W_SHOWN).remove(W_START) }
 
     /** What the timer shows at [now], or null without one. One that is done has no time left and does not run. */
-    class TimerNow(val left: Long, val total: Long, val running: Boolean)
+    class TimerNow(val left: Long, val total: Long, val running: Boolean, val state: String)
 
     /** Whether the pref [key] is one of the timer's. */
     fun isTimer(key: String?) = key?.startsWith("isl_t_") == true
@@ -147,7 +147,12 @@ internal object CueTimers {
             DONE -> 0L
             else -> return null
         }
-        return TimerNow(left, p.getLong(T_TOTAL, 0L), state == RUNNING)
+        return TimerNow(left, p.getLong(T_TOTAL, 0L), state == RUNNING, when (state) {
+            RUNNING -> "running"
+            PAUSED -> "paused"
+            DONE -> "done"
+            else -> "none"
+        })
     }
 
     fun items(now: Long): List<CueItem> {

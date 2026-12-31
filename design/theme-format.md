@@ -609,7 +609,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 |---|---|
 | clock | `clock.time`, `clock.date` (the user's formats), `clock.hour1`, `clock.hour2`, `clock.minute1`, `clock.minute2` (one digit each; `hour1` is missing at 9:41 in 12-hour) |
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
-| timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false |
+| timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false, `timer.state` (`none`, `running`, `paused`, `done`) |
 | network | `network.connected` true / false, `network.icon` |
 | lists | `apps.count` (the apps that are drawn), `apps.selected`, `inputs.count`, `inputs.selected`, `inputs.names` (the inputs that are on, also ones a theme hides from its list, with commas; missing without one), `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
@@ -653,6 +653,9 @@ A node that has a live entry that sets `visible` is built and shown or hidden.
 `openAllApps`, `openRecentApps`, `openInputs`, `openTimer`, `openNetwork`, `openPlumeSettings`, `openTvSettings`,
 `startScreensaver`, `openPower` (the TV's power menu, or an offer to turn on the Home button; it opens from the pressed control, so a theme with no top bar can use it), `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
 round to the first), `open:<panel>` and `close` (§20). `openInputs` is usable only with inputs and `nextShowList` only with the `cards` component.
+`startTimer:<minutes>` (1–600), `addTimer:<minutes>` (1–60), `toggleTimer` (pauses a running timer, resumes a paused one,
+else does nothing), `stopTimer` and `customTimer` (Plume's page for a timer of any length) are for a node's `action`
+only; a control list does not take them.
 A `set` or `next` on a setting saves it and builds Home again on the same screen, with focus where it was; on a plain state it updates the views.
 
 ## 17. The samples

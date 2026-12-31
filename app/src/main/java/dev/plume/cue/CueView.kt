@@ -809,7 +809,7 @@ internal class CueView(private val a: MainActivity) {
         cueHidden -= key
         if (!on("isl_on")) prefs.edit().putBoolean("isl_on", true).apply()
         showCue()
-        if (!hasCue) return
+        if (!hasCue || parts?.panel != null) return // a theme's panel keeps focus
         cue.requestFocus()
         cuePick = key
         cueAt = null
