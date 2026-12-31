@@ -111,6 +111,9 @@ internal fun glassHue(hue: Int, dark: Boolean, alpha: Int): Int {
     return (alpha shl 24) or (c[0] shl 16) or (c[1] shl 8) or c[2]
 }
 
+/** How much brighter a focused Clear tile's rim is than its rim at rest ([GlassSpec.edge]). */
+internal const val EDGE_LIT = 0x40
+
 /**
  * The glint: once focus has rested on a tile for [GLINT_WAIT] ms (so holding Right through the row does not make it
  * sparkle), a band of light runs once along its top rim in [GLINT_MS], the way focus moved, at most [GLINT_PEAK] white.
@@ -125,8 +128,8 @@ internal fun glintAt(ms: Long): Float? = ((ms - GLINT_WAIT).toFloat() / GLINT_MS
 /**
  * The numbers a glass pane paints with. [tintRest] and [tintLit] are the tiles' tint alphas ([glassHue]); [dim] and
  * [scrim] are the settings overlays; [radius] is the blur's; [lens] magnifies a still picture. [edge] is the light on
- * the top rim of a surface at rest, and [shade] is the bottom rim's shadow: with the light from above, the surface
- * looks thick. Surfaces (settings panels and menus) draw the rims; tiles do not.
+ * the top rim at rest, [EDGE_LIT] more on a focused tile, and [shade] is the bottom rim's shadow: with the light from
+ * above, the pane looks thick. Clear tiles, settings panels and menus draw the rims; Frosted tiles do not.
  */
 internal data class GlassSpec(
     val tintRest: Int,
@@ -522,10 +525,22 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
         }
     }
 
-    // What makes a pane read as glass without an outline: light caught on its top half, drawn with a fixed shader.
-    private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    var edge = 0 // see GlassSpec.edge; 0 (Frosted) draws no rims
+        set(v) {
+            if (field != v) invalidate()
+            field = v
+        }
+    var shade = 0 // see GlassSpec.shade
+    // What makes a pane read as glass: light caught on its top half and, on Clear, lit and shaded rims. All drawn with
+    // fixed shaders.
+    private val frostSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = android.graphics.LinearGradient(0f, 0f, 0f, 1f, intArrayOf(Color.WHITE, 0x00FFFFFF), floatArrayOf(0f, 0.55f), Shader.TileMode.CLAMP)
     }
+    private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, 1f, intArrayOf(0x4DFFFFFF, 0x12FFFFFF, 0), floatArrayOf(0f, 0.38f, 0.62f), Shader.TileMode.CLAMP)
+    }
+    private val edgePaint = edgePaint(onePx, top = true)
+    private val shadePaint = edgePaint(onePx, top = false)
     private val unit = Matrix()
     private var until = 0L // keeps redrawing for a moment after a scroll or a focus change, which move the tiles
     // The glint (see GLINT_MS): the tile focus came to, when, from which side, and the band it draws.
@@ -726,15 +741,16 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
         unit.setScale(1f, rect.height())
         unit.postTranslate(0f, rect.top)
         if (sheen) {
-            sheenPaint.shader.setLocalMatrix(unit)
-            val peak = if (sharpShader != null) {
-                if (lit) 0x5C else 0x33
-            } else {
-                if (lit) 0x4D else 0x2B
-            }
-            sheenPaint.alpha = peak * alpha / 255
-            c.drawRoundRect(rect, rx, ry, sheenPaint)
+            val paint = if (edge == 0) frostSheenPaint else sheenPaint
+            paint.shader.setLocalMatrix(unit)
+            paint.alpha = if (edge == 0) (if (lit) 0x4D else 0x2B) * alpha / 255
+                else (if (lit) alpha else alpha * 3 / 4) / (if (sharpShader != null) 2 else 1) // Clear: its rims show the light, a full sheen hazes it
+            c.drawRoundRect(rect, rx, ry, paint)
         }
+        if (edge == 0) return
+        edgePaint.alpha = (if (lit) edge + EDGE_LIT else edge) * alpha / 255
+        shadePaint.alpha = shade * alpha / 255
+        rims(c, rect, rx, ry, unit, edgePaint, shadePaint)
     }
 
     /**
