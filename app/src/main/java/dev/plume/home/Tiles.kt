@@ -548,7 +548,7 @@ internal fun MainActivity.rimCard(radius: Int, lit: Boolean, solid: Boolean = fa
     val bottom = if (lit) look.cardLitBottom else look.cardRestBottom
     val stops = when {
         solid -> (top or 0xFF000000.toInt()) to (bottom or 0xFF000000.toInt())
-        style != null -> look.glass.tile(lit) to look.glass.tile(lit)
+        style != null -> (if (lit) look.glass.litTile() else look.glass.tile(false)).let { it to it }
         else -> top to bottom
     }
     val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(stops.first, stops.second)).apply {

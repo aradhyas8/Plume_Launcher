@@ -214,6 +214,13 @@ internal data class GlassLook(val style: GlassSpec?, val dark: Boolean, val back
         glassHue(hue, dark, (if (more) it.tintLit else it.tintRest) * (if (dark) 9 else 8) / 8)
     } ?: 0
 
+    /**
+     * A focused dark tile's tint. On Frosted it is a lighter grey with a quarter of the wallpaper's colour: the dark tint
+     * of [tile] made focus look sunken. A top icon's disc keeps that dark tint, as its white icon has no blur behind it.
+     */
+    fun litTile(): Int = if (active != FROSTED) tile(lit = true) else
+        (0x59 shl 24) or (0 until 3).fold(0) { c, k -> (c shl 8) or (90 + (hue shr (16 - 8 * k) and 0xFF) / 4) }
+
     /** The panel's and menus' tint: as strong in both styles, as they carry text. */
     fun wash(): Int = tint(if (dark) 0x99 else 0x8C)
 
