@@ -1,5 +1,6 @@
 package dev.plume.settings
 
+import dev.plume.R
 import dev.plume.TestServer
 import dev.plume.TestServer.Reply
 import dev.plume.theme.PackageBuilder
@@ -16,7 +17,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Base64
+import javax.net.ssl.SSLHandshakeException
 
 class PremiumClientTest {
     @get:Rule val folder = TemporaryFolder()
@@ -41,6 +46,16 @@ class PremiumClientTest {
             ThemePackage.install(input, root, listOf(key.public), emptySet(), app, ThemeFileTest.VOCAB, { emptyMap() }, { 8 to 8 }, expected = theme.id to theme.release)
         }
         return done to steps
+    }
+
+    @Test fun aSilentServerIsNotAMissingInternet() {
+        for (e in listOf(ConnectException(), SocketTimeoutException(), UnknownHostException())) {
+            assertEquals(R.string.premium_server_problem, premiumError(e, online = true))
+            assertEquals(R.string.premium_no_internet, premiumError(e, online = false))
+        }
+        assertEquals(R.string.premium_no_internet, premiumError(SSLHandshakeException("date"), online = true))
+        assertEquals(R.string.premium_no_premium, premiumError(PremiumException(403), online = false))
+        assertEquals(R.string.premium_server_problem, premiumError(PremiumException(500), online = false))
     }
 
     @Test fun pairSendsTheTvAndReadsTheCode() {
