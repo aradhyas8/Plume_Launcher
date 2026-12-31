@@ -1,5 +1,6 @@
 {
   "schema": 1, "id": "classic", "name": "Plume Classic",
+  "style": { "shape": { "tileRadius": 12, "cardRadius": 12 } },
   "layout": {
     "type": "column", "padding": [27, 48, 32, 48],
     "children": [

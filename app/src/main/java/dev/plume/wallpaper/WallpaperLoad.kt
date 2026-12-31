@@ -165,9 +165,6 @@ internal fun MainActivity.applyGlass(mode: Boolean = modeNow()) {
     // The layer's own values first: cheap, and a new screen (a theme change) has none yet even when the look
     // matches what its tiles were built for.
     glass.lens = look.glass.lens
-    glass.grain = look.glass.active?.grain == true
-    glass.edge = look.glass.active?.edge ?: 0
-    glass.shade = look.glass.active?.shade ?: 0
     if (look.glass.active != CLEAR) { // 2 MB, kept only for Clear
         sharpPixels = null
         cover?.now?.sharp = null

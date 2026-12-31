@@ -127,7 +127,6 @@ class GlassTest {
         assertTrue("a lit tile lets more through", clear.tintLit < frosted.tintLit)
         assertTrue("less blur", clear.radius < frosted.radius)
         assertTrue("a lens makes it look like glass", clear.lens > 1f && frosted.lens == 1f)
-        assertTrue("only frost has grain", frosted.grain && !clear.grain)
     }
 
     @Test fun onlyAPictureGetsALens() {

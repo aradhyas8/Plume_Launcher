@@ -72,6 +72,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Select **Licences** in **Plume settings** to read the licences and find the source code.
 - A theme pack that crashes twice in 10 minutes is replaced by **Classic** at the next start.
 - Shows no longer stop for a moment when you move between them and an app has a very large icon.
+- App tiles have smoother glass with no outline. **Plume Classic** has rounder corners.
 
 ## 1.8
 
