@@ -41,6 +41,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - In themes built from parts, holding **OK** on an app, a show or a control gives each menu item an icon.
 - A theme can place a hold menu beside the held item with `style.menus: "beside"`.
 - The help QR code on the Home setup screen opens the setup guide on the Plume website.
+- Fixed: layered show cards moved to the wrong side in a right-to-left language.
 - Fixed: an icon pack you selected could be lost when an app updated at the same moment.
 - Fixed: a photo you selected as wallpaper could be missing after the TV restarted.
 - The selected button in **Cue** is now a solid shape. You can see it from the sofa.

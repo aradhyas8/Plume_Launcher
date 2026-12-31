@@ -20,6 +20,7 @@ import dev.plume.home.Prog
 import dev.plume.home.outOfSight
 import dev.plume.theme.readThemeFallback
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,7 +34,8 @@ import kotlin.math.roundToInt
  * show at place 0 and nothing moving, a state switch ends visible or hidden and focus is never on a node on its way out, a
  * panel opens, holds focus and Back closes it, masked and layered pictures are drawn, animations off are at once, five
  * recreations leave one Activity, an idle Home draws no frame, and a broken file or the shipped themes leave Classic and
- * the four shipped themes as they were. Shows are test data put in the way EmulatorUiCheck does it (showWatchNext). Needs
+ * the four shipped themes as they were. In a right-to-left language the shows keep the diagonal of the left-to-right window.
+ * Shows are test data put in the way EmulatorUiCheck does it (showWatchNext). Needs
  * an emulator, no TV, an English device. -e class dev.plume.ThemeMotionCheck.
  */
 class ThemeMotionCheck(private val runner: Instrumentation) {
@@ -52,6 +54,7 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         test("atlas/builds with shows and keys reach everything") { builds() }
         test("atlas/focus and selected animations run and end right") { focusAndSelected() }
         test("atlas/items sit on a diagonal, both sides, and loop") { diagonal() }
+        test("atlas/a right-to-left language keeps the diagonal of a left-to-right window") { diagonalInRtlLanguage() }
         test("atlas/40 rapid keys leave one focused show at place 0 and nothing moving") { rapidKeys() }
         test("atlas/panel opens, holds focus and Back closes it") { panel() }
         test("atlas/masked and blurred pictures are baked and drawn") { maskedPictures() }
@@ -315,6 +318,27 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         SystemClock.sleep(1200)
         check(current() == 0) { "Right from the last show went to ${current()}, not the first (loop)" }
+    }
+
+    /** Plume's window stays left to right in every language, so the shows must too. Only the configuration changes; Home is built again on it. */
+    private fun diagonalInRtlLanguage() {
+        parts.close()
+        parts.open("atlas", "light") // no shows yet: building Home again would drop them, and the focus on one
+        val config = home.resources.configuration
+        val locale = config.locales[0]
+        try {
+            parts.inPlace {
+                config.setLayoutDirection(Locale.forLanguageTag("ar"))
+                home.parts!!.setState("feel", "quick")
+            }
+            seed(shows)
+            check(main { home.resources.configuration.layoutDirection } == View.LAYOUT_DIRECTION_RTL) { "The language is not right to left" }
+            check(main { home.window.decorView.layoutDirection } == View.LAYOUT_DIRECTION_LTR) { "The window is not left to right" }
+            parts.focus(main { rawShow(0) })
+            main { checkPlaces(0, "in a right-to-left language") }
+        } finally {
+            main { config.setLayoutDirection(locale) }
+        }
     }
 
     private fun rapidKeys() {

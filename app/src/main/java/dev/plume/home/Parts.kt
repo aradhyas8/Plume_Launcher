@@ -800,7 +800,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val part = b.part
         val uri = b.uri
         val fill = part.crop == "fill"
-        val rtl = a.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val rtl = v.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val fade = part.fade
         val bake = if (part.blur == null && fade == null && part.mask == null) null else Bake(part.blur,
             (if (rtl) fade?.end else fade?.start) ?: 0f, fade?.top ?: 0f, (if (rtl) fade?.start else fade?.end) ?: 0f, fade?.bottom ?: 0f, part.mask)
