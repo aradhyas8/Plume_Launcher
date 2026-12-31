@@ -67,6 +67,8 @@ class GlassTest {
         assertEquals(glassHue(hue, false, FROSTED.tintLit), look.copy(dark = false).tile(lit = true))
         assertEquals("panels are as strong in both styles", look.wash(), look.copy(style = CLEAR).wash())
         assertEquals("the settings panel: black over the tint, as one colour", 0xBF212121.toInt(), deeper(0x80646464.toInt(), 0.5f))
+        assertTrue("a focused dark tile is lighter than one at rest", luma(look.litTile()) > luma(look.tile(lit = false)) + 40)
+        assertEquals("Clear keeps its thin tint on focus", look.copy(style = CLEAR).tile(lit = true), look.copy(style = CLEAR).litTile())
         assertEquals("off: no tint", 0, look.copy(style = null).tile(lit = true))
     }
 
@@ -127,7 +129,6 @@ class GlassTest {
         assertTrue("a lit tile lets more through", clear.tintLit < frosted.tintLit)
         assertTrue("less blur", clear.radius < frosted.radius)
         assertTrue("a lens makes it look like glass", clear.lens > 1f && frosted.lens == 1f)
-        assertTrue("only frost has grain", frosted.grain && !clear.grain)
     }
 
     @Test fun onlyAPictureGetsALens() {

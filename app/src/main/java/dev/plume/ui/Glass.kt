@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -110,7 +111,7 @@ internal fun glassHue(hue: Int, dark: Boolean, alpha: Int): Int {
     return (alpha shl 24) or (c[0] shl 16) or (c[1] shl 8) or c[2]
 }
 
-/** How much brighter a focused tile's rim is than its rim at rest ([GlassSpec.edge]). */
+/** How much brighter a focused Clear tile's rim is than its rim at rest ([GlassSpec.edge]). */
 internal const val EDGE_LIT = 0x40
 
 /**
@@ -126,10 +127,9 @@ internal fun glintAt(ms: Long): Float? = ((ms - GLINT_WAIT).toFloat() / GLINT_MS
 
 /**
  * The numbers a glass pane paints with. [tintRest] and [tintLit] are the tiles' tint alphas ([glassHue]); [dim] and
- * [scrim] are the settings overlays; [radius] is the blur's; [lens] magnifies a still picture; [grain] is the fine
- * frost texture. [edge] is the light on the top rim at rest, [EDGE_LIT] more on focus: stronger on Clear, whose rim is
- * most of what shows it is glass. [shade] is the bottom rim's shadow, the same lit or not: with the light from above,
- * the pane looks thick.
+ * [scrim] are the settings overlays; [radius] is the blur's; [lens] magnifies a still picture. [edge] is the light on
+ * the top rim at rest, [EDGE_LIT] more on a focused tile, and [shade] is the bottom rim's shadow: with the light from
+ * above, the pane looks thick. Clear tiles, settings panels and menus draw the rims; Frosted tiles do not.
  */
 internal data class GlassSpec(
     val tintRest: Int,
@@ -138,16 +138,15 @@ internal data class GlassSpec(
     val scrim: Int,
     val radius: Int,
     val lens: Float,
-    val grain: Boolean,
     val edge: Int,
     val shade: Int,
 )
 
-/** A heavy blur that keeps the wallpaper's colours, a tint and a fine grain. */
-internal val FROSTED = GlassSpec(0x38, 0x6B, 0.35f, 0x55, 5, 1f, true, 0x33, 0x1A)
+/** A heavy blur that keeps the wallpaper's colours and a tint. */
+internal val FROSTED = GlassSpec(0x38, 0x6B, 0.35f, 0x55, 5, 1f, 0x33, 0x1A)
 
 /** The wallpaper nearly sharp, magnified a little, almost no tint. */
-internal val CLEAR = GlassSpec(0x0D, 0x20, 0.25f, 0x40, 2, 1.1f, false, 0x59, 0x26)
+internal val CLEAR = GlassSpec(0x0D, 0x20, 0.25f, 0x40, 2, 1.1f, 0x59, 0x26)
 
 /** The spec a stored choice means; null is off. Before the choice, Glass was a switch ([oldOn]). */
 internal fun glassSpecOf(stored: String?, oldOn: Boolean): GlassSpec? = when (stored) {
@@ -217,6 +216,13 @@ internal data class GlassLook(val style: GlassSpec?, val dark: Boolean, val back
         // picture under each one, so a busy photo turned the whole row one flat colour.
         glassHue(hue, dark, (if (more) it.tintLit else it.tintRest) * (if (dark) 9 else 8) / 8)
     } ?: 0
+
+    /**
+     * A focused dark tile's tint. On Frosted it is a lighter grey with a quarter of the wallpaper's colour: the dark tint
+     * of [tile] made focus look sunken. A top icon's disc keeps that dark tint, as its white icon has no blur behind it.
+     */
+    fun litTile(): Int = if (active != FROSTED) tile(lit = true) else
+        (0x59 shl 24) or (0 until 3).fold(0) { c, k -> (c shl 8) or (90 + (hue shr (16 - 8 * k) and 0xFF) / 4) }
 
     /** The panel's and menus' tint: as strong in both styles, as they carry text. */
     fun wash(): Int = tint(if (dark) 0x99 else 0x8C)
@@ -519,23 +525,20 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
         }
     }
 
-    var edge = 0 // see GlassSpec.edge; 0 draws no rims
+    var edge = 0 // see GlassSpec.edge; 0 (Frosted) draws no rims
         set(v) {
             if (field != v) invalidate()
             field = v
         }
     var shade = 0 // see GlassSpec.shade
-    var grain = false // see GlassSpec.grain
-        set(v) {
-            if (field != v) invalidate()
-            field = v
-        }
-    // What makes a pane read as glass without an outline: light caught on its top half, lit and shaded rims, and
-    // the fine grain of frosted glass. All drawn with fixed shaders.
+    // What makes a pane read as glass: light caught on its top half and, on Clear, lit and shaded rims. All drawn with
+    // fixed shaders.
+    private val frostSheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = android.graphics.LinearGradient(0f, 0f, 0f, 1f, intArrayOf(Color.WHITE, 0x00FFFFFF), floatArrayOf(0f, 0.55f), Shader.TileMode.CLAMP)
+    }
     private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = android.graphics.LinearGradient(0f, 0f, 0f, 1f, intArrayOf(0x4DFFFFFF, 0x12FFFFFF, 0), floatArrayOf(0f, 0.38f, 0.62f), Shader.TileMode.CLAMP)
     }
-    private val grainPaint = Paint().apply { shader = grainShader() }
     private val edgePaint = edgePaint(onePx, top = true)
     private val shadePaint = edgePaint(onePx, top = false)
     private val unit = Matrix()
@@ -711,10 +714,6 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
                 s.setLocalMatrix(matrix)
                 paint.alpha = alpha
                 c.drawRoundRect(rect, rx, ry, paint)
-                if (grain) {
-                    grainPaint.alpha = alpha
-                    c.drawRoundRect(rect, rx, ry, grainPaint)
-                }
             }
             light(c, rx, ry, alpha, lit, t.sheen)
             if (lit) glint(c, v, rx, ry, alpha)
@@ -742,9 +741,11 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
         unit.setScale(1f, rect.height())
         unit.postTranslate(0f, rect.top)
         if (sheen) {
-            sheenPaint.shader.setLocalMatrix(unit)
-            sheenPaint.alpha = (if (lit) alpha else alpha * 3 / 4) / (if (sharpShader != null) 2 else 1) // Clear: its rims show the light, a full sheen hazes it
-            c.drawRoundRect(rect, rx, ry, sheenPaint)
+            val paint = if (edge == 0) frostSheenPaint else sheenPaint
+            paint.shader.setLocalMatrix(unit)
+            paint.alpha = if (edge == 0) (if (lit) 0x4D else 0x2B) * alpha / 255
+                else (if (lit) alpha else alpha * 3 / 4) / (if (sharpShader != null) 2 else 1) // Clear: its rims show the light, a full sheen hazes it
+            c.drawRoundRect(rect, rx, ry, paint)
         }
         if (edge == 0) return
         edgePaint.alpha = (if (lit) edge + EDGE_LIT else edge) * alpha / 255
