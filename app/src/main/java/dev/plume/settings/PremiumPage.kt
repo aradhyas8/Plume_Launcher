@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.SystemClock
 import android.system.ErrnoException
@@ -31,6 +33,7 @@ import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
+import javax.net.ssl.SSLException
 
 /** The page while it is open, for the device checks; null when closed. */
 internal var premiumPage: Dialog? = null
@@ -46,6 +49,17 @@ internal fun parseKeys(text: String): List<PublicKey> = text.split(',').filter {
 internal fun MainActivity.openPremium() {
     if (premiumPage == null) PremiumPage(this).open()
 }
+
+/** What the page says after [e]. [online]: Android has reached the internet, so a server that does not answer has the problem. */
+internal fun premiumError(e: Throwable, online: Boolean): Int = when {
+    e is PremiumException && e.status == 403 -> R.string.premium_no_premium
+    e is PremiumException || e !is IOException -> R.string.premium_server_problem
+    isFull(e) -> R.string.premium_storage_full
+    online && e !is SSLException -> R.string.premium_server_problem // a wrong date is an SSLException
+    else -> R.string.premium_no_internet
+}
+
+private fun isFull(e: IOException) = (e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC
 
 /** A solid button that fills when it has focus. */
 internal fun MainActivity.pageButton(text: String, click: () -> Unit) = label(text, 16f, look).apply {
@@ -97,18 +111,13 @@ private class PremiumPage(private val home: MainActivity) {
     }
 
     private fun start() {
-        show(emptyList())
+        show(listOf(home.getString(R.string.checking)))
         worker = Thread {
             try {
                 work()
             } catch (e: Throwable) { // an answer of thousands of arrays in each other is a StackOverflowError
                 android.util.Log.w("PlumePremium", "Premium stopped", e)
-                val text = when {
-                    e is PremiumException && e.status == 403 -> R.string.premium_no_premium
-                    e is PremiumException || e !is IOException -> R.string.premium_server_problem
-                    isFull(e) -> R.string.premium_storage_full
-                    else -> R.string.premium_no_internet
-                }
+                val text = premiumError(e, online())
                 ui { show(listOf(home.getString(text)), R.string.setup_try_again to ::start) }
             }
         }.apply { start() }
@@ -187,7 +196,10 @@ private class PremiumPage(private val home: MainActivity) {
         premiumPage?.dismiss()
     }
 
-    private fun isFull(e: IOException) = (e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC
+    private fun online(): Boolean {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        return networks.getNetworkCapabilities(networks.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
 
     private fun ui(change: () -> Unit) {
         home.ui.post { if (!closed) change() }

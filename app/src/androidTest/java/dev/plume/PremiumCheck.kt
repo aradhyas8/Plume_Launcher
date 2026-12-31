@@ -22,6 +22,8 @@ import dev.plume.theme.ThemeAssets
 import java.io.File
 import java.util.Base64
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import dev.plume.TestServer.Reply
 
 /**
@@ -41,6 +43,7 @@ class PremiumCheck(private val runner: Instrumentation) {
         test("Back after an install lists the new theme", ::backAfterInstall)
         test("a stored 401 gives a new secret and pairs again", ::rekey)
         test("a new TV that gets a 401 shows the error and does not loop", ::newTv401)
+        test("the page says that it is checking while the server is slow", ::slowServer)
         test("an answer nested too deep shows the error", ::nestedAnswer)
         test("the secret file is encrypted and the plain fallback reads back", ::secretFiles)
     }
@@ -372,6 +375,20 @@ class PremiumCheck(private val runner: Instrumentation) {
                 }
                 check(pairs == 1 && paired.size == 1) { "A new TV paired $pairs times after a 401" }
                 check(TvSecret.read(context) == paired[0]) { "A new TV changed its secret after a 401" }
+            }
+        }
+    }
+
+    private fun slowServer() {
+        val answer = CountDownLatch(1)
+        TestServer { answer.await(8, TimeUnit.SECONDS); Reply(500, "{}") }.use { server ->
+            withHome {
+                premiumUrl = server.base
+                premiumKeys = keyText
+                openPremiumViaThemes()
+                await("The page did not say that it is checking") { hasText(premiumPage, context.getString(R.string.checking)) }
+                answer.countDown()
+                await("The page did not show the error") { hasText(premiumPage, context.getString(R.string.premium_server_problem)) }
             }
         }
     }
