@@ -1403,6 +1403,27 @@ internal object ThemeFile {
                 if (!paged) fail("${key}maxRows is only allowed when paged is true")
                 choice(it, "${key}maxRows", ThemeSchema.APP_ROWS)
             }
+            val groups = given(json, "groups", "${key}groups")?.let { raw ->
+                val array = raw as? JSONArray ?: fail("${key}groups must be an array")
+                if (array.length() !in 2..6) fail("${key}groups needs 2-6 groups")
+                val out = ArrayList<AppGroup>(array.length())
+                val ids = HashSet<String>()
+                for (i in 0 until array.length()) {
+                    val at = "${key}groups[$i]"
+                    val group = checkedObject(array.opt(i), at, ThemeSchema.APP_GROUP_KEYS)
+                    val id = string(required(group, "id", "$at.id"), "$at.id")
+                    if (!ID.matches(id)) fail("$at.id must match ${ID.pattern}")
+                    if (!ids.add(id)) fail("$at.id repeats \"$id\"")
+                    out.add(AppGroup(id, plain(required(group, "title", "$at.title"), "$at.title")))
+                }
+                out
+            }
+            val all = given(json, "all", "${key}all")?.let { bool(it, "${key}all") } ?: false
+            if (groups != null) {
+                if (items != Items.ROW) fail("${key}groups is only allowed when items is \"row\"")
+                if (paged) fail("${key}groups is not allowed with paged")
+                if (all) fail("${key}groups is not allowed with all")
+            }
             val result = node.copy(
                 items = items,
                 columns = columns,
@@ -1413,7 +1434,8 @@ internal object ThemeFile {
                 names = given(json, "names", "${key}names")?.let { choice(it, "${key}names", vocab.names) },
                 item = item,
                 paged = paged,
-                all = given(json, "all", "${key}all")?.let { bool(it, "${key}all") } ?: false,
+                all = all,
+                groups = groups.orEmpty(),
             )
             if (items == Items.ROW) {
                 // A weight under a row bounds the rendered width (the engine sets 0 + weight), so it

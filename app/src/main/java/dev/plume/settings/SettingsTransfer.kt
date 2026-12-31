@@ -33,7 +33,7 @@ internal object SettingsTransfer {
     private val switches = setOf("glass", "colour_icons", "app_anim", "row_drop", "cw_colour", "geo_manual", "extras_moved", "all_apps_mobile", "auto_add_apps")
     private val clockFormats = ClockFormat.entries.associateBy { it.key }
     private val keys = choices.keys + switches + clockFormats.keys + setOf("order", "row_hidden", "row_extras", "row_apps", "cw_off", "row_name", "top_bar",
-        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack")
+        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack", "app_groups")
     // A theme's own settings: theme_set.<pack>.<state>, the value is a word of the theme file.
     private val themeKey = Regex("theme_set\\.${ThemeFile.ID.pattern}\\.${ThemeFile.ID.pattern}")
     private const val THEME_KEYS = 200
@@ -83,6 +83,15 @@ internal object SettingsTransfer {
                 key in setOf("row_hidden", "row_extras", "row_apps", "cw_off") -> {
                     require(value is Collection<*> && value.size <= 512 && value.all { it is String && pkg.matches(it) }) { "Invalid $key" }
                     value.filterIsInstance<String>().toSet()
+                }
+                key == "app_groups" -> {
+                    require(value is String && value.length <= 16_384) { "Invalid $key" }
+                    val parts = if (value.isEmpty()) emptyList() else value.split(',')
+                    require(parts.size <= 512 && parts.all { part ->
+                        val at = part.indexOf('=')
+                        at > 0 && at < part.length - 1 && pkg.matches(part.substring(0, at)) && ThemeFile.ID.matches(part.substring(at + 1))
+                    }) { "Invalid $key" }
+                    value
                 }
                 else -> {
                     require(value is String && value.length <= 16_384 && '\u0000' !in value) { "Invalid $key" }

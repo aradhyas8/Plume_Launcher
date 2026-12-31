@@ -107,6 +107,8 @@
     <string name="tip_move">İpucu: Satırı düzenlemek için bir uygulama üzerinde OK tuşuna basılı tutun</string>
     <string name="open">Aç</string>
     <string name="move">Taşı</string>
+    <string name="group">Grup</string>
+    <string name="no_group">Grup yok</string>
     <string name="remove_from_row">Satırdan kaldır</string>
     <string name="removed_from_row">Satırdan kaldırıldı. Hâlâ Tüm Uygulamalar bölümünde yer alıyor.</string>
     <string name="app_info">Uygulama bilgisi</string>

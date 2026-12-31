@@ -152,6 +152,14 @@ Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
 (`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
 center-cropped; missing/too-small system banners fall back to the normal tile.
 
+**App groups (`apps.groups`).** A row of 2–6 named groups (`{id,title}`) shows apps in the theme's order, then apps
+without a group. Hold OK on a Home app and select **Group** to pick a group or **No group**; the choice is saved by id
+in `app_groups` (`package=id,package=id`). An unknown id counts as no group and stays saved; inputs get no menu entry.
+Each later non-empty group starts with a 44 dp margin in place of `gridGap`; names above the tiles use
+`tileLabelSize`, `appsInk`, align with the group, ellipsize to it, clear a lifted tile by the 24 dp bleed, and scroll
+with the row. No grouped app on Home leaves the row unchanged. A held app moves only inside its own group. Backup
+saves, checks and restores `app_groups`.
+
 **Home membership.** An app is on Home unless it was removed with **Choose apps**
 (`row_hidden`); extra apps start out of the row. **Add new apps to Home**
 (`auto_add_apps`, default on) applies only to newly discovered packages: when
@@ -216,7 +224,8 @@ the existing column behaviour.
   leave. Grid: Left/Right in row, Up/Down same column, clamps at edges then
   geometry; Right on the last tile leaves from the grid's right edge, however
   short its row, and stays when nothing is there. Editing traps focus in the group, swaps grabbed tile with its
-  LayoutParams, OK places/grabs, Back ends/saves order. The grabbed tile stays
+  LayoutParams, OK places/grabs, Back ends/saves order. With `groups`, a held app moves only inside its own
+  group and stops at the group edge. The grabbed tile stays
   opaque and rises 6 dp more than a focused one (`GRAB_RISE`), less where the
   room above it ends (a Rail banner rises about 3 dp). Its name below the row
   hides while it moves. The hint lies over Home, outside the theme tree, so no
@@ -237,6 +246,7 @@ the existing column behaviour.
 | `apps.rowSize` | `standard`, `large`, `largest`; row or icon-size column banners | `standard` | `row_size` | Yes |
 | `apps.align` | `left`, `centre`, `right`; only row | `left` | `row_align` | Yes |
 | `apps.names` | `focus`, `always`, `never` | `focus` | `names` | Yes |
+| `apps.groups` | 2–6 `{id,title}`; `row` only, without `paged` or `all` | none | — | — |
 | `style.*` for apps | `gridGap`, `tileRadius`, `tileLabelSize`, `appsTitleSize`, `focus.*` | See §1 | — | — |
 
 - **Dependencies and limitations:** **Limited** — only gap/radius/label

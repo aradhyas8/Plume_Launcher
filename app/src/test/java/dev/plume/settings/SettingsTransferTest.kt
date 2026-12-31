@@ -67,6 +67,24 @@ class SettingsTransferTest {
         assertTrue(autoAddApps(FakePrefs()))
     }
 
+    @Test fun appGroupsTravelWithTheBackupAndBadValuesAreRefused() {
+        val text = "com.a=watch,com.b=kids"
+        assertEquals(mapOf("app_groups" to text), SettingsTransfer.portable(mapOf("app_groups" to text)))
+        assertEquals(text, SettingsTransfer.validate(mapOf("app_groups" to text))["app_groups"])
+        assertEquals("", SettingsTransfer.validate(mapOf("app_groups" to ""))["app_groups"])
+        for (bad in listOf("com.a=Bad!", "hdmi:local/HW1=watch", "com.a", "=watch", "com.a=", "com.a=watch,", 3)) {
+            assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(mapOf("app_groups" to bad)) }
+        }
+        val many = (0 until 513).joinToString(",") { "com.app$it=watch" }
+        assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(mapOf("app_groups" to many)) }
+        val max = (0 until 512).joinToString(",") { "com.app$it=watch" }
+        assertEquals(max, SettingsTransfer.validate(mapOf("app_groups" to max))["app_groups"])
+        val restored = restoreRow(mapOf("app_groups" to text), emptySet())
+        assertEquals(text, restored["app_groups"])
+        val old = restoreRow(mapOf("theme" to "dark"), emptySet(), mapOf("app_groups" to text))
+        assertFalse(old.containsKey("app_groups"))
+    }
+
     @Test fun failedCommitRestoresDestinationSettings() {
         val original = mapOf<String, Any>("theme" to "light", "clock_style" to "bold", "lock_pin" to "secret", "wx_time" to 123L)
         val stored = original.toMutableMap()

@@ -129,6 +129,7 @@ refused.
 | | `paged` | `true`, `false` | none | `items` = `row` |
 | | `maxRows` | `all` (default), `1`-`4` | `app_rows` | `paged` is `true` |
 | | `all` | `true`, `false` | none | always |
+| | `groups` | 2–6 `{ "id", "title" }`; ids match `id` and are unique; `title` may be `@name` | none | `items` = `row`, without `paged` or `all` |
 | `cards` | `show` | `always`, `down`, `never` | `row_show` | always |
 | | `rows` | `mixed`, `title`, `stack` | `cards_rows` | always |
 | | `drop` | `true`, `false` | `row_drop` | parent is `row` or `column` |
@@ -153,6 +154,12 @@ Components take no `padding` and no `children`. `apps` and `cards` also take `it
 - `all`: after the apps the user keeps on Home come the others that All apps lists, by name (mobile apps only while
   All apps shows them). The user moves and takes out
   only the first ones. With `false`, the default, Home shows only those.
+- `groups`: named groups for a row of apps. Hold OK on a Home app, select **Group**, then a group or **No group**.
+  Groups are saved by id in `app_groups` as `package=id,package=id`; an id the theme lacks counts as no group and is
+  kept. Inputs cannot have a group. Home places groups in the theme's order, then apps without a group. The first tile
+  of each later group has a 44 dp start margin in place of `gridGap`, and a group name stands above its first tile,
+  aligned with the group and scrolling with the row. Without a grouped app on Home the row is as without `groups`.
+  A held app moves only inside its own group. Groups work inside a settings `when` like other keys of `apps`.
 - `cover`: once the selection rests (300 ms) the selected show's picture, as it is or blurred, stands in for the wallpaper,
   and text colours and glass follow it. Without a show or a picture the wallpaper stays. `wallpaperBlur` is the wallpaper
   itself, blurred (a video's first frame). `when` on `cards` may change `cover`, and only that, while the theme runs, by

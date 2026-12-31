@@ -2,8 +2,10 @@ package dev.plume.home
 
 import android.content.Intent
 import dev.plume.FakePrefs
+import dev.plume.theme.AppGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,6 +82,27 @@ class AppsTest {
         val next = hideNewApps(emptySet(), afterDisabled, listOf("com.new" to false, "com.old" to false), autoAdd = false)
         assertEquals(emptySet<String>(), next)
         assertTrue(inRow("com.old", next))
+    }
+
+    @Test fun appGroupsTextReadsAndWritesPackagesById() {
+        val text = "com.a=watch,com.b=kids"
+        assertEquals(mapOf("com.a" to "watch", "com.b" to "kids"), appGroups(text))
+        assertEquals(text, appGroupsText(appGroups(text)))
+        assertEquals(emptyMap<String, String>(), appGroups(null))
+        assertEquals(emptyMap<String, String>(), appGroups(""))
+        assertEquals(mapOf("com.a" to "watch"), appGroups("com.a=watch,bad,hdmi:local/HW1=watch,com.b=Bad!,com.c=watch=two"))
+    }
+
+    @Test fun appGroupsUseThemeOrderThenNoGroupAndKeepOrderInside() {
+        val groups = listOf(AppGroup("watch", "Watch"), AppGroup("kids", "Kids"))
+        val assigned = mapOf("b.app" to "kids", "c.app" to "watch", "d.app" to "missing", "hdmi:1" to "watch")
+        val sorted = listOf("a.app", "b.app", "c.app", "d.app", "hdmi:1", "e.app")
+        val ordered = sortByGroups(sorted, groups, assigned) { it }
+        assertEquals(listOf("c.app", "b.app", "a.app", "d.app", "hdmi:1", "e.app"), ordered)
+        assertEquals(sorted, sortByGroups(sorted, emptyList(), assigned) { it })
+        assertNull(appGroupOf("hdmi:1", groups, assigned))
+        assertNull(appGroupOf("d.app", groups, assigned))
+        assertEquals("kids", appGroupOf("b.app", groups, mapOf("b.app" to "kids")))
     }
 
     @Test fun allAppsSortAlphabeticallyIgnoringCase() {

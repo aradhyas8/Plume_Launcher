@@ -153,6 +153,8 @@
     <string name="power_needs_home">Activa el botón Inicio</string>
     <string name="power_menu_failed">Esta TV no abre el menú de apagado.</string>
     <string name="move">Mover</string>
+    <string name="group">Grupo</string>
+    <string name="no_group">Sin grupo</string>
     <!-- Editar la barra superior: el panel bajo la barra. ▲ ▼ ◀ ▶ son las flechas del control remoto. -->
     <string name="top_count">Barra superior · %1$d de %2$d iconos</string>
     <string name="top_more">Más iconos</string>

@@ -21,6 +21,7 @@
     <item name="appsTitle" type="id" />
     <item name="appScroll" type="id" />
     <item name="appRow" type="id" />
+    <item name="groupRow" type="id" />
     <item name="rowLabel" type="id" />
     <item name="nameRow" type="id" />
     <item name="watchTitle" type="id" />

@@ -159,6 +159,8 @@
     <string name="power_needs_home">Turn on the Home button</string>
     <string name="power_menu_failed">This TV does not open the power menu.</string>
     <string name="move">Move</string>
+    <string name="group">Group</string>
+    <string name="no_group">No group</string>
     <!-- Editing the top bar: the panel under the bar. ▲ ▼ ◀ ▶ are the remote's arrow keys. -->
     <string name="top_count">Top bar · %1$d of %2$d icons</string>
     <string name="top_more">More icons</string>

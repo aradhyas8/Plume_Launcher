@@ -298,6 +298,14 @@ internal object HomeBuilder {
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 clipChildren = false
+                addView(LinearLayout(ctx).apply {
+                    id = R.id.groupRow
+                    orientation = LinearLayout.HORIZONTAL
+                    clipChildren = false
+                    visibility = View.GONE
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = ctx.dp(BLEED_TOP)
+                })
                 addView((if (paged) TurnRow(ctx, room = ctx.dp(BLEED_TOP)) else LinearLayout(ctx)).apply {
                     id = R.id.appRow
                     orientation = LinearLayout.HORIZONTAL

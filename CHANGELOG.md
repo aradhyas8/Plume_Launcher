@@ -22,6 +22,9 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - A theme can change its space, shape and focus values with a setting.
 - A theme can start, add to, pause, resume and stop a timer from a control.
 - A theme can read if a timer is `none`, `running`, `paused` or `done`.
+- A theme can show named app groups in one row, with a name above each group and a wide gap between groups.
+- In those themes, hold **OK** on an app and select **Group**. Select a group or **No group**.
+- A backup keeps app groups.
 - A theme can read Plume's icon style, row size, clock size, clock face and wallpaper settings; changing them is never blocked.
 - A theme can change its layout on large screens, and can turn one of its settings off while another has a certain value.
 - A theme can put layered show cards on a vertical axis and move them with Up and Down.

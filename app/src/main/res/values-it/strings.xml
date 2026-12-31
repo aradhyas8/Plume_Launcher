@@ -124,6 +124,8 @@
     <string name="tip_move">Suggerimento: tieni premuto OK su un\'app per riordinare la riga</string>
     <string name="open">Apri</string>
     <string name="move">Sposta</string>
+    <string name="group">Gruppo</string>
+    <string name="no_group">Nessun gruppo</string>
     <string name="remove_from_row">Rimuovi dalla riga</string>
     <string name="removed_from_row">Rimossa dalla riga. Resta in Tutte le app.</string>
     <string name="app_info">Info app</string>

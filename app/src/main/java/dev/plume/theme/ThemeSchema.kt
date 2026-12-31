@@ -52,6 +52,7 @@ internal object ThemeSchema {
     val STATE_KEYS = setOf("values", "from", "setting", "focus")
     val SETTING_KEYS = setOf("title", "labels", "help", "icon", "only")
     val ONLY_KEYS = setOf("state", "value", "label")
+    val APP_GROUP_KEYS = setOf("id", "title")
     val WHEN_KEYS = setOf("if", "set")
 
     val STYLE_KEYS = setOf("type", "space", "shape", "focus", "font", "settings", "menus", "allApps")

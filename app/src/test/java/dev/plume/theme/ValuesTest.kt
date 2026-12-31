@@ -796,6 +796,28 @@ class ValuesTest {
         for (name in listOf("place", "panel")) refused(col(go), """"states":{"$name":{"values":["a","b"]}},""", "belongs to the engine")
     }
 
+    @Test fun appsGroupsParseOnlyOnARowWithNoPagedOrAll() {
+        val groups = """[{"id":"watch","title":"@t"},{"id":"kids","title":"@a"}]"""
+        val apps = { more: String -> col("""{"component":"apps","width":"fill",$more}""") }
+        val pack = parse(apps(""""groups":$groups"""), strings + sizeState)
+        assertEquals(listOf(AppGroup("watch", "Size"), AppGroup("kids", "Big")), pack.layout.children[0].groups)
+        val whened = { value: String -> parse(apps(""""when":[{"if":{"size":"small"},"set":{"groups":$groups}}]"""), strings + sizeState, mapOf("size" to value)) }
+        assertEquals(2, whened("small").layout.children[0].groups.size)
+        assertTrue(whened("big").layout.children[0].groups.isEmpty())
+        for ((more, anchor) in listOf(
+            """"groups":[{"id":"watch","title":"Watch"}]""" to "needs 2-6 groups",
+            """"groups":${List(7) { """{"id":"g$it","title":"G"}""" }.joinToString(",", "[", "]")}""" to "needs 2-6 groups",
+            """"groups":[{"id":"a","title":"A"},{"id":"a","title":"B"}]""" to "repeats \"a\"",
+            """"groups":[{"id":"Bad","title":"A"},{"id":"b","title":"B"}]""" to "groups[0].id must match",
+            """"groups":[{"id":"a"},{"id":"b","title":"B"}]""" to "Missing layout.children[0].groups[0].title",
+            """"groups":[{"id":"a","title":"A","x":1},{"id":"b","title":"B"}]""" to "Unknown key layout.children[0].groups[0].x",
+            """"groups":[{"id":"a","title":"@nope"},{"id":"b","title":"B"}]""" to "no string \"nope\"",
+            """"items":"column","height":200,"groups":$groups""" to "groups is only allowed when items is \"row\"",
+            """"paged":true,"groups":$groups""" to "groups is not allowed with paged",
+            """"all":true,"groups":$groups""" to "groups is not allowed with all",
+        )) refused(apps(more), strings + sizeState, anchor)
+    }
+
     @Test fun appsArePagedAndHomeHasAStart() {
         val apps = { more: String -> """{"type":"stack","children":[{"component":"apps","width":"fill",$more},{"type":"text","id":"go","text":"Go","action":"openTimer"},
             {"type":"column","panel":"p","children":[{"type":"text","id":"hidden","text":"a","action":"close"}]},{"type":"text","id":"plain","text":"a"}]}""" }
