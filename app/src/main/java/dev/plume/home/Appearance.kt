@@ -47,7 +47,7 @@ internal fun MainActivity.wantDark() = prefersDark(prefs)
  * views were made in, and Home changes when it closes. The wallpaper preview hides the settings, so there Home changes at once.
  */
 internal fun MainActivity.modeNow() =
-    if (settingsScrim.visibility == View.VISIBLE && wallPreview == null || allApps.visibility == View.VISIBLE ||
+    if (settingsScrim.visibility == View.VISIBLE && wallPreview == null || allAppsOpen() ||
         activeMenu != null || setupDialog != null || homeApps.editing || homeTop.editing) dark else wantDark()
 
 /** Home in the mode it should have now, on the same screen (see [applyGlass]); nothing to do in most calls. */
@@ -55,7 +55,7 @@ internal fun MainActivity.followMode() {
     val mode = modeNow() != dark
     // Settings rows update Home themselves; a wallpaper picked in the panel is applied when it closes, and the mode still follows.
     // All apps and an active edit stay as built until they close, as settings does: only the glass follows now.
-    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) {
+    if (settingsScrim.visibility == View.VISIBLE || allAppsOpen() || homeApps.editing || homeTop.editing) {
         if (mode) applyGlass(); return
     }
     if (!refreshShared() && mode) applyGlass()

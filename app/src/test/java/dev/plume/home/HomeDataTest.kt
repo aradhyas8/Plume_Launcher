@@ -98,6 +98,15 @@ class HomeDataTest {
     }
 
     @Test
+    fun theSelectedListIsLastOnlyAtTheEnd() {
+        assertEquals("false", listsLast(emptyList(), "a"))
+        assertEquals("false", listsLast(listOf("a", "b"), null))
+        assertEquals("false", listsLast(listOf("a", "b"), "a"))
+        assertEquals("true", listsLast(listOf("a", "b"), "b"))
+        assertEquals("true", listsLast(listOf("a"), "a"))
+    }
+
+    @Test
     fun theTimerIsReadInEveryState() {
         val prefs = FakePrefs()
         assertNull(CueTimers.timer(prefs, 1000))

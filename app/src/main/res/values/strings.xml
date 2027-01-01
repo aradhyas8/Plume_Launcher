@@ -510,6 +510,7 @@
     <string name="help_themes">See every theme and pick one.</string>
     <string name="theme_settings">Theme settings</string>
     <string name="help_theme_settings">Choices that belong to this theme.</string>
+    <string name="help_wallpaper_cover">This theme shows a show\'s picture over your wallpaper. Theme settings may let you change this.</string>
     <string name="theme_reset">Reset</string>
     <string name="theme_setting_failed">That setting did not work. Nothing changed.</string>
     <string name="premium">Premium</string>

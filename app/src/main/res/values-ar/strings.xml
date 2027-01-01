@@ -271,6 +271,7 @@
     <string name="help_themes">شاهد كل السمات واختر واحدة.</string>
     <string name="theme_settings">إعدادات السمة</string>
     <string name="help_theme_settings">خيارات خاصة بهذه السمة.</string>
+    <string name="help_wallpaper_cover">تعرض هذه السمة صورة عرض فوق خلفية الشاشة. قد تتيح لك إعدادات السمة تغيير ذلك.</string>
     <string name="next_show_list">قائمة العروض التالية</string>
     <string name="theme_reset">إعادة ضبط</string>
     <string name="theme_setting_failed">لم ينجح هذا الإعداد. لم يتغير شيء.</string>

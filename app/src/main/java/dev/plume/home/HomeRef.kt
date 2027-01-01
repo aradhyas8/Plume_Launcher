@@ -134,7 +134,7 @@ internal fun MainActivity.restoreHomeRef() {
         homeCards.placeRow(animate = false)
     }
     val view = homeViewFor(ref)
-    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) {
+    if (settingsScrim.visibility == View.VISIBLE || allAppsOpen()) {
         if (view != null) panelFrom = view
         return
     }
@@ -149,7 +149,7 @@ internal fun MainActivity.restoreHomeRef() {
  * finds: with nothing focused on Home, put focus on the theme's first control (or list item). Only for themes with parts.
  */
 private fun MainActivity.firstPartFocus() {
-    if (parts == null || currentFocus != null || settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return
+    if (parts == null || currentFocus != null || settingsScrim.visibility == View.VISIBLE || allAppsOpen()) return
     homeFallback(null)?.requestFocus()
 }
 
@@ -168,7 +168,7 @@ internal fun MainActivity.startView(): View? {
 
 /** Puts the first focus where the theme wants it, as soon as that is there; false when it did not. */
 internal fun MainActivity.startFocus(): Boolean {
-    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE) return false
+    if (settingsScrim.visibility == View.VISIBLE || allAppsOpen()) return false
     if (!startWaits || startView()?.requestFocus() != true) return false
     startWaits = false
     return true

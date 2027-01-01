@@ -345,7 +345,7 @@ internal class CueView(private val a: MainActivity) {
     }
 
     /** The home screen is what's in front: no panel, no All apps over it. */
-    fun MainActivity.homeInFront() = resumed && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE
+    fun MainActivity.homeInFront() = resumed && settingsScrim.visibility != View.VISIBLE && !allAppsOpen()
 
     fun MainActivity.cueRows(item: CueItem?): List<CueRow> = listOfNotNull(
         CueRow.MARKS.takeIf { cueList.size > 1 },

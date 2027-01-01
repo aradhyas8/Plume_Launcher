@@ -57,8 +57,14 @@ internal fun State.stepped(current: String, dir: Int): String =
 /** The settings of a pack in file order. A state that reads a Plume setting is not one of them. */
 internal fun List<State>.settings() = filter { it.title != null && it.from == null }
 
-/** True while a setting that names another with `only` does not have that value: its row is off. */
+/** True while a setting that names another with `only` does not have that value: its row is left out. */
 internal fun State.isOff(values: Map<String, String>): Boolean = only?.let { values[it.state] != it.value } == true
+
+/** The settings the page shows, in file order: one whose `only` does not match is left out. */
+internal fun List<State>.visibleSettings(values: Map<String, String>) = settings().filter { !it.isOff(values) }
+
+/** The row of setting [name] on the page for this pack, or -1 when it is left out. */
+internal fun Pack.settingRow(name: String) = states.visibleSettings(values).filter { it.name in usedSettings }.indexOfFirst { it.name == name }
 
 /** Reset has something to do when a setting is not at its start value. */
 internal fun canReset(states: List<State>, values: Map<String, String>) =
@@ -106,22 +112,21 @@ internal fun Uses.clockSection() = formats() || weatherRows()
 
 /** The page of the theme's own settings. [at] is -1 for the first row, -2 for the second..., the last is Reset. */
 internal fun MainActivity.showThemeSettings(at: Int) {
-    val states = homePack.states.settings().filter { it.name in homePack.usedSettings }
+    val states = homePack.states.visibleSettings(homePack.values).filter { it.name in homePack.usedSettings }
     lastSettings = R.string.section_style
     // Left and Right step a setting either way, OK forward; the page reopens on the row that changed.
     val step = { i: Int, d: Int ->
         val s = states[i]
         val value = homePack.values[s.name] ?: s.values.first()
-        changeSetting(settingsAfter(homePack.states, chosenSettings(), s.name, s.stepped(value, d)), -1 - i)
+        changeSetting(settingsAfter(homePack.states, chosenSettings(), s.name, s.stepped(value, d)), -1, s.name)
     }
-    val off = states.map { it.isOff(homePack.values) }
     val rows = states.mapIndexed { i, s ->
         val value = homePack.values[s.name] ?: s.values.first()
-        Triple(s.title!!, if (off[i]) s.only!!.label else s.labels.getOrNull(s.values.indexOf(value)) ?: value) { step(i, 1) }
+        Triple(s.title!!, s.labels.getOrNull(s.values.indexOf(value)) ?: value) { step(i, 1) }
     } + Triple(getString(R.string.theme_reset), "") { changeSetting(emptyMap(), -1) }
     val steps = states.indices.map { i -> { d: Int -> step(i, d) } }
-    val styles = states.mapIndexed { i, s ->
-        RowStyle(s.icon?.let(ICONS::get), choices = s.choices().takeIf { !off[i] && !homePack.floatSettings }, enabled = !off[i], help = s.help)
+    val styles = states.map { s ->
+        RowStyle(s.icon?.let(ICONS::get), choices = s.choices().takeIf { !homePack.floatSettings }, help = s.help)
     } + RowStyle(R.drawable.ms_restart_alt.takeIf { homePack.floatSettings }, enabled = canReset(homePack.states, homePack.values))
     showPage(getString(R.string.theme_settings), rows, -at - 1, steps = steps, styles = styles, crumb = getString(R.string.section_style)) {
         renderSettings(R.string.theme_settings)
@@ -233,12 +238,14 @@ internal fun MainActivity.refreshShared(row: Int? = null): Boolean {
  * Stores [next] as this pack's settings and shows Home with them, on the same page. A change that makes the file fail to
  * read is not stored: the user would be left with a theme that falls back to Classic.
  */
-private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int) {
+private fun MainActivity.changeSetting(next: Map<String, String>, reopenAt: Int, reopenState: String? = null) {
     val id = homePack.id
     val read = readSettings(id, next)
     if (read.isFailure) {
         Log.w("PlumeTheme", "Setting not stored for \"$id\": ${read.exceptionOrNull()?.message}")
         return toast(getString(R.string.theme_setting_failed))
     }
-    if (storeSettings(next)) showPack(read.getOrThrow(), reopenAt) else toast(getString(R.string.theme_setting_failed))
+    val pack = read.getOrThrow()
+    val at = reopenState?.let { pack.settingRow(it).takeIf { i -> i >= 0 }?.let { i -> -1 - i } } ?: reopenAt
+    if (storeSettings(next)) showPack(pack, at) else toast(getString(R.string.theme_setting_failed))
 }

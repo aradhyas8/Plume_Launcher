@@ -59,7 +59,7 @@ internal fun MainActivity.onHold(v: View) {
     val tag = v.tag as? String
     when {
         recents.isOpen -> if (tag != null && v.parent?.parent === recentWindows.row) recents.menu(v, tag)
-        allApps.visibility == View.VISIBLE && tag != null -> unlock { // grid: pin to the front of the row (unhiding it)
+        allAppsOpen() && tag != null -> unlock { // grid: pin to the front of the row (unhiding it)
             homeApps.putInRow(tag, true)
             homeApps.saveOrder(listOf(tag) + homeApps.sortedApps().map { it.pkg }.filter { it != tag })
             closeAllApps()
@@ -70,7 +70,7 @@ internal fun MainActivity.onHold(v: View) {
         v.getTag(R.id.watchRow) is Prog -> watchMenu(v, v.getTag(R.id.watchRow) as Prog)
         v === isl.cue -> isl.hold()
         // Any other view on Home (a theme can bring its own): at least a way to Plume settings. Not over a panel, a menu or an edit.
-        settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && activeMenu == null && setupDialog == null &&
+        settingsScrim.visibility != View.VISIBLE && !allAppsOpen() && activeMenu == null && setupDialog == null &&
             !homeApps.editing && !homeTop.editing && v.isShown -> {
             val part = parts?.partOf(v)
             if (part?.action?.act == Act.OPEN) return runAction(part.action, v) // a button of a panel: held is pressed

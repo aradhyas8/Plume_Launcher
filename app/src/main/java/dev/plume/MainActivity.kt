@@ -661,7 +661,7 @@ class MainActivity : Activity() {
     private fun swapHome(next: Pack, reopenAt: Int?): Boolean {
         val root = layout.root ?: return false
         val old = layout.content ?: return false
-        if (!resumed || !root.isLaidOut || wantDark() != dark || allApps.visibility == View.VISIBLE || homeApps.editing || homeTop.editing) return false
+        if (!resumed || !root.isLaidOut || wantDark() != dark || allAppsOpen() || homeApps.editing || homeTop.editing) return false
         if (settingsScrim.visibility == View.VISIBLE && reopenAt == null) return false
         val sameTheme = next.id == homePack.id
         val pack = if (sameTheme) next.keepFocusStates { parts?.state(it) } else next
@@ -846,7 +846,7 @@ class MainActivity : Activity() {
             if (homeApps.editing) homeApps.endEdit()
             homeTop.endTopEdit()
             if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
-            if (recentAppsRequested || allApps.visibility != View.VISIBLE || recents.isOpen) openAllApps(recentAppsRequested)
+            if (recentAppsRequested || !allAppsOpen() || recents.isOpen) openAllApps(recentAppsRequested)
         }
     }
 
@@ -886,6 +886,7 @@ class MainActivity : Activity() {
             videoPreviewOwner?.let { releaseVideoDecoder(it) }
             layout.wallpaper?.alpha = 1f
             cancelContentMotion()
+            if (allAppsOpen() && homePack.sheetApps && !recents.isOpen) findViewById<View>(R.id.content).visibility = View.INVISIBLE
             heldKey = null
             ui.removeCallbacks(refreshIfDirty)
             ui.removeCallbacks(weatherTick)
@@ -990,7 +991,7 @@ class MainActivity : Activity() {
         if (homeApps.editing) homeApps.endEdit()
         homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
-        if (allApps.visibility == View.VISIBLE) closeAllApps()
+        if (allAppsOpen()) closeAllApps()
         parts?.closePanel()
         // Home from an app goes back to the tile or card it was started from, wherever focus is now. If Plume did not start the app,
         // or the tile or card is gone, Home starts again at the first tile, or at the theme's `start`.
@@ -1006,9 +1007,9 @@ class MainActivity : Activity() {
         when {
             photoPreview != null -> finishPhotoPreview(false)
             settingsScrim.visibility == View.VISIBLE -> pageBack?.invoke() ?: closeLauncherSettings()
-            allApps.visibility == View.VISIBLE && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
+            allAppsOpen() && recents.isOpen && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled() ->
                 recentWindows.leave { if (recents.isOpen) leaveRecentApps() }
-            allApps.visibility == View.VISIBLE -> if (recents.isOpen) leaveRecentApps() else closeAllApps()
+            allAppsOpen() -> if (recents.isOpen) leaveRecentApps() else closeAllApps()
             parts?.closePanel() == true -> Unit
             isl.cue.isFocused -> isl.back()
         }
@@ -1496,7 +1497,7 @@ class MainActivity : Activity() {
                 if (!activity.homeTop.editing) activity.homeTop.applyTopBar()
                 activity.homeApps.renderApps()
                 activity.parts?.let { p -> p.lists.forEach { it.render() }; p.changed("inputs") } // the theme's own lists
-                if (activity.allApps.visibility == View.VISIBLE) {
+                if (activity.allAppsOpen()) {
                     val selected = activity.currentFocus?.tag
                     activity.openAllApps(activity.recents.isOpen)
                     activity.allAppsScreen.select(selected)
@@ -1596,7 +1597,7 @@ class MainActivity : Activity() {
         }
         val panel = cvteSourcePanel
         if (panel != null && !homeApps.editing && !homeTop.editing &&
-            settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE &&
+            settingsScrim.visibility != View.VISIBLE && !allAppsOpen() &&
             Remap.cvteSourceKey(e.keyCode, e.scanCode, Remap.all(this))) {
             if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) homeTop.openCvteSources(panel)
             return true
@@ -1618,7 +1619,7 @@ class MainActivity : Activity() {
         // §4.7 rule 2: Home with nothing to focus at all. OK opens Plume settings, so a theme that leaves nothing out
         // there can still be changed back. A focused Cue pill is something to focus, so it keeps its own OK.
         if (confirm && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && currentFocus == null &&
-            settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE && homeFallback(null) == null
+            settingsScrim.visibility != View.VISIBLE && !allAppsOpen() && homeFallback(null) == null
         ) {
             openLauncherSettings()
             return true
@@ -1643,18 +1644,18 @@ class MainActivity : Activity() {
         if (homeApps.editing && homeApps.editKey(e, confirm)) return true
         // Per channel: Down on a card shows the next row, Up the one before (Up on the first goes to the apps).
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && homeCards.cardsMode() == ShowRows.PER_CHANNEL && settingsScrim.visibility != View.VISIBLE &&
-            allApps.visibility != View.VISIBLE && currentFocus?.getTag(R.id.watchRow) is Prog &&
+            !allAppsOpen() && currentFocus?.getTag(R.id.watchRow) is Prog &&
             (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) &&
             homeCards.pageSource(if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1)
         ) return true
         // style.allApps.open "down": All apps lies under the last line of apps. A held key stops at the boundary until release.
         if (e.action == KeyEvent.ACTION_DOWN && homePack.downApps && settingsScrim.visibility != View.VISIBLE &&
-            allApps.visibility == View.VISIBLE && !recents.isOpen && e.keyCode == KeyEvent.KEYCODE_DPAD_UP && allAppsScreen.atTop(currentFocus)) {
+            allAppsOpen() && !recents.isOpen && e.keyCode == KeyEvent.KEYCODE_DPAD_UP && allAppsScreen.atTop(currentFocus)) {
             if (e.repeatCount == 0) closeAllApps()
             heldKey = e.keyCode
             return true
         }
-        if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && allApps.visibility != View.VISIBLE) {
+        if (e.action == KeyEvent.ACTION_DOWN && settingsScrim.visibility != View.VISIBLE && !allAppsOpen()) {
             isl.cueRepeat = e.repeatCount
             val from = currentFocus
             val to = from?.let { homeNav(it, e.keyCode) }
@@ -1707,6 +1708,9 @@ class MainActivity : Activity() {
     internal val recentWindows: RecentWindows by lazy { RecentWindows(this) { recents.isOpen } }
     internal val recents: RecentApps by lazy { RecentApps(this, allAppsScreen, recentWindows) }
 
+    /** True while All apps is on screen and still taking focus and keys; false once its close fade has begun. */
+    internal fun allAppsOpen() = allApps.visibility == View.VISIBLE && !allAppsScreen.closing
+
     /**
      * All apps, or Recent apps ([recent]) with window [at] selected; both share one frame, so one hides the other.
      * [fromAllApps] marks the All apps shortcut, so Back returns to All apps with that shortcut focused.
@@ -1716,7 +1720,7 @@ class MainActivity : Activity() {
         val x = currentFocus?.takeIf { below }?.let { v -> IntArray(2).also(v::getLocationInWindow)[0] + v.width / 2 }
         parts?.closePanel() // focus is back on what the panel was opened from: closing goes back there too
         // A theme's own control that opened it: it has no tile or tag to find again, so closing goes back by this.
-        if (allApps.visibility != View.VISIBLE) allAppsFrom = focusRef(currentFocus)?.takeIf { below || it.group == PART_GROUP }
+        if (!allAppsOpen()) allAppsFrom = focusRef(currentFocus)?.takeIf { below || it.group == PART_GROUP }
         if (recent) return recents.open(at, fromAllApps)
         recents.hide()
         allAppsScreen.open(nearX = x)
@@ -1738,14 +1742,44 @@ class MainActivity : Activity() {
 
     private var contentMotion: View? = null
 
-    /** Cancels the Home content's settle motion and puts it at rest. */
-    internal fun cancelContentMotion() {
+    /** Cancels the Home content's motion; [reset] puts it at rest, else it stays where it is for the next motion to carry on. */
+    internal fun cancelContentMotion(reset: Boolean = true) {
         contentMotion?.let {
             it.animate().cancel()
-            it.translationY = 0f
-            it.alpha = 1f
+            if (reset) {
+                it.translationY = 0f
+                it.alpha = 1f
+            }
         }
         contentMotion = null
+    }
+
+    /** Fades Home out under the opening sheet, from where it is now; INVISIBLE with alpha 1 when done. */
+    internal fun fadeHomeForSheet() {
+        val content = findViewById<View>(R.id.content)
+        cancelContentMotion(reset = false)
+        content.visibility = View.VISIBLE
+        contentMotion = content
+        content.animate().alpha(0f).translationY(0f).setDuration(120).setInterpolator(HOME_OUT_EASE).withLayer()
+            .withEndAction {
+                content.visibility = View.INVISIBLE
+                content.alpha = 1f
+                content.translationY = 0f
+                if (contentMotion === content) contentMotion = null
+            }.start()
+    }
+
+    /** Fades Home back in as the sheet closes, from where it is now (or from -12 dp when it was hidden). */
+    internal fun fadeHomeFromSheet() {
+        val content = findViewById<View>(R.id.content)
+        cancelContentMotion(reset = false)
+        contentMotion = content
+        content.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(SHEET_EASE).withLayer()
+            .withEndAction {
+                content.alpha = 1f
+                content.translationY = 0f
+                if (contentMotion === content) contentMotion = null
+            }.start()
     }
 
     /** Swallows the rest of a key that crossed the All apps boundary until its release. */
@@ -1760,37 +1794,39 @@ class MainActivity : Activity() {
     }
 
     internal fun closeAllApps() {
-        allAppsScreen.closed()
-        allApps.visibility = View.GONE
-        val back = recents.close()
         val content = findViewById<View>(R.id.content)
-        content.visibility = View.VISIBLE
+        val recent = recents.isOpen
+        val back = recents.close()
+        val animated = homePack.sheetApps && !recent && allApps.visibility == View.VISIBLE && !allAppsScreen.closing &&
+            homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()
+        if (animated) {
+            // Home is visible before focus lands on it; the sheet and grid fade out together and are cleared after.
+            if (content.visibility != View.VISIBLE) {
+                content.alpha = 0f
+                content.translationY = -dp(12).toFloat()
+            }
+            content.visibility = View.VISIBLE
+        } else {
+            allAppsScreen.closed()
+            allApps.visibility = View.GONE
+            content.visibility = View.VISIBLE
+        }
         homeFocusable(true)
         homeApps.renderApps()
         // The row is rebuilt, so a tile is found again by its tag; the top icons stay the same views.
         val again = back?.second?.let { homeViewFor(it) } ?: back?.first?.get()?.takeIf { it.isAttachedToWindow } ?: homeViewFor(allAppsFrom)
         allAppsFrom = null
         homeFallback(again ?: layout.topIcons[R.id.allAppsButton])?.requestFocus() // back where it was opened from
-        followMode()
-        cancelContentMotion()
-        if (homePack.sheetApps && homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
-            content.translationY = -dp(20).toFloat()
-            content.alpha = 0f
-            contentMotion = content
-            content.postOnAnimation {
-                if (contentMotion !== content) return@postOnAnimation
-                content.animate().translationY(0f).alpha(1f).setDuration(180).setInterpolator(EASE).withLayer()
-                    .withEndAction {
-                        content.translationY = 0f
-                        content.alpha = 1f
-                        if (contentMotion === content) contentMotion = null
-                    }.start()
-                glass.kick(200)
-            }
+        if (animated) {
+            allAppsScreen.closeAnimated()
+            fadeHomeFromSheet()
+            glass.kick(220)
         } else {
+            cancelContentMotion()
             content.translationY = 0f
             content.alpha = 1f
         }
+        followMode()
     }
 
     /** Back closes Recent apps alone, or returns to All apps when its shortcut opened it. */
@@ -2033,6 +2069,8 @@ class MainActivity : Activity() {
         val GREYSCALE = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
         val DECELERATE = android.view.animation.DecelerateInterpolator(1.5f)
         val EASE = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f) // Material's emphasized decelerate
+        val SHEET_EASE = android.view.animation.PathInterpolator(0f, 0f, 0.2f, 1f) // decelerate for the sheet change of screens
+        val HOME_OUT_EASE = android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f)
         @Volatile private var APPS: List<App>? = null
         @Volatile private var SOURCES: List<App>? = null
         private var CVTE_SOURCE_PANEL: Intent? = null

@@ -16,6 +16,10 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 ## Unreleased
 
+- **All apps** on a theme with a floating sheet fades the sheet and grid in over Home. Closing fades the sheet out and brings Home back.
+- **Theme settings** leaves out a setting that does not apply. The choice stays and comes back when the setting applies again.
+- The **Wallpaper** help says when a theme shows a show's picture over your wallpaper.
+- A theme can read `lists.last`: `true` when the selected show list is the last one, else `false`.
 - In themes that show one row of apps at a time, select how many rows Home has with **App rows**. A short last row follows **Row position**.
 - **Cue** has a new solid look. Each item has its own colour, and the selected button is white.
 - A theme can read if a small menu is open and the names of the inputs that are on. It can read if a show has started.

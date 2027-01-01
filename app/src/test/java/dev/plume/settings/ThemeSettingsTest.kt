@@ -64,6 +64,20 @@ class ThemeSettingsTest {
         assertTrue(canReset(both, mapOf("shape" to "round", "icon" to "b")))
     }
 
+    @Test fun onlySettingLeavesThePageAndRowsFollowWhatIsShown() {
+        val look = State("look", listOf("original", "cinema"), "Look", listOf("Original", "Cinema"))
+        val sides = State("sides", listOf("large", "off"), "Sides", listOf("Large", "Off"), only = Only("look", "original", "Original only"))
+        val both = listOf(look, sides)
+        val cinema = Pack("sample", "Sample", Node(type = NodeType.STACK), states = both, values = mapOf("look" to "cinema", "sides" to "large"), usedSettings = setOf("look", "sides"))
+        assertEquals(listOf(look), both.visibleSettings(cinema.values))
+        assertEquals(0, cinema.settingRow("look"))
+        assertEquals(-1, cinema.settingRow("sides"))
+        val original = cinema.copy(values = mapOf("look" to "original", "sides" to "off"))
+        assertEquals(both, both.visibleSettings(original.values))
+        assertEquals(0, original.settingRow("look"))
+        assertEquals(1, original.settingRow("sides"))
+    }
+
     @Test fun screenSourceReadsLargeFrom1280Dp() {
         val prefs = FakePrefs()
         assertEquals("normal", SharedSource.SCREEN.read(prefs, 1279))
