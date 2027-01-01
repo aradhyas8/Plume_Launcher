@@ -312,30 +312,16 @@
     <!-- Home setup popups -->
     <string name="setup_home">Run setup again</string>
     <string name="preview_home_setup">Preview Home setup popups</string>
-    <string name="setup_step">Step %1$d of %2$d</string>
-    <string name="setup_role_title">Make Plume your home screen</string>
-    <string name="setup_role_body">Android will ask which app to use as your home screen. Choose Plume.</string>
-    <string name="setup_test_title">Press Home on your remote</string>
-    <string name="setup_test_body">Plume checks that Home brings you back here. If another home screen opens instead, open Plume again from your apps and setup will try the next way.</string>
-    <string name="setup_service_title">Turn on Plume\'s Home button</string>
-    <string name="setup_service_body">Accessibility settings will open. Select \"Plume: Home button\", turn it on, then press Back to come back here.</string>
     <string name="setup_adb_title">One last way, from a computer</string>
     <string name="setup_adb_body">This TV blocks the switch for apps installed from a file.\nRun these two lines once.</string>
-    <string name="setup_scan_help">Step-by-step help</string>
-    <string name="setup_done_title">Home is set</string>
-    <string name="setup_done_body">Home on your remote now opens Plume.</string>
-    <string name="setup_done_body_service">Home on your remote now opens Plume. Hold Home for the Google TV dashboard.</string>
     <string name="setup_continue">Continue</string>
     <string name="setup_not_now">Not now</string>
-    <string name="setup_skip_check">Skip this check</string>
     <string name="setup_open_accessibility">Open Accessibility</string>
     <string name="setup_restricted_title">Allow restricted settings</string>
     <string name="setup_restricted_body">In App info, choose Allow restricted settings.\nThen press Back.</string>
     <string name="setup_open_app_info">Open App info</string>
     <string name="setup_no_menu">I can\'t find it</string>
     <string name="setup_try_again">Try again</string>
-    <string name="setup_close">Close</string>
-    <string name="setup_done">Done</string>
     <!-- First-run onboarding overlay -->
     <string name="setup_wordmark">Plume</string>
     <string name="setup_welcome_title">Your apps.\nYour Home.</string>
