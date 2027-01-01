@@ -12,12 +12,19 @@ import dev.plume.screensaver.photoScreensaver
 import dev.plume.screensaver.aerialScreensaverOn
 import dev.plume.setup.ensureHomeService
 import dev.plume.setup.fakeSetup
-import dev.plume.setup.homeSetUp
-import dev.plume.setup.startHomeSetup
-import dev.plume.setup.afterHomeRole
-import dev.plume.setup.homeSetupResumed
-import dev.plume.setup.donePopup
 import dev.plume.setup.homePopup
+import dev.plume.setup.SetupStage
+import dev.plume.setup.SetupView
+import dev.plume.setup.loadStage
+import dev.plume.setup.onSetupAction
+import dev.plume.setup.setupActive
+import dev.plume.setup.setupHomeIntent
+import dev.plume.setup.setupKey
+import dev.plume.setup.setupResumed
+import dev.plume.setup.setupRoleResult
+import dev.plume.setup.setupShouldAutoStart
+import dev.plume.setup.setupStopped
+import dev.plume.setup.showSetup
 import dev.plume.home.AppRow
 import dev.plume.home.HomeBuilder
 import dev.plume.home.HomeLayout
@@ -442,6 +449,15 @@ class MainActivity : Activity() {
         }
         glass = GlassLayer(this) { showsFocus(it) || it.isActivated } // activated: a glass shape in a focused theme control
         layout.root?.addView(glass, 3, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val root = findViewById<ViewGroup>(R.id.root)
+        val content = layout.content
+        if (root != null && content != null) {
+            setupOverlay = SetupView(this).apply {
+                visibility = View.GONE
+                onAction = { onSetupAction(it) }
+            }
+            root.addView(setupOverlay, root.indexOfChild(content) + 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
         videoWallpaper = VideoWallpaper(findViewById<SurfaceView>(R.id.videoWallpaper),
             { layout.wallpaper?.alpha = 0f },
             {
@@ -498,10 +514,20 @@ class MainActivity : Activity() {
             val at = prefs.getInt("reopen_settings_at", R.string.theme)
             prefs.edit().remove("reopen_settings").remove("reopen_settings_at").apply()
             ui.post { openLauncherSettings(at) }
-        } else if (!homeSetUp() && !prefs.getBoolean("setup_shown", false)) {
-            // Fresh install: walk through making Home land on Plume, the one step that has to happen by hand.
+        } else if (setupShouldAutoStart(prefs)) {
+            // Fresh install or an unfinished onboarding: continue setting Plume as Home.
             prefs.edit().putBoolean("setup_shown", true).apply()
-            ui.post { startHomeSetup() }
+            ui.post {
+                if (setupOverlay?.visibility != View.VISIBLE) {
+                    val saved = loadStage(prefs)
+                    val stage = when {
+                        saved == null -> SetupStage.WELCOME
+                        saved == SetupStage.PRESS && prefs.getBoolean("setup_left", false) -> SetupStage.FAILED
+                        else -> saved
+                    }
+                    showSetup(stage)
+                }
+            }
         } else if (notesUnseen()) {
             ui.post { whatsNewCard() } // after an update; the self-updater reopens Plume, so it's seen right away
         }
@@ -817,7 +843,7 @@ class MainActivity : Activity() {
         }
         openedFrom = null
         ensureHomeService()
-        if (!recentAppsRequested) homeSetupResumed()
+        if (!recentAppsRequested) setupResumed()
         followMode() // before settings open again: their rows take the new colours
         // Back from a screen that settings opened: settings again, on the same row (and the Home switch as it is now).
         val back = if (allAppsRequested) 0 else prefs.getInt("return_settings", 0)
@@ -874,10 +900,9 @@ class MainActivity : Activity() {
     @Deprecated("Only used for the default-home role request and the TV's own installer")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         if (code == INSTALL_REQUEST) installerClosed()
-        if (code == ROLE_REQUEST && settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.default_launcher)
-        if (code == ROLE_REQUEST && setupStep == 1) {
-            setupStep = 0
-            afterHomeRole()
+        if (code == ROLE_REQUEST) {
+            setupRoleResult()
+            if (settingsScrim.visibility == View.VISIBLE) renderSettings(R.string.default_launcher)
         }
     }
 
@@ -912,7 +937,7 @@ class MainActivity : Activity() {
             if (parts?.closePanel() == true && returnKey != null) returnKey = focusKey(currentFocus)
             unlockedUntil = 0L // leaving the home screen locks it again (onPause would also fire for permission dialogs)
             Remap.learn = null // never keep swallowing keys for a page that's no longer on screen
-            if (homeTest != 0) leftDuringTest = true
+            setupStopped()
         }
         super.onStop()
     }
@@ -957,19 +982,12 @@ class MainActivity : Activity() {
     }
 
     // ---------- Home setup ----------
-    // Popups that try each way of making Home land on Plume, stopping at the first that works: the default-home
-    // role (skipped on Google TV and Fire TV, which ignore it), then the Home button service, then on Android 13+
-    // App info's "Allow restricted settings" for sideloaded apps, then adb help for TVs that still grey it out.
-    // Each way is checked by asking for a Home press: one that reaches us arrives as a Home intent; one that
-    // doesn't sends us to the background.
+    // The onboarding overlay lives on the live Home tree; its state, persistence and routing live in
+    // setup/SetupFlow.kt and setup/SetupController.kt. setupDialog remains for non-setup popups.
 
     internal var setupDialog: Dialog? = null
+    internal var setupOverlay: SetupView? = null
     internal var notesCard: Dialog? = null
-    internal var setupStep = 0 // 1 role dialog open, 2 Accessibility settings open, 3 App info open
-    internal var homeTest = 0 // the way being checked (1 role, 2 service) while waiting for a Home press
-    internal var leftDuringTest = false
-    internal var previewAt = -1 // debug builds: which popup the preview is on, -1 when not previewing
-    internal var restrictedTried = false // App info's "Allow restricted settings" already offered this round
 
     private fun allAppsIntent(i: Intent?) =
         i?.action == Intent.ACTION_ALL_APPS || i?.getBooleanExtra(Remap.OPEN_ALL_APPS, false) == true
@@ -984,10 +1002,7 @@ class MainActivity : Activity() {
         if (intent.action == UPDATE_STATUS) return installStatus(intent)
         if (allAppsIntent(intent) || intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false)) return // onResume handles new and existing activities
         if (fakeSetup(intent)) return
-        if (homeTest != 0 && intent.hasCategory(Intent.CATEGORY_HOME)) { // the Home press reached us: setup works
-            homeTest = 0
-            return donePopup()
-        }
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && setupHomeIntent()) return // the Home press reached us: setup works
         // Plume as Android TV's home app, without the Home service: the system sends each Home press here as an intent.
         // The service counts presses itself and sends Recent apps as an extra (handled above), so skip it when it is on.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && !prefs.getBoolean("return_dream", false) && HomeOverride.running == null &&
@@ -1577,6 +1592,7 @@ class MainActivity : Activity() {
 
     private fun routeKey(e: KeyEvent): Boolean {
         if (!ready) return super.dispatchKeyEvent(e)
+        if (setupActive()) return if (setupKey(e)) true else super.dispatchKeyEvent(e)
         if (consumeHeldKey(e)) return true
         photoPreview?.let { preview ->
             val released = e.action == KeyEvent.ACTION_UP && !e.isCanceled
