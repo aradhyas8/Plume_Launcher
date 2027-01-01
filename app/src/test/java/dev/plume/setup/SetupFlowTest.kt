@@ -177,6 +177,28 @@ class SetupFlowTest {
         assertTrue(prefs.getBoolean("later_done", false))
     }
 
+    @Test fun appReturnsDriveLaterOffer() {
+        val prefs = FakePrefs()
+        prefs.edit().putBoolean("setup_done", true).apply()
+        assertEquals(1, recordAppReturn(prefs))
+        assertFalse(shouldShowLaterOffer(prefs, permissionGranted = false, returns = prefs.getInt("app_returns", 0)))
+        assertEquals(2, recordAppReturn(prefs))
+        assertTrue(shouldShowLaterOffer(prefs, permissionGranted = false, returns = prefs.getInt("app_returns", 0)))
+    }
+
+    @Test fun laterOfferGrantOrDismissMarksDone() {
+        val prefs = FakePrefs()
+        prefs.edit().putBoolean("setup_done", true).apply()
+        recordAppReturn(prefs)
+        recordAppReturn(prefs)
+        // Permission callback (granted or denied) marks the offer done and it never comes back.
+        laterDone(prefs)
+        assertTrue(prefs.getBoolean("later_done", false))
+        assertFalse(laterAllowed(prefs))
+        assertFalse(shouldShowLaterOffer(prefs, permissionGranted = true, returns = 2))
+        assertFalse(shouldShowLaterOffer(prefs, permissionGranted = false, returns = 2))
+    }
+
     @Test fun keysMatchContract() {
         val prefs = FakePrefs()
         saveStage(prefs, SetupStage.ASK)

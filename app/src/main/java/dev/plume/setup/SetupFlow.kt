@@ -24,6 +24,7 @@ private const val KEY_PAUSED = "setup_paused"
 private const val KEY_DONE = "setup_done"
 private const val KEY_SHOWN = "setup_shown"
 private const val KEY_LATER_DONE = "later_done"
+private const val KEY_RETURNS = "app_returns"
 
 internal fun setupShouldAutoStart(prefs: SharedPreferences): Boolean =
     !prefs.getBoolean(KEY_DONE, false) && !prefs.getBoolean(KEY_PAUSED, false) &&
@@ -102,3 +103,6 @@ internal fun laterAllowed(prefs: SharedPreferences): Boolean =
 internal fun laterDone(prefs: SharedPreferences) {
     prefs.edit().putBoolean(KEY_LATER_DONE, true).apply()
 }
+
+internal fun recordAppReturn(prefs: SharedPreferences): Int =
+    (prefs.getInt(KEY_RETURNS, 0) + 1).also { prefs.edit().putInt(KEY_RETURNS, it).apply() }

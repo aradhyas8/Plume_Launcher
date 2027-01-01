@@ -8,11 +8,16 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import dev.plume.MainActivity
+import dev.plume.R
 import dev.plume.home.homeFocusable
 import dev.plume.wallpaper.loadWallpaper
 
-private const val SWITCH_HINT = "Turn on Plume: Home button, then press Back"
 private val CONFIRM_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
+private val PREVIEW_STAGES = listOf(
+    SetupStage.WELCOME, SetupStage.ASK, SetupStage.PRESS, SetupStage.PRESS_OK, SetupStage.YOURS,
+    SetupStage.GTV_ASK, SetupStage.NOTICE, SetupStage.SWITCH_OFF, SetupStage.FAILED, SetupStage.RESTRICTED,
+    SetupStage.ADB, SetupStage.LATER, SetupStage.LATER_DOWN,
+)
 
 internal fun MainActivity.currentStageOrInitial(): SetupStage = loadStage(prefs) ?: SetupStage.WELCOME
 
@@ -118,6 +123,22 @@ private fun MainActivity.dismissLater() {
     homeApps.first()?.requestFocus()
 }
 
+internal fun MainActivity.completeLaterOffer() {
+    laterDone(prefs)
+    saveStage(prefs, SetupStage.DONE)
+    hideSetup()
+    homeCards.refreshWatchNext()
+    homeApps.first()?.requestFocus()
+}
+
+internal fun MainActivity.maybeShowLaterOffer() {
+    if (setupActive()) return
+    if (settingsScrim.visibility == View.VISIBLE || allApps.visibility == View.VISIBLE || recents.isOpen) return
+    val granted = checkSelfPermission(MainActivity.TV_LISTINGS) == PackageManager.PERMISSION_GRANTED
+    if (!shouldShowLaterOffer(prefs, granted, prefs.getInt("app_returns", 0))) return
+    showSetup(SetupStage.LATER, loadPhoto(prefs))
+}
+
 internal fun MainActivity.setupBack(): Boolean {
     val stage = loadStage(prefs) ?: return false
     when (stage) {
@@ -198,7 +219,7 @@ private fun MainActivity.startSwitch(secondTry: Boolean) {
     saveStage(prefs, SetupStage.SWITCH)
     setupOverlay?.visibility = View.GONE
     layout.content?.visibility = View.VISIBLE
-    toast(SWITCH_HINT, long = true, system = true)
+    toast(getString(R.string.setup_switch_hint), long = true, system = true)
     if (!openHomeServiceSettings()) {
         prefs.edit().remove("setup_second_try").apply()
         stageAndShow(SetupStage.ADB)
@@ -275,9 +296,11 @@ internal fun MainActivity.onSetupAction(action: SetupAction) {
             if (googleTv() || setupDevice().fromPlay) stageAndShow(SetupStage.NOTICE, photo) else startSwitch(secondTry = false)
         }
         SetupAction.SHOW_IT -> if (stage == SetupStage.LATER || stage == SetupStage.LATER_DOWN) {
-            // Task 7 connects the TV listings request and Continue Watching refresh here.
-            hideSetup()
-            homeApps.first()?.requestFocus()
+            if (checkSelfPermission(MainActivity.TV_LISTINGS) == PackageManager.PERMISSION_GRANTED) {
+                completeLaterOffer()
+            } else {
+                requestPermissions(arrayOf(MainActivity.TV_LISTINGS), MainActivity.TV_LISTINGS_REQUEST)
+            }
         }
     }
 }
@@ -339,10 +362,10 @@ internal fun MainActivity.setupRoleResult() {
     stageAndShow(afterAskContinue(isDefaultHome(), homeServiceOn(), setupDevice()))
 }
 
-internal fun MainActivity.startSetupFromSettings() {
+internal fun MainActivity.startSetupFromSettings(force: Boolean = false) {
     val saved = loadStage(prefs)
     val done = prefs.getBoolean("setup_done", false)
-    val stage = if (done || saved == null || saved == SetupStage.DONE || saved == SetupStage.WELCOME)
+    val stage = if (force || done || saved == null || saved == SetupStage.DONE || saved == SetupStage.WELCOME)
         initialStage(setupDevice()) else saved
     prefs.edit().putBoolean("setup_shown", true).putBoolean("setup_done", false).putBoolean("setup_paused", false)
         .putBoolean("setup_left", false).putBoolean("setup_waiting_role", false).putBoolean("setup_app_info", false)
@@ -352,8 +375,6 @@ internal fun MainActivity.startSetupFromSettings() {
     stageAndShow(stage, photo)
 }
 
-internal fun MainActivity.startHomeSetup() = startSetupFromSettings()
-
 internal fun MainActivity.applySetupPhoto(photo: SetupPhoto) {
     val choice = "pack:${photo.file}"
     if (prefs.getString("wp_light", null) == choice && prefs.getString("wp_dark", null) == choice) return
@@ -361,13 +382,11 @@ internal fun MainActivity.applySetupPhoto(photo: SetupPhoto) {
     loadWallpaper()
 }
 
-internal fun MainActivity.previewHomeSetup(at: Int = 0) {
-    val stages = listOf(
-        SetupStage.WELCOME, SetupStage.ASK, SetupStage.PRESS, SetupStage.PRESS_OK, SetupStage.YOURS,
-        SetupStage.GTV_ASK, SetupStage.NOTICE, SetupStage.SWITCH_OFF, SetupStage.FAILED, SetupStage.RESTRICTED,
-        SetupStage.ADB, SetupStage.LATER, SetupStage.LATER_DOWN,
-    )
-    val stage = stages[at.coerceIn(0, stages.lastIndex)]
-    prefs.edit().putBoolean("setup_shown", true).putBoolean("setup_done", false).putBoolean("setup_paused", false).apply()
+internal fun MainActivity.previewHomeSetup() {
+    previewSetupAt = (previewSetupAt + 1) % PREVIEW_STAGES.size
+    val stage = PREVIEW_STAGES[previewSetupAt]
+    prefs.edit().putBoolean("setup_shown", true).putBoolean("setup_done", false).putBoolean("setup_paused", false)
+        .putBoolean("setup_left", false).putBoolean("setup_waiting_role", false)
+        .putBoolean("setup_app_info", false).putBoolean("setup_second_try", false).apply()
     showSetup(stage, loadPhoto(prefs))
 }

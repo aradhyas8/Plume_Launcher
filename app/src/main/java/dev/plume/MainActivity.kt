@@ -10,13 +10,16 @@ import dev.plume.screensaver.downloadPaintings
 import dev.plume.screensaver.galleryOn
 import dev.plume.screensaver.photoScreensaver
 import dev.plume.screensaver.aerialScreensaverOn
+import dev.plume.setup.completeLaterOffer
 import dev.plume.setup.ensureHomeService
 import dev.plume.setup.fakeSetup
 import dev.plume.setup.homePopup
 import dev.plume.setup.SetupStage
 import dev.plume.setup.SetupView
 import dev.plume.setup.loadStage
+import dev.plume.setup.maybeShowLaterOffer
 import dev.plume.setup.onSetupAction
+import dev.plume.setup.recordAppReturn
 import dev.plume.setup.setupActive
 import dev.plume.setup.setupHomeIntent
 import dev.plume.setup.setupKey
@@ -547,10 +550,6 @@ class MainActivity : Activity() {
         // static callback handler forever, so an Activity context here leaks the whole first home screen.
         applicationContext.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(net)
         getSystemService(TvInputManager::class.java)?.registerCallback(inputCallback, ui)
-
-        if (checkSelfPermission(TV_LISTINGS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(TV_LISTINGS), 1)
-        }
     }
 
     /** The rows over the Home that is in the tree now, and what follows their scrolling. */
@@ -820,7 +819,6 @@ class MainActivity : Activity() {
         overlayAsked = false
         if (isl.on("isl_overlay", false) && !overlayOn()) prefs.edit().putBoolean("isl_overlay", false).apply()
         if (refused) toast(getString(R.string.isl_overlay_denied), long = true)
-        ui.postDelayed({ if (resumed && settingsScrim.visibility != View.VISIBLE) isl.askAccess() }, 1500)
         val recentAppsRequested = intent.getBooleanExtra(Remap.OPEN_RECENT_APPS, false)
         val allAppsRequested = allAppsIntent(intent) || recentAppsRequested
         if (videoPreview != null) {
@@ -833,6 +831,9 @@ class MainActivity : Activity() {
                 preview.start()
             }
         } else if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
+        val fromApp = appReturnPending || openedFrom != null || returnKey != null
+        appReturnPending = false
+        if (fromApp) recordAppReturn(prefs)
         returnKey = null // back by another way than Home: the next Home starts again at the first tile
         openedFrom?.get()?.let { tile ->
             ui.post {
@@ -881,6 +882,7 @@ class MainActivity : Activity() {
             if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
             if (recentAppsRequested || allApps.visibility != View.VISIBLE || recents.isOpen) openAllApps(recentAppsRequested)
         }
+        if (fromApp) maybeShowLaterOffer()
     }
 
     /** Auto theme flips at sunrise and sunset (or 7:00 and 19:00) even while the home screen just sits there. */
@@ -892,6 +894,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
+        if (code == TV_LISTINGS_REQUEST) return completeLaterOffer()
         if (code != MEDIA_REQUEST) return homeCards.refreshWatchNext()
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) afterPhotoAccess?.invoke()
         else toast(getString(R.string.photos_permission), long = true)
@@ -987,6 +990,7 @@ class MainActivity : Activity() {
 
     internal var setupDialog: Dialog? = null
     internal var setupOverlay: SetupView? = null
+    internal var previewSetupAt = -1
     internal var notesCard: Dialog? = null
 
     private fun allAppsIntent(i: Intent?) =
@@ -1009,6 +1013,7 @@ class MainActivity : Activity() {
             recents.homePress.released(SystemClock.uptimeMillis())) return openAllApps(recent = true)
         val back = returnKey // set when Plume started the app that Home leaves
         returnKey = null
+        if (back != null) appReturnPending = true
         if (homeApps.editing) homeApps.endEdit()
         homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
@@ -1724,6 +1729,9 @@ class MainActivity : Activity() {
     /** What Home goes back to: the pressed tile's package or the pressed card's [cardKey], and null for an app that Plume did not start. */
     internal var returnKey: String? = null
 
+    /** Home arrived as a new intent from an app that Plume started; consumed on the matching onResume. */
+    internal var appReturnPending = false
+
     // ---------- all apps ----------
 
     internal val allAppsScreen: AllApps by lazy { AllApps(this) }
@@ -1909,6 +1917,7 @@ class MainActivity : Activity() {
         var fakeDevice: String? = null // debug builds: see fakeSetup()
         var fakeSdk = 0
         const val TV_LISTINGS = "android.permission.READ_TV_LISTINGS"
+        const val TV_LISTINGS_REQUEST = 1
         const val WRITE_SECURE = "android.permission.WRITE_SECURE_SETTINGS"
         const val ROLE_REQUEST = 2
         const val INSTALL_REQUEST = 4
