@@ -248,8 +248,6 @@
     <string name="setup_test_body">O Plume verifica se o Início traz você de volta aqui. Se outra tela inicial abrir, abra o Plume de novo pelos apps e a configuração tentará o próximo método.</string>
     <string name="setup_service_title">Ative o botão Início do Plume</string>
     <string name="setup_service_body">As configurações de Acessibilidade vão abrir. Selecione \"Plume: botão Início\", ative e pressione Voltar para retornar aqui.</string>
-    <string name="setup_adb_title">Desbloqueie uma vez com ADB</string>
-    <string name="setup_adb_body">Esta TV bloqueia a troca do botão Início para apps instalados fora da Play Store. Ative a depuração por rede nas Opções do desenvolvedor e rode isto em um computador ou app de ADB no celular. O Plume faz o resto.</string>
     <string name="setup_scan_help">Ajuda passo a passo</string>
     <string name="setup_done_title">Início configurado</string>
     <string name="setup_done_body">O Início do controle agora abre o Plume.</string>
@@ -258,8 +256,6 @@
     <string name="setup_not_now">Agora não</string>
     <string name="setup_skip_check">Pular esta verificação</string>
     <string name="setup_open_accessibility">Abrir Acessibilidade</string>
-    <string name="setup_restricted_title">Permitir o botão Início do Plume</string>
-    <string name="setup_restricted_body">Esta TV desativa a chave para apps instalados fora da Play Store. Em Informações do app, selecione \"Permitir configurações restritas\". Em algumas TVs fica no menu ⋮. Depois pressione Voltar para retornar aqui.</string>
     <string name="setup_open_app_info">Abrir Informações do app</string>
     <string name="setup_no_menu">Não encontro</string>
     <string name="setup_try_again">Tentar de novo</string>

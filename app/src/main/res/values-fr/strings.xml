@@ -198,8 +198,6 @@
     <string name="setup_test_body">Plume vérifie que le bouton Accueil vous ramène ici. Si un autre écran d\'accueil s\'ouvre à la place, rouvrez Plume depuis vos applis et la configuration essaiera la méthode suivante.</string>
     <string name="setup_service_title">Activer le bouton Accueil de Plume</string>
     <string name="setup_service_body">Les paramètres d\'accessibilité vont s\'ouvrir. Sélectionnez « Plume : bouton Accueil », activez-le, puis appuyez sur Retour pour revenir ici.</string>
-    <string name="setup_adb_title">Déverrouiller une fois avec ADB</string>
-    <string name="setup_adb_body">Cette TV bloque le réglage du bouton Accueil pour les applis installées hors du Play Store. Activez le débogage réseau dans les Options pour les développeurs, puis exécutez ces commandes depuis un ordinateur ou une appli ADB sur téléphone. Plume s\'occupe du reste.</string>
     <string name="setup_scan_help">Aide pas à pas</string>
     <string name="setup_done_title">Accueil configuré</string>
     <string name="setup_done_body">Le bouton Accueil de votre télécommande ouvre maintenant Plume.</string>
@@ -208,8 +206,6 @@
     <string name="setup_not_now">Plus tard</string>
     <string name="setup_skip_check">Passer cette vérification</string>
     <string name="setup_open_accessibility">Ouvrir l\'accessibilité</string>
-    <string name="setup_restricted_title">Autoriser le bouton Accueil de Plume</string>
-    <string name="setup_restricted_body">Cette TV grise l\'interrupteur pour les applis installées hors du Play Store. Dans Infos sur l\'appli, sélectionnez \"Autoriser les paramètres restreints\". Sur certaines TV, c\'est dans le menu ⋮. Puis appuyez sur Retour pour revenir ici.</string>
     <string name="setup_open_app_info">Ouvrir Infos sur l\'appli</string>
     <string name="setup_no_menu">Je ne le trouve pas</string>
     <string name="setup_try_again">Réessayer</string>

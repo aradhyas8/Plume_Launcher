@@ -199,6 +199,91 @@ class SetupFlowTest {
         assertFalse(shouldShowLaterOffer(prefs, permissionGranted = false, returns = 2))
     }
 
+    @Test fun existingHomeSuppressedButMidFlowResumes() {
+        // Existing install with Home already set and setup_shown never written: no auto-start on update.
+        val oldUser = FakePrefs()
+        assertTrue(setupShouldAutoStart(oldUser))
+        assertFalse(setupShouldAutoStart(oldUser, homeSetUp = true))
+        assertTrue(setupShouldAutoStart(oldUser, homeSetUp = false))
+
+        val shownOld = FakePrefs().apply { values["setup_shown"] = true }
+        assertFalse(setupShouldAutoStart(shownOld, homeSetUp = true))
+
+        // Mid-flow resume still starts even with Home already set.
+        val mid = FakePrefs().apply {
+            values["setup_shown"] = true
+            values["setup_stage"] = SetupStage.ASK.name
+        }
+        assertTrue(setupShouldAutoStart(mid, homeSetUp = true))
+        assertEquals(SetupStage.ASK, setupAutoStartStage(mid))
+
+        // A paused mid-flow setup does not auto-start.
+        pauseSetup(mid)
+        assertFalse(setupShouldAutoStart(mid, homeSetUp = true))
+    }
+
+    @Test fun autoStartStageResolvesSavedAndStopped() {
+        assertEquals(SetupStage.WELCOME, setupAutoStartStage(FakePrefs()))
+        val saved = FakePrefs().apply { values["setup_stage"] = SetupStage.PRESS.name }
+        assertEquals(SetupStage.PRESS, setupAutoStartStage(saved))
+        saved.edit().putBoolean("setup_left", true).apply()
+        assertEquals(SetupStage.FAILED, setupAutoStartStage(saved))
+    }
+
+    @Test fun homeIntentDecision() {
+        assertEquals(SetupStage.YOURS, homeIntentStage(SetupStage.PRESS))
+        assertEquals(SetupStage.YOURS, homeIntentStage(SetupStage.PRESS_OK))
+        assertEquals(SetupStage.YOURS, homeIntentStage(SetupStage.ASK))
+        assertNull(homeIntentStage(SetupStage.WELCOME))
+        assertNull(homeIntentStage(SetupStage.FAILED))
+        assertNull(homeIntentStage(SetupStage.NOTICE))
+    }
+
+    @Test fun stopDuringPressFailsOnReturn() {
+        assertTrue(setupLeftOnStop(SetupStage.PRESS, overlayVisible = true))
+        assertFalse(setupLeftOnStop(SetupStage.PRESS, overlayVisible = false))
+        assertFalse(setupLeftOnStop(SetupStage.ASK, overlayVisible = true))
+        assertFalse(setupLeftOnStop(null, overlayVisible = true))
+        assertEquals(SetupStage.FAILED, afterSetupLeftReturn(SetupStage.PRESS, left = true))
+        assertNull(afterSetupLeftReturn(SetupStage.PRESS, left = false))
+        assertNull(afterSetupLeftReturn(SetupStage.ASK, left = true))
+    }
+
+    @Test fun startSetupFromSettingsStageDecision() {
+        // Done, forced, missing or WELCOME start at the device's initial stage.
+        assertEquals(SetupStage.ASK, startSetupStage(null, done = false, force = false, device = stock34))
+        assertEquals(SetupStage.GTV_ASK, startSetupStage(null, done = false, force = false, device = googleTv))
+        assertEquals(SetupStage.ASK, startSetupStage(SetupStage.DONE, done = true, force = false, device = stock34))
+        assertEquals(SetupStage.ASK, startSetupStage(SetupStage.WELCOME, done = false, force = false, device = stock34))
+        assertEquals(SetupStage.ASK, startSetupStage(SetupStage.ADB, done = false, force = true, device = stock34))
+        // Unfinished stage resumes when not forced.
+        assertEquals(SetupStage.ADB, startSetupStage(SetupStage.ADB, done = false, force = false, device = stock34))
+        assertEquals(SetupStage.RESTRICTED, startSetupStage(SetupStage.RESTRICTED, done = false, force = false, device = stock34))
+    }
+
+    @Test fun resetSetupForStartClearsTransientFlags() {
+        val prefs = FakePrefs().apply {
+            values["setup_tried_restricted"] = true
+            values["setup_play_agreed"] = true
+            values["setup_left"] = true
+            values["setup_waiting_role"] = true
+            values["setup_app_info"] = true
+            values["setup_second_try"] = true
+            values["setup_photo"] = SetupPhoto.DUSK.name
+        }
+        resetSetupForStart(prefs)
+        assertTrue(prefs.getBoolean("setup_shown", false))
+        assertFalse(prefs.getBoolean("setup_done", true))
+        assertFalse(prefs.getBoolean("setup_paused", true))
+        assertFalse(prefs.getBoolean("setup_tried_restricted", true))
+        assertFalse(prefs.getBoolean("setup_play_agreed", true))
+        assertFalse(prefs.getBoolean("setup_left", true))
+        assertFalse(prefs.getBoolean("setup_waiting_role", true))
+        assertFalse(prefs.getBoolean("setup_app_info", true))
+        assertFalse(prefs.getBoolean("setup_second_try", true))
+        assertEquals("DUSK", prefs.getString("setup_photo", null))
+    }
+
     @Test fun keysMatchContract() {
         val prefs = FakePrefs()
         saveStage(prefs, SetupStage.ASK)

@@ -182,8 +182,6 @@
     <string name="setup_test_body">Plume, Ana Ekran tuşunun sizi buraya getirip getirmediğini kontrol eder. Başka bir ana ekran açılırsa, uygulamalarınızdan Plume\'u tekrar açın; kurulum bir sonraki yöntemi deneyecektir.</string>
     <string name="setup_service_title">Plume Ana Ekran tuşu servisini açın</string>
     <string name="setup_service_body">Erişilebilirlik ayarları açılacak. \"Plume: Ana Ekran tuşu\" seçeneğini bulun, açın ve buraya dönmek için Geri tuşuna basın.</string>
-    <string name="setup_adb_title">ADB ile bir kez kilidi açın</string>
-    <string name="setup_adb_body">Bu TV, Play Store dışından yüklenen uygulamalar için Ana Ekran tuşunu engeller. Geliştirici seçeneklerinden ağ üzerinden hata ayıklamayı açın, ardından bunları bir bilgisayardan veya telefondaki bir ADB uygulamasından çalıştırın. Gerisini Plume halleder.</string>
     <string name="setup_scan_help">Adım adım yardım</string>
     <string name="setup_done_title">Ana Ekran ayarlandı</string>
     <string name="setup_done_body">Kumandanızdaki Ana Ekran tuşu artık doğrudan Plume\'u açıyor.</string>
@@ -192,8 +190,6 @@
     <string name="setup_not_now">Şimdi Değil</string>
     <string name="setup_skip_check">Bu kontrolü atla</string>
     <string name="setup_open_accessibility">Erişilebilirliği Aç</string>
-    <string name="setup_restricted_title">Plume\'un Ana Ekran tuşuna izin verin</string>
-    <string name="setup_restricted_body">Bu TV, Play Store dışından yüklenen uygulamalar için anahtarı devre dışı bırakır. Uygulama bilgilerinde \"Kısıtlanmış ayarlara izin ver\"i seçin. Bazı TV\'lerde ⋮ menüsündedir. Ardından buraya dönmek için Geri\'ye basın.</string>
     <string name="setup_open_app_info">Uygulama bilgilerini aç</string>
     <string name="setup_no_menu">Bulamıyorum</string>
     <string name="setup_try_again">Tekrar dene</string>

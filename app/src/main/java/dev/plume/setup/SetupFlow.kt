@@ -30,6 +30,39 @@ internal fun setupShouldAutoStart(prefs: SharedPreferences): Boolean =
     !prefs.getBoolean(KEY_DONE, false) && !prefs.getBoolean(KEY_PAUSED, false) &&
         (!prefs.getBoolean(KEY_SHOWN, false) || loadStage(prefs) != null)
 
+// Existing installs with Home already set must not auto-start onboarding on update; a saved stage still resumes.
+internal fun setupShouldAutoStart(prefs: SharedPreferences, homeSetUp: Boolean): Boolean =
+    setupShouldAutoStart(prefs) && (loadStage(prefs) != null || !homeSetUp)
+
+internal fun setupAutoStartStage(prefs: SharedPreferences): SetupStage {
+    val saved = loadStage(prefs)
+    return when {
+        saved == null -> SetupStage.WELCOME
+        saved == SetupStage.PRESS && prefs.getBoolean("setup_left", false) -> SetupStage.FAILED
+        else -> saved
+    }
+}
+
+internal fun homeIntentStage(stage: SetupStage): SetupStage? =
+    if (stage == SetupStage.PRESS || stage == SetupStage.PRESS_OK || stage == SetupStage.ASK) SetupStage.YOURS else null
+
+internal fun setupLeftOnStop(stage: SetupStage?, overlayVisible: Boolean): Boolean =
+    overlayVisible && stage == SetupStage.PRESS
+
+internal fun afterSetupLeftReturn(stage: SetupStage, left: Boolean): SetupStage? =
+    if (stage == SetupStage.PRESS && left) SetupStage.FAILED else null
+
+internal fun startSetupStage(saved: SetupStage?, done: Boolean, force: Boolean, device: SetupDevice): SetupStage =
+    if (force || done || saved == null || saved == SetupStage.DONE || saved == SetupStage.WELCOME)
+        initialStage(device) else saved
+
+internal fun resetSetupForStart(prefs: SharedPreferences) {
+    prefs.edit().putBoolean(KEY_SHOWN, true).putBoolean(KEY_DONE, false).putBoolean(KEY_PAUSED, false)
+        .putBoolean("setup_left", false).putBoolean("setup_waiting_role", false).putBoolean("setup_app_info", false)
+        .putBoolean("setup_second_try", false).putBoolean("setup_tried_restricted", false)
+        .putBoolean("setup_play_agreed", false).apply()
+}
+
 internal fun initialStage(device: SetupDevice): SetupStage =
     if (device.googleTv) SetupStage.GTV_ASK else SetupStage.ASK
 

@@ -235,8 +235,6 @@
     <string name="setup_test_body">Plume controlla che Home ti riporti qui. Se si apre un\'altra schermata Home, riapri Plume dalle app e la configurazione proverà un altro modo.</string>
     <string name="setup_service_title">Attiva il pulsante Home di Plume</string>
     <string name="setup_service_body">Si aprirà Accessibilità. Seleziona \"Plume: pulsante Home\", attivalo, poi premi Indietro per tornare qui.</string>
-    <string name="setup_adb_title">Sbloccalo una volta con ADB</string>
-    <string name="setup_adb_body">Questa TV blocca l\'interruttore del pulsante Home per le app installate fuori dal Play Store. Attiva il debug di rete in Opzioni sviluppatore, poi esegui questi comandi da un computer o da un\'app ADB sul telefono. Al resto pensa Plume.</string>
     <string name="setup_scan_help">Guida passo passo</string>
     <string name="setup_done_title">Home è impostato</string>
     <string name="setup_done_body">Home sul telecomando ora apre Plume.</string>
@@ -245,8 +243,6 @@
     <string name="setup_not_now">Non ora</string>
     <string name="setup_skip_check">Salta questo controllo</string>
     <string name="setup_open_accessibility">Apri Accessibilità</string>
-    <string name="setup_restricted_title">Consenti il pulsante Home di Plume</string>
-    <string name="setup_restricted_body">Questa TV disattiva l\'interruttore per le app installate fuori dal Play Store. In Info app, seleziona \"Consenti impostazioni limitate\". Su alcune TV è nel menu ⋮. Poi premi Indietro per tornare qui.</string>
     <string name="setup_open_app_info">Apri Info app</string>
     <string name="setup_no_menu">Non lo trovo</string>
     <string name="setup_try_again">Riprova</string>

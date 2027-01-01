@@ -14,9 +14,9 @@ import dev.plume.setup.completeLaterOffer
 import dev.plume.setup.ensureHomeService
 import dev.plume.setup.fakeSetup
 import dev.plume.setup.homePopup
-import dev.plume.setup.SetupStage
 import dev.plume.setup.SetupView
-import dev.plume.setup.loadStage
+import dev.plume.setup.homeSetUp
+import dev.plume.setup.setupAutoStartStage
 import dev.plume.setup.maybeShowLaterOffer
 import dev.plume.setup.onSetupAction
 import dev.plume.setup.recordAppReturn
@@ -517,18 +517,12 @@ class MainActivity : Activity() {
             val at = prefs.getInt("reopen_settings_at", R.string.theme)
             prefs.edit().remove("reopen_settings").remove("reopen_settings_at").apply()
             ui.post { openLauncherSettings(at) }
-        } else if (setupShouldAutoStart(prefs)) {
+        } else if (setupShouldAutoStart(prefs, homeSetUp())) {
             // Fresh install or an unfinished onboarding: continue setting Plume as Home.
             prefs.edit().putBoolean("setup_shown", true).apply()
             ui.post {
                 if (setupOverlay?.visibility != View.VISIBLE) {
-                    val saved = loadStage(prefs)
-                    val stage = when {
-                        saved == null -> SetupStage.WELCOME
-                        saved == SetupStage.PRESS && prefs.getBoolean("setup_left", false) -> SetupStage.FAILED
-                        else -> saved
-                    }
-                    showSetup(stage)
+                    showSetup(setupAutoStartStage(prefs))
                 }
             }
         } else if (notesUnseen()) {

@@ -324,9 +324,9 @@ internal fun MainActivity.setupResumed() {
             stageAndShow(afterAppInfoReturn(homeServiceOn()))
             return
         }
-        SetupStage.PRESS -> if (prefs.getBoolean("setup_left", false)) {
+        SetupStage.PRESS -> afterSetupLeftReturn(stage, prefs.getBoolean("setup_left", false))?.let {
             prefs.edit().putBoolean("setup_left", false).apply()
-            stageAndShow(SetupStage.FAILED)
+            stageAndShow(it)
             return
         }
         SetupStage.ASK -> if (prefs.getBoolean("setup_waiting_role", false)) {
@@ -342,16 +342,16 @@ internal fun MainActivity.setupResumed() {
 internal fun MainActivity.setupHomeIntent(): Boolean {
     if (!setupActive()) return false
     val stage = loadStage(prefs) ?: return false
-    if (stage == SetupStage.PRESS || stage == SetupStage.PRESS_OK || stage == SetupStage.ASK) {
+    homeIntentStage(stage)?.let {
         prefs.edit().putBoolean("setup_left", false).apply()
-        stageAndShow(SetupStage.YOURS, loadPhoto(prefs))
+        stageAndShow(it, loadPhoto(prefs))
     }
     return true
 }
 
 internal fun MainActivity.setupStopped() {
     if (isChangingConfigurations) return
-    if (setupOverlay?.visibility == View.VISIBLE && loadStage(prefs) == SetupStage.PRESS) {
+    if (setupLeftOnStop(loadStage(prefs), setupOverlay?.visibility == View.VISIBLE)) {
         prefs.edit().putBoolean("setup_left", true).apply()
     }
 }
@@ -363,13 +363,8 @@ internal fun MainActivity.setupRoleResult() {
 }
 
 internal fun MainActivity.startSetupFromSettings(force: Boolean = false) {
-    val saved = loadStage(prefs)
-    val done = prefs.getBoolean("setup_done", false)
-    val stage = if (force || done || saved == null || saved == SetupStage.DONE || saved == SetupStage.WELCOME)
-        initialStage(setupDevice()) else saved
-    prefs.edit().putBoolean("setup_shown", true).putBoolean("setup_done", false).putBoolean("setup_paused", false)
-        .putBoolean("setup_left", false).putBoolean("setup_waiting_role", false).putBoolean("setup_app_info", false)
-        .putBoolean("setup_second_try", false).apply()
+    val stage = startSetupStage(loadStage(prefs), prefs.getBoolean("setup_done", false), force, setupDevice())
+    resetSetupForStart(prefs)
     val photo = loadPhoto(prefs)
     applySetupPhoto(photo)
     stageAndShow(stage, photo)

@@ -339,8 +339,9 @@ internal class SetupView(activity: MainActivity) : FrameLayout(activity) {
                 }
             })
         }
-        panel.addView(inner, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        addView(panel, frameLp(48, 190, 560, 168))
+        panel.minimumHeight = d(168)
+        panel.addView(inner, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(panel, frameLp(48, 190, 560))
 
         val qrBox = FrameLayout(a).apply {
             background = GradientDrawable().apply {
