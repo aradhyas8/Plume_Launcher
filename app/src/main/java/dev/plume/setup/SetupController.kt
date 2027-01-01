@@ -95,7 +95,7 @@ internal fun MainActivity.setupActive(): Boolean {
 }
 
 private fun MainActivity.stageAndShow(stage: SetupStage, photo: SetupPhoto = loadPhoto(prefs)) {
-    if (stage == SetupStage.PRESS) prefs.edit().putBoolean("setup_left", false).apply()
+    if (isHomeTest(stage)) prefs.edit().putBoolean("setup_left", false).apply()
     saveStage(prefs, stage)
     showSetup(stage, photo)
 }
@@ -216,6 +216,7 @@ private fun MainActivity.inHomeContent(v: View?): Boolean {
 }
 
 private fun MainActivity.startSwitch(secondTry: Boolean) {
+    optIntoHome()
     prefs.edit().putBoolean("setup_second_try", secondTry).apply()
     saveStage(prefs, SetupStage.SWITCH)
     setupOverlay?.visibility = View.GONE
@@ -227,7 +228,12 @@ private fun MainActivity.startSwitch(secondTry: Boolean) {
     }
 }
 
+private fun MainActivity.optIntoHome() {
+    if (prefs.getBoolean("home_off", false)) prefs.edit().remove("home_off").apply()
+}
+
 private fun MainActivity.askContinue() {
+    optIntoHome()
     if (isDefaultHome() || homeServiceOn()) {
         stageAndShow(SetupStage.PRESS)
         return
@@ -289,6 +295,7 @@ internal fun MainActivity.onSetupAction(action: SetupAction) {
         }
         SetupAction.NO_MENU -> if (stage == SetupStage.RESTRICTED) stageAndShow(afterRestrictedSkip(), photo)
         SetupAction.TRY_AGAIN -> if (stage == SetupStage.ADB) {
+            optIntoHome()
             ensureHomeService()
             if (homeServiceOn()) stageAndShow(SetupStage.PRESS, photo) else showSetup(SetupStage.ADB, photo)
         }
@@ -324,7 +331,7 @@ internal fun MainActivity.setupResumed() {
             stageAndShow(afterAppInfoReturn(homeServiceOn()))
             return
         }
-        SetupStage.PRESS -> afterSetupLeftReturn(stage, prefs.getBoolean("setup_left", false))?.let {
+        SetupStage.PRESS, SetupStage.PRESS_OK -> afterSetupLeftReturn(stage, prefs.getBoolean("setup_left", false))?.let {
             prefs.edit().putBoolean("setup_left", false).apply()
             stageAndShow(it)
             return
@@ -367,7 +374,6 @@ internal fun MainActivity.startSetupFromSettings(force: Boolean = false) {
     val stage = startSetupStage(loadStage(prefs), prefs.getBoolean("setup_done", false), force, setupDevice())
     resetSetupForStart(prefs)
     val photo = loadPhoto(prefs)
-    applySetupPhoto(photo)
     stageAndShow(stage, photo)
 }
 

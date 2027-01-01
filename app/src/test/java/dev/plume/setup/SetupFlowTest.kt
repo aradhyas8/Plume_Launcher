@@ -232,6 +232,12 @@ class SetupFlowTest {
         assertEquals(SetupStage.PRESS, setupAutoStartStage(saved))
         saved.edit().putBoolean("setup_left", true).apply()
         assertEquals(SetupStage.FAILED, setupAutoStartStage(saved))
+
+        val pressOk = FakePrefs().apply {
+            values["setup_stage"] = SetupStage.PRESS_OK.name
+            values["setup_left"] = true
+        }
+        assertEquals(SetupStage.FAILED, setupAutoStartStage(pressOk))
     }
 
     @Test fun homeIntentDecision() {
@@ -251,6 +257,11 @@ class SetupFlowTest {
         assertEquals(SetupStage.FAILED, afterSetupLeftReturn(SetupStage.PRESS, left = true))
         assertNull(afterSetupLeftReturn(SetupStage.PRESS, left = false))
         assertNull(afterSetupLeftReturn(SetupStage.ASK, left = true))
+
+        assertTrue(setupLeftOnStop(SetupStage.PRESS_OK, overlayVisible = true))
+        assertFalse(setupLeftOnStop(SetupStage.PRESS_OK, overlayVisible = false))
+        assertEquals(SetupStage.FAILED, afterSetupLeftReturn(SetupStage.PRESS_OK, left = true))
+        assertNull(afterSetupLeftReturn(SetupStage.PRESS_OK, left = false))
     }
 
     @Test fun startSetupFromSettingsStageDecision() {

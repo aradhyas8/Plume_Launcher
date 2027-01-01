@@ -34,23 +34,26 @@ internal fun setupShouldAutoStart(prefs: SharedPreferences): Boolean =
 internal fun setupShouldAutoStart(prefs: SharedPreferences, homeSetUp: Boolean): Boolean =
     setupShouldAutoStart(prefs) && (loadStage(prefs) != null || !homeSetUp)
 
+internal fun isHomeTest(stage: SetupStage): Boolean =
+    stage == SetupStage.PRESS || stage == SetupStage.PRESS_OK
+
 internal fun setupAutoStartStage(prefs: SharedPreferences): SetupStage {
     val saved = loadStage(prefs)
     return when {
         saved == null -> SetupStage.WELCOME
-        saved == SetupStage.PRESS && prefs.getBoolean("setup_left", false) -> SetupStage.FAILED
+        isHomeTest(saved) && prefs.getBoolean("setup_left", false) -> SetupStage.FAILED
         else -> saved
     }
 }
 
 internal fun homeIntentStage(stage: SetupStage): SetupStage? =
-    if (stage == SetupStage.PRESS || stage == SetupStage.PRESS_OK || stage == SetupStage.ASK) SetupStage.YOURS else null
+    if (isHomeTest(stage) || stage == SetupStage.ASK) SetupStage.YOURS else null
 
 internal fun setupLeftOnStop(stage: SetupStage?, overlayVisible: Boolean): Boolean =
-    overlayVisible && stage == SetupStage.PRESS
+    overlayVisible && stage != null && isHomeTest(stage)
 
 internal fun afterSetupLeftReturn(stage: SetupStage, left: Boolean): SetupStage? =
-    if (stage == SetupStage.PRESS && left) SetupStage.FAILED else null
+    if (isHomeTest(stage) && left) SetupStage.FAILED else null
 
 internal fun startSetupStage(saved: SetupStage?, done: Boolean, force: Boolean, device: SetupDevice): SetupStage =
     if (force || done || saved == null || saved == SetupStage.DONE || saved == SetupStage.WELCOME)
