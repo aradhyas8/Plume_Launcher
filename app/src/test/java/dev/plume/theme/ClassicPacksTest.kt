@@ -162,7 +162,7 @@ class ClassicPacksTest {
             assertEquals(layout, "layout" in used, true)
             assertTrue("$layout still uses $hidden", used.none { it in hidden })
         }
-        assertEquals(setOf("layout", "rows", "spacing", "clockLook", "clockPos", "tiles"), parse(icon = "banner").usedSettings)
+        assertEquals(setOf("layout", "rows", "shape", "spacing", "clockLook", "clockPos", "tiles"), parse(icon = "banner").usedSettings)
     }
 
     @Test fun everyLanguageHasEveryString() {

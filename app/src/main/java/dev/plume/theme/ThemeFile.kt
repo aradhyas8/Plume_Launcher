@@ -746,6 +746,8 @@ internal object ThemeFile {
             if (inItem && (component != null || type == NodeType.LIST)) fail("$path: an item holds no component or list")
             // A setting's entries are decided now and merged; what is left changes the built View.
             val (json, lives, used) = settle(expanded, key, type, component)
+            // Even a node a start value hides can count a setting: another value may show it (Board's art).
+            usedSettings += used
             val panel = given(json, "panel", "${key}panel")?.let { string(it, "${key}panel") }
             if (panel != null && (present(json, "visible") || lives.any { it.set.visible != null })) fail("${key}visible: only open:$panel shows a panel")
             val visible = given(json, "visible", "${key}visible")?.let { bool(it, "${key}visible") } ?: true
@@ -754,7 +756,6 @@ internal object ThemeFile {
                 if (!inItem) leftOut(json)
                 return null
             }
-            usedSettings += used
             if (component == Component.CARDS) {
                 if (lives.any { it.set != Change(cover = it.set.cover) }) fail("${key}when: only cover can change while the theme runs")
             } else if (lives.isNotEmpty() && (type == null || type == NodeType.SPACER)) fail("${key}when: here only settings can be tested")
