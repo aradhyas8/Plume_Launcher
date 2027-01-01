@@ -16,6 +16,12 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 
 ## Unreleased
 
+- A new setup shows you how to make Home open Plume. Your apps stay on the screen during setup.
+- Choose from three photos for Home: **Arctic Aurora**, **Moonlit Ridge** and **Coastal Dusk**.
+- A new install starts with the dark look, colour icons and **Frosted** glass.
+- Plume offers **Continue Watching** after you use two apps. Select **Show it** or **Not now**.
+- Select **Finish setup** in **Plume settings** to continue setup after **Not now**.
+- Fixed: the setup ADB commands now include the line that Android 14 needs.
 - In themes that show one row of apps at a time, select how many rows Home has with **App rows**. A short last row follows **Row position**.
 - **Cue** has a new solid look. Each item has its own colour, and the selected button is white.
 - A theme can read if a small menu is open and the names of the inputs that are on. It can read if a show has started.

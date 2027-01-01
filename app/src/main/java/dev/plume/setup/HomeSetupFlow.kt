@@ -10,31 +10,26 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
-import android.widget.ImageView
 import android.widget.LinearLayout
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
 import dev.plume.ui.secondary
 import dev.plume.ui.label
 import dev.plume.ui.DARK_BG
-import dev.plume.MainActivity.Companion.HELP_URL
 import dev.plume.MainActivity.Companion.ROLE_REQUEST
 import dev.plume.MainActivity.Companion.WRITE_SECURE
 import dev.plume.MainActivity.Companion.fakeDevice
 import dev.plume.MainActivity.Companion.fakeSdk
 import dev.plume.R
 import dev.plume.cue.cancelCueAdb
-import dev.plume.home.App
 import dev.plume.home.repaintFocus
 import dev.plume.home.rimCard
 import dev.plume.settings.renderSettings
@@ -42,16 +37,12 @@ import dev.plume.settings.settingsRow
 import dev.plume.ui.Backdrop
 import dev.plume.ui.FROSTED
 import dev.plume.ui.dp
-import dev.plume.wallpaper.applyGlass
 import dev.plume.wallpaper.currentWallpaper
 import dev.plume.wallpaper.frostedBlur
 import dev.plume.wallpaper.glassActive
 import dev.plume.wallpaper.glassLook
 import dev.plume.wallpaper.glassSurface
-import dev.plume.wallpaper.lanAddress
-import dev.plume.wallpaper.qrBitmap
 import dev.plume.wallpaper.returnTo
-import java.lang.ref.WeakReference
 
 /**
  * Android drops our Home service from the enabled accessibility services whenever the app is
@@ -169,7 +160,7 @@ internal fun MainActivity.fireTv() = fakeDevice?.let { it == "fire" } ?: HomeOve
 internal fun MainActivity.sdk() = if (fakeSdk > 0) fakeSdk else Build.VERSION.SDK_INT
 
 /**
- * Debug builds: act as another TV and start setup as on a first launch, to walk each device's popups here.
+ * Debug builds: act as another TV and start setup as on a first launch, to walk each device's screens here.
  * adb shell am start -n dev.plume/.MainActivity --es fake_device fire|google|stock|real --ei fake_sdk 33
  * Only the setup's choices change; the TV's own screens and Home key stay what they are.
  */
@@ -178,129 +169,22 @@ internal fun MainActivity.fakeSetup(intent: Intent?): Boolean {
     if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
     fakeDevice = device.takeIf { it != "real" }
     fakeSdk = intent.getIntExtra("fake_sdk", 0)
-    ui.post { startHomeSetup() }
+    prefs.edit().remove("setup_done").remove("setup_paused").remove("setup_stage").remove("setup_shown")
+        .remove("setup_left").remove("setup_waiting_role").remove("setup_app_info").remove("setup_second_try")
+        .remove("setup_tried_restricted").remove("setup_photo").apply()
+    val stage = if (fakeDevice == "google") SetupStage.GTV_ASK else SetupStage.WELCOME
+    ui.post {
+        prefs.edit().putBoolean("setup_shown", true).apply()
+        savePhoto(prefs, SetupPhoto.ARCTIC)
+        applySetupPhoto(SetupPhoto.ARCTIC)
+        saveStage(prefs, stage)
+        showSetup(stage, SetupPhoto.ARCTIC)
+    }
     return true
 }
 
 /** Home opens Plume one way or the other: the service anywhere, the role only where the TV honours it. */
 internal fun MainActivity.homeSetUp() = homeServiceOn() || (isDefaultHome() && !googleTv() && !fireTv())
-
-internal fun MainActivity.startHomeSetup() {
-    restrictedTried = false
-    // Fire OS takes the role request and ignores it; Google TV grants it and still opens its own launcher.
-    if (fireTv() || googleTv()) return tryHomeService()
-    val roles = if (Build.VERSION.SDK_INT >= 29) getSystemService(RoleManager::class.java) else null
-    if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) rolePopup()
-    else afterHomeRole()
-}
-
-internal fun MainActivity.afterHomeRole() = if (isDefaultHome() || homeServiceOn()) testPopup(1) else tryHomeService()
-
-/** Service still off after Accessibility: on Android 13+ a sideloaded app's toggle is greyed until App info allows it. */
-internal fun MainActivity.serviceStillOff() = if (sdk() >= 33 && !restrictedTried) restrictedPopup() else adbPopup()
-
-internal fun MainActivity.tryHomeService() {
-    prefs.edit().remove("home_off").apply()
-    ensureHomeService() // works where the adb permission was granted
-    if (homeServiceOn()) testPopup(2) else servicePopup()
-}
-
-/** Back from the role dialog, Accessibility settings, or another home screen after a Home press. */
-internal fun MainActivity.homeSetupResumed() {
-    if (setupStep == 2) {
-        setupStep = 0
-        if (homeServiceOn()) testPopup(2) else serviceStillOff()
-    } else if (setupStep == 3) {
-        setupStep = 0
-        servicePopup()
-    } else if (homeTest != 0 && leftDuringTest) {
-        val failed = homeTest
-        homeTest = 0
-        if (failed == 1) tryHomeService() else adbPopup()
-    }
-}
-
-internal fun MainActivity.rolePopup() = homePopup(1, getString(R.string.setup_role_title), getString(R.string.setup_role_body), null,
-    getString(R.string.setup_continue) to {
-        setupStep = 1
-        @Suppress("DEPRECATION")
-        startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), ROLE_REQUEST)
-    },
-    getString(R.string.setup_not_now) to { setupDialog?.dismiss() })
-
-internal fun MainActivity.testPopup(way: Int) {
-    if (previewAt < 0) {
-        homeTest = way
-        leftDuringTest = false
-    }
-    homePopup(way, getString(R.string.setup_test_title), getString(R.string.setup_test_body), null,
-        getString(R.string.setup_skip_check) to { homeTest = 0; if (way == 1) tryHomeService() else adbPopup() })
-}
-
-internal fun MainActivity.servicePopup() = homePopup(2, getString(R.string.setup_service_title), getString(R.string.setup_service_body), null,
-    getString(R.string.setup_open_accessibility) to {
-        setupStep = 2
-        if (!openHomeServiceSettings()) {
-            setupStep = 0
-            adbPopup()
-        }
-    },
-    getString(R.string.setup_not_now) to { setupDialog?.dismiss() })
-
-/** Android 13+ "restricted settings": App info has "Allow restricted settings", as a row or under ⋮, on TVs that show it. */
-internal fun MainActivity.restrictedPopup() {
-    if (previewAt < 0) restrictedTried = true
-    homePopup(2, getString(R.string.setup_restricted_title), getString(R.string.setup_restricted_body), null,
-        getString(R.string.setup_open_app_info) to {
-            setupStep = 3
-            try {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-            } catch (e: Exception) {
-                setupStep = 0
-                adbPopup()
-            }
-        },
-        getString(R.string.setup_no_menu) to { adbPopup() })
-}
-
-/** The one-time grant lets Plume switch the service on itself, past the greyed-out toggle. */
-internal fun MainActivity.adbPopup() {
-    val mono = Typeface.MONOSPACE
-    val code = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat()
-            setColor(if (dark) DARK_BG else 0xFFE9EBEF.toInt())
-        }
-        listOfNotNull(lanAddress()?.let { "adb connect $it:5555" }, "adb shell pm grant $packageName $WRITE_SECURE").forEach {
-            addView(label(it, 12f, look).apply { typeface = mono; maxLines = 2; ellipsize = null; setPadding(0, dp(2), 0, dp(2)) })
-        }
-    }
-    val qr = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(ImageView(context).apply { setImageBitmap(qrBitmap(HELP_URL, dp(108))) }, LinearLayout.LayoutParams(dp(108), dp(108)))
-        addView(label(getString(R.string.setup_scan_help), 11f, look).apply { alpha = 0.6f; setPadding(0, dp(6), 0, 0) })
-    }
-    val extra = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(12), 0, 0)
-        addView(code, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(qr, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(20) })
-    }
-    homePopup(3, getString(R.string.setup_adb_title), getString(R.string.setup_adb_body), extra,
-        getString(R.string.setup_try_again) to { tryHomeService() },
-        getString(R.string.setup_close) to { setupDialog?.dismiss() })
-}
-
-internal fun MainActivity.donePopup(): Unit {
-    prefs.edit().putBoolean("setup_shown", true).apply()
-    homePopup(0, getString(R.string.setup_done_title),
-        getString(if (homeServiceOn() && !fireTv()) R.string.setup_done_body_service else R.string.setup_done_body), null,
-        getString(R.string.setup_done) to { setupDialog?.dismiss() })
-}
 
 /**
  * A card in the middle of the screen over the dimmed home screen, in the hold menus' colours.
@@ -325,14 +209,11 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
     card.apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(28), dp(24), dp(28), dp(20))
-        // Google TV and Fire TV skip the role step, so their count starts at the service.
-        val skip = if (fireTv() || googleTv()) 1 else 0
-        if (step > 0) addView(label(getString(R.string.setup_step, step - skip, 3 - skip), 12f, look).apply { secondary(0.6f, look) })
         addView(label(title, 22f, look).apply { setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(4), 0, 0) })
         body?.let { addView(label(it, 14f, look).apply { maxLines = 6; secondary(0.8f, look); setLineSpacing(0f, 1.15f); setPadding(0, dp(10), 0, 0) }) }
         extra?.let { addView(it) }
         buttons.forEachIndexed { i, (name, action) ->
-            addView(settingsRow(name, "") { if (previewAt >= 0) previewHomeSetup(previewAt + 1) else action() },
+            addView(settingsRow(name, "") { action() },
                 LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { topMargin = if (i == 0) dp(20) else dp(4) })
         }
     }
@@ -345,16 +226,13 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
     }
     dialog.window?.run {
         setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        setLayout(dp(if (extra != null) 600 else 480), ViewGroup.LayoutParams.WRAP_CONTENT)
+        setLayout(dp(if (extra != null) 600 else 480), WRAP_CONTENT)
         setDimAmount((if (frost) FROSTED else glassLook().active)?.dim ?: 0.6f) // glass shows what is behind, so it needs less dimming
     }
     dialog.setOnDismissListener {
         if (cueAdbDialog === dialog) cancelCueAdb()
         if (setupDialog !== dialog) return@setOnDismissListener
-        setupDialog = null // closed with Back or a button: setup stops here, and Settings can start it again
-        setupStep = 0
-        homeTest = 0
-        previewAt = -1
+        setupDialog = null // closed with Back or a button
         onClose()
         if (!isDestroyed) repaintFocus()
     }
@@ -362,18 +240,4 @@ internal fun MainActivity.homePopup(step: Int, title: String, body: String?, ext
     repaintFocus() // before the dialog shows, so the two never look selected together
     dialog.show()
     card.getChildAt(card.childCount - buttons.size).requestFocus()
-}
-
-/** Debug builds: every popup in turn, with buttons that only move on, to check the look on a TV. */
-internal fun MainActivity.previewHomeSetup(at: Int = 0) {
-    previewAt = at
-    when (at) {
-        0 -> rolePopup()
-        1 -> testPopup(1)
-        2 -> servicePopup()
-        3 -> restrictedPopup()
-        4 -> adbPopup()
-        5 -> donePopup()
-        else -> setupDialog?.dismiss()
-    }
 }

@@ -21,7 +21,7 @@ import dev.plume.setup.makeDefaultHome
 import dev.plume.setup.googleTv
 import dev.plume.setup.fireTv
 import dev.plume.setup.homeSetUp
-import dev.plume.setup.startHomeSetup
+import dev.plume.setup.startSetupFromSettings
 import dev.plume.setup.homePopup
 import dev.plume.setup.previewHomeSetup
 import android.content.pm.ApplicationInfo
@@ -430,7 +430,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         }) { pickScreensaver() },
         R.string.test_screensaver to Triple(getString(R.string.test_screensaver), "") { testScreensaver() },
         R.string.screensaver_timing to Triple(getString(R.string.screensaver_timing), screensaverDelayName()) { pickScreensaverDelay() },
-        R.string.setup_home to Triple(getString(R.string.setup_home), "") { closeLauncherSettings(); startHomeSetup() },
+        R.string.setup_home to Triple(getString(R.string.setup_home), "") { closeLauncherSettings(); startSetupFromSettings(force = true) },
         R.string.home_button to Triple(getString(R.string.home_button), toggle(homeServiceOn())) { toggleHomeButton() },
         R.string.smooth_volume to Triple(getString(R.string.smooth_volume), toggle(prefs.getBoolean("smooth_volume", false))) {
             prefs.edit().putBoolean("smooth_volume", !prefs.getBoolean("smooth_volume", false)).commit()
@@ -632,8 +632,8 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val wall = currentWallpaper()
     // Until Home opens Plume one way or the other, a card on top leads to the setup; not after Home was turned off on purpose.
     val top = listOfNotNull(if (homeSetUp() || prefs.getBoolean("home_off", false)) null
-            else Triple(R.string.finish_setup, page(getString(R.string.finish_setup), "›") { closeLauncherSettings(); startHomeSetup() },
-                RowStyle(R.drawable.ms_home, getString(R.string.finish_setup_value), help = getString(R.string.help_finish_setup)))) +
+            else Triple(R.string.finish_setup, page(getString(R.string.finish_setup), "›") { closeLauncherSettings(); startSetupFromSettings() },
+                RowStyle(R.drawable.ms_home_fill, getString(R.string.finish_setup_value), help = getString(R.string.help_finish_setup)))) +
         Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
             RowStyle(R.drawable.ms_wallpaper, thumb = (wall to dark).takeIf { !plain }, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = !plain)) +
         (if (!plain) emptyList() else ownRows.map { k ->

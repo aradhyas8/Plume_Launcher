@@ -22,6 +22,7 @@ import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
 import dev.plume.setup.fireTv
+import dev.plume.setup.setupAdbLines
 import dev.plume.wallpaper.VIDEO_SHUFFLE
 import dev.plume.wallpaper.VideoScene
 import dev.plume.wallpaper.currentWallpaper
@@ -195,7 +196,7 @@ internal fun MainActivity.screensaverDelayName(): String {
 
 internal fun MainActivity.pickScreensaverDelay() {
     if (checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED) {
-        val hint = label(getString(R.string.screensaver_delay_permission) + "\n\nadb shell pm grant $packageName $WRITE_SECURE", 14f, look)
+        val hint = label(getString(R.string.screensaver_delay_permission) + "\n\n" + setupAdbLines(packageName).joinToString("\n"), 14f, look)
             .apply { maxLines = 8; ellipsize = null }
         return showPage(getString(R.string.screensaver_timing),
             listOf(page(getString(R.string.act_settings), "") { openScreensaverSettings() }), top = hint) {

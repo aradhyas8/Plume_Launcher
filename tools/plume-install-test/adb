@@ -85,6 +85,7 @@ elif line == "dumpsys accessibility":
     pre = "Bound services:{" if KIND != "fire7" else "services:{"
     out = "  " + pre + ("Service[label=Plume: Home button,feedbackType[]]}" if service_on() else "}")
 elif line == "dumpsys activity activities": out = "  mResumedActivity: ActivityRecord{1 u0 %s t1}" % st["top"]
+elif line.startswith("appops set "): pass
 elif line.startswith("pm grant"): st["granted"] = st["installed"]
 elif line.startswith("pm revoke"): st["granted"] = False
 elif line.startswith("pm disable-user"):

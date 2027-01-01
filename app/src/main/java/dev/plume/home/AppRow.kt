@@ -619,7 +619,8 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
             startFocus()
             restoreAppScroll() // a recreate's saved apps scroll lands once the tiles exist, focus ref or not
             parts?.changed("apps")
-            if (!prefs.getBoolean("tip_move", false)) {
+            // Onboarding owns the first screen; show the rearrange tip once setup is done.
+            if (prefs.getBoolean("setup_done", false) && !prefs.getBoolean("tip_move", false)) {
                 prefs.edit().putBoolean("tip_move", true).apply()
                 toast(getString(R.string.tip_move), long = true)
             }

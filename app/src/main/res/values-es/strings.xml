@@ -300,8 +300,6 @@
     <string name="setup_test_body">Plume comprueba que el botón Inicio te traiga de vuelta aquí. Si se abre otra pantalla de inicio, vuelve a abrir Plume desde tus apps y el asistente probará el siguiente método.</string>
     <string name="setup_service_title">Activa el botón Inicio de Plume</string>
     <string name="setup_service_body">Se abrirán los ajustes de accesibilidad. Selecciona \"Plume: botón Inicio\", actívalo y pulsa Atrás para volver aquí.</string>
-    <string name="setup_adb_title">Desbloquéalo una vez con ADB</string>
-    <string name="setup_adb_body">Esta TV bloquea el cambio del botón Inicio para apps instaladas fuera de Play Store. Activa la depuración por red en Opciones de desarrollador y ejecuta estos comandos desde una computadora o una app ADB en el teléfono. Plume hace el resto.</string>
     <string name="setup_scan_help">Ayuda paso a paso</string>
     <string name="setup_done_title">Inicio configurado</string>
     <string name="setup_done_body">El botón Inicio de tu control remoto ahora abre Plume.</string>
@@ -310,8 +308,6 @@
     <string name="setup_not_now">Ahora no</string>
     <string name="setup_skip_check">Omitir esta comprobación</string>
     <string name="setup_open_accessibility">Abrir Accesibilidad</string>
-    <string name="setup_restricted_title">Permite el botón Inicio de Plume</string>
-    <string name="setup_restricted_body">Esta TV atenúa el interruptor para apps instaladas fuera de Play Store. En Información de la app, selecciona \"Permitir ajustes restringidos\". En algunas TV está en el menú ⋮. Luego pulsa Atrás para volver aquí.</string>
     <string name="setup_open_app_info">Abrir Información de la app</string>
     <string name="setup_no_menu">No lo encuentro</string>
     <string name="setup_try_again">Intentar de nuevo</string>

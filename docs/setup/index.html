@@ -180,6 +180,7 @@ sh tools/plume-install.sh --undo</code></pre>
         </ol>
 <pre><code>adb pair &lt;tv-address&gt;:&lt;pairing-port&gt;
 adb connect &lt;tv-address&gt;:&lt;connection-port&gt;
+adb shell appops set dev.plume ACCESS_RESTRICTED_SETTINGS allow
 adb shell pm grant dev.plume android.permission.WRITE_SECURE_SETTINGS</code></pre>
         <ol start="4">
           <li>Enter the pairing code if prompted, then accept the ADB authorization prompt on the TV.</li>

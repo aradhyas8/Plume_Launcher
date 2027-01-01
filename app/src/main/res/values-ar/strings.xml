@@ -197,8 +197,6 @@
     <string name="setup_test_body">يتحقق Plume من أن زر الرئيسية يعيدك إلى هنا. إن فُتحت شاشة رئيسية أخرى، افتح Plume مجددًا من تطبيقاتك وسيجرّب الإعداد الطريقة التالية.</string>
     <string name="setup_service_title">شغّل زر الرئيسية في Plume</string>
     <string name="setup_service_body">ستُفتح إعدادات تسهيل الاستخدام. اختر \"Plume: زر الرئيسية\" وشغّله، ثم اضغط رجوع للعودة إلى هنا.</string>
-    <string name="setup_adb_title">افتحه مرة واحدة عبر ADB</string>
-    <string name="setup_adb_body">يمنع هذا التلفاز تغيير زر الرئيسية للتطبيقات المثبتة من خارج متجر Play. شغّل تصحيح الأخطاء عبر الشبكة في خيارات المطوّرين، ثم شغّل هذه الأوامر من حاسوب أو من تطبيق ADB على الهاتف. Plume يتكفّل بالباقي.</string>
     <string name="setup_scan_help">مساعدة خطوة بخطوة</string>
     <string name="setup_done_title">تم إعداد الرئيسية</string>
     <string name="setup_done_body">زر الرئيسية في جهاز التحكم يفتح Plume الآن.</string>
@@ -207,8 +205,6 @@
     <string name="setup_not_now">ليس الآن</string>
     <string name="setup_skip_check">تخطي هذا التحقق</string>
     <string name="setup_open_accessibility">فتح تسهيل الاستخدام</string>
-    <string name="setup_restricted_title">السماح بزر الصفحة الرئيسية في Plume</string>
-    <string name="setup_restricted_body">يعطّل هذا التلفزيون المفتاح للتطبيقات المثبّتة من خارج متجر Play. في معلومات التطبيق، اختر \"السماح بالإعدادات المقيّدة\". في بعض أجهزة التلفزيون يكون ضمن القائمة ⋮. ثم اضغط رجوع للعودة إلى هنا.</string>
     <string name="setup_open_app_info">فتح معلومات التطبيق</string>
     <string name="setup_no_menu">لا أجده</string>
     <string name="setup_try_again">إعادة المحاولة</string>

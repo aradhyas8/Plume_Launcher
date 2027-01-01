@@ -234,6 +234,10 @@ if [ $GRANTED = 0 ]; then
   elif tvok pm grant $PKG $GRANT && tv dumpsys package $PKG | grep -q "$GRANT: granted=true"; then ok "grant given"
   else unrecord granted=1; bad "the grant was refused. On some TVs, turn on USB debugging (Security settings) as well."; fi
 fi
+if [ "$SDK" -ge 33 ]; then
+  if tvok appops set $PKG ACCESS_RESTRICTED_SETTINGS allow; then ok "restricted settings allowed"
+  else bad "could not allow restricted settings. Run: adb shell appops set $PKG ACCESS_RESTRICTED_SETTINGS allow"; fi
+fi
 if [ $LISTED = 0 ]; then
   FUT0=$(MINFUT)
   if [ -n "$ENABLED" ]; then NEW="$ENABLED:$SERVICE"; else NEW=$SERVICE; fi
