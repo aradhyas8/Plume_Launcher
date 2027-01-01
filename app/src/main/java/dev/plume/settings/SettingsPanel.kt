@@ -209,10 +209,10 @@ internal fun MainActivity.closeLauncherSettings() {
     settingsScrim.visibility = View.GONE
     parts?.changed("settings")
     wide?.fit()
-    homeFocusable(allApps.visibility != View.VISIBLE) // the PIN can open over All apps
+    homeFocusable(!allAppsOpen()) // the PIN can open over All apps
     // A theme may have no top bar: then there is no settings button, and Home picks what takes focus.
     val back = panelFrom?.takeIf { it.isAttachedToWindow } ?: findViewById<View?>(R.id.launcherSettings)
-    (if (allApps.visibility == View.VISIBLE) back else homeFallback(back))?.requestFocus() // over All apps: never pull focus into Home
+    (if (allAppsOpen()) back else homeFallback(back))?.requestFocus() // over All apps: never pull focus into Home
     panelFrom = null
     pendingSettingsFocus = null
     followMode() // it waited for the settings to close
@@ -582,6 +582,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
                 k == R.string.theme && theme == "auto" -> autoNote()
                 k == R.string.theme_pack -> getString(R.string.help_themes)
                 k == R.string.theme && theme == "wallpaper" -> getString(R.string.help_theme_wallpaper)
+                k == R.string.wallpaper && cover?.now != null && currentWallpaper() != ShowsWall.CHOICE -> getString(R.string.help_wallpaper_cover)
                 k == R.string.glass && glassSpec() == CLEAR && currentWallpaper().startsWith("video:") -> getString(R.string.glass_clear_video)
                 // Fire OS never passes the Home key to Plume, so it can't see a double press there.
                 k == R.string.home_button && fireTv() -> getString(R.string.help_home_button_fire)

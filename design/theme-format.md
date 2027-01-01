@@ -407,7 +407,7 @@ hidden because the cards' parent is a `stack`.
   names of §13, before the title. A setting the current layout does not use is hidden from Theme settings. Without `setting`, the state starts
   at its first value each time Home is built (a new start of Plume, a theme or a setting change) and changes only
   through the actions `set:` and `next:` (§16). So a plain state does not last; a choice the user must keep is a setting.
-- With `only` in a setting, it counts only while another setting has one value: `"only": { "state": "shape", "value": "round", "label": "@roundOnly" }`. Otherwise its row is dim, cannot be changed and shows `label`; the stored choice stays and comes back. All three keys are required. `state` is another setting, also a later one, that has no `only` of its own. The theme's own `when` must leave the setting out of the layout then.
+- With `only` in a setting, the row is on the page only while another setting has one value: `"only": { "state": "shape", "value": "round", "label": "@roundOnly" }`. Otherwise the row is left out of the page; the stored choice stays and comes back. All three keys are required and `label` stays readable for older theme files. `state` is another setting, also a later one, that has no `only` of its own. The theme's own `when` must leave the setting out of the layout then. Steps and the reopened row follow the rows that are left.
 - Settings belong to one theme. Two themes with a state of the same name do not share its value.
 - A setting is decided while the file is read, so it can change any size or swap whole parts (§15). A plain state
   changes the built views.
@@ -601,7 +601,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | media (need the `cue` component) | `media.title`, `media.artist` (missing without music), `media.state` (`none`, `playing`, `paused`), `media.cover` (a live picture of the cover; missing without art), `media.progress` (share played, 0–1; missing without a length) |
 | network | `network.connected` true / false, `network.icon` |
 | lists | `apps.count` (the apps that are drawn), `apps.selected`, `inputs.count`, `inputs.selected`, `inputs.names` (the inputs that are on, also ones a theme hides from its list, with commas; missing without one), `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
-| shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
+| shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected`, `lists.last` (the user's show lists; `true` when the selected list is the last, else `false`) |
 | top bar | `topBar.focused` (the key of the icon that has focus, as in `order`; `none` when none has, or under a dialog), `topBar.name` (its name in the user's language; missing when none has focus) |
 | Cue | `cue.state`: `none` (not on screen), `rest`, `alert` (it shows something new by itself, for a moment), `open` (selected) |
 | hold menu | `menu.open` true / false: a hold menu or another small menu is open |

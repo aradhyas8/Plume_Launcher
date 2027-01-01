@@ -248,6 +248,9 @@ internal class Mover(private val a: MainActivity) : Choreographer.FrameCallback 
     private var last = 0L // the frame before; 0: none
     private var scale = 1f // the system's animation speed
 
+    /** Something moves or changes colour. */
+    val busy get() = runs.isNotEmpty()
+
     fun moving(v: View) = walks[v]?.moving == true
 
     fun tinting(v: View) = tints[v]?.moving == true

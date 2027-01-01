@@ -440,7 +440,7 @@ internal object ThemeFile {
                     Only(
                         string(required(obj, "state", "$at.state"), "$at.state"),
                         string(required(obj, "value", "$at.value"), "$at.value"),
-                        plain(required(obj, "label", "$at.label"), "$at.label"),
+                        plain(required(obj, "label", "$at.label"), "$at.label"), // read for older theme files; the row is just left out
                     )
                 }
                 result.add(State(

@@ -15,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.plume.HomeOverride
 import dev.plume.MainActivity
-import dev.plume.MainActivity.Companion.EASE
+import dev.plume.MainActivity.Companion.SHEET_EASE
 import dev.plume.R
 import dev.plume.home.appItemView
 import dev.plume.home.appTile
@@ -79,6 +79,10 @@ internal class AllApps(private val a: MainActivity) {
     private var sheet: View? = null
     private var sheetRev = -1
     private var openRev = 0
+
+    /** True while the sheet and grid fade out before being cleared: Home has focus and keys meanwhile. */
+    internal var closing = false
+        private set
 
     /** Creates the sheet view when the theme draws All apps as a sheet; removes it otherwise. */
     fun syncSheet() {
@@ -221,9 +225,12 @@ internal class AllApps(private val a: MainActivity) {
         sheetRev = -1
     }
 
-    /** Stops a pending or running opening motion of the frame and the sheet. */
+    /** Stops a pending or running motion of the frame and the sheet, and puts both at rest. */
     private fun stopOpenMotion() {
         openRev++
+        closing = false
+        (a.allApps as ViewGroup).descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        a.allApps.isFocusable = true
         for (v in listOfNotNull(a.allApps, sheet)) {
             v.animate().cancel()
             v.translationY = 0f
@@ -236,6 +243,30 @@ internal class AllApps(private val a: MainActivity) {
         if (a.homePack.drawerItem != null) clearGrid()
         stopOpenMotion()
         releaseSheet()
+    }
+
+    /** Fades the sheet and grid out from where they are, then hides, clears and releases them unless reopened first. */
+    fun closeAnimated() {
+        closing = true
+        val rev = ++openRev
+        (a.allApps as ViewGroup).descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        (a.currentFocus as? View)?.takeIf { f ->
+            var p = f.parent
+            while (p is View) { if (p === a.allApps) return@takeIf true; p = p.parent }
+            f === a.allApps
+        }?.clearFocus()
+        a.allApps.isFocusable = false
+        a.allApps.animate().cancel()
+        sheet?.animate()?.cancel()
+        val done = {
+            if (rev == openRev) {
+                a.allApps.visibility = View.GONE
+                sheet?.visibility = View.GONE
+                closed()
+            }
+        }
+        a.allApps.animate().alpha(0f).setDuration(160).setInterpolator(SHEET_EASE).withLayer().withEndAction(done).start()
+        sheet?.animate()?.alpha(0f)?.setDuration(160)?.setInterpolator(SHEET_EASE)?.start()
     }
 
     /** Focus the grid's tile for [tag], if it is there. */
@@ -315,31 +346,46 @@ internal class AllApps(private val a: MainActivity) {
 
     /** Show the frame over the home screen. */
     fun reveal(recent: Boolean) {
-        val wasOpen = a.allApps.visibility == View.VISIBLE
-        a.cancelContentMotion()
-        a.allApps.visibility = View.VISIBLE
         val sheetMode = a.homePack.sheetApps && !recent
-        // Glass shows the wallpaper here, so the home screen under the grid has to go; without glass the opaque
-        // background covers it anyway. The sheet always keeps Home hidden.
-        a.findViewById<View>(R.id.content).visibility = if (recent || a.glassActive() || sheetMode) View.INVISIBLE else View.VISIBLE
+        val animated = sheetMode && a.homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()
+        val wasClosing = closing
+        val wasOpen = a.allApps.visibility == View.VISIBLE && !wasClosing
+        val content = a.findViewById<View>(R.id.content)
+        if (!animated || wasOpen) {
+            a.cancelContentMotion()
+            a.allApps.visibility = View.VISIBLE
+            // Glass shows the wallpaper here, so the home screen under the grid has to go; without glass the opaque
+            // background covers it anyway. The sheet always keeps Home hidden.
+            content.visibility = if (recent || a.glassActive() || sheetMode) View.INVISIBLE else View.VISIBLE
+            a.homeFocusable(false)
+            stopOpenMotion()
+            return
+        }
+        // The sheet fades Home out under it; from a close fade, both carry on from where they are now.
+        a.cancelContentMotion(reset = !wasClosing)
+        a.allApps.visibility = View.VISIBLE
+        content.visibility = View.VISIBLE
         a.homeFocusable(false)
-        stopOpenMotion()
-        if (!sheetMode) return
-        if (!wasOpen && a.homeApps.animationsOn() && ValueAnimator.areAnimatorsEnabled()) {
-            val offset = a.dp(32).toFloat()
+        val rev = ++openRev
+        closing = false
+        (a.allApps as ViewGroup).descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        a.allApps.isFocusable = true
+        a.allApps.animate().cancel()
+        sheet?.animate()?.cancel()
+        if (!wasClosing) {
+            val offset = a.dp(24).toFloat()
             a.allApps.translationY = offset
             a.allApps.alpha = 0.01f // draw the grid once while it waits, then fade in
             sheet?.let { it.translationY = offset; it.alpha = 0f }
-            val rev = ++openRev
-            fun start() {
-                if (rev != openRev || a.allApps.visibility != View.VISIBLE) return
-                a.allApps.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(EASE).withLayer().start()
-                sheet?.animate()?.translationY(0f)?.alpha(1f)?.setDuration(220)?.setInterpolator(EASE)?.start()
-                a.glass.kick(240)
-            }
-            // The animation waits for the heavy first frame that builds the grid.
-            a.allApps.postOnAnimation { a.allApps.postOnAnimation { start() } }
         }
+        // The animation waits for the heavy first frame that builds the grid.
+        a.allApps.postOnAnimation { a.allApps.postOnAnimation {
+            if (rev != openRev || a.allApps.visibility != View.VISIBLE || closing) return@postOnAnimation
+            a.allApps.animate().translationY(0f).alpha(1f).setDuration(240).setInterpolator(SHEET_EASE).withLayer().start()
+            sheet?.animate()?.translationY(0f)?.alpha(1f)?.setDuration(240)?.setInterpolator(SHEET_EASE)?.start()
+            a.fadeHomeForSheet()
+            a.glass.kick(240)
+        } }
     }
 }
 

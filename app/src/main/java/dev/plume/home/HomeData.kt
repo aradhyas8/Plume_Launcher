@@ -37,6 +37,12 @@ internal fun liveNames(node: Node): Set<String> =
 /** Every live value the theme reads, including All apps' own drawer item. */
 internal fun Pack.liveNames(): Set<String> = liveNames(layout) + drawerItem?.let(::liveNames).orEmpty()
 
+/** Whether [current] is the last of the show list [keys]: `lists.last`. */
+internal fun listsLast(keys: List<String>, current: String?): String {
+    val at = keys.indexOf(current)
+    return (at >= 0 && at == keys.lastIndex).toString()
+}
+
 /** A time pattern's letters, without its quoted text. */
 private fun letters(pattern: String) = pattern.replace(Regex("'[^']*'"), "")
 
@@ -180,6 +186,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
     private fun lists(name: String): String? = when (name) {
         "lists.count" -> a.homeCards.cardSources.size.toString()
         "lists.selected" -> a.homeCards.run { cardSources.indexOfFirst { it.key == cardCurrent?.key } }.takeIf { it >= 0 }?.plus(1)?.toString()
+        "lists.last" -> a.homeCards.run { listsLast(cardSources.map { it.key }, cardCurrent?.key) }
         else -> null
     }
 

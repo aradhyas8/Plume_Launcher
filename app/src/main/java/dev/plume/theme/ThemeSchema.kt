@@ -101,7 +101,7 @@ internal object ThemeSchema {
         "media.title", "media.artist", "media.state", "media.progress",
         "apps.count", "apps.selected", "inputs.count", "inputs.selected", "inputs.names", "controls.count", "controls.selected", "item.name",
         "item.episode", "item.left", "item.started", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
-        "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area", "menu.open",
+        "lists.count", "lists.selected", "lists.last", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area", "menu.open",
     )
     val LIVE_PICTURES = setOf("weather.icon", "network.icon", "media.cover", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
     val LIVE_NUMBERS = setOf("timer.progress", "media.progress", "item.progress", "show.progress")

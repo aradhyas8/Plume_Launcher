@@ -346,6 +346,7 @@
     <string name="help_themes">Guarda tutti i temi e scegline uno.</string>
     <string name="theme_settings">Impostazioni del tema</string>
     <string name="help_theme_settings">Scelte proprie di questo tema.</string>
+    <string name="help_wallpaper_cover">Questo tema mostra l\'immagine di una serie sul tuo sfondo. Le impostazioni del tema possono permetterti di cambiarla.</string>
     <string name="next_show_list">Elenco di contenuti successivo</string>
     <string name="theme_reset">Ripristina</string>
     <string name="theme_setting_failed">Questa impostazione non ha funzionato. Nulla è cambiato.</string>

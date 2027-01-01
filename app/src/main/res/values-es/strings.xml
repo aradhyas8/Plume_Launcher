@@ -502,6 +502,7 @@
     <string name="help_themes">Mira todos los temas y elige uno.</string>
     <string name="theme_settings">Ajustes del tema</string>
     <string name="help_theme_settings">Opciones propias de este tema.</string>
+    <string name="help_wallpaper_cover">Este tema muestra la imagen de una serie sobre tu fondo. Puede que los ajustes del tema te permitan cambiarlo.</string>
     <string name="next_show_list">Siguiente lista de contenidos</string>
     <string name="theme_reset">Restablecer</string>
     <string name="theme_setting_failed">Ese ajuste no funcionó. No se cambió nada.</string>

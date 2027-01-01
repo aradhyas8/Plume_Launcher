@@ -110,6 +110,8 @@ internal const val CARD_MIN_DP = 180
 
 /** How long the selection rests on a show before its picture stands in for the wallpaper. */
 private const val COVER_REST_MS = 300L
+/** How often a cover that waits for moving views looks again. */
+private const val COVER_MOVE_MS = 30L
 
 class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val title: CrossfadeLabel?, internal val scroll: View?) {
     private val cardsNode = a.component(Component.CARDS)
@@ -146,8 +148,10 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
     private var coverShown = cardsNode?.cover
 
     /** What stands in for the wallpaper, once the selection rests. Not while Home is away: the next refresh asks again. */
-    private val cover = Runnable {
+    private val cover: Runnable = Runnable {
         if (!a.resumed || a.isDestroyed || a.homeCards !== this) return@Runnable
+        // A fade as big as the screen under cards that move is more than a slow TV draws in time: first one, then the other.
+        if (a.parts?.mover?.busy == true) return@Runnable restCover(COVER_MOVE_MS)
         coverShown = coverNow()
         a.coverWallpaper(coverFor(coverShown, show?.picture.takeIf { rowShow() != "never" }, whole = cardsNode?.coverCrop == "fit"))
     }
@@ -203,10 +207,10 @@ class WatchRow(private val a: MainActivity, line: LinearLayout?, internal val ti
         restCover()
     }
 
-    private fun restCover() {
+    private fun restCover(ms: Long = COVER_REST_MS) {
         if (coverNow() == null) return clearCover()
         a.ui.removeCallbacks(cover)
-        a.ui.postDelayed(cover, COVER_REST_MS)
+        a.ui.postDelayed(cover, ms)
     }
 
     private fun cardsAcross() = with(a) { fitAcross(gridWidth(), dp(CARD_MIN_DP), dp(look.space.gridGap), 4) }
