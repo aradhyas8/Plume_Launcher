@@ -14,6 +14,10 @@ import dev.plume.theme.Template
 import dev.plume.theme.Tone
 import dev.plume.theme.When
 import dev.plume.MainActivity
+import dev.plume.cue.CueItem
+import dev.plume.cue.CueKind
+import dev.plume.cue.mediaState
+import dev.plume.cue.visibleMusic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,6 +52,9 @@ class HomeDataTest {
         assertEquals(1000L, nextTick(120_000, clock = true, seconds = false, left = 5000))
         assertEquals(1L, nextTick(120_000, clock = true, seconds = false, left = 4001))
         assertNull(nextTick(now, clock = false, seconds = false, left = 0)) // over: CueTimers ends it, no empty loop
+        // The music bar's progress moves each second only while a panel shows it and the song plays.
+        assertNull(nextTick(now, clock = false, seconds = false, left = null, media = false))
+        assertEquals(750L, nextTick(now, clock = true, seconds = false, left = null, media = true))
     }
 
     @Test
@@ -109,6 +116,21 @@ class HomeDataTest {
         assertEquals("rest", cueState(shown = true, open = false, alert = false))
         assertEquals("alert", cueState(shown = true, open = false, alert = true))
         assertEquals("open", cueState(shown = true, open = true, alert = true))
+    }
+
+    @Test fun musicHasThreeStates() {
+        assertEquals("none", mediaState(null))
+        assertEquals("none", mediaState(CueItem("timer", CueKind.TIMER, "Timer")))
+        assertEquals("playing", mediaState(CueItem("media:a", CueKind.MEDIA, "Song")))
+        assertEquals("paused", mediaState(CueItem("media:a", CueKind.MEDIA_PAUSED, "Song")))
+    }
+
+    @Test fun hiddenMusicIsNotTheThemeTrack() {
+        val track = CueItem("media:a", CueKind.MEDIA, "Song")
+        assertEquals(track, visibleMusic(track, emptySet()))
+        assertEquals(null, visibleMusic(track, setOf("media:Song")))
+        assertEquals(null, visibleMusic(null, setOf("media:Song")))
+        assertEquals(null, visibleMusic(CueItem("timer", CueKind.TIMER, "Timer"), setOf("timer")))
     }
 
     @Test fun theSettingsNameThePartOfHomeTheyChange() {

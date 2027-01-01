@@ -22,6 +22,11 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - A theme can change its space, shape and focus values with a setting.
 - A theme can start, add to, pause, resume and stop a timer from a control.
 - A theme can read if a timer is `none`, `running`, `paused` or `done`.
+- A theme can read the song title and artist, its progress and its cover, and can play or pause and skip songs in themes that show Cue.
+- **Plume Classic** has new **Theme settings**: Home layout, App rows, Tile shape, Tile spacing, Focus, Clock look, Clock position and Control centre tiles.
+- Select **Home layout** to select Classic, Shows first, Split, Wallpaper, Centred or Apps only.
+- The top bar has a **Control centre** button. It opens Timer, Inputs, Network and music controls.
+- In the Classic layout, hold **OK** on an app and select **Group**. Select Watch, Music or Games.
 - A theme can show named app groups in one row, with a name above each group and a wide gap between groups.
 - In those themes, hold **OK** on an app and select **Group**. Select a group or **No group**.
 - A backup keeps app groups.

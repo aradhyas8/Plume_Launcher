@@ -16,7 +16,7 @@ class SamplePacksTest {
 
     private val vocab = ThemeFileTest.VOCAB.copy(icons = setOf(
         "apps", "history", "hdmi", "inputs", "timer", "wifi", "ethernet", "settings", "tune", "moon", "sun", "home",
-        "play", "pause", "movie", "tv", "check", "left", "right", "palette", "cloud", "globe", "music", "volume", "grid", "carousel", "landscape",
+        "play", "pause", "movie", "tv", "check", "left", "right", "palette", "cloud", "globe", "music", "volume", "grid", "carousel", "landscape", "previous", "next", "stop",
     ))
 
     private fun file(pack: String) = File(themes, "$pack/theme.json")

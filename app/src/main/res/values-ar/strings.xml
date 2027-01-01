@@ -228,6 +228,7 @@
     <string name="align_left">يسار</string>
     <string name="align_centre">وسط</string>
     <string name="align_right">يمين</string>
+    <string name="section_style">النمط</string>
     <string name="section_app_row">صف التطبيقات</string>
     <string name="section_screensaver">شاشة التوقف</string>
     <string name="bing_daily">صورة اليوم من Bing</string>
@@ -264,6 +265,7 @@
     <string name="cards_rows_note">المصدر هو Watch Next أو قناة يضيفها تطبيق. حسب العنوان وحسب القناة يحتاجان إلى مصدرين أو أكثر فيهما عروض.</string>
     <string name="cards_rows_one">الآن مصدر واحد فقط فيه عروض، لذلك يبقى الصف كما هو.</string>
     <string name="watch_next_tab">Watch Next</string>
+    <string name="act_power">قائمة الطاقة</string>
     <string name="act_all_apps">كل تطبيقات Plume</string>
     <string name="themes">السمات</string>
     <string name="help_themes">شاهد كل السمات واختر واحدة.</string>

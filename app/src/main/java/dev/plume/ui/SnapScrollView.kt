@@ -4,6 +4,8 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Rect
 import android.util.AttributeSet
+import android.view.View
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import android.widget.HorizontalScrollView
@@ -31,6 +33,12 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
     private var target = 0
     /** False when the content places itself (the Continue Watching carousel centres its selection): focus does not scroll. */
     var follow = true
+
+    /** The row of tiles. A tile that does not fit whole in the padded area is clipped out until it does. */
+    var tiles: ViewGroup? = null
+    // An empty clip is treated as no clip; a rect wholly outside the view hides the tile just the same.
+    private val cut = Rect(-2, -2, -1, -1)
+    private val clip = Rect()
 
     init {
         // Clip to our own bounds. The parent can't do it: it leaves clipping off so other views can lift.
@@ -63,12 +71,42 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
         glide.start()
     }
 
-    // Any other scroll (a reset to the start) wins over the glide. A layout calls scrollTo with the place we're
-    // already at (Continue watching adds cards as focus moves on); that must not stop the glide, or the row
-    // stalls while focus walks off screen.
+    /** Clips every tile that a scroll leaves partly outside the padded area; whole tiles keep their own bounds, so focus lift is not cut. */
+    private fun cutTiles() {
+        val row = tiles ?: return
+        if (width <= 0) return
+        // The row's place in the scroller's content, without the current scroll offset.
+        var base = 0
+        var v: View? = row
+        while (v != null && v !== this) {
+            base += v.left
+            v = v.parent as? View
+        }
+        val left = scrollX + paddingLeft
+        val right = scrollX + width - paddingRight
+        for (i in 0 until row.childCount) {
+            val tile = row.getChildAt(i)
+            if (tile.visibility != View.VISIBLE) continue
+            val l = base + tile.left
+            val r = base + tile.right
+            val clipped = tile.getClipBounds(clip) && clip == cut
+            when {
+                l >= left && r <= right -> if (clipped) tile.clipBounds = null
+                r > left && l < right -> if (!clipped) tile.clipBounds = cut
+                clipped -> tile.clipBounds = null
+            }
+        }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        cutTiles()
+    }
+
     override fun scrollTo(x: Int, y: Int) {
         if (!gliding && glide.isRunning && (x != scrollX || y != scrollY)) glide.cancel()
         super.scrollTo(x, y)
+        cutTiles()
     }
 
     companion object {

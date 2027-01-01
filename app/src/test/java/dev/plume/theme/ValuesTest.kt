@@ -452,6 +452,31 @@ class ValuesTest {
         }
     }
 
+    @Test fun musicIsLiveAndItsActionsStayOutOfControlLists() {
+        val pack = parse(col(
+            """{"type":"row","children":[
+                {"type":"text","text":"{media.title} {media.artist} {media.state} {media.progress}","when":[{"if":{"media.state":"playing"},"set":{"alpha":0.5}}]},
+                {"type":"image","src":"{media.cover}"},
+                {"type":"progress","value":"{media.progress}"}]}""",
+        ))
+        val row = pack.layout.children[0]
+        val text = row.children[0].part!!
+        assertEquals(listOf("media.title", "media.artist", "media.state", "media.progress"), text.base.text!!.live)
+        assertEquals(mapOf("media.state" to "playing"), text.whens.single().tests)
+        assertEquals(listOf("media.cover"), row.children[1].part!!.base.src!!.live)
+        assertEquals(listOf("media.progress"), row.children[2].part!!.base.value!!.live)
+        refused(col("""{"type":"text","text":"{media.cover}"}"""), "", "a picture, it goes only in src")
+        refused(col("""{"type":"progress","value":"{media.title}"}"""), "", "one live number")
+        refused(col("""{"type":"text","text":"{media.unknown}"}"""), "", "not a live value")
+        fun action(text: String) = part(parse(col("""{"type":"text","text":"Go","action":"$text"}"""))).action
+        assertEquals(Action(Act.TOGGLE_MEDIA), action("toggleMedia"))
+        assertEquals(Action(Act.PREVIOUS_MEDIA), action("previousMedia"))
+        assertEquals(Action(Act.NEXT_MEDIA), action("nextMedia"))
+        for (name in listOf("toggleMedia", "previousMedia", "nextMedia")) {
+            refused(col("""{"type":"list","source":"controls","controls":["$name"],"item":{"type":"stack","children":[{"type":"text","text":"a"}]}}"""), "", "controls[0]")
+        }
+    }
+
     @Test fun timerStateIsALiveValue() {
         val pack = parse(col("""{"type":"text","text":"{timer.state}","when":[{"if":{"timer.state":"running"},"set":{"alpha":0.5}}]}"""))
         assertEquals(listOf("timer.state"), part(pack).base.text!!.live)
@@ -887,6 +912,11 @@ class ValuesTest {
         assertTrue(themes.size >= 4)
         for (dir in themes) {
             val pack = readPack(java.io.File(dir, "theme.json").readBytes(), dir.name)
+            if (dir.name == "classic") {
+                assertTrue("classic uses its own parts", pack.custom)
+                assertTrue("classic has settings", pack.states.count { it.title != null } == 8)
+                continue
+            }
             assertFalse(dir.name, pack.custom)
             assertTrue(dir.name, pack.states.isEmpty())
             fun check(node: Node) {

@@ -319,6 +319,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         unhush()
         panel = name
         update(all().filter { it.part.panel != null || "panel" in it.names }, Pace.FOCUS)
+        changed("media")
         hushed = hushAround(view, a.layout.content)
         panelEntry()?.requestFocus()
     }
@@ -334,6 +335,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         // Before the panel goes, or the rule for a view that hides would first put focus on what comes next in the theme.
         val moved = back()
         update(all().filter { it.part.panel != null || "panel" in it.names }, Pace.FOCUS)
+        changed("media")
         // What it was opened from can itself be hidden while a panel is open, or be gone.
         if (!moved && !back() && a.currentFocus.let { it == null || !it.isShown || it.inside(view) }) a.homeFallback(null)?.requestFocus()
         return true
@@ -356,6 +358,9 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
     /** Whether [v], or a node it is in, is on its way out: still on screen, but no longer there for focus and counts. */
     fun leaving(v: View): Boolean = leaving.isNotEmpty() && (v in leaving || (v.parent as? View)?.let { leaving(it) } == true)
 
+    /** Whether a node that reads live value [name] is on screen. */
+    fun shows(name: String): Boolean = all().any { name in it.names && it.view.isShown }
+
     /** Whether [v] is visible on Home and not inside any panel. */
     fun onHome(v: View): Boolean {
         if (leaving(v)) return false
@@ -366,7 +371,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         return true
     }
 
-    /** [groups]: "clock", "weather", "timer", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings", "menu". */
+    /** [groups]: "clock", "weather", "timer", "media", "network", "apps", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings", "menu". */
     fun changed(vararg groups: String) {
         if (a.parts !== this) return
         val names = data.changed(groups)
@@ -396,7 +401,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         for (list in lists) list.render()
         if (following.isNotEmpty() || bar || data.used.any { it.endsWith(".selected") }) a.window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener(picked)
         data.start()
-        changed("clock", "weather", "timer", "network", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings")
+        changed("clock", "weather", "timer", "media", "network", "inputs", "controls", "show", "shows", "lists", "showLists", "topBar", "cue", "settings")
         followFocus(Pace.NOW)
         mover.on = true // only now: what changed while Home was hidden is there at once
     }
@@ -742,6 +747,18 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         // A hidden banner is not made: that reads the app's banner on the UI thread, for each app. Other hidden pictures still load ahead.
         if (live == "item.banner" && b.now?.visible == false) return false
         val banner = if (live == "item.banner") b.group.banner ?: return false else null
+        val coverBmp = if (live == "media.cover") a.isl.music?.image else null
+        if (live == "media.cover" && coverBmp == null) {
+            b.picture?.let(pictures::release)
+            b.read = null
+            b.picture = null
+            b.uri = null
+            b.mark = null
+            (b.view as ImageView).setImageDrawable(null)
+            b.src = null
+            return false
+        }
+        val cover = coverBmp?.let { BitmapDrawable(a.resources, it) }
         val uri = when (live) {
             "item.picture" -> b.group.item?.picture ?: return false
             SHOW_PICTURE -> data.text(live) ?: return false
@@ -767,6 +784,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
                 store.decodeUri(uri, wide, if (baked || (if (w > 0) w else wide) >= screen) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565, exact = true)
             }
             banner is BitmapDrawable && baked -> { _, _, _ -> banner.bitmap }
+            coverBmp != null && baked -> { _, _, _ -> coverBmp }
             live == null && b.mark == null -> { _, w, h -> store.themeFile(theme, name, w, h) }
             else -> null
         }
@@ -779,7 +797,7 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         if (b.read != null) {
             if (v.visibility != View.VISIBLE) v.setImageDrawable(null) // it does not come back with the picture it left with
             load(b)
-        } else (banner ?: b.mark?.drawable)?.let { d ->
+        } else (banner ?: cover ?: b.mark?.drawable)?.let { d ->
             // One drawable cannot be in two views: the second node with the same picture gets a copy.
             v.setImageDrawable(if (d.callback == null || d.callback === v) d else d.constantState?.newDrawable(a.resources) ?: d)
         }

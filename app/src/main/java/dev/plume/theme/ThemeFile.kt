@@ -20,6 +20,8 @@ internal data class Pack(
     val states: List<State> = emptyList(),
     /** Every state's value now: settings as chosen, the rest at their start value. */
     val values: Map<String, String> = emptyMap(),
+    /** Settings that change how the current layout tree is built; a setting not used here has no row in Theme settings. */
+    val usedSettings: Set<String> = emptySet(),
     /** The id of the component, control or list focus starts on; null: the usual order. */
     val start: String? = null,
     /** Plume settings beside a small live Home, not over its side. */
@@ -66,7 +68,7 @@ internal data class Vocab(
  */
 internal object ThemeFile {
     const val SCHEMA = 1
-    /** A theme file is at most 64 KB. The bundled packs stay under 8 KB in total. */
+    /** A theme file is at most 64 KB. Classic stays under 60 KB, the others under 8 KB in total. */
     const val MAX_FILE = 64 * 1024
     /** org.json has no depth limit, so the document is scanned before it is walked. */
     const val MAX_DEPTH = 24
@@ -169,6 +171,7 @@ internal object ThemeFile {
         private var strings: Map<String, Map<String, String>> = emptyMap()
         private var states: List<State> = emptyList()
         private var values: Map<String, String> = emptyMap()
+        private val usedSettings = LinkedHashSet<String>()
         private var defs: Map<String, Def> = emptyMap()
         /** The definitions being expanded around the node being read, outermost first. */
         private val expanding = ArrayList<String>()
@@ -272,7 +275,7 @@ internal object ThemeFile {
             }
             if (drawerColumns != null && !sheet && allAppsItem == null) fail("style.allApps.columns is only allowed with item or view \"sheet\"")
             val opensDown = given(drawer, "open", "style.allApps.open")?.let { choice(it, "style.allApps.open", ThemeSchema.STYLE_ALL_APPS_OPEN) } == "down"
-            return Pack(id, name, tree, style, states, values, start, wideSettings = wide, blurSettings = blur, floatSettings = float, settingsFocus = focus,
+            return Pack(id, name, tree, style, states, values, usedSettings = usedSettings.toSet(), start = start, wideSettings = wide, blurSettings = blur, floatSettings = float, settingsFocus = focus,
                 besideMenus = beside, sheetApps = sheet, drawerItem = allAppsItem, drawerColumns = drawerColumns, downApps = opensDown)
         }
 
@@ -663,7 +666,9 @@ internal object ThemeFile {
                 val group = given(json, key, path)?.let { objectAt(it, path) } ?: JSONObject()
                 keys(group, "$path.", if (whenable) allowed + "when" else allowed)
                 if (!whenable) return group
-                return settle(group, "$path.", null, null, allowed).first
+                val result = settle(group, "$path.", null, null, allowed)
+                usedSettings += result.third
+                return result.first
             }
             fun JSONObject.clamped(group: String, key: String, default: Int, range: IntRange): Int {
                 val path = "style.$group.$key"
@@ -740,7 +745,9 @@ internal object ThemeFile {
             if (root && (component != null || type == NodeType.SPACER)) fail("layout.root must be a row, column or stack")
             if (inItem && (component != null || type == NodeType.LIST)) fail("$path: an item holds no component or list")
             // A setting's entries are decided now and merged; what is left changes the built View.
-            val (json, lives) = settle(expanded, key, type, component)
+            val (json, lives, used) = settle(expanded, key, type, component)
+            // Even a node a start value hides can count a setting: another value may show it (Board's art).
+            usedSettings += used
             val panel = given(json, "panel", "${key}panel")?.let { string(it, "${key}panel") }
             if (panel != null && (present(json, "visible") || lives.any { it.set.visible != null })) fail("${key}visible: only open:$panel shows a panel")
             val visible = given(json, "visible", "${key}visible")?.let { bool(it, "${key}visible") } ?: true
@@ -1138,12 +1145,13 @@ internal object ThemeFile {
         private fun settle(
             json: JSONObject, key: String, type: NodeType?, component: Component?,
             allowed: Set<String>? = null,
-        ): Pair<JSONObject, List<When>> {
-            val array = whenArray(json, key) ?: return json to emptyList()
+        ): Triple<JSONObject, List<When>, Set<String>> {
+            val array = whenArray(json, key) ?: return Triple(json, emptyList(), emptySet())
             val own = if (component == Component.CARDS) ThemeSchema.CARDS_LIVE else ThemeSchema.liveKeys(type)
             if (array.length() > MAX_WHEN) fail("${key}when has more than $MAX_WHEN entries")
             val control = json.has("action") || inControl || inItem
             val isSetting = { name: String -> states.any { it.name == name && (it.title != null || it.from != null) } }
+            val used = LinkedHashSet<String>()
             var out = json
             val lives = ArrayList<When>()
             var liveSetsVisible = false
@@ -1158,6 +1166,11 @@ internal object ThemeFile {
                     val value = test(name, tests.opt(name), "$at.if.$name", type, control)
                     if (allowed != null && !isSetting(name)) fail("$at.if.$name: only settings and states from Plume's settings can be tested here")
                     wanted[name] = value
+                }
+                // A setting only applies while the other settings in the same condition hold.
+                val settingTests = wanted.keys.filter(isSetting)
+                for (name in settingTests) {
+                    if (settingTests.all { it == name || values[it] == wanted[it] } && states.any { it.name == name && it.title != null }) used += name
                 }
                 if (!wanted.all { (name, value) -> !isSetting(name) || values[name] == value }) continue
                 val rest = wanted.filterKeys { !isSetting(it) }
@@ -1182,7 +1195,7 @@ internal object ThemeFile {
                     lives.add(When(rest, live))
                 }
             }
-            return out to lives
+            return Triple(out, lives, used)
         }
 
         private fun test(name: String, raw: Any?, path: String, type: NodeType?, control: Boolean): String {
@@ -1338,6 +1351,7 @@ internal object ThemeFile {
                 if (it == Act.NEXT_SHOWS) needCards("The action nextShowList")
                 return Action(it)
             }
+            for (act in ThemeSchema.MEDIA_ACTS) if (text == act.storedName) return Action(act)
             for (act in ThemeSchema.TIMER_ACTS) {
                 when (act) {
                     Act.START_TIMER, Act.ADD_TIMER -> {

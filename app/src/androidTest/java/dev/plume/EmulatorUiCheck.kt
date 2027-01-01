@@ -38,6 +38,7 @@ import dev.plume.home.CLASSIC_RISE
 import dev.plume.home.CardSource
 import dev.plume.home.Cards
 import dev.plume.home.HomeBuilder
+import dev.plume.home.Parts
 import dev.plume.home.Prog
 import dev.plume.home.WatchRow
 import dev.plume.home.cardKey
@@ -1563,9 +1564,10 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
     private fun checkHomeBuilder(activity: MainActivity) = runner.runOnMainSync {
         val dp = { v: Int -> activity.dp(v) }
         val content = checkNotNull(activity.findViewById<ViewGroup>(R.id.content)) { "Built content missing" }
-        check(content.paddingLeft == dp(48) && content.paddingTop == dp(27)
-            && content.paddingRight == dp(48) && content.paddingBottom == dp(32)) {
-            "Content padding not the classic 48/27/48/32dp: ${content.paddingLeft}/${content.paddingTop}/${content.paddingRight}/${content.paddingBottom}"
+        val classic = content.getChildAt(0) as? ViewGroup ?: error("Classic column missing")
+        check(classic.paddingLeft == dp(48) && classic.paddingTop == dp(27)
+            && classic.paddingRight == dp(48) && classic.paddingBottom == dp(32)) {
+            "Content padding not the classic 48/27/48/32dp: ${classic.paddingLeft}/${classic.paddingTop}/${classic.paddingRight}/${classic.paddingBottom}"
         }
         val appScroll = checkNotNull(activity.findViewById<View>(R.id.appScroll)) { "appScroll missing" }
         val scrollLp = appScroll.layoutParams as LinearLayout.LayoutParams
@@ -1599,7 +1601,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val clock = checkNotNull(activity.findViewById<View>(R.id.clock)) { "clock missing" }
         val clockLp = (clock.parent as View).layoutParams as LinearLayout.LayoutParams
         check(clockLp.weight == 1f && clockLp.width == 0) { "clock weight/width: ${clockLp.weight}/${clockLp.width}" }
-        val spacer = content.getChildAt(1)
+        val body = classic.getChildAt(1) as? ViewGroup ?: error("Classic body column missing")
+        val spacer = body.getChildAt(0)
         val spacerLp = spacer.layoutParams as LinearLayout.LayoutParams
         check(spacer !is ViewGroup && spacerLp.weight == 1f) { "spacer weight changed: ${spacerLp.weight}" }
 
@@ -1612,11 +1615,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         check(cross.bottom == row.height) { "Cross-axis gravity ignored: bottom=${cross.bottom}/${row.height}" }
         check(mainAxis.left == cross.right) { "Main-axis gravity moved a row child: left=${mainAxis.left}" }
 
-        val vocab = Vocab(
-            topBarKeys = setOf("wifi", "sources", "apps", "system", "plume", "timer", "power", "recents", "screensaver"),
-            rowSizes = setOf("standard", "large", "largest"), rowAligns = setOf("left", "centre", "right"),
-            clockSizes = setOf(38, 48, 60), clockFaces = setOf("light", "bold", "serif"),
-            cardsRows = setOf("mixed", "title", "stack"), names = setOf("focus", "always", "never"))
+        val vocab = activity.themeVocab()
         val bytes = activity.assets.open("themes/classic/theme.json").use { it.readBytes() }
         val parseMs = (1..5).map {
             val t0 = SystemClock.uptimeMillis()
@@ -1626,7 +1625,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val pack = ThemeFile.parse(bytes, "classic", vocab)
         val buildMs = (1..5).map {
             val t0 = SystemClock.uptimeMillis()
-            HomeBuilder.buildHome(activity, pack)
+            HomeBuilder.buildHome(activity, pack, Parts(activity, pack))
             SystemClock.uptimeMillis() - t0
         }
         timings = "parseMs=$parseMs buildMs=$buildMs"
@@ -2019,7 +2018,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         val savedApps = activity.apps
         activity.apps = List(12) { App("dev.plume.test.resize$it", "Resize fixture $it", Intent(), ColorDrawable(Color.WHITE)) }
         try {
-            val home = HomeBuilder.buildHome(activity, pack)
+            val home = HomeBuilder.buildHome(activity, pack, Parts(activity, pack))
             val scroll = home.findViewById<View>(R.id.appScroll)
             check(scroll is HorizontalScrollView) { "Row resize: ${pack.id} apps are not a row" }
             val host = home.findViewById<ViewGroup>(R.id.appRow)

@@ -118,6 +118,8 @@ internal class CueView(private val a: MainActivity) {
     var artSharp: Bitmap? = null
     var artTone: Pair<Bitmap, Int>? = null // the art's mean colour, worked out once per picture
     var media: MediaController? = null
+    /** The music item `mediaItem` made for the last showCue: the theme's `media.` values read it. */
+    var music: CueItem? = null
     private var mediaMeta: MediaMetadata? = null // read once per change: each read copies the cover out of the player again
     // Application context, and a listener that reaches the screen only weakly: the framework wraps the
     // listener with this manager's context, and a failed binder add orphans that wrapper in the service
@@ -211,6 +213,7 @@ internal class CueView(private val a: MainActivity) {
         media?.unregisterCallback(mediaChanged)
         media = null
         mediaMeta = null
+        music = null
         clearSeek()
         ui.removeCallbacks(cueTick)
     }
@@ -278,7 +281,6 @@ internal class CueView(private val a: MainActivity) {
         val art = cueArtwork(m)
         val app = appLabel(this, c.packageName)
         val can = c.playbackState?.actions ?: 0L
-        val t = c.transportControls
         // An app that names no actions gets all three; one that names them gets only what it can do.
         val prev = can == 0L || can and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L
         val next = can == 0L || can and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
@@ -286,9 +288,9 @@ internal class CueView(private val a: MainActivity) {
             icon = R.drawable.ic_music_note, mono = art == null, image = art, since = now,
             until = if (!playing && !cue.isFocused && idle > 0L) now + (idle - (clock - pausedAt)) else Long.MAX_VALUE,
             actions = listOfNotNull(
-                CueAction(R.drawable.ic_skip_previous, description = getString(R.string.media_previous)) { t.skipToPrevious() }.takeIf { prev },
-                CueAction(if (playing) R.drawable.ic_pause else R.drawable.ic_play, description = getString(R.string.media_play_pause), id = "toggle") { if (mediaPlaying(media)) t.pause() else t.play() },
-                CueAction(R.drawable.ic_skip_next, description = getString(R.string.media_next)) { t.skipToNext() }.takeIf { next },
+                CueAction(R.drawable.ic_skip_previous, description = getString(R.string.media_previous)) { previousMedia() }.takeIf { prev },
+                CueAction(if (playing) R.drawable.ic_pause else R.drawable.ic_play, description = getString(R.string.media_play_pause), id = "toggle") { toggleMedia() },
+                CueAction(R.drawable.ic_skip_next, description = getString(R.string.media_next)) { nextMedia() }.takeIf { next },
             ),
             description = listOfNotNull(title, who, app).joinToString(", "))
     }
@@ -301,20 +303,45 @@ internal class CueView(private val a: MainActivity) {
                 R.drawable.ms_system_update, progress = updateDone, since = now) else null,
     )
 
-    /** What "Hide this" hides: the item, or for music the track, so the next song shows again. */
-    fun MainActivity.hideKey(i: CueItem) = if (i.kind == CueKind.MEDIA || i.kind == CueKind.MEDIA_PAUSED) "media:${i.title}" else i.key
+    /** The share of the song played, 0..1; missing without a length. */
+    fun musicProgress(): Float? {
+        val c = media ?: return null
+        val s = c.playbackState ?: return null
+        val length = mediaMeta?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        if (length <= 0L) return null
+        val at = if (seekTo >= 0) seekTo
+            else cuePosition(s.position, s.lastPositionUpdateTime, android.os.SystemClock.elapsedRealtime(), s.playbackSpeed, a.mediaPlaying(c), length)
+        return (at.toFloat() / length).coerceIn(0f, 1f)
+    }
+
+    /** Toggle media playback; nothing happens without music. */
+    fun toggleMedia() {
+        val c = media ?: return
+        c.transportControls.run { if (a.mediaPlaying(c)) pause() else play() }
+    }
+
+    /** Previous song; nothing happens without music. */
+    fun previousMedia() { media?.transportControls?.skipToPrevious() }
+
+    /** Next song; nothing happens without music. */
+    fun nextMedia() { media?.transportControls?.skipToNext() }
 
     /** Everything on Cue now, in order. */
     fun MainActivity.cueAll(now: Long): List<CueItem> {
-        if (!on("isl_on")) return emptyList()
+        if (!on("isl_on")) {
+            this@CueView.music = null
+            return emptyList()
+        }
         val all = ArrayList<CueItem>()
-        mediaItem(now)?.let { all += it }
+        val track = visibleMusic(mediaItem(now), cueHidden)
+        this@CueView.music = track
+        track?.let { all += it }
         all += CueTimers.items(now)
         all += CueAlerts.items(now, prefs)
         if (on("isl_sports")) all += CueSports.items(now)
         all += CueWeather.items(now)
         all += systemItems(now)
-        return cueArrange(all.filter { hideKey(it) !in cueHidden }, now)
+        return cueArrange(all.filter { cueHideKey(it) !in cueHidden }, now)
     }
 
     /** The home screen is what's in front: no panel, no All apps over it. */
@@ -342,7 +369,7 @@ internal class CueView(private val a: MainActivity) {
             if (cueOpen) reshapeCue(false)
             cueOpen = false
             cue.visibility = View.GONE
-            parts?.changed("cue")
+            parts?.changed("cue", "media")
             return
         }
         // An alert takes the pill for its moment (Alert time), only while nothing else is going on on the screen.
@@ -363,7 +390,7 @@ internal class CueView(private val a: MainActivity) {
         }
         cue.visibility = View.VISIBLE
         if (cueWant == null && open == cueOpen) bindCue(item, open) else shapeCue(open)
-        parts?.changed("cue")
+        parts?.changed("cue", "media")
         // Look again when something changes by itself: a second passes on a timer, or an item or a peek runs out.
         val next = cueList.flatMap { listOf(it.until, it.peekUntil) }.filter { it > now }.minOrNull()
         // Each item says how often its text changes; open, the music's bar and times move every second.
@@ -694,7 +721,7 @@ internal class CueView(private val a: MainActivity) {
         val item = cueItem ?: return
         when (cueAt?.row) {
             CueRow.MARKS -> if (item.actions.isNotEmpty()) toCueRow(CueRow.ACTIONS)
-            CueRow.BAR -> media?.transportControls?.let { if (mediaPlaying(media)) it.pause() else it.play() }
+            CueRow.BAR -> toggleMedia()
             CueRow.ACTIONS -> item.actions.firstOrNull { it.id == cueAt?.button }.let { if (it != null) it.run() else toCueRow(CueRow.ACTIONS) }
             null -> {}
         }
@@ -734,7 +761,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.cueHoldMenu() {
         val item = cueItem ?: return
         val rows = ArrayList<Pair<String, () -> Unit>>()
-        rows += getString(R.string.isl_menu_hide) to { cueHidden += hideKey(item); showCue() }
+        rows += getString(R.string.isl_menu_hide) to { cueHidden += cueHideKey(item); showCue() }
         when (item.kind) {
             CueKind.ALERT, CueKind.CALL -> item.key.split('|').getOrNull(1)?.let { pkg -> // a notification's key is "user|package|id|tag|uid"
                 rows += getString(R.string.isl_menu_mute, appLabel(this, pkg) ?: pkg) to {
