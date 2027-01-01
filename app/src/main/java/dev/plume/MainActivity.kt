@@ -182,6 +182,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import dev.plume.wallpaper.packDir
+import dev.plume.wallpaper.copyBundledWallpapers
+import dev.plume.wallpaper.freshStartPrefs
 import dev.plume.wallpaper.glassLook
 import dev.plume.wallpaper.RetainedWallpaper
 import dev.plume.wallpaper.loadWallpaper
@@ -455,10 +457,15 @@ class MainActivity : Activity() {
         if (homePack.wideSettings) wide = WideHome(this)
         startWaits = homePack.start != null && pendingHomeRef == null
         allApps = layout.allApps ?: findViewById(R.id.allApps)
-        // A new install starts with the light theme and Frosted glass.
+        // A new install starts dark with colour icons, Frosted glass and the bundled Arctic Aurora photo.
         val info = packageManager.getPackageInfo(packageName, 0)
+        copyBundledWallpapers(packDir()) { assets.open("wallpapers/$it") }
         if (info.firstInstallTime == info.lastUpdateTime && !prefs.contains("wp_light") && !prefs.contains("wp_dark"))
-            prefs.edit().putString("theme", "light").putString("glass_style", glassKey(FROSTED)).apply()
+            prefs.edit().apply {
+                for ((key, value) in freshStartPrefs()) {
+                    if (key == "wp_shared") putBoolean(key, value.toBoolean()) else putString(key, value)
+                }
+            }.apply()
         prefs.edit().apply {
             for (key in listOf("wp_light", "wp_dark")) {
                 val saved = prefs.getString(key, null)
