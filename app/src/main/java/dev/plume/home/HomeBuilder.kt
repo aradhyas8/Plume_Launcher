@@ -190,7 +190,7 @@ internal object HomeBuilder {
 
     // Component blocks: the views and sizes activity_main.xml used to declare, built in code.
     private fun componentBlock(ctx: Context, node: Node, space: Space, room: Insets): View = when (node.component!!) {
-        Component.CLOCK -> clockBlock(ctx)
+        Component.CLOCK -> clockBlock(ctx, node.gravity?.horizontal)
         Component.TOP_BAR -> LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             // Wrap-content bounds would clip the focused icon's 1.15x scale at bottom/start edge.
@@ -200,9 +200,17 @@ internal object HomeBuilder {
         }
         Component.APPS -> when (node.items) {
             // AUTO_COLUMNS (0) is not a GridLayout count: AppRow.renderApps sets the real one.
-            // Icon-size columns keep the box's top.
-            Items.COLUMN, Items.GRID -> verticalAppsBlock(ctx, node.columns?.takeIf { it > 0 } ?: 1, room,
-                bleed = if (node.iconSize != null) 0 else BLEED_TOP)
+            Items.COLUMN, Items.GRID -> {
+                val columns = node.columns?.takeIf { it > 0 } ?: 1
+                when {
+                    // Icon-size columns keep the box's top.
+                    node.iconSize != null -> verticalAppsBlock(ctx, columns, room, bleed = 0)
+                    // A fixed box holds whole lines: more bleed than the gap, or bleed below the box, would show a sliver of the next one.
+                    node.height?.dp != null && room.top == 0 ->
+                        verticalAppsBlock(ctx, columns, room.copy(bottom = 0), bleed = minOf(BLEED_SIDE, space.gridGap))
+                    else -> verticalAppsBlock(ctx, columns, room, bleed = BLEED_TOP)
+                }
+            }
             else -> appsBlock(ctx, space.gridGap, room, node.paged)
         }
         Component.CARDS -> cardsBlock(ctx, space, room)
@@ -222,8 +230,9 @@ internal object HomeBuilder {
         maxLines = 1
     }
 
-    private fun clockBlock(ctx: Context): View = LinearLayout(ctx).apply {
+    private fun clockBlock(ctx: Context, side: Horizontal?): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
+        gravity = gravityBits(side, null) // its lines stand on the side it stands on itself
         addView(TextClock(ctx).apply {
             id = R.id.clock
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
@@ -323,6 +332,7 @@ internal object HomeBuilder {
                     visibility = View.GONE
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ctx.dp(20)).apply { topMargin = ctx.dp(4) })
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            if (!paged) tiles = findViewById(R.id.appRow)
         })
     }
 

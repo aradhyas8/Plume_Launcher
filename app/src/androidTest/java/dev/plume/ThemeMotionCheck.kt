@@ -806,18 +806,23 @@ class ThemeMotionCheck(private val runner: Instrumentation) {
         val load = readThemeFallback("atlas", vocab, read, emptyMap(), "en", emptyMap())
         check(load.pack == null) { "a broken atlas was read" }
         check(load.reason?.contains("atlas") == true) { "the fault does not name the pack: ${load.reason}" }
-        // A stored pack that does not exist: Home builds Classic, with no parts.
+        // A stored pack that does not exist: Home builds the real Classic parts.
         parts.close()
         parts.open("no-such-pack", "light")
         check(home.homePack.id == "classic") { "a missing pack gave ${home.homePack.id}" }
-        check(main { home.parts } == null) { "Classic has parts after a missing pack" }
+        check(main { home.parts?.pack?.id } == "classic") { "Classic has no Classic parts after a missing pack" }
     }
 
     private fun shipped() {
         for (pack in listOf("classic", "rail", "reel", "wall")) {
             parts.close()
             parts.open(pack, "light")
-            check(main { home.parts } == null) { "$pack has parts" }
+            if (pack == "classic") {
+                check(main { home.parts?.pack?.id } == "classic") { "$pack has no parts" }
+                check(main { home.parts?.panel } == null) { "$pack has an open panel" }
+            } else {
+                check(main { home.parts } == null) { "$pack has parts" }
+            }
             // The glass layer lights an activated view as focused; only a theme's own shapes may be one.
             check(main { parts.collect(home.window.decorView) { it.isActivated } }.isEmpty()) { "$pack has an activated view" }
             idle(pack)

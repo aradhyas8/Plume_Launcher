@@ -98,21 +98,24 @@ internal object ThemeSchema {
     val LIVE_TEXT = setOf(
         "clock.time", "clock.date", "clock.hour1", "clock.hour2", "clock.minute1", "clock.minute2",
         "weather.temp", "weather.text", "timer.left", "timer.progress", "timer.running", "timer.state", "network.connected",
+        "media.title", "media.artist", "media.state", "media.progress",
         "apps.count", "apps.selected", "inputs.count", "inputs.selected", "inputs.names", "controls.count", "controls.selected", "item.name",
         "item.episode", "item.left", "item.started", "show.name", "show.episode", "show.left", "shows.count", "shows.selected",
         "lists.count", "lists.selected", "apps.row", "topBar.focused", "topBar.name", "cue.state", "settings.area", "menu.open",
     )
-    val LIVE_PICTURES = setOf("weather.icon", "network.icon", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
-    val LIVE_NUMBERS = setOf("timer.progress", "item.progress", "show.progress")
+    val LIVE_PICTURES = setOf("weather.icon", "network.icon", "media.cover", "item.icon", "item.banner", "item.picture", "show.icon", "show.picture")
+    val LIVE_NUMBERS = setOf("timer.progress", "media.progress", "item.progress", "show.progress")
     /** What only a show has. */
     val SHOW_ITEM = setOf("item.episode", "item.left", "item.started", "item.progress", "item.picture")
     /** The live pictures that are a photo or a poster, not an icon. */
-    val LIVE_PHOTOS = setOf("item.picture", "show.picture", "item.banner")
+    val LIVE_PHOTOS = setOf("media.cover", "item.picture", "show.picture", "item.banner")
 
     /** The timer actions, for a node's action only; never in a control list. */
     val TIMER_ACTS = setOf(Act.START_TIMER, Act.ADD_TIMER, Act.TOGGLE_TIMER, Act.STOP_TIMER, Act.CUSTOM_TIMER)
+    /** The music actions, for a node's action only; never in a control list. */
+    val MEDIA_ACTS = setOf(Act.TOGGLE_MEDIA, Act.PREVIOUS_MEDIA, Act.NEXT_MEDIA)
     /** Actions that are a name alone. */
-    val PLAIN_ACTS = Act.entries - setOf(Act.SET, Act.NEXT, Act.OPEN) - TIMER_ACTS
+    val PLAIN_ACTS = Act.entries - setOf(Act.SET, Act.NEXT, Act.OPEN) - TIMER_ACTS - MEDIA_ACTS
     /** Actions a control list can run: plain names except close. */
     val CONTROL_ACTS = PLAIN_ACTS - Act.CLOSE
 

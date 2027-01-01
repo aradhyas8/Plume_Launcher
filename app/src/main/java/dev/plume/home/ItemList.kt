@@ -108,6 +108,7 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         val scroller: ViewGroup = if (items == Items.ROW) SnapScrollView(a, null).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(along, across, along, across)
+            tiles = host
         } else object : ScrollView(a) {
             // Focus scrolls the item into the padded area, as the apps column does, so its lift never meets the clip edge.
             override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect) =

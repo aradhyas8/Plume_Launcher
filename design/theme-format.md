@@ -313,26 +313,7 @@ These are the shipped files. They are the working examples of §1 to §8. The tw
 
 ### `classic`
 
-```json
-{
-  "schema": 1, "id": "classic", "name": "Plume Classic",
-  "layout": {
-    "type": "column", "padding": [27, 48, 32, 48],
-    "children": [
-      { "type": "stack", "width": "fill", "children": [
-        { "type": "row", "width": "fill", "children": [
-          { "component": "clock", "weight": 1 },
-          { "component": "topBar" } ]},
-        { "component": "cue", "gravity": "top|center_horizontal" } ]},
-      { "type": "spacer", "weight": 1 },
-      { "component": "apps", "width": "fill" },
-      { "component": "cards", "width": "fill" }
-    ]
-  }
-}
-```
-
-No style, no defaults, no locks: every Settings row behaves as before themes existed.
+Plume's Classic pack uses parts, components, strings in seven languages and eight Theme settings: Home layout (Classic, Shows first, Split, Wallpaper, Centred, Apps only), App rows (One, Two; Classic layout only), Tile shape (Classic, Square, Round, Wide), Tile spacing (Normal, Tight, Airy), Focus (Lift, White), Clock look (Standard, One line, Huge), Clock position (Left, Centre, Right) and Control centre tiles (All, Few, None). Its default Home is the same as before: a column with padding `[27, 48, 32, 48]`, a standard clock and top bar, the apps row and Continue Watching, with a new control centre button at the end of the top bar. The root is a stack: the Home column, one background for the panels, the four panels (`control`, `music`, `timer`, `inputs`; height 228, `y: -32`), and a Cue stack last at margin `[27, 48, 0, 48]`, height 78. `style.shape` sets `tileRadius` and `cardRadius` 12; `style.space` sets `gridGap` 16 and `space.when` sets 6 for `tight` and 32 for `airy`. `states.icons` reads `iconStyle` with `from`. Its `appItem` draws one tile with one `glass` shape inside an item. The shipped `theme.json` is the complete example of the format; keep it inside 60 KB. Its settings, live music values and actions work in other themes too.
 
 ### `rail`
 
@@ -529,7 +510,7 @@ Parts also take the layout keys of §3.1 (`id`, `width`, `height`, `margin`, `gr
 `"{show.picture}"`, `"{show.icon}"`, and inside an `item` `"{item.icon}"`, `"{item.banner}"` and `"{item.picture}"`; §14).
 An icon takes the node's colour. A picture keeps its own colours. Icon names:
 `apps, history, hdmi, inputs, timer, wifi, ethernet, settings, tune, moon, sun, home, play, pause, movie, tv, check, left,
-right, palette, cloud, globe, music, volume, grid, carousel, landscape`.
+right, palette, cloud, globe, music, volume, grid, carousel, landscape, previous, next, stop`.
 
 A picture can be changed once, before it is shown, so it costs nothing while Home moves:
 
@@ -617,6 +598,7 @@ In `text`, `label`, `src` and `value`, as `{name}`:
 | clock | `clock.time`, `clock.date` (the user's formats), `clock.hour1`, `clock.hour2`, `clock.minute1`, `clock.minute2` (one digit each; `hour1` is missing at 9:41 in 12-hour) |
 | weather | `weather.temp`, `weather.text`, `weather.icon` (missing when weather is off or unknown) |
 | timer | `timer.left` (missing without a timer), `timer.progress` (share gone, 0–1; missing without a timer), `timer.running` true / false, `timer.state` (`none`, `running`, `paused`, `done`) |
+| media (need the `cue` component) | `media.title`, `media.artist` (missing without music), `media.state` (`none`, `playing`, `paused`), `media.cover` (a live picture of the cover; missing without art), `media.progress` (share played, 0–1; missing without a length) |
 | network | `network.connected` true / false, `network.icon` |
 | lists | `apps.count` (the apps that are drawn), `apps.selected`, `inputs.count`, `inputs.selected`, `inputs.names` (the inputs that are on, also ones a theme hides from its list, with commas; missing without one), `controls.count`, `controls.selected` (selected counts from 1; missing before the first focus or while that item is hidden; items a theme hides count in none of them, nor in `empty`, except in layers, where all count), `apps.row` (from 0: the row on show of `paged` apps, or in a grid the row of the last app) |
 | shows (need the `cards` component) | about the selected show: `show.name`, `show.episode`, `show.left`, `show.progress` (0–1), `show.picture`, `show.icon`; `shows.count`, `shows.selected`, `lists.count`, `lists.selected` (the user's show lists) |
@@ -661,8 +643,10 @@ A node that has a live entry that sets `visible` is built and shown or hidden.
 `startScreensaver`, `openPower` (the TV's power menu, or an offer to turn on the Home button; it opens from the pressed control, so a theme with no top bar can use it), `nextShowList` (needs the `cards` component), `set:<state>=<value>`, `next:<state>` (the next value,
 round to the first), `open:<panel>` and `close` (§20). `openInputs` is usable only with inputs and `nextShowList` only with the `cards` component.
 `startTimer:<minutes>` (1–600), `addTimer:<minutes>` (1–60), `toggleTimer` (pauses a running timer, resumes a paused one,
-else does nothing), `stopTimer` and `customTimer` (Plume's page for a timer of any length) are for a node's `action`
-only; a control list does not take them.
+else does nothing), `stopTimer`, `customTimer` (Plume's page for a timer of any length), `toggleMedia` (pauses or plays
+the music), `previousMedia` and `nextMedia` (skip the song) are for a node's `action` only; a control list does not take
+them. The music actions do nothing without music. The `media.` values and actions work only in a theme that places `cue`:
+the cue component follows the music, and its Music setting and idle time decide when music shows.
 A `set` or `next` on a setting saves it and builds Home again on the same screen, with focus where it was; on a plain state it updates the views.
 
 ## 17. The samples

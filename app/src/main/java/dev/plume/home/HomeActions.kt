@@ -46,6 +46,9 @@ internal fun MainActivity.runAction(action: Action, from: View) {
             showPanel()
             isl.customTimer(::closeLauncherSettings)
         }
+        Act.TOGGLE_MEDIA -> isl.toggleMedia()
+        Act.PREVIOUS_MEDIA -> isl.previousMedia()
+        Act.NEXT_MEDIA -> isl.nextMedia()
     }
 }
 
@@ -64,7 +67,8 @@ private fun MainActivity.actionMeta(act: Act): ActionMeta = when (act) {
     Act.POWER -> ActionMeta(R.string.act_power, R.drawable.ic_power)
     Act.NEXT_SHOWS -> ActionMeta(R.string.next_show_list, R.drawable.ms_chevron_right) { it.component(Component.CARDS) != null }
     Act.SET, Act.NEXT, Act.OPEN, Act.CLOSE,
-    Act.START_TIMER, Act.ADD_TIMER, Act.TOGGLE_TIMER, Act.STOP_TIMER, Act.CUSTOM_TIMER -> ActionMeta(null, R.drawable.ms_check)
+    Act.START_TIMER, Act.ADD_TIMER, Act.TOGGLE_TIMER, Act.STOP_TIMER, Act.CUSTOM_TIMER,
+    Act.TOGGLE_MEDIA, Act.PREVIOUS_MEDIA, Act.NEXT_MEDIA -> ActionMeta(null, R.drawable.ms_check)
 }
 
 /** The existing translated name of the action. */

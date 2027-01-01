@@ -641,7 +641,11 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
                 t.scroller = (p as? View)?.let { WeakReference(it) }
             }
             val scroller = t.scroller?.get()
-            if (scroller != null && (!scroller.getGlobalVisibleRect(row) || !visible.intersect(row))) {
+            val shows = scroller == null || scroller.getGlobalVisibleRect(row) && run {
+                if (scroller is SnapScrollView) { row.left += scroller.hidden.first; row.right -= scroller.hidden.second }
+                visible.intersect(row)
+            }
+            if (!shows) {
                 t.image = null; t.imageShader = null; t.prevShader = null; t.area.setEmpty()
                 continue
             }

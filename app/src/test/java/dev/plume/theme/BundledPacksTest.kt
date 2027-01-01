@@ -22,7 +22,7 @@ class BundledPacksTest {
         val pack = readPack(File(dir, "theme.json").readBytes(), dir.name)
         assertEquals(dir.name, pack.id)
         assertEquals("Plume Classic", pack.name)
-        assertEquals(NodeType.COLUMN, pack.layout.type)
+        assertEquals(NodeType.STACK, pack.layout.type)
     }
 
     @Test fun railParsesAndItsFolderIsItsId() {
@@ -73,8 +73,9 @@ class BundledPacksTest {
 
     @Test fun theBundledPacksStayInsideTheAssetBudget() {
         val files = packs().flatMap { it.walk().filter { f -> f.isFile }.toList() }
-        val json = files.filter { it.extension == "json" }.sumOf { it.length() }
-        assertTrue("theme JSON is $json B, over the 8 KB asset budget", json <= 8 * 1024)
+        val (classic, others) = files.filter { it.extension == "json" }.partition { it.parentFile.name == "classic" }
+        assertTrue("Classic is ${classic.sumOf { it.length() }} B, over 60 KB", classic.sumOf { it.length() } <= 60 * 1024)
+        assertTrue("the other themes are ${others.sumOf { it.length() }} B, over 8 KB", others.sumOf { it.length() } <= 8 * 1024)
         // Each preview picture (themes/<id>/preview.webp) has its own budget.
         for (f in files.filter { it.name == "preview.webp" }) assertTrue("${f.parentFile.name}/preview.webp is ${f.length()} B, over 8 KB", f.length() <= 8 * 1024)
     }

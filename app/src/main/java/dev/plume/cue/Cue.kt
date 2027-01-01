@@ -66,6 +66,13 @@ internal class CueItem(
     val shown get() = "$key|$kind|$title|$sub|$leftScore|$rightScore|$clock|$progress|$since|$until|$peekUntil"
 }
 
+/** `media.state`: whether [music], the item `mediaItem` made, is playing, paused, or not there. */
+internal fun mediaState(music: CueItem?): String = when (music?.kind) {
+    CueKind.MEDIA -> "playing"
+    CueKind.MEDIA_PAUSED -> "paused"
+    else -> "none"
+}
+
 /** The items still current at [now] (and an alert someone has open), the pill's first: lowest rank, then newest. */
 internal fun cueArrange(items: List<CueItem>, now: Long): List<CueItem> =
     items.filter { now < it.until || it.key == CueAlerts.held }.sortedWith(compareBy<CueItem> { it.kind.rank }.thenByDescending { it.since })

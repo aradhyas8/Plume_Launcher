@@ -41,7 +41,7 @@ Bundled pack reference geometry at 960×540 dp:
 
 | Pack | Layout | Geometry |
 |---|---|---|
-| **Classic** | Column `[27,48,32,48]`; header stack (clock + top bar, Cue); spacer; apps row; cards | 864 dp content; 8 × 94 × 76 dp tiles; 4 × 204 dp cards |
+| **Classic** | Stack: column `[27,48,32,48]` (header stack; body layout branch), four panels (`control`, `music`, `timer`, `inputs`; 228 high, `y` -32, radius 32), then Cue stack last (`margin [27,48,0,48]`, height 78, Cue at top centre; moved to the music bar while `cue.state` is `alert`) | 864 dp content; 8 × 94 × 76 dp tiles; 4 × 204 dp cards. Header row: clock (weight 1) and a top cluster (top bar + 36 dp control centre button). Theme settings: Home layout, App rows, Tile shape, Tile spacing, Focus, Clock look, Clock position, Control centre tiles |
 | **Rail** | Row `[28,36,28,36]`, gap 16; fixed 212 dp left column, gap 8 (clock 324 × 90 dp; apps column `iconSize: 64`, names always); right column (header row: Cue in its own weight-1 stack at top-end, then top bar; spacer; cards `rows: title`) | 960 dp: five 212 × 72 dp app lines from y 126 dp (64 dp tiles, 17 sp names); banners follow Size: Standard 94 × 53 dp, Large 130 × 73 dp, Largest 204 × 115 dp; right box 660 dp; 3 cards 210/209/209 dp (4 at 1280). Sidebar width derives from content, clearance, and available space ([DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) §9) |
 | **Reel** | Rail's layout; cards `view:"carousel"`, `title:false`, weight 1 under the top bar; `gridGap` 8 | 960 dp: right box about 660 dp; panels 77 dp narrow, 318 dp wide, 227 dp tall |
 | **Wall** | Stack; full column `[24,40,24,40]` (clock + top bar, Cue, 6-col grid); cards `show:"down"` bottom overlay | 880 dp box; 6 × 135 × 76 dp tiles (gap 14); 4 cards 210/209 dp |
@@ -409,6 +409,7 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   Glass or theme colours; data depends on user settings/notification/media
   permissions; Home Cue and over-app Cue overlay are separate surfaces; long
   titles can truncate; placement away from header weakens width calculation.
+  Only a theme that places `cue` gets the `media.` live values and music actions.
 - **Proposals (not built):** theme keys for surface/layout; overlay-safe
   placement contract; narrow-sidebar variant.
 
@@ -464,12 +465,12 @@ builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/t
 | `list` | Inputs or a set of Plume's controls as items of the author's look (row, column or grid) | Each item |
 
 - **Controls.** A node with `action` (row, column, stack or any part except `list`) is a control: it takes focus, OK
-  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. A node's `action` also takes `startTimer:<minutes>`, `addTimer:<minutes>`, `toggleTimer`, `stopTimer` and `customTimer`; a control list does not. While a theme's panel is open, a started timer does not move focus out of it. No control inside a
+  runs the action, hold OK opens the menu with Plume settings (also Theme settings when the theme has them, and Clock & weather on a clock; a control with `open:` opens its panel instead), and it gets Plume's focus lift. A node's `action` also takes `startTimer:<minutes>`, `addTimer:<minutes>`, `toggleTimer`, `stopTimer`, `customTimer`, `toggleMedia`, `previousMedia` and `nextMedia`; a control list does not. While a theme's panel is open, a started timer does not move focus out of it. No control inside a
   control; a control holds no component or `list`. Its spoken name is `label`, else the first text inside.
 - **Items.** `apps.item` and `list.item` are one node each, at most 13 nodes; `apps.item` is refused with `iconSize`.
   The item itself is the control; OK opens the app or runs the input or control. An item holds no component or `list`.
   Inside it `item.name`, `item.icon` and (apps) `item.banner` are live values.
-- **Live values.** Clock, weather, timer (`timer.left`, `timer.progress`, `timer.running`, `timer.state`: `none`, `running`, `paused`, `done`), network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
+- **Live values.** Clock, weather, timer (`timer.left`, `timer.progress`, `timer.running`, `timer.state`: `none`, `running`, `paused`, `done`), music when the theme places `cue` (`media.title`, `media.artist`, `media.state`: `none`, `playing`, `paused`; `media.cover`; `media.progress`), network, whether a small menu is open, names of inputs that are on, list counts, and a show item's progress and started state; a node whose value is missing is gone. Sibling
   unowned `ink` texts in one parent container share one wallpaper measurement; separate parents can still differ. A
   tick changes the text of the view without laying Home out again when the new text keeps the same width (tnum
   clock/timer digits); width-changing updates still lay out.

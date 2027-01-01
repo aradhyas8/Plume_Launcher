@@ -1,5 +1,6 @@
 package dev.plume.theme
 
+import dev.plume.home.ICONS
 import java.io.File
 import kotlin.random.Random
 import org.json.JSONObject
@@ -18,7 +19,14 @@ import org.junit.Test
 class ThemeFileTest {
     private val classicBytes by lazy { classicFile().readBytes() }
 
-    private fun classic() = JSONObject(classicBytes.toString(Charsets.UTF_8))
+    /** A small whole pack for parser tests that only need a valid base; the shipped Classic is tested on its own. */
+    private fun classic() = JSONObject(
+        """{"schema":1,"id":"classic","name":"Plume Classic","layout":{"type":"column","padding":[27,48,32,48],"children":[""" +
+            """{"type":"stack","width":"fill","children":[{"type":"row","width":"fill","children":[""" +
+            """{"component":"clock","weight":1},{"component":"topBar"}]},""" +
+            """{"component":"cue","gravity":"top|center_horizontal"}]},""" +
+            """{"type":"spacer","weight":1},{"component":"apps","width":"fill"},{"component":"cards","width":"fill"}]}}""",
+    )
 
     /** Parses a pack whose layout is [layout]. The theme is whole, so the whole-theme rules run too. */
     private fun layout(layout: String) = parse(classic().put("layout", JSONObject(layout)))
@@ -58,7 +66,7 @@ class ThemeFileTest {
     private fun spaceWith(space: String) = classic().put("style", JSONObject("""{"space":$space}"""))
 
     @Test fun titleGapParsesAndDefaultsToSixteen() {
-        assertEquals(16, parse(classic()).style.space.titleGap) // Classic has no style block
+        assertEquals(16, parse(classic()).style.space.titleGap) // Classic sets no titleGap
         val space = parse(spaceWith("""{"titleGap":24}""")).style.space
         assertEquals(24, space.titleGap)
         assertEquals(16, space.gridGap)
@@ -191,41 +199,18 @@ class ThemeFileTest {
         val pack = ThemeFile.parse(classicBytes, "classic", VOCAB)
         assertEquals("classic", pack.id)
         assertEquals("Plume Classic", pack.name)
-
         val root = pack.layout
-        assertEquals(NodeType.COLUMN, root.type)
-        assertEquals(Insets(27, 48, 32, 48), root.padding)
-        assertEquals(listOf("stack", "spacer", "apps", "cards"), root.children.map { it.name })
-
-        val stack = root.children[0]
-        assertEquals(NodeType.STACK, stack.type)
-        assertEquals(Size.FILL, stack.width)
-        assertEquals(listOf("row", "cue"), stack.children.map { it.name })
-
-        val row = stack.children[0]
-        assertEquals(Size.FILL, row.width)
-        assertEquals(listOf("clock", "topBar"), row.children.map { it.name })
-        assertEquals(1, row.children[0].weight)
-        assertEquals(Component.CLOCK, row.children[0].component)
-        assertEquals(Component.TOP_BAR, row.children[1].component)
-
-        val cue = stack.children[1]
-        assertEquals(Component.CUE, cue.component)
+        assertEquals(NodeType.STACK, root.type)
+        val column = root.children[0]
+        assertEquals(NodeType.COLUMN, column.type)
+        assertEquals(Insets(27, 48, 32, 48), column.padding)
+        assertEquals(List(5) { "stack" }, root.children.subList(2, 7).map { it.type!!.storedName })
+        assertEquals(listOf(null, "control", "music", "timer", "inputs"), root.children.subList(2, 7).map { it.part?.panel })
+        val cueStack = root.children.last()
+        assertEquals(Insets(27, 48, 0, 48), cueStack.margin)
+        assertEquals(78, cueStack.height.dp)
+        val cue = cueStack.children.single { it.component == Component.CUE }
         assertEquals(Gravity(Horizontal.CENTER_HORIZONTAL, Vertical.TOP), cue.gravity)
-
-        val spacer = root.children[1]
-        assertEquals(NodeType.SPACER, spacer.type)
-        assertEquals(1, spacer.weight)
-
-        val apps = root.children[2]
-        assertEquals(Component.APPS, apps.component)
-        assertEquals(Items.ROW, apps.items)
-        assertEquals(Size.FILL, apps.width)
-
-        val cards = root.children[3]
-        assertEquals(Component.CARDS, cards.component)
-        assertEquals(Size.FILL, cards.width)
-        assertEquals(null, cards.show)
     }
 
     @Test fun omittedOptionalFieldsTakeTheirDefaults() {
@@ -1004,6 +989,7 @@ class ThemeFileTest {
             clockFaces = setOf("light", "bold", "serif"),
             cardsRows = setOf("mixed", "title", "stack"),
             names = setOf("focus", "always", "never"),
+            icons = ICONS.keys,
         )
 
         fun classicFile(): File = listOf(

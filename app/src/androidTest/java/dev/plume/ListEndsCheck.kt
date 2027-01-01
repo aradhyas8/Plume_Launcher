@@ -18,6 +18,8 @@ import android.view.ViewGroup
 import dev.plume.home.App
 import dev.plume.home.pickRowName
 import dev.plume.settings.closeLauncherSettings
+import dev.plume.theme.Action
+import dev.plume.theme.Act
 import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
@@ -93,7 +95,10 @@ class ListEndsCheck(private val runner: Instrumentation) {
         repeat(3) { press(KEYCODE_DPAD_RIGHT); expect(11, "Right on the last tile") }
         // The end of the row is not a trap: the keys that leave it still do, and Left still steps back.
         press(KEYCODE_DPAD_UP)
-        check(main { home.homeTop.stop().owns(home.currentFocus!!) }) { "Up on the last tile does not reach the top bar" }
+        val focus = main { home.currentFocus!! }
+        check(main { home.homeTop.stop().owns(focus) || home.parts?.partOf(focus)?.action == Action(Act.OPEN, "control") }) {
+            "Up on the last tile does not reach the top bar or Control centre"
+        }
         press(KEYCODE_DPAD_DOWN)
         expect(11, "Down from the top bar")
         press(KEYCODE_DPAD_LEFT)

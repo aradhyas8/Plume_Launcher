@@ -11,9 +11,11 @@ import android.view.View
 import android.view.ViewGroup
 import dev.plume.MainActivity
 import dev.plume.R
+import dev.plume.cue.CueKind
 import dev.plume.cue.CueTimers
 import dev.plume.cue.cueClock
 import dev.plume.cue.islFraction
+import dev.plume.cue.mediaState
 import dev.plume.theme.Node
 import dev.plume.theme.Pack
 import dev.plume.theme.Part
@@ -49,9 +51,10 @@ internal fun clockDigit(time: String, at: Int, h24: Boolean): String? =
  * How long until something shown changes: the minute for a [clock], the second when it shows [seconds], or the next
  * whole second of a running timer with [left] ms to go. Null: nothing moves. [CueTimers] ends a timer itself.
  */
-internal fun nextTick(now: Long, clock: Boolean, seconds: Boolean, left: Long?): Long? = listOfNotNull(
+internal fun nextTick(now: Long, clock: Boolean, seconds: Boolean, left: Long?, media: Boolean = false): Long? = listOfNotNull(
     if (seconds) 1000 - now % 1000 else if (clock) 60_000 - now % 60_000 else null,
     left?.takeIf { it > 0 }?.let { (it - 1) % 1000 + 1 },
+    if (media) 1000 - now % 1000 else null,
 ).minOrNull()
 
 /** `cue.state`: [open] is the big shape; an [alert] is Cue open by itself, for a moment, on something new. */
@@ -83,8 +86,9 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
     }
     private val clock = used.any { it.startsWith("clock.") }
     private val timer = "timer.left" in used || "timer.progress" in used
+    private val mediaProgress = "media.progress" in used
     private var on = false
-    private val tick = Runnable { a.parts?.changed("clock", "timer") }
+    private val tick = Runnable { a.parts?.changed("clock", "timer", "media") }
     private val timeSet = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = tick.run()
     }
@@ -105,7 +109,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
             val next = read(name, now)
             (name !in last || last[name] != next).also { last[name] = next }
         }
-        if ("clock" in groups || "timer" in groups) schedule() // nothing else moves the next tick
+        if ("clock" in groups || "timer" in groups || "media" in groups) schedule() // nothing else moves the next tick
         return names
     }
 
@@ -130,6 +134,11 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         "timer.progress" -> CueTimers.timer(a.prefs, now)?.let { islFraction(it.left, it.total).toString() }
         "timer.running" -> (CueTimers.timer(a.prefs, now)?.running == true).toString()
         "timer.state" -> CueTimers.timer(a.prefs, now)?.state ?: "none"
+        "media.title" -> a.isl.music?.title
+        "media.artist" -> a.isl.music?.sub
+        "media.state" -> mediaState(a.isl.music)
+        "media.progress" -> if (a.isl.music != null) a.isl.musicProgress()?.toString() else null
+        "media.cover" -> a.isl.music?.let { m -> m.image?.let { "${m.key}|${m.title}|${m.sub}|${System.identityHashCode(it)}" } }
         "network.connected" -> (a.netCaps != null).toString()
         "network.icon" -> networkIcon(a.netCaps).toString()
         "apps.count" -> count("apps").toString()
@@ -218,7 +227,8 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
         if (!on) return
         val now = System.currentTimeMillis()
         val left = if (timer) CueTimers.timer(a.prefs, now)?.takeIf { it.running }?.left else null
-        nextTick(now, clock, "clock.time" in used && 's' in letters(pattern()), left)?.let { a.ui.postDelayed(tick, it) }
+        val media = mediaProgress && a.isl.music?.kind == CueKind.MEDIA && a.parts?.shows("media.progress") == true
+        nextTick(now, clock, "clock.time" in used && 's' in letters(pattern()), left, media)?.let { a.ui.postDelayed(tick, it) }
     }
 }
 
@@ -236,4 +246,5 @@ internal val ICONS: Map<String, Int> = mapOf(
     "right" to R.drawable.ms_chevron_right, "palette" to R.drawable.ms_palette, "cloud" to R.drawable.ms_cloud_fill,
     "globe" to R.drawable.ms_public, "music" to R.drawable.ic_music_note, "volume" to R.drawable.ms_volume_up,
     "grid" to R.drawable.ms_apps, "carousel" to R.drawable.ms_view_carousel, "landscape" to R.drawable.ms_landscape,
+    "previous" to R.drawable.ic_skip_previous, "next" to R.drawable.ic_skip_next, "stop" to R.drawable.ic_isl_stop,
 )

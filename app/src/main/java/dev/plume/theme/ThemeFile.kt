@@ -66,7 +66,7 @@ internal data class Vocab(
  */
 internal object ThemeFile {
     const val SCHEMA = 1
-    /** A theme file is at most 64 KB. The bundled packs stay under 8 KB in total. */
+    /** A theme file is at most 64 KB. Classic stays under 60 KB, the others under 8 KB in total. */
     const val MAX_FILE = 64 * 1024
     /** org.json has no depth limit, so the document is scanned before it is walked. */
     const val MAX_DEPTH = 24
@@ -1338,6 +1338,7 @@ internal object ThemeFile {
                 if (it == Act.NEXT_SHOWS) needCards("The action nextShowList")
                 return Action(it)
             }
+            for (act in ThemeSchema.MEDIA_ACTS) if (text == act.storedName) return Action(act)
             for (act in ThemeSchema.TIMER_ACTS) {
                 when (act) {
                     Act.START_TIMER, Act.ADD_TIMER -> {

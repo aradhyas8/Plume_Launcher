@@ -97,6 +97,7 @@ internal enum class Act(val storedName: String) {
     SCREENSAVER("startScreensaver"), POWER("openPower"), NEXT_SHOWS("nextShowList"), SET("set"), NEXT("next"),
     OPEN("open"), CLOSE("close"),
     START_TIMER("startTimer"), ADD_TIMER("addTimer"), TOGGLE_TIMER("toggleTimer"), STOP_TIMER("stopTimer"), CUSTOM_TIMER("customTimer"),
+    TOGGLE_MEDIA("toggleMedia"), PREVIOUS_MEDIA("previousMedia"), NEXT_MEDIA("nextMedia"),
 }
 
 /** [state]: the state of set and next, or the panel of open. */
