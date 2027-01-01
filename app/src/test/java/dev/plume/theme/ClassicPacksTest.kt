@@ -107,7 +107,9 @@ class ClassicPacksTest {
         assertEquals(setOf("control", "music", "timer", "inputs"), root.children[1].part!!.whens.map { it.tests["panel"] }.toSet())
         assertEquals(setOf("control", "music", "timer", "inputs"), root.children[2].part!!.whens.map { it.tests["panel"] }.toSet())
         assertTrue(root.children[2].part!!.whens.all { it.set.visible == true })
-        assertEquals(NodeType.STACK, root.children[2].children.single().type)
+        assertEquals(Insets(32, 0, 0, 0), root.children[2].padding)
+        assertEquals(2, root.children[2].children.size)
+        assertTrue(root.children[2].children.all { it.type == NodeType.TEXT })
         for (panel in root.children.subList(1, 7)) {
             assertEquals(228, panel.height.dp)
             assertEquals(-32, panel.part!!.base.y)
@@ -147,6 +149,22 @@ class ClassicPacksTest {
         }
     }
 
+    @Test fun settingsOnlyShowWhenTheyApplyToTheLayout() {
+        assertEquals(settings.toSet(), parse().usedSettings)
+        for ((layout, hidden) in mapOf(
+            "showsFirst" to setOf("rows"),
+            "split" to setOf("rows", "clockLook", "clockPos"),
+            "wallpaper" to setOf("rows"),
+            "centred" to setOf("rows", "clockLook", "clockPos"),
+            "appsOnly" to setOf("rows"),
+        )) {
+            val used = parse(mapOf("layout" to layout)).usedSettings
+            assertEquals(layout, "layout" in used, true)
+            assertTrue("$layout still uses $hidden", used.none { it in hidden })
+        }
+        assertEquals(setOf("layout", "rows", "spacing", "clockLook", "clockPos", "tiles"), parse(icon = "banner").usedSettings)
+    }
+
     @Test fun everyLanguageHasEveryString() {
         val text = bytes.toString(Charsets.UTF_8)
         val en = JSONObject(text).getJSONObject("strings").getJSONObject("en").keys().asSequence().toSet()
@@ -160,7 +178,5 @@ class ClassicPacksTest {
             val pack = parse(locale = tag)
             assertEquals(tag, title, pack.states.single { it.name == "layout" }.title)
         }
-        val filtered = parse(mapOf("shape" to "round", "spacing" to "airy", "focus" to "white"), icon = "colour")
-        assertEquals(Only("layout", "classic", "Classic layout only"), filtered.states.single { it.name == "rows" }.only)
     }
 }

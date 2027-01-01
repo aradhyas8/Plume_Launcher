@@ -73,6 +73,12 @@ internal fun mediaState(music: CueItem?): String = when (music?.kind) {
     else -> "none"
 }
 
+/** What "Hide this" hides: the item, or for music the track, so the next song shows again. */
+internal fun cueHideKey(i: CueItem) = if (i.kind == CueKind.MEDIA || i.kind == CueKind.MEDIA_PAUSED) "media:${i.title}" else i.key
+
+/** The music item Cue shows, unless that track was hidden. */
+internal fun visibleMusic(track: CueItem?, hidden: Set<String>): CueItem? = track?.takeUnless { cueHideKey(it) in hidden }
+
 /** The items still current at [now] (and an alert someone has open), the pill's first: lowest rank, then newest. */
 internal fun cueArrange(items: List<CueItem>, now: Long): List<CueItem> =
     items.filter { now < it.until || it.key == CueAlerts.held }.sortedWith(compareBy<CueItem> { it.kind.rank }.thenByDescending { it.since })

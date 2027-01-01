@@ -106,7 +106,7 @@ internal fun Uses.clockSection() = formats() || weatherRows()
 
 /** The page of the theme's own settings. [at] is -1 for the first row, -2 for the second..., the last is Reset. */
 internal fun MainActivity.showThemeSettings(at: Int) {
-    val states = homePack.states.settings()
+    val states = homePack.states.settings().filter { it.name in homePack.usedSettings }
     lastSettings = R.string.section_style
     // Left and Right step a setting either way, OK forward; the page reopens on the row that changed.
     val step = { i: Int, d: Int ->

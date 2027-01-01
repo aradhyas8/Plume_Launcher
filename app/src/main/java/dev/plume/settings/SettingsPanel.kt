@@ -551,8 +551,11 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", bottomKeys.filter { it != R.string.apps_when_hidden || homeCards.rowShow() != "always" }),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
-            listOfNotNull(R.string.clock_style, R.string.clock_size, R.string.date_format.takeIf { uses.formats() }, R.string.time_format.takeIf { uses.formats() }) +
-                (if (uses.weatherRows()) listOf(R.string.weather, R.string.weather_units, R.string.weather_location) else emptyList())),
+            listOfNotNull(
+                R.string.clock_style.takeIf { uses.clock || readsSharedRow(R.string.clock_style) },
+                R.string.clock_size.takeIf { uses.clock || readsSharedRow(R.string.clock_size) },
+                R.string.date_format.takeIf { uses.formats() }, R.string.time_format.takeIf { uses.formats() },
+            ) + (if (uses.weatherRows()) listOf(R.string.weather, R.string.weather_units, R.string.weather_location) else emptyList())),
         Triple(R.string.isl_section, on(isl.on("isl_on")), if (!isl.on("isl_on")) listOf(R.string.isl_on, R.string.isl_timers)
             else listOfNotNull(R.string.isl_access, R.string.isl_overlay_access, R.string.isl_on, R.string.isl_timers,
                 R.string.isl_music, R.string.isl_idle.takeIf { isl.on("isl_music") },

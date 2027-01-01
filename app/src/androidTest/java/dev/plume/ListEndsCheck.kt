@@ -4,6 +4,8 @@ import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.InputDevice
@@ -15,6 +17,7 @@ import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import dev.plume.home.App
 import dev.plume.home.pickRowName
 import dev.plume.settings.closeLauncherSettings
@@ -24,6 +27,7 @@ import dev.plume.settings.page
 import dev.plume.settings.renderSettings
 import dev.plume.settings.showPage
 import dev.plume.settings.showPanel
+import dev.plume.ui.SnapScrollView
 
 /**
  * Focus stops at the ends of the apps row and of a settings page, on a single press and on a held key, and the keys
@@ -48,6 +52,7 @@ class ListEndsCheck(private val runner: Instrumentation) {
             await("Home has no focus") { home.hasWindowFocus() && home.homeApps.first() != null }
             for ((name, body) in listOf(
                 "appsRowStopsAtItsEnds" to { appsRow(cache::set) },
+                "snapRowClipsOnlyCutTiles" to ::snapRow,
                 "settingsStopAtTheirEnds" to { settingsEnds("Plume settings") { home.renderSettings(0) } },
                 "longPageStopsAtItsEnds" to { settingsEnds("A page of 30") { home.showPage("Long", List(30) { home.page("Row $it") {} }) {} } },
                 "oneRowPageKeepsFocus" to { settingsEnds("A page of one") { home.showPage("One", listOf(home.page("Row") {})) {} } },
@@ -105,6 +110,39 @@ class ListEndsCheck(private val runner: Instrumentation) {
         expect(10, "Left on the last tile")
         hold(KEYCODE_DPAD_LEFT, 30)
         expect(0, "Left held past the first tile")
+    }
+
+    /** A scrolled row hides the tiles it cuts and keeps its full bounds for the focus lift of whole edge tiles. */
+    private fun snapRow() {
+        main {
+            val row = LinearLayout(home).apply { orientation = LinearLayout.HORIZONTAL }
+            val tiles = List(6) { View(home) }
+            for (tile in tiles) row.addView(tile, LinearLayout.LayoutParams(100, 100).apply { marginEnd = 10 })
+            val scroller = SnapScrollView(home, null).apply {
+                this.tiles = row
+                addView(row, android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            scroller.measure(View.MeasureSpec.makeMeasureSpec(430, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY))
+            scroller.layout(0, 0, 430, 100)
+            scroller.scrollTo(50, 0) // viewport 50..480: tiles 0 and 4 are cut, 1..3 are whole, 5 is off screen
+            for ((i, tile) in tiles.withIndex()) {
+                val clipped = tile.clipBounds != null
+                val wantClip = i == 0 || i == 4
+                check(clipped == wantClip) { "Tile $i is clipped=$clipped, expected $wantClip in a scrolled row" }
+            }
+            val outline = Outline()
+            scroller.outlineProvider!!.getOutline(scroller, outline)
+            val bounds = Rect()
+            check(outline.getRect(bounds) && bounds.left == 0 && bounds.right == 430 && bounds.top == 0 && bounds.bottom == 100) {
+                "The scroller clips its focus lift to $bounds instead of its own bounds"
+            }
+            scroller.scrollTo(0, 0)
+            for ((i, tile) in tiles.withIndex()) {
+                check(tile.clipBounds == null) { "Tile $i stayed clipped after scrolling back to a whole position" }
+            }
+        }
     }
 
     private fun settingsEnds(name: String, open: () -> Unit) {

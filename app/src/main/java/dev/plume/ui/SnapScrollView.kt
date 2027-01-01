@@ -2,7 +2,6 @@ package dev.plume.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Outline
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.View
@@ -29,27 +28,21 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
             gliding = true
             scrollTo(it.animatedValue as Int, scrollY)
             gliding = false
-            val f = it.animatedFraction
-            hide(from.first + ((to.first - from.first) * f).toInt(), from.second + ((to.second - from.second) * f).toInt())
         }
     }
     private var target = 0
     /** False when the content places itself (the Continue Watching carousel centres its selection): focus does not scroll. */
     var follow = true
 
-    /** The row of tiles. One that does not fit whole at the end of a scroll is not shown there: the row ends at its last whole tile. */
+    /** The row of tiles. A tile that does not fit whole in the padded area is clipped out until it does. */
     var tiles: ViewGroup? = null
-    /** What [tiles] hides on the left and on the right, in px. */
-    var hidden = 0 to 0
-        private set
-    private var from = 0 to 0
-    private var to = 0 to 0
+    // An empty clip is treated as no clip; a rect wholly outside the view hides the tile just the same.
+    private val cut = Rect(-2, -2, -1, -1)
+    private val clip = Rect()
 
     init {
         // Clip to our own bounds. The parent can't do it: it leaves clipping off so other views can lift.
-        outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) = outline.setRect(hidden.first, 0, view.width - hidden.second, view.height)
-        }
+        outlineProvider = ViewOutlineProvider.BOUNDS
         clipToOutline = true
         clipChildren = false // or the row inside clips the first tile's focus lift to its own edge
     }
@@ -75,41 +68,45 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
         if (!isLaidOut) return scrollTo(target, scrollY)
         glide.cancel()
         glide.setIntValues(scrollX, target)
-        from = hidden
-        to = cutAt(target)
         glide.start()
     }
 
-    private fun hide(left: Int, right: Int) {
-        if (hidden.first == left && hidden.second == right) return
-        hidden = left to right
-        invalidateOutline()
-    }
-
-    private fun cutAt(x: Int): Pair<Int, Int> {
-        val row = tiles ?: return 0 to 0
-        val box = Rect()
-        val spans = (0 until row.childCount).map(row::getChildAt).filter { it.visibility == View.VISIBLE }.map {
-            box.set(0, 0, it.width, 0)
-            offsetDescendantRectToMyCoords(it, box)
-            box.left to box.right
+    /** Clips every tile that a scroll leaves partly outside the padded area; whole tiles keep their own bounds, so focus lift is not cut. */
+    private fun cutTiles() {
+        val row = tiles ?: return
+        if (width <= 0) return
+        // The row's place in the scroller's content, without the current scroll offset.
+        var base = 0
+        var v: View? = row
+        while (v != null && v !== this) {
+            base += v.left
+            v = v.parent as? View
         }
-        return cut(spans, x, paddingLeft, paddingRight, width)
+        val left = scrollX + paddingLeft
+        val right = scrollX + width - paddingRight
+        for (i in 0 until row.childCount) {
+            val tile = row.getChildAt(i)
+            if (tile.visibility != View.VISIBLE) continue
+            val l = base + tile.left
+            val r = base + tile.right
+            val clipped = tile.getClipBounds(clip) && clip == cut
+            when {
+                l >= left && r <= right -> if (clipped) tile.clipBounds = null
+                r > left && l < right -> if (!clipped) tile.clipBounds = cut
+                clipped -> tile.clipBounds = null
+            }
+        }
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        if (glide.isRunning) to = cutAt(target) // the tiles changed on the way
+        cutTiles()
     }
 
-    // Any other scroll (a reset to the start) wins over the glide. A layout calls scrollTo with the place we're
-    // already at (Continue watching adds cards as focus moves on); that must not stop the glide, or the row
-    // stalls while focus walks off screen.
     override fun scrollTo(x: Int, y: Int) {
         if (!gliding && glide.isRunning && (x != scrollX || y != scrollY)) glide.cancel()
         super.scrollTo(x, y)
-        // Also at the end of each layout, which scrolls to where it is.
-        if (!gliding && !glide.isRunning) cutAt(scrollX).let { hide(it.first, it.second) }
+        cutTiles()
     }
 
     companion object {
@@ -123,19 +120,6 @@ class SnapScrollView(context: Context, attrs: AttributeSet?) : HorizontalScrollV
                 right > r -> if (right - left > inner) left - l else right - r
                 else -> 0
             }
-        }
-
-        /**
-         * How much to hide on the left and right of a row [width] wide, scrolled to [at], so that none of its [spans] (left to
-         * right) shows cut. A row whose tiles fill it exactly hides nothing.
-         */
-        fun cut(spans: List<Pair<Int, Int>>, at: Int, padLeft: Int, padRight: Int, width: Int): Pair<Int, Int> {
-            val whole = spans.filter { it.first >= at + padLeft && it.second <= at + width - padRight }
-            if (whole.isEmpty()) return 0 to 0
-            val left = whole.minOf { it.first }
-            val right = whole.maxOf { it.second }
-            return (if (spans.any { it.first < left }) maxOf(0, left - padLeft - at) else 0) to
-                (if (spans.any { it.second > right }) maxOf(0, width - (right + padRight - at)) else 0)
         }
     }
 }

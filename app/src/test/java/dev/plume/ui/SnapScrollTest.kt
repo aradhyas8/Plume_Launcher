@@ -23,18 +23,4 @@ class SnapScrollTest {
         assertEquals(100, delta(tile = 5, at = 100))
         assertEquals(170, delta(tile = 5, at = 30))
     }
-
-    private val spans = List(9) { 20 + it * 100 to 110 + it * 100 } // 90 px tiles, 10 px gap
-
-    @Test
-    fun aRowThatFitsHidesNothing() {
-        assertEquals(0 to 0, SnapScrollView.cut(spans, 0, 20, 10, 420))
-        assertEquals(0 to 0, SnapScrollView.cut(spans.take(3), 0, 20, 10, 420))
-    }
-
-    @Test
-    fun aCutTileIsHidden() {
-        assertEquals(0 to 50, SnapScrollView.cut(spans, 0, 20, 10, 470)) // half of the fifth tile
-        assertEquals(50 to 0, SnapScrollView.cut(spans, 450, 20, 10, 470)) // at the end: half of the first one on screen
-    }
 }

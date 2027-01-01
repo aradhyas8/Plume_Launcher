@@ -749,6 +749,11 @@ internal class Parts(val a: MainActivity, val pack: Pack) {
         val banner = if (live == "item.banner") b.group.banner ?: return false else null
         val coverBmp = if (live == "media.cover") a.isl.music?.image else null
         if (live == "media.cover" && coverBmp == null) {
+            b.picture?.let(pictures::release)
+            b.read = null
+            b.picture = null
+            b.uri = null
+            b.mark = null
             (b.view as ImageView).setImageDrawable(null)
             b.src = null
             return false

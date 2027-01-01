@@ -303,9 +303,6 @@ internal class CueView(private val a: MainActivity) {
                 R.drawable.ms_system_update, progress = updateDone, since = now) else null,
     )
 
-    /** What "Hide this" hides: the item, or for music the track, so the next song shows again. */
-    fun MainActivity.hideKey(i: CueItem) = if (i.kind == CueKind.MEDIA || i.kind == CueKind.MEDIA_PAUSED) "media:${i.title}" else i.key
-
     /** The share of the song played, 0..1; missing without a length. */
     fun musicProgress(): Float? {
         val c = media ?: return null
@@ -336,7 +333,7 @@ internal class CueView(private val a: MainActivity) {
             return emptyList()
         }
         val all = ArrayList<CueItem>()
-        val track = mediaItem(now)
+        val track = visibleMusic(mediaItem(now), cueHidden)
         this@CueView.music = track
         track?.let { all += it }
         all += CueTimers.items(now)
@@ -344,7 +341,7 @@ internal class CueView(private val a: MainActivity) {
         if (on("isl_sports")) all += CueSports.items(now)
         all += CueWeather.items(now)
         all += systemItems(now)
-        return cueArrange(all.filter { hideKey(it) !in cueHidden }, now)
+        return cueArrange(all.filter { cueHideKey(it) !in cueHidden }, now)
     }
 
     /** The home screen is what's in front: no panel, no All apps over it. */
@@ -764,7 +761,7 @@ internal class CueView(private val a: MainActivity) {
     fun MainActivity.cueHoldMenu() {
         val item = cueItem ?: return
         val rows = ArrayList<Pair<String, () -> Unit>>()
-        rows += getString(R.string.isl_menu_hide) to { cueHidden += hideKey(item); showCue() }
+        rows += getString(R.string.isl_menu_hide) to { cueHidden += cueHideKey(item); showCue() }
         when (item.kind) {
             CueKind.ALERT, CueKind.CALL -> item.key.split('|').getOrNull(1)?.let { pkg -> // a notification's key is "user|package|id|tag|uid"
                 rows += getString(R.string.isl_menu_mute, appLabel(this, pkg) ?: pkg) to {

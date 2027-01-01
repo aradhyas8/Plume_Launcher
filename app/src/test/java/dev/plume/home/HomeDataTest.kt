@@ -17,6 +17,7 @@ import dev.plume.MainActivity
 import dev.plume.cue.CueItem
 import dev.plume.cue.CueKind
 import dev.plume.cue.mediaState
+import dev.plume.cue.visibleMusic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -122,6 +123,14 @@ class HomeDataTest {
         assertEquals("none", mediaState(CueItem("timer", CueKind.TIMER, "Timer")))
         assertEquals("playing", mediaState(CueItem("media:a", CueKind.MEDIA, "Song")))
         assertEquals("paused", mediaState(CueItem("media:a", CueKind.MEDIA_PAUSED, "Song")))
+    }
+
+    @Test fun hiddenMusicIsNotTheThemeTrack() {
+        val track = CueItem("media:a", CueKind.MEDIA, "Song")
+        assertEquals(track, visibleMusic(track, emptySet()))
+        assertEquals(null, visibleMusic(track, setOf("media:Song")))
+        assertEquals(null, visibleMusic(null, setOf("media:Song")))
+        assertEquals(null, visibleMusic(CueItem("timer", CueKind.TIMER, "Timer"), setOf("timer")))
     }
 
     @Test fun theSettingsNameThePartOfHomeTheyChange() {
