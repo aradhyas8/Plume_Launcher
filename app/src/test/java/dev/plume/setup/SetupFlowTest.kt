@@ -167,14 +167,19 @@ class SetupFlowTest {
         assertFalse(shouldShowLaterOffer(prefs, permissionGranted = false, returns = 2))
     }
 
-    @Test fun laterAllowedAndDone() {
+    @Test fun laterDoneMarksDone() {
         val prefs = FakePrefs()
-        assertFalse(laterAllowed(prefs))
-        prefs.edit().putBoolean("setup_done", true).apply()
-        assertTrue(laterAllowed(prefs))
+        assertFalse(prefs.getBoolean("later_done", false))
         laterDone(prefs)
-        assertFalse(laterAllowed(prefs))
         assertTrue(prefs.getBoolean("later_done", false))
+    }
+
+    @Test fun appReturnWithNoFocusStillCounts() {
+        assertTrue(isAppReturn(appReturnPending = true, openedFrom = false, returnKey = null, launchPending = false))
+        assertTrue(isAppReturn(appReturnPending = false, openedFrom = true, returnKey = null, launchPending = false))
+        assertTrue(isAppReturn(appReturnPending = false, openedFrom = false, returnKey = "pkg", launchPending = false))
+        assertTrue(isAppReturn(appReturnPending = false, openedFrom = false, returnKey = null, launchPending = true))
+        assertFalse(isAppReturn(appReturnPending = false, openedFrom = false, returnKey = null, launchPending = false))
     }
 
     @Test fun appReturnsDriveLaterOffer() {
@@ -194,7 +199,6 @@ class SetupFlowTest {
         // Permission callback (granted or denied) marks the offer done and it never comes back.
         laterDone(prefs)
         assertTrue(prefs.getBoolean("later_done", false))
-        assertFalse(laterAllowed(prefs))
         assertFalse(shouldShowLaterOffer(prefs, permissionGranted = true, returns = 2))
         assertFalse(shouldShowLaterOffer(prefs, permissionGranted = false, returns = 2))
     }
@@ -264,7 +268,6 @@ class SetupFlowTest {
     @Test fun resetSetupForStartClearsTransientFlags() {
         val prefs = FakePrefs().apply {
             values["setup_tried_restricted"] = true
-            values["setup_play_agreed"] = true
             values["setup_left"] = true
             values["setup_waiting_role"] = true
             values["setup_app_info"] = true
@@ -276,7 +279,6 @@ class SetupFlowTest {
         assertFalse(prefs.getBoolean("setup_done", true))
         assertFalse(prefs.getBoolean("setup_paused", true))
         assertFalse(prefs.getBoolean("setup_tried_restricted", true))
-        assertFalse(prefs.getBoolean("setup_play_agreed", true))
         assertFalse(prefs.getBoolean("setup_left", true))
         assertFalse(prefs.getBoolean("setup_waiting_role", true))
         assertFalse(prefs.getBoolean("setup_app_info", true))

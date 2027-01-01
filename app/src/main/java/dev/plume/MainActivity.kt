@@ -19,6 +19,7 @@ import dev.plume.setup.homeSetUp
 import dev.plume.setup.setupAutoStartStage
 import dev.plume.setup.maybeShowLaterOffer
 import dev.plume.setup.onSetupAction
+import dev.plume.setup.isAppReturn
 import dev.plume.setup.recordAppReturn
 import dev.plume.setup.setupActive
 import dev.plume.setup.setupHomeIntent
@@ -825,8 +826,9 @@ class MainActivity : Activity() {
                 preview.start()
             }
         } else if (currentWallpaper().startsWith("video:")) videoWallpaper.resume()
-        val fromApp = appReturnPending || openedFrom != null || returnKey != null
+        val fromApp = isAppReturn(appReturnPending, openedFrom != null, returnKey, appLaunchPending)
         appReturnPending = false
+        appLaunchPending = false
         if (fromApp) recordAppReturn(prefs)
         returnKey = null // back by another way than Home: the next Home starts again at the first tile
         openedFrom?.get()?.let { tile ->
@@ -1007,7 +1009,7 @@ class MainActivity : Activity() {
             recents.homePress.released(SystemClock.uptimeMillis())) return openAllApps(recent = true)
         val back = returnKey // set when Plume started the app that Home leaves
         returnKey = null
-        if (back != null) appReturnPending = true
+        if (back != null || appLaunchPending) appReturnPending = true
         if (homeApps.editing) homeApps.endEdit()
         homeTop.endTopEdit()
         if (settingsScrim.visibility == View.VISIBLE) closeLauncherSettings()
@@ -1725,6 +1727,9 @@ class MainActivity : Activity() {
 
     /** Home arrived as a new intent from an app that Plume started; consumed on the matching onResume. */
     internal var appReturnPending = false
+
+    /** Plume started an app (also with no focus key, e.g. a remote shortcut); consumed on the matching onResume. */
+    internal var appLaunchPending = false
 
     // ---------- all apps ----------
 

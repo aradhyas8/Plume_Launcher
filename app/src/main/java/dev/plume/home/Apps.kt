@@ -292,6 +292,7 @@ internal fun MainActivity.startApp(intent: Intent, from: View?) {
     }
     openedFrom = source?.let { WeakReference(it) }
     returnKey = focusKey(from)
+    appLaunchPending = true
 }
 
 /**
@@ -309,6 +310,7 @@ internal fun MainActivity.launch(app: App) {
         if (app.pkg.startsWith(HDMI)) {
             Remap.openInput(this, app.pkg.removePrefix(HDMI))
             returnKey = focusKey(from)
+            appLaunchPending = true
         } else startApp(app.launch.fresh(), from)
     } catch (e: Exception) {
         (packageManager.getLeanbackLaunchIntentForPackage(app.pkg) ?: packageManager.getLaunchIntentForPackage(app.pkg))?.let { startApp(it.fresh(), from) }

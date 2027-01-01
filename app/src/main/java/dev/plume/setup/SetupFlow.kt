@@ -59,8 +59,7 @@ internal fun startSetupStage(saved: SetupStage?, done: Boolean, force: Boolean, 
 internal fun resetSetupForStart(prefs: SharedPreferences) {
     prefs.edit().putBoolean(KEY_SHOWN, true).putBoolean(KEY_DONE, false).putBoolean(KEY_PAUSED, false)
         .putBoolean("setup_left", false).putBoolean("setup_waiting_role", false).putBoolean("setup_app_info", false)
-        .putBoolean("setup_second_try", false).putBoolean("setup_tried_restricted", false)
-        .putBoolean("setup_play_agreed", false).apply()
+        .putBoolean("setup_second_try", false).putBoolean("setup_tried_restricted", false).apply()
 }
 
 internal fun initialStage(device: SetupDevice): SetupStage =
@@ -130,12 +129,16 @@ internal fun shouldShowLaterOffer(prefs: SharedPreferences, permissionGranted: B
     prefs.getBoolean(KEY_DONE, false) && !prefs.getBoolean(KEY_LATER_DONE, false) &&
         !permissionGranted && returns >= 2
 
-internal fun laterAllowed(prefs: SharedPreferences): Boolean =
-    prefs.getBoolean(KEY_DONE, false) && !prefs.getBoolean(KEY_LATER_DONE, false)
-
 internal fun laterDone(prefs: SharedPreferences) {
     prefs.edit().putBoolean(KEY_LATER_DONE, true).apply()
 }
+
+internal fun isAppReturn(
+    appReturnPending: Boolean,
+    openedFrom: Boolean,
+    returnKey: String?,
+    launchPending: Boolean,
+): Boolean = appReturnPending || openedFrom || returnKey != null || launchPending
 
 internal fun recordAppReturn(prefs: SharedPreferences): Int =
     (prefs.getInt(KEY_RETURNS, 0) + 1).also { prefs.edit().putInt(KEY_RETURNS, it).apply() }

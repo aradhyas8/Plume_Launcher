@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
@@ -265,7 +266,6 @@ internal fun MainActivity.onSetupAction(action: SetupAction) {
             else -> {}
         }
         SetupAction.AGREE -> if (stage == SetupStage.NOTICE) {
-            prefs.edit().putBoolean("setup_play_agreed", true).apply()
             startSwitch(secondTry = false)
         }
         SetupAction.NOT_NOW -> when (stage) {
@@ -351,6 +351,7 @@ internal fun MainActivity.setupHomeIntent(): Boolean {
 
 internal fun MainActivity.setupStopped() {
     if (isChangingConfigurations) return
+    if (getSystemService(PowerManager::class.java)?.isInteractive == false) return // standby/screen off is not leaving setup
     if (setupLeftOnStop(loadStage(prefs), setupOverlay?.visibility == View.VISIBLE)) {
         prefs.edit().putBoolean("setup_left", true).apply()
     }
