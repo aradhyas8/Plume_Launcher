@@ -526,13 +526,17 @@ internal fun MainActivity.style(v: View, radius: Int, card: Boolean, lift: Float
     v.addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
         if (showsFocus(view) && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) applyFocus(true)
     }
+    var was = false
     v.setOnFocusChangeListener { _, _ ->
         val focused = showsFocus(v)
         sheenLayer.alpha = if (focused) 255 else 0
         if (card && dark) v.background = rimCard(radius, focused, frosted = frosted)
         else if (card) v.background = if (focused) lit else rest
         if (frosted) glass.kick(260) // the lift moves the tile: its blur follows
-        applyFocus(focused)
+        // A theme item that tests focus is moved by its own rules in [onFocus], which would cancel this lift before it shows.
+        // Focus that stays is relift(): there only this moves it, for a grabbed tile.
+        if (!own || rise || focused == was) applyFocus(focused)
+        was = focused
         onFocus?.invoke(focused)
     }
 }
