@@ -635,7 +635,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         checkBarCueEntry(live, "rail")
 
         switchTo("wall", reopenPackRow = true, restored = {
-            it.findViewById<View>(R.id.settingsScrim).isShown && it.settingsList.indexOfChild(it.currentFocus) == 1
+            it.findViewById<View>(R.id.settingsScrim).isShown && rowTitle(it.currentFocus) == it.getString(R.string.change_theme)
         })
         check(live.homePack.id == "wall") { "Expected wall pack, home is ${live.homePack.id}" }
         check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
@@ -645,8 +645,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             live.findViewById<View>(R.id.settingsScrim).isShown
         }
         runner.runOnMainSync {
-            val row = live.settingsList.indexOfChild(live.currentFocus)
-            check(row == 1) { "Settings reopened on row $row, expected Themes row 1" }
+            val row = rowTitle(live.currentFocus)
+            check(row == live.getString(R.string.change_theme)) { "Settings reopened on $row, expected the Change theme row" }
             live.closeLauncherSettings()
             check(live.settingsList.childCount == 0) { "Closed settings kept ${live.settingsList.childCount} rows" }
         }
