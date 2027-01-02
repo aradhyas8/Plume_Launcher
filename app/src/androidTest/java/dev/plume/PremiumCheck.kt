@@ -160,21 +160,19 @@ class PremiumCheck(private val runner: Instrumentation) {
         return found
     }
 
-    /** Opens the Premium page the way a viewer does: Settings, Style, Themes row, OK, then OK on Premium. */
+    /** Opens the Premium page the way a viewer does: Settings, Theme, Change theme, OK, then OK on Premium. */
     private fun openPremiumViaThemes() {
         val home = parts.home
         parts.main { home.findViewById<View>(R.id.launcherSettings).performClick() }
         parts.await("Settings did not open for the Premium page") { home.findViewById<View>(R.id.settingsScrim).isShown }
-        val style = parts.main { checkNotNull(rowWithText(home.getString(R.string.section_style))) { "Style row not found in Settings" } }
-        parts.main { check(style.requestFocus()) { "Style row did not take focus" } }
-        parts.await("Style row did not take focus") { home.currentFocus === style }
+        val theme = parts.main { checkNotNull(rowWithText(home.getString(R.string.section_theme))) { "Theme row not found in Settings" } }
+        parts.main { check(theme.requestFocus()) { "Theme row did not take focus" } }
+        parts.await("Theme row did not take focus") { home.currentFocus === theme }
         runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-        parts.await("Style section did not open") {
-            home.findViewById<TextView>(R.id.settingsTitle).text.toString() == home.getString(R.string.section_style)
+        parts.await("Theme section did not open") {
+            home.findViewById<TextView>(R.id.settingsTitle).text.toString() == home.getString(R.string.section_theme)
         }
-        parts.await("Theme row did not take focus in Style") { titleOf(home.currentFocus) == home.getString(R.string.theme) }
-        runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-        parts.await("Themes row did not take focus") { titleOf(home.currentFocus) == home.getString(R.string.themes) }
+        parts.await("Change theme row did not take focus") { titleOf(home.currentFocus) == home.getString(R.string.change_theme) }
         runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
         parts.await("The Themes page did not open") {
             themesPage != null && themesPage?.window?.decorView?.hasWindowFocus() == true && themesPage?.currentFocus is ImageView

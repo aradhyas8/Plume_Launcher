@@ -492,7 +492,7 @@ class AppRow(private val a: MainActivity, internal val host: ViewGroup?, private
         with(a) {
             val content = host?.parent as? View ?: return
             (content.layoutParams as FrameLayout.LayoutParams).gravity =
-                if (!paged && (appTileCount() > rowTiles() || groupsShown)) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
+                if (!paged && (appTileCount() > pageSize() || groupsShown)) Gravity.START else ROW_ALIGN[rowAlign()]!!.second
             content.requestLayout()
             val align = rowAlign()
             rows?.align = align

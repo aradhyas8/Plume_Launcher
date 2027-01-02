@@ -111,6 +111,7 @@ class ActivityTest : Instrumentation() {
         }
         if (layoutFitOnly) {
             test("layoutFitPacksStylesDisplays") { LayoutFitCheck(this).run() }
+            test("classicLayoutsKeepTheirShape") { LayoutFitCheck(this).classicLayouts() }
             finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\n$current tests, $failures failures\n") })
             return
         }

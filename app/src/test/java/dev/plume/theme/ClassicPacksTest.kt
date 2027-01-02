@@ -16,8 +16,8 @@ class ClassicPacksTest {
     }
     private val vocab = ThemeFileTest.VOCAB
 
-    private fun parse(settings: Map<String, String> = emptyMap(), locale: String = "en", icon: String = "mono") =
-        ThemeFile.parse(bytes, "classic", vocab, settings, locale, shared = mapOf("iconStyle" to icon))
+    private fun parse(settings: Map<String, String> = emptyMap(), locale: String = "en", icon: String = "mono", size: String = "standard") =
+        ThemeFile.parse(bytes, "classic", vocab, settings, locale, shared = mapOf("iconStyle" to icon, "rowSize" to size))
 
     private fun nodes(node: Node, out: MutableList<Node> = mutableListOf()): List<Node> {
         out += node
@@ -25,13 +25,18 @@ class ClassicPacksTest {
         return out
     }
 
-    private val settings = listOf("layout", "rows", "shape", "spacing", "focus", "clockLook", "clockPos", "tiles")
+    private val settings = listOf("layout", "rows", "shape", "spacing", "focus", "clockLook", "clockPos")
+    private val sizes = listOf("standard", "large", "largest")
+    private val icons = listOf("mono", "colour", "banner", "bannermono")
+    private fun used(vararg chosen: Pair<String, String>, icon: String = "mono", size: String = "standard") =
+        parse(chosen.toMap(), icon = icon, size = size).usedSettings
 
     @Test fun classicMeetsItsLimitsAndChecks() {
         val pack = ThemeFile.check(bytes, "classic", vocab)
-        assertEquals(8, pack.states.count { it.title != null })
+        assertEquals(7, pack.states.count { it.title != null })
         assertEquals(settings.toSet(), pack.states.filter { it.title != null }.map { it.name }.toSet())
-        assertEquals("iconStyle", pack.states.single { it.name == "icons" }.from)
+        assertEquals(mapOf("icons" to "iconStyle", "size" to "rowSize", "clockSize" to "clockSize"),
+            pack.states.filter { it.from != null }.associate { it.name to it.from })
     }
 
     @Test fun defaultClassicKeepsTheHomeAndAddsTheControlButton() {
@@ -140,29 +145,62 @@ class ClassicPacksTest {
     @Test fun everyPairOfValuesHasOneClockAndOneAppsRow() {
         val values = parse().states.filter { it.title != null }.associate { it.name to it.values }
         val picks = values.flatMap { (name, all) -> all.map { name to it } }
-        for (icon in listOf("mono", "colour", "banner", "bannermono")) for ((i, a) in picks.withIndex()) for (b in picks.drop(i)) {
+        for (size in sizes) for (icon in icons) for ((i, a) in picks.withIndex()) for (b in picks.drop(i)) {
             val chosen = mapOf(a, b)
-            val home = nodes(parse(chosen, icon = icon).layout.children[0])
+            val home = nodes(parse(chosen, icon = icon, size = size).layout.children[0])
             val clocks = home.count { it.component == Component.CLOCK || it.part?.base?.text?.live?.contains("clock.time") == true }
-            assertEquals("$chosen $icon: clocks", 1, clocks)
-            assertEquals("$chosen $icon: apps", 1, home.count { it.component == Component.APPS })
+            assertEquals("$chosen $icon $size: clocks", 1, clocks)
+            assertEquals("$chosen $icon $size: apps", 1, home.count { it.component == Component.APPS })
         }
     }
 
+    /** The row's own settings, in every combination: what each layout promises however many apps there are. */
+    @Test fun everyLayoutKeepsItsShapeAtEveryTileSize() {
+        val values = parse().states.filter { it.title != null }.associate { it.name to it.values }
+        for (layout in values.getValue("layout")) for (rows in values.getValue("rows")) for (shape in values.getValue("shape"))
+            for (spacing in values.getValue("spacing")) for (focus in values.getValue("focus")) for (icon in icons) for (size in sizes) {
+                val at = "$layout $rows $shape $spacing $focus $icon $size"
+                val pack = parse(mapOf("layout" to layout, "rows" to rows, "shape" to shape, "spacing" to spacing, "focus" to focus), icon = icon, size = size)
+                val apps = nodes(pack.layout).single { it.component == Component.APPS }
+                val gap = pack.style.space.gridGap
+                val tile = apps.item?.width?.dp
+                val banner = icon.startsWith("banner")
+                // Two rows only where both fit over the shows: Standard tiles, or banners up to Large.
+                val two = layout == "appsOnly" || layout == "classic" && rows == "two" && (size == "standard" || banner && size == "large")
+                assertEquals(at, if (two) Items.GRID else Items.ROW, apps.items)
+                if (two) {
+                    assertTrue(at, apps.columns!! in 4..9)
+                    if (tile != null) assertTrue("$at: the columns fit", apps.columns!! * (tile + gap) - gap <= 864)
+                }
+                if (layout != "centred") continue
+                // The box holds whole tiles and stands in the middle, so the row stays centred when it scrolls.
+                val box = apps.width.dp!!
+                assertEquals("$at: whole tiles", 0, (box + gap) % (tile!! + gap))
+                assertTrue("$at: narrower than a full row", box < 864 - tile)
+                assertEquals(at, Horizontal.CENTER_HORIZONTAL, apps.gravity?.horizontal)
+                assertEquals(at, "centre", apps.align)
+            }
+    }
+
     @Test fun settingsOnlyShowWhenTheyApplyToTheLayout() {
-        assertEquals(settings.toSet(), parse().usedSettings)
-        for ((layout, hidden) in mapOf(
-            "showsFirst" to setOf("rows"),
-            "split" to setOf("rows", "clockLook", "clockPos"),
-            "wallpaper" to setOf("rows"),
-            "centred" to setOf("rows", "clockLook", "clockPos"),
-            "appsOnly" to setOf("rows"),
-        )) {
-            val used = parse(mapOf("layout" to layout)).usedSettings
-            assertEquals(layout, "layout" in used, true)
-            assertTrue("$layout still uses $hidden", used.none { it in hidden })
-        }
-        assertEquals(setOf("layout", "rows", "shape", "spacing", "clockLook", "clockPos", "tiles"), parse(icon = "banner").usedSettings)
+        // Icon style and Size show wherever there is an apps row, so they are not the theme's to hide.
+        val always = setOf("layout", "shape", "spacing", "focus")
+        val plume = setOf("icons", "size")
+        val clock = setOf("clockLook", "clockPos")
+        assertEquals(always + clock + "rows", used() - plume)
+        for (layout in listOf("showsFirst", "wallpaper", "appsOnly")) assertEquals(layout, always + clock, used("layout" to layout) - plume)
+        assertEquals(always + "clockSize", used("layout" to "split") - plume)
+        assertEquals(always, used("layout" to "centred") - plume)
+        // Clock size: the clock component has its own; One line reads it, Huge has one size.
+        assertTrue("clockSize" in used("clockLook" to "line"))
+        assertTrue("clockSize" !in used("clockLook" to "huge"))
+        // Banners have no tile shape and no focus plate.
+        for (layout in parse().states.single { it.name == "layout" }.values) for (size in sizes)
+            assertTrue("$layout $size", used("layout" to layout, icon = "banner", size = size).none { it == "shape" || it == "focus" })
+        // Rows shows where two fit.
+        assertTrue("rows" !in used(size = "large"))
+        assertTrue("rows" in used(icon = "banner", size = "large"))
+        assertTrue("rows" !in used(icon = "banner", size = "largest"))
     }
 
     @Test fun everyLanguageHasEveryString() {

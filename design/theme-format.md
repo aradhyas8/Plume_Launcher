@@ -22,7 +22,7 @@ is the bug.
   fonts are extracted beside its ZIP as `<release>.fonts/` during install, so an update, fallback or
   removal keeps each release's fonts with it and no font is unpacked on the UI thread. Plume keeps the
   release in use and one older release, with their fonts, for rollback.
-- The user picks a pack in **Plume settings → Style → Themes**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
+- The user picks a pack in **Plume settings → Theme → Change theme**, a page with one picture per pack (`themes/<id>/preview.webp`, at most 8 KB; optional, the name shows alone without it). The choice is stored as `theme_pack`.
   A missing or invalid pack falls back to Classic (§8).
 
 ## 2. The file
@@ -313,7 +313,7 @@ These are the shipped files. They are the working examples of §1 to §8. The tw
 
 ### `classic`
 
-Plume's Classic pack uses parts, components, strings in seven languages and eight Theme settings: Home layout (Classic, Shows first, Split, Wallpaper, Centred, Apps only), App rows (One, Two; Classic layout only), Tile shape (Classic, Square, Round, Wide), Tile spacing (Normal, Tight, Airy), Focus (Lift, White), Clock look (Standard, One line, Huge), Clock position (Left, Centre, Right) and Control centre tiles (All, Few, None). Theme settings that do not apply to the selected layout are hidden. Its default Home is the same as before: a column with padding `[27, 48, 32, 48]`, a standard clock and top bar, the apps row and Continue Watching, with a new control centre button at the end of the top bar. The root is a stack: the Home column, one background for the panels, the four panels (`control`, `music`, `timer`, `inputs`; height 228, `y: -32`), and a Cue stack last at margin `[27, 48, 0, 48]`, height 78. `style.shape` sets `tileRadius` and `cardRadius` 12; `style.space` sets `gridGap` 16 and `space.when` sets 6 for `tight` and 32 for `airy`. `states.icons` reads `iconStyle` with `from`. Its `appItem` draws one tile with one `glass` shape inside an item. The shipped `theme.json` is the complete example of the format; keep it inside 60 KB. Its settings, live music values and actions work in other themes too.
+Plume's Classic pack uses parts, components, strings in seven languages and seven settings: Home layout (Standard, Shows first, Split, Wallpaper, Centred, Apps only), Rows on screen (One, Two; Standard layout only), Tile shape (Rounded, Square, Round, Wide), Spacing (Normal, Tight, Airy), Focus (Lift, Solid), Clock layout (Standard, One line, Huge) and Clock position (Left, Centre, Right). The stored values keep their first names (`classic`, `white`). Plume shows them on its Theme, Apps and Clock & weather pages; a setting that does nothing in the selected layout is hidden. Its default Home is the same as before: a column with padding `[27, 48, 32, 48]`, a standard clock and top bar, the apps row and Continue Watching, with a new control centre button at the end of the top bar. The root is a stack: the Home column, one background for the panels, the four panels (`control`, `music`, `timer`, `inputs`; height 228, `y: -32`), and a Cue stack last at margin `[27, 48, 0, 48]`, height 78. `style.shape` sets `tileRadius` and `cardRadius` 12; `style.space` sets `gridGap` 16 and `space.when` sets 6 for `tight` and 32 for `airy`. `states.icons`, `size` and `clockSize` read `iconStyle`, `rowSize` and `clockSize` with `from`. Each tile shape is a component with its tile sizes; rows and grids for each shape are components that the layouts reuse, and one of them is visible at a time. The shipped `theme.json` is the complete example of the format; keep it inside 60 KB. Its settings, live music values and actions work in other themes too.
 
 ### `rail`
 
@@ -433,7 +433,7 @@ used as `{ "use": "control", "icon": "timer", "label": "@timer", "action": "open
 - `"{param.icon}"` is replaced in the JSON before a node is read. A string that is only this takes the raw value
   (number, boolean or string); inside a longer string it is inserted as text.
 - A use may also give `id`, `width`, `height`, `weight`, `margin`, `gravity`; they replace the definition's own.
-  A definition does not carry an `id` (it would repeat).
+  A definition does not carry an `id` (it would repeat); the ids of its `groups` are allowed.
 - A definition may use others. A cycle is refused and the message shows it: `components: a > b > a`.
   Every definition, used or not, is structurally checked: unknown keys, unknown type/component/use names, missing referenced
   components, unknown or missing use parameters and cycles. This does not expand the definition or count its nodes against

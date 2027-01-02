@@ -44,6 +44,7 @@ import dev.plume.settings.closeLauncherSettings
 import dev.plume.settings.settingsRow
 import dev.plume.settings.renderSettings
 import dev.plume.settings.settings
+import dev.plume.settings.settingsPlaced
 import dev.plume.settings.showThemeSettings
 import dev.plume.theme.Act
 
@@ -78,7 +79,7 @@ internal fun MainActivity.onHold(v: View) {
                 if (part?.label?.live.orEmpty().any { it.startsWith("clock.") }) AppAction(R.drawable.ms_partly_cloudy_day, getString(R.string.section_clock_weather)) {
                     unlock { showPanel(); renderSettings(R.string.date_format) }
                 } else null,
-                if (part != null && homePack.states.settings().isNotEmpty()) AppAction(R.drawable.ms_palette, getString(R.string.theme_settings)) {
+                if (part != null && homePack.states.settings().isNotEmpty()) AppAction(R.drawable.ms_palette, getString(if (settingsPlaced()) R.string.section_theme else R.string.theme_settings)) {
                     unlock { showPanel(); showThemeSettings(-1) }
                 } else null,
                 AppAction(R.drawable.ic_tune, getString(R.string.plume_settings)) { unlock { openLauncherSettings() } },

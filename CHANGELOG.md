@@ -23,8 +23,12 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - A theme can start, add to, pause, resume and stop a timer from a control.
 - A theme can read if a timer is `none`, `running`, `paused` or `done`.
 - A theme can read the song title and artist, its progress and its cover, and can play or pause and skip songs in themes that show Cue.
-- **Plume Classic** has new **Theme settings**: Home layout, App rows, Tile shape, Tile spacing, Focus, Clock look, Clock position and Control centre tiles.
-- Select **Home layout** to select Classic, Shows first, Split, Wallpaper, Centred or Apps only.
+- **Plume settings** has a new **Theme** page. Change the theme there, or select **Home layout** for **Plume Classic**.
+- **Home layout** has six values: Standard, Shows first, Split, Wallpaper, Centred and Apps only.
+- Each layout shows a fixed number of whole apps for each tile size and shape. The other apps scroll.
+- In **Plume Classic**, the **Apps** page also has Tile shape, Spacing, Focus and Rows on screen. The **Clock & weather** page has Clock layout and Clock position.
+- **Plume settings** shows a setting only when it does something in your layout.
+- A backup also keeps your theme, channels, hidden shows, **Grouping** and **Cue** settings.
 - The top bar has a **Control centre** button. It opens Timer, Inputs, Network and music controls.
 - In the Classic layout, hold **OK** on an app and select **Group**. Select Watch, Music or Games.
 - A theme can show named app groups in one row, with a name above each group and a wide gap between groups.
@@ -37,7 +41,7 @@ Put changes that are not released under `## Unreleased`. Rename that heading to 
 - Select **Recent apps** in **All apps** to open **Recent apps**. **Back** returns to **All apps**.
 - **All apps** lists apps in alphabetical order.
 - A theme can draw **All apps** as a floating sheet with its own app item and columns. **Down** opens **All apps** on the last line of apps only in themes that choose it.
-- **Theme packs.** Give your home screen a new layout. Select **Style → Themes**, then select **Rail** or **Wall**.
+- **Theme packs.** Give your home screen a new layout. Select **Theme → Change theme**, then select **Rail** or **Wall**.
 - **Rail** puts your apps in a column on the left. **Continue Watching** sits on the right.
 - **Wall** shows your apps in a grid. Press Down to see **Continue Watching**.
 - A theme can add its own choices to **Plume settings**.

@@ -60,10 +60,15 @@ import dev.plume.MainActivity.Companion.TOGGLE_OFF
 import dev.plume.MainActivity.Companion.CHOSEN
 import dev.plume.ui.DARK_BG
 import dev.plume.ui.DARK_TEXT_2
+import dev.plume.theme.Component
+import dev.plume.home.component
+import dev.plume.home.ShowRows
 
 /** A component-backed row is available only while its property can be edited, or while the theme reads its Plume setting. */
 internal fun MainActivity.showPropertyRow(row: Int): Boolean {
     if (readsSharedRow(row)) return true
+    // The name stands over a row that has a title and holds every show.
+    if (row == R.string.row_name) return component(Component.CARDS)?.title != false && homeCards.cardsMode() == ShowRows.MIXED
     val prop = sharedSourceOf(row)?.prop ?: when (row) {
         R.string.app_rows -> Prop.APP_ROWS
         R.string.row_position -> Prop.ROW_ALIGN
@@ -231,7 +236,7 @@ internal fun MainActivity.settingsRow(title: String, value: String, step: ((Int)
     var below: View? = null
     when {
         options != null -> {
-            val (view, paint) = if (style.art != null) artChoices(style.art, options, value) else choices(options, value, stacked, style.dim)
+            val (view, paint) = if (style.art != null) artChoices(style.art, options, value) else choices(options, value, stacked)
             restyle += paint
             if (stacked) below = view else end.addView(view)
         }
@@ -325,10 +330,9 @@ internal fun MainActivity.heroRow(title: String, name: String, style: RowStyle, 
  * Every choice at once. The picked one has an outline and a light tint, never a solid fill, so the focused row stays
  * the brightest thing on the panel. Left and Right still step through them. Returns the view and its focus restyle.
  */
-internal fun MainActivity.choices(options: List<Pair<String, Int?>>, picked: String, stacked: Boolean = false, dim: String? = null): Pair<View, (Boolean) -> Unit> {
+internal fun MainActivity.choices(options: List<Pair<String, Int?>>, picked: String, stacked: Boolean = false): Pair<View, (Boolean) -> Unit> {
     val pills = options.map { (text, iconRes) ->
         label(text, 14f, look).apply {
-            if (text == dim) alpha = .35f // there but not available here (Clear on a video)
             gravity = Gravity.CENTER
             // Under the title the choices share the row's width, icon above name, so four of them still fit.
             if (stacked) { maxLines = 2; setPadding(dp(4), dp(6), dp(4), dp(6)) } else setPadding(dp(10), dp(5), dp(10), dp(5))
@@ -374,12 +378,18 @@ internal fun MainActivity.artChoices(kind: String, options: List<Pair<String, In
         Triple(OptionArt(kind, i, resources.displayMetrics.density), label(text, 13f, look).apply { gravity = Gravity.CENTER; rowShadow(this) }, text == picked)
     }
     val box = LinearLayout(this).apply {
-        for ((art, name, _) in cells) addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(View(context).apply { background = art }, LinearLayout.LayoutParams(dp(76), dp(42)))
-            addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        orientation = LinearLayout.VERTICAL
+        // More than four do not fit side by side: three on a line.
+        cells.chunked(if (cells.size > 4) 3 else 4).forEachIndexed { i, line ->
+            addView(LinearLayout(context).apply {
+                for ((art, name, _) in line) addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    addView(View(context).apply { background = art }, LinearLayout.LayoutParams(dp(if (line.size > 3) 68 else 76), dp(42)))
+                    addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = dp(12) })
+        }
     }
     val paint = { focused: Boolean ->
         val l = rowLook(focused)

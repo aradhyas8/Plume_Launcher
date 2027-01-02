@@ -5,6 +5,8 @@ import android.view.View
 import dev.plume.MainActivity
 import dev.plume.R
 import dev.plume.home.loadApps
+import dev.plume.theme.CLASSIC_PACK
+import dev.plume.theme.THEME_PACK
 import dev.plume.ui.label
 
 internal fun MainActivity.showBackup() {
@@ -45,7 +47,7 @@ internal fun MainActivity.transferSettings(load: Boolean) {
             val list = loadApps(applicationContext.packageManager, packageName)
             val extras = list.filter { it.extra }.map { it.pkg }.toSet()
             if (load) SettingsTransfer.restore(prefs, SettingsTransfer.load(file), extras)
-            else SettingsTransfer.save(file, snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
+            else SettingsTransfer.save(file, mapOf(THEME_PACK to CLASSIC_PACK) + snapshot + mapOf("row_extras" to extras, "row_apps" to list.map { it.pkg }.toSet()))
             file.path
         }
         ui.post {

@@ -914,7 +914,7 @@ class ValuesTest {
             val pack = readPack(java.io.File(dir, "theme.json").readBytes(), dir.name)
             if (dir.name == "classic") {
                 assertTrue("classic uses its own parts", pack.custom)
-                assertTrue("classic has settings", pack.states.count { it.title != null } == 8)
+                assertTrue("classic has settings", pack.states.count { it.title != null } == 7)
                 continue
             }
             assertFalse(dir.name, pack.custom)

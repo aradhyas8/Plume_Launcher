@@ -60,6 +60,7 @@ import dev.plume.theme.Component
 import dev.plume.theme.Prop
 import dev.plume.theme.ThemeSchema
 import dev.plume.home.component
+import dev.plume.home.editable
 import dev.plume.home.clockSize
 import dev.plume.home.fitInk
 import dev.plume.home.homeFocusable
@@ -225,13 +226,13 @@ internal fun MainActivity.closeLauncherSettings() {
  */
 internal fun MainActivity.renderSettings(at: Int = 0) {
     // A negative `at` is a row of the theme's own settings page (see showThemeSettings).
-    if (at < 0 && homePack.states.settings().isNotEmpty()) return showThemeSettings(at)
+    if (at < 0 && !settingsPlaced() && homePack.states.settings().isNotEmpty()) return showThemeSettings(at)
     val theme = prefs.getString("theme", "light")!!
     // The name shown is the pack actually loaded. The Themes page reads the bundled packs when it opens, and
     // only a valid pack can be chosen, so a rejected pack never reaches the pref.
     val packName = homePack.name
-    val bottomKeys = listOf(R.string.show_row, R.string.apps_when_hidden, R.string.row_name, R.string.show_icons, R.string.cw_apps,
-        R.string.cw_channels, R.string.cards_rows, R.string.restore_hidden)
+    val bottomKeys = listOf(R.string.cw_apps, R.string.cw_channels, R.string.cards_rows, R.string.show_row, R.string.apps_when_hidden,
+        R.string.row_name, R.string.show_icons, R.string.restore_hidden)
     val sort = prefs.getString("sort", "manual")!!
     val hidden = prefs.getStringSet("hidden_watch", emptySet())!!.size
     val weather = prefs.getString("weather", "off")!!
@@ -243,6 +244,12 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val channelsOn = if (at !in bottomKeys) 0 else (if (WATCH_NEXT in chFlip) 0 else 1) +
         watchData.appChannels().distinctBy { (_, p, n) -> channelKey(p, n) }.count { (_, p, n) -> channelOn(n, channelKey(p, n), chFlip) }
     val names = homeApps.rowNames()
+    val placed = placedRows()
+    val sizes = rowSizes()
+    val size = settingValue(Prop.ROW_SIZE).let { if (it in ROW_SIZES && it !in sizes) sizes.last() else it }
+    // Clear needs a still picture: over a video it is not offered, and the glass is frosted (see GlassLook.active).
+    val glassSpecs = if (currentWallpaper().startsWith("video:")) GLASS_SPECS - CLEAR else GLASS_SPECS
+    val glassShown = if (glassSpec() in glassSpecs) getString(glassName()) else getString(R.string.glass_frosted)
     // Rows with more than two values also step back with Left; two-value rows flip either way.
     val steps = mutableMapOf<Int, (Int) -> Unit>(
         R.string.clock_size to { d ->
@@ -276,7 +283,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             }
         },
         R.string.row_size to { d ->
-            setValue(Prop.ROW_SIZE, ROW_SIZES.keys.toList().step(settingValue(Prop.ROW_SIZE), d))
+            setValue(Prop.ROW_SIZE, sizes.step(size, d))
             if (!refreshShared(R.string.row_size)) {
                 homeApps.renderApps()
                 renderSettings(R.string.row_size)
@@ -327,8 +334,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.isl_privacy)
         },
         R.string.glass to { d ->
-            val specs = if (currentWallpaper().startsWith("video:")) GLASS_SPECS - CLEAR else GLASS_SPECS
-            prefs.edit().putString("glass_style", glassKey(specs.step(glassSpec().let { if (it in specs) it else FROSTED }, d))).apply()
+            prefs.edit().putString("glass_style", glassKey(glassSpecs.step(glassSpec().let { if (it in glassSpecs) it else FROSTED }, d))).apply()
             // Clear's sharp picture is made only while Clear is the style: load the wallpaper again to make it.
             if (glassSpec() == CLEAR && sharpPixels == null && Backdrop.of(currentWallpaper()) == Backdrop.PICTURE) loadWallpaper()
             else applyGlass()
@@ -340,10 +346,12 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.theme to Triple(getString(R.string.theme), getString(mapOf("light" to R.string.theme_light, "dark" to R.string.theme_dark, "wallpaper" to R.string.theme_wallpaper, "auto" to R.string.theme_auto)[theme] ?: R.string.theme_light)) {
             steps[R.string.theme]!!(1)
         },
-        R.string.theme_pack to Triple(getString(R.string.themes), "$packName  ›") { openThemes() },
+        R.string.theme_pack to Triple(getString(if (homePack.floatSettings) R.string.themes else R.string.change_theme), "$packName  ›") { openThemes() },
         R.string.theme_settings to Triple(getString(R.string.theme_settings), "$packName  ›") { renderSettings(-1) },
+        R.string.theme_reset to Triple(getString(R.string.theme_reset), "") { resetTheme(R.string.theme_reset) },
+        R.string.edit_top_bar to Triple(getString(R.string.edit_top_bar), "") { closeLauncherSettings(); homeTop.barIcon()?.let(homeTop::startTopEdit) },
         R.string.wallpaper to Triple(getString(R.string.wallpaper), wallpaperName(currentWallpaper())) { pickWallpaper(dark) },
-        R.string.glass to Triple(getString(R.string.glass), getString(glassName())) {
+        R.string.glass to Triple(getString(R.string.glass), glassShown) {
             steps[R.string.glass]!!(1)
         },
         R.string.app_animations to Triple(getString(R.string.app_animations), toggle(homeApps.animationsOn())) {
@@ -375,7 +383,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
         R.string.icon_pack to Triple(getString(R.string.icon_pack),
             if (prefs.getString("icon_pack", null) == null) getString(R.string.icon_pack_default)
             else iconPack?.label ?: getString(R.string.icon_pack_unavailable)) { pickIconPack() },
-        R.string.row_size to Triple(getString(R.string.row_size), getString((ROW_SIZES[settingValue(Prop.ROW_SIZE)] ?: ROW_SIZES.getValue("standard")).first)) {
+        R.string.row_size to Triple(getString(R.string.row_size), getString((ROW_SIZES[size] ?: ROW_SIZES.getValue("standard")).first)) {
             steps[R.string.row_size]!!(1)
         },
         R.string.app_rows to Triple(getString(R.string.app_rows), homeApps.appRows().let { if (it == "all") getString(R.string.all) else it }) {
@@ -468,6 +476,12 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             renderSettings(R.string.lock_layout)
         },
     )
+    for (p in placed) {
+        rows[p.key] = Triple(p.state.title!!, p.state.labels.getOrNull(p.state.values.indexOf(p.value)) ?: p.value) { stepPlaced(p, 1) }
+        steps[p.key] = { d -> stepPlaced(p, d) }
+    }
+    val headers = listOf(R.string.group_your_apps, R.string.group_look, R.string.group_arrangement)
+    for (k in headers) rows[k] = page(getString(k)) {}
     // Cue's rows: most are switches that take effect at once.
     fun islRow(k: Int, pref: String, def: Boolean = true, after: () -> Unit = {}) = Triple(getString(k), toggle(isl.on(pref, def))) {
         prefs.edit().putBoolean(pref, !isl.on(pref, def)).apply()
@@ -540,31 +554,38 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     // under the small Home.
     val plain = homePack.floatSettings
     val ownRows = listOfNotNull(R.string.theme_settings.takeIf { homePack.states.settings().isNotEmpty() }, R.string.theme_pack)
-    val appRow = if (hasApps) listOf(R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps, R.string.icon_style, R.string.icon_pack, R.string.row_size,
-        R.string.app_rows, R.string.app_names.takeIf { !uses.appsName }, R.string.row_position).filterNotNull()
+    val placedAt = placed.associateBy { it.key }
+    val own = { name: String -> placed.firstOrNull { it.state.name == name }?.key }
+    val appRow = if (hasApps) listOfNotNull(R.string.group_your_apps, R.string.edit_apps_row, R.string.apps_in_row, R.string.auto_add_apps, R.string.sort_apps,
+        R.string.group_look, R.string.icon_style, R.string.icon_pack, own("shape"), R.string.row_size, own("spacing"), own("focus"), R.string.app_names.takeIf { !uses.appsName },
+        R.string.group_arrangement, own("rows"), R.string.app_rows, R.string.row_position)
     else listOfNotNull(R.string.icon_style.takeIf { readsIconStyle }, R.string.row_size.takeIf { readsRowSize })
     val appHeader = (if (hasApps) listOf(R.string.apps_in_row, R.string.row_position) else appRow).joinToString(" · ") { rows[it]!!.second }
     val sections = listOf(
-        Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $packName · ${getString(glassName())}",
-            listOf(R.string.theme) + (if (plain) emptyList() else ownRows.reversed()) + listOfNotNull(R.string.glass, R.string.app_animations.takeIf { uses.apps })),
+        Triple(R.string.section_theme, packName, if (plain) emptyList() else
+            listOfNotNull(R.string.theme_pack, own("layout"), if (settingsPlaced()) R.string.theme_reset else R.string.theme_settings.takeIf { it in ownRows })),
+        Triple(R.string.section_style, "${rows[R.string.theme]!!.second} · $glassShown",
+            listOfNotNull(R.string.theme, R.string.glass, R.string.app_animations.takeIf { uses.apps }, R.string.edit_top_bar.takeIf { component(Component.TOP_BAR) != null && editable(Prop.TOP_ORDER) })),
         Triple(R.string.section_app_row, appHeader, appRow),
         // "When hidden" only means something once the row can hide.
         Triple(R.string.bottom_row, "${homeCards.rowName()} · ${rows[R.string.show_row]!!.second}", bottomKeys.filter { it != R.string.apps_when_hidden || homeCards.rowShow() != "always" }),
         Triple(R.string.section_clock_weather, if (weather == "off") on(false) else "${rows[R.string.weather_units]!!.second} · ${prefs.getString("geo_city", null) ?: rows[R.string.weather_location]!!.second}",
             listOfNotNull(
+                own("clockLook"), own("clockPos"),
                 R.string.clock_style.takeIf { uses.clock || readsSharedRow(R.string.clock_style) },
                 R.string.clock_size.takeIf { uses.clock || readsSharedRow(R.string.clock_size) },
                 R.string.date_format.takeIf { uses.formats() }, R.string.time_format.takeIf { uses.formats() },
-            ) + (if (uses.weatherRows()) listOf(R.string.weather, R.string.weather_units, R.string.weather_location) else emptyList())),
+            ) + (if (uses.weatherRows()) listOfNotNull(R.string.weather, R.string.weather_units.takeIf { weather != "off" }, R.string.weather_location.takeIf { weather != "off" }) else emptyList())),
         Triple(R.string.isl_section, on(isl.on("isl_on")), if (!isl.on("isl_on")) listOf(R.string.isl_on, R.string.isl_timers)
-            else listOfNotNull(R.string.isl_access, R.string.isl_overlay_access, R.string.isl_on, R.string.isl_timers,
-                R.string.isl_music, R.string.isl_idle.takeIf { isl.on("isl_music") },
+            else listOfNotNull(R.string.isl_on, R.string.isl_access.takeIf { !listenerOn() }, // what Cue lacks comes first, what it has last
+                R.string.isl_music, R.string.isl_idle.takeIf { isl.on("isl_music") }, R.string.isl_timers,
                 R.string.isl_alerts, R.string.isl_privacy.takeIf { isl.on("isl_alerts") }, R.string.isl_alert_apps.takeIf { isl.on("isl_alerts") },
                 R.string.isl_overlay.takeIf { isl.on("isl_alerts") },
                 R.string.isl_alert_time.takeIf { isl.on("isl_alerts") },
                 R.string.isl_sports, R.string.isl_games.takeIf { isl.on("isl_sports") },
                 R.string.isl_wx_rain_row,
-                R.string.isl_update_row)),
+                R.string.isl_update_row,
+                R.string.isl_access.takeIf { listenerOn() }, R.string.isl_overlay_access)),
         Triple(R.string.section_screensaver, rows[R.string.screensaver]!!.second, listOf(R.string.screensaver, R.string.test_screensaver, R.string.screensaver_timing)),
         // Home app is Android TV's own way (Google TV and Fire OS keep their home); Fire OS never passes keys to us, so no smooth volume there.
         Triple(R.string.section_remote_home, if (homeSetUp()) getString(R.string.home_button) else on(false),
@@ -575,7 +596,10 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     val section = sections.firstOrNull { at in it.third && showPropertyRow(at) }
     if (section != null) {
         lastSettings = section.first
-        val keys = section.third.filter(::showPropertyRow)
+        // A heading shows only over rows of its own; a floating panel has none.
+        val keys = section.third.filter(::showPropertyRow).let { all ->
+            all.filterIndexed { i, k -> k !in headers || !plain && all.getOrNull(i + 1).let { it != null && it !in headers } }
+        }
         // What Auto does today, and that Clear needs a still picture (see GlassLook.active), go in those rows' help.
         val help = { k: Int ->
             when {
@@ -586,17 +610,17 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
                 // Fire OS never passes the Home key to Plume, so it can't see a double press there.
                 k == R.string.home_button && fireTv() -> getString(R.string.help_home_button_fire)
                 k in CUE_WX_ROWS && !prefs.contains("geo_lat") -> getString(R.string.isl_wx_needs_place)
-                else -> ROW_HELP[k]?.let { getString(it) }
+                else -> ROW_HELP[k]?.let { getString(it) } ?: placedAt[k]?.state?.help
             }
         }
         // Choices show side by side (or under the title when long); the row's value is the picked one's name.
         val choices = mapOf(
             R.string.theme to listOf(R.string.theme_light to R.drawable.ms_light_mode, R.string.theme_dark to R.drawable.ms_dark_mode,
                 R.string.theme_wallpaper to R.drawable.ms_wallpaper, R.string.theme_auto to R.drawable.ms_routine).map { (s, i) -> getString(s) to i },
-            R.string.glass to listOf(R.string.off, R.string.glass_frosted, R.string.glass_clear).map { getString(it) to null },
+            R.string.glass to listOfNotNull(R.string.off, R.string.glass_frosted, R.string.glass_clear.takeIf { CLEAR in glassSpecs }).map { getString(it) to null },
             R.string.sort_apps to listOf(R.string.manual, R.string.most_used).map { getString(it) to null },
             R.string.app_names to listOf(R.string.on_focus, R.string.always, R.string.never).map { getString(it) to null },
-            R.string.row_size to ROW_SIZES.values.map { getString(it.first) to null },
+            R.string.row_size to sizes.map { getString(ROW_SIZES.getValue(it).first) to null },
             R.string.app_rows to listOf(getString(R.string.all), "1", "2", "3", "4").map { it to null },
             R.string.row_position to ROW_ALIGN.values.map { getString(it.first) to null },
             R.string.show_row to ROW_SHOW.values.map { getString(it) to null },
@@ -608,14 +632,15 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
             R.string.isl_privacy to CUE_PRIVACY_NAMES.map { getString(it) to null },
             R.string.clock_style to CLOCK_STYLES.values.map { getString(it) to null },
             R.string.clock_size to CLOCK_SIZES.values.map { getString(it) to null },
-        )
+        ) + placed.associate { p -> p.key to p.state.labels.map { it to null } }
         val styles = keys.map { k ->
+            if (k in headers) return@map RowStyle(header = true)
             val cost = k == R.string.smooth_volume && prefs.getBoolean("smooth_volume", false)
             val volumeNote = if (prefs.getBoolean(HomeOverride.RECENT_PREVIEWS, false) && Build.VERSION.SDK_INT >= 30)
                 R.string.smooth_volume_preview_pause else R.string.smooth_volume_cost
-            RowStyle(ROW_ICONS[k], sub = if (cost) getString(volumeNote) else null, choices = choices[k].takeIf { !plain },
-                help = help(k), area = SECTION_AREAS[section.first], art = ROW_ART[k].takeIf { !plain },
-                dim = getString(R.string.glass_clear).takeIf { k == R.string.glass && currentWallpaper().startsWith("video:") },
+            RowStyle(ROW_ICONS[k] ?: placedAt[k]?.icon, sub = if (cost) getString(volumeNote) else null, choices = choices[k].takeIf { !plain },
+                help = help(k), area = SECTION_AREAS[section.first], art = (ROW_ART[k] ?: placedAt[k]?.art).takeIf { !plain },
+                enabled = k != R.string.theme_reset || canReset(homePack.states, homePack.values),
                 // Without the adb permission, Home opens Plume is switched on in Android's Accessibility screen.
                 ext = k == R.string.home_button && !homeServiceOn() && checkSelfPermission(WRITE_SECURE) != PackageManager.PERMISSION_GRANTED)
         }
@@ -626,7 +651,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
     }
     val sectionRow = { key: Int ->
         val (k, value, keys) = sections.first { it.first == key }
-        Triple(k, page(getString(k), "›") { renderSettings(keys.first(::showPropertyRow)) }, RowStyle(if (plain && k == R.string.section_style) R.drawable.ms_contrast else SECTION_ICONS[k], value.takeIf { !plain }, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
+        Triple(k, page(getString(k), "›") { renderSettings(keys.first(::showPropertyRow)) }, RowStyle(SECTION_ICONS[k], value.takeIf { !plain }, help = ROW_HELP[k]?.let { getString(it) }, area = SECTION_AREAS[k]))
     }
     val group = { text: Int -> Triple(-1, page(getString(text)) {}, RowStyle(header = true)) }
     val wall = currentWallpaper()
@@ -636,7 +661,7 @@ internal fun MainActivity.renderSettings(at: Int = 0) {
                 RowStyle(R.drawable.ms_home, getString(R.string.finish_setup_value), help = getString(R.string.help_finish_setup)))) +
         Triple(WALLPAPER_CARD, page(getString(R.string.wallpaper), wallpaperName(wall)) { pickWallpaper(dark) },
             RowStyle(R.drawable.ms_wallpaper, thumb = (wall to dark).takeIf { !plain }, help = getString(R.string.help_wallpaper), area = AREA_ALL, hero = !plain)) +
-        (if (!plain) emptyList() else ownRows.map { k ->
+        (if (!plain) listOf(sectionRow(R.string.section_theme)) else ownRows.map { k ->
             Triple(k, page(rows[k]!!.first, "›", rows[k]!!.third), RowStyle(ROW_ICONS[k], help = getString(if (k == R.string.theme_pack) R.string.help_themes else R.string.help_theme_settings), area = AREA_ALL))
         }) +
         group(R.string.group_home_screen) +

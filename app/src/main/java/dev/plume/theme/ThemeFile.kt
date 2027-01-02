@@ -492,12 +492,12 @@ internal object ThemeFile {
             return result
         }
 
-        /** The id of a definition's node would repeat at each use, so the use gives it. */
+        /** The id of a definition's node would repeat at each use, so the use gives it. An app group's id names the group, not a node. */
         private fun noId(json: Any?, path: String) {
             when (json) {
                 is JSONObject -> for (key in json.keys()) {
                     if (key == "id") fail("$path.id: a definition has no id, the use gives it")
-                    noId(json.get(key), "$path.$key")
+                    if (key != "groups") noId(json.get(key), "$path.$key")
                 }
                 is JSONArray -> for (i in 0 until json.length()) noId(json.get(i), "$path[$i]")
             }
@@ -1170,7 +1170,7 @@ internal object ThemeFile {
                 // A setting only applies while the other settings in the same condition hold.
                 val settingTests = wanted.keys.filter(isSetting)
                 for (name in settingTests) {
-                    if (settingTests.all { it == name || values[it] == wanted[it] } && states.any { it.name == name && it.title != null }) used += name
+                    if (settingTests.all { it == name || values[it] == wanted[it] }) used += name
                 }
                 if (!wanted.all { (name, value) -> !isSetting(name) || values[name] == value }) continue
                 val rest = wanted.filterKeys { !isSetting(it) }
