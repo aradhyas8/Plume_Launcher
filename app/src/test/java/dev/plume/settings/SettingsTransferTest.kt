@@ -3,6 +3,7 @@ package dev.plume.settings
 import android.content.SharedPreferences
 import dev.plume.FakePrefs
 import dev.plume.home.ICON_STYLE_KEYS
+import dev.plume.home.ShowRows
 import dev.plume.home.autoAddApps
 import dev.plume.home.inRow
 import java.lang.reflect.Proxy
@@ -141,7 +142,7 @@ class SettingsTransferTest {
 
     @Test fun themeSettingsTravelWithTheBackup() {
         val out = SettingsTransfer.portable(mapOf("theme_set.sample.size" to "small", "theme_set.x" to "y", "theme_pack" to "sample"))
-        assertEquals(mapOf("theme_set.sample.size" to "small"), out)
+        assertEquals(mapOf("theme_set.sample.size" to "small", "theme_pack" to "sample"), out)
         for (bad in listOf(mapOf("theme_set.sample.size" to "Big Size"), mapOf("theme_set.sample.size" to 3)))
             assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(bad) }
         assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate((0..200).associate { "theme_set.p.s$it" to "v" }) }
@@ -153,6 +154,23 @@ class SettingsTransferTest {
         assertEquals("small", stored["theme_set.sample.size"])
         assertFalse(stored.containsKey("theme_set.sample.look"))
         assertFalse(stored.containsKey("theme_set.rail.size"))
+    }
+
+    @Test fun themeGroupingShowsAndCueTravelAndAnOldBackupKeepsThem() {
+        val all = mapOf("theme_pack" to "sample", "cards_rows" to ShowRows.BY_TITLE, "ch_flip" to setOf("com.a/News"), "hidden_watch" to setOf("com.a/Show one"),
+            "isl_on" to false, "isl_idle" to 0L, "isl_alert_ms" to 4_000L, "isl_alert_off" to setOf("com.a"), "isl_alert_privacy" to "app")
+        assertEquals(all, SettingsTransfer.portable(all))
+        assertEquals(all, restoreRow(mapOf("theme" to "dark"), emptySet(), all).filterKeys { it in all })
+        // A new backup always names its theme: what it does not have goes back to the default.
+        assertEquals(mapOf("theme_pack" to "other"), restoreRow(mapOf("theme_pack" to "other"), emptySet(), all).filterKeys { it in all })
+        for (bad in listOf(mapOf("theme_pack" to "../x"), mapOf("isl_idle" to 5L), mapOf("cards_rows" to "all"), mapOf("ch_flip" to setOf("a\u0000"))))
+            assertThrows(IllegalArgumentException::class.java) { SettingsTransfer.validate(bad) }
+    }
+
+    @Test fun oneOddAlertAppOrManyHiddenShowsDoNotStopABackup() {
+        val out = SettingsTransfer.portable(mapOf("isl_alert_off" to setOf("android", "com.a"), "hidden_watch" to (0..600).map { "com.a/$it" }.toSet()))
+        assertEquals(setOf("com.a"), out["isl_alert_off"])
+        assertEquals(512, (out["hidden_watch"] as Set<*>).size)
     }
 
     @Test fun oldBackupWithoutThemeSettingsStillLoads() {

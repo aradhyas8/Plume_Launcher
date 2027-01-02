@@ -462,7 +462,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val rootChildren = main { root.childCount }
         val oldContent = main { home.layout.content }
         val oldParts = main { home.parts!! }
-        runner.runOnMainSync { home.openLauncherSettings(R.string.theme) }
+        runner.runOnMainSync { home.openLauncherSettings(R.string.theme_pack) }
         await("Settings did not open") { home.settingsScrim.visibility == View.VISIBLE }
         val pageTitle = context.getString(R.string.theme_settings)
         val row = main {
@@ -470,7 +470,7 @@ class ThemePartsCheck(private val runner: Instrumentation) {
             while (v != null && v.parent !== home.settingsList) v = v.parent as? View
             v
         }
-        checkNotNull(row) { "Atlas: Style has no Theme settings row" }
+        checkNotNull(row) { "Atlas: Theme has no Theme settings row" }
         key(KeyEvent.KEYCODE_DPAD_CENTER, on = row)
         await("Atlas theme settings page did not open") {
             home.settingsScrim.visibility == View.VISIBLE && home.findViewById<TextView>(R.id.settingsTitle).text.toString() == pageTitle
@@ -780,14 +780,14 @@ class ThemePartsCheck(private val runner: Instrumentation) {
         val oldContent = main { home.layout.content }
         val at = main { home.focusRef(home.currentFocus) }
         val pageTitle = context.getString(R.string.theme_settings)
-        runner.runOnMainSync { home.openLauncherSettings(R.string.theme) }
+        runner.runOnMainSync { home.openLauncherSettings(R.string.theme_pack) }
         await("Settings did not open") { home.settingsScrim.visibility == View.VISIBLE && home.currentFocus?.parent === home.settingsList }
         val row = main {
             var v: View? = findText(home.settingsList, pageTitle)
             while (v != null && v.parent !== home.settingsList) v = v.parent as? View
             v
         }
-        checkNotNull(row) { "$pack: Style has no Theme settings row" }
+        checkNotNull(row) { "$pack: Theme has no Theme settings row" }
         key(KeyEvent.KEYCODE_DPAD_CENTER, on = row)
         await("Theme settings page did not open") {
             home.settingsScrim.visibility == View.VISIBLE &&

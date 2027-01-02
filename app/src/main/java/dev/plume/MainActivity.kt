@@ -1372,7 +1372,7 @@ class MainActivity : Activity() {
     internal class RowStyle(val icon: Int? = null, val sub: String? = null, val choices: List<Pair<String, Int?>>? = null,
                            val thumb: Pair<String, Boolean>? = null, val help: String? = null, val area: Int? = null,
                            val art: String? = null, val ext: Boolean = false, val header: Boolean = false, val hero: Boolean = false,
-                           val dim: String? = null, val logo: String? = null, val enabled: Boolean = true, val lead: Drawable? = null)
+                           val logo: String? = null, val enabled: Boolean = true, val lead: Drawable? = null)
 
     // Settings colours, one set for each surface (dark or light, solid or glass), live on [Look] (see [Look.ink]).
 
@@ -1901,7 +1901,7 @@ class MainActivity : Activity() {
         const val AREA_SHOWS = 3
         /** The part of the home screen each section changes, lit by the spotlight; other sections dim it all. */
         val SECTION_AREAS = mapOf(
-            R.string.section_style to AREA_ALL, R.string.section_clock_weather to AREA_CLOCK,
+            R.string.section_style to AREA_ALL, R.string.section_theme to AREA_ALL, R.string.section_clock_weather to AREA_CLOCK,
             R.string.section_app_row to AREA_APPS, R.string.bottom_row to AREA_SHOWS,
         )
         /** Main-list key of the wallpaper card; the keys that open the wallpaper page. */
@@ -1910,12 +1910,12 @@ class MainActivity : Activity() {
         /** Rows whose choices are drawn as pictures (see OptionArt). */
         val ROW_ART = mapOf(R.string.row_size to "size", R.string.row_position to "position")
         val ROW_ICONS = mapOf(
-            R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.theme_settings to R.drawable.ic_tune, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
+            R.string.theme to R.drawable.ms_contrast, R.string.theme_pack to R.drawable.ms_palette, R.string.theme_settings to R.drawable.ic_tune, R.string.theme_reset to R.drawable.ms_restart_alt, R.string.edit_top_bar to R.drawable.ms_edit, R.string.glass to R.drawable.ms_blur_on, R.string.app_animations to R.drawable.ms_open_in_full,
             R.string.edit_apps_row to R.drawable.ms_swap_horiz, R.string.apps_in_row to R.drawable.ms_checklist, R.string.sort_apps to R.drawable.ms_sort,
             R.string.auto_add_apps to R.drawable.ms_apps,
             R.string.icon_style to R.drawable.ms_apps, R.string.icon_pack to R.drawable.ms_apps, R.string.row_size to R.drawable.ms_format_size, R.string.app_rows to R.drawable.ms_view_carousel, R.string.app_names to R.drawable.ms_label,
             R.string.row_position to R.drawable.ms_format_align_left,
-            R.string.show_row to R.drawable.ms_visibility, R.string.apps_when_hidden to R.drawable.ms_vertical_align_bottom, R.string.row_name to R.drawable.ms_edit,
+            R.string.show_row to R.drawable.ms_visibility, R.string.apps_when_hidden to R.drawable.ms_vertical_align_bottom, R.string.row_name to R.drawable.ms_edit, R.string.cards_rows to R.drawable.ms_video_library,
             R.string.show_icons to R.drawable.ms_badge, R.string.cw_apps to R.drawable.ms_widgets, R.string.cw_channels to R.drawable.ms_podcasts,
             R.string.restore_hidden to R.drawable.ms_visibility_off,
             R.string.clock_style to R.drawable.ms_schedule, R.string.clock_size to R.drawable.ms_format_size,
@@ -1932,14 +1932,14 @@ class MainActivity : Activity() {
             R.string.isl_update_row to R.drawable.ms_system_update,
         )
         val SECTION_ICONS = mapOf(
-            R.string.section_style to R.drawable.ms_palette, R.string.section_clock_weather to R.drawable.ms_partly_cloudy_day,
+            R.string.section_style to R.drawable.ms_contrast, R.string.section_theme to R.drawable.ms_palette, R.string.section_clock_weather to R.drawable.ms_partly_cloudy_day,
             R.string.section_app_row to R.drawable.ms_view_carousel, R.string.bottom_row to R.drawable.ms_video_library,
             R.string.section_screensaver to R.drawable.ms_bedtime, R.string.section_remote_home to R.drawable.ms_settings_remote,
             R.string.isl_section to R.drawable.ms_widgets,
         )
         /** The help line shown at the bottom of Plume settings while a row is selected. */
         val ROW_HELP = mapOf(
-            R.string.section_style to R.string.help_style, R.string.section_clock_weather to R.string.help_clock_weather,
+            R.string.section_style to R.string.help_style, R.string.section_theme to R.string.help_section_theme, R.string.theme_reset to R.string.help_theme_reset, R.string.edit_top_bar to R.string.help_edit_top_bar, R.string.section_clock_weather to R.string.help_clock_weather,
             R.string.theme to R.string.help_theme, R.string.theme_settings to R.string.help_theme_settings, R.string.glass to R.string.help_glass, R.string.app_animations to R.string.help_app_animations,
             R.string.app_names to R.string.help_app_names, R.string.row_position to R.string.help_row_position, R.string.show_row to R.string.help_show_row,
             R.string.clock_style to R.string.help_clock_style, R.string.clock_size to R.string.help_clock_size, R.string.weather to R.string.help_weather, R.string.weather_units to R.string.help_units, R.string.screensaver to R.string.help_screensaver_pick,

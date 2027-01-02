@@ -3,7 +3,10 @@ package dev.plume.settings
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.AtomicFile
+import dev.plume.cue.CUE_ALERT_TIMES
+import dev.plume.cue.CUE_IDLES
 import dev.plume.home.ClockFormat
+import dev.plume.home.ShowRows
 import dev.plume.theme.ThemeFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -28,12 +31,22 @@ internal object SettingsTransfer {
         "clock_style" to setOf("light", "bold", "serif"),
         "weather" to setOf("off", "c", "f"),
         "wx_unit" to setOf("c", "f"),
+        "cards_rows" to setOf(ShowRows.MIXED, ShowRows.BY_TITLE, ShowRows.PER_CHANNEL),
+        "isl_alert_privacy" to setOf("full", "app", "hidden"),
     )
     // Backups record the source TV's apps and defaults so row_hidden keeps its meaning on another TV.
-    private val switches = setOf("glass", "colour_icons", "app_anim", "row_drop", "cw_colour", "geo_manual", "extras_moved", "all_apps_mobile", "auto_add_apps")
+    private val switches = setOf("glass", "colour_icons", "app_anim", "row_drop", "cw_colour", "geo_manual", "extras_moved", "all_apps_mobile", "auto_add_apps",
+        "isl_on", "isl_music", "isl_alerts", "isl_sports", "isl_wx_rain", "isl_update")
+    private val times = mapOf("isl_idle" to CUE_IDLES, "isl_alert_ms" to CUE_ALERT_TIMES)
+    // Shows by "package/title" and channels by "package/name": free text, so only their number and length are checked.
+    private val showKeys = setOf("ch_flip", "hidden_watch")
+    private fun showKey(key: String) = key.length <= 512 && '\u0000' !in key
+    /** Keys that backups before 1.9 do not have: such a backup, which has no theme_pack, leaves the TV its own values. */
+    private val later = setOf("cards_rows", "isl_alert_privacy", "isl_on", "isl_music", "isl_alerts", "isl_sports", "isl_wx_rain", "isl_update",
+        "isl_alert_off", "theme_pack") + times.keys + showKeys
     private val clockFormats = ClockFormat.entries.associateBy { it.key }
     private val keys = choices.keys + switches + clockFormats.keys + setOf("order", "row_hidden", "row_extras", "row_apps", "cw_off", "row_name", "top_bar",
-        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack", "app_groups")
+        "wp_every", "geo_city", "geo_lat", "geo_lon", "icon_pack", "app_groups") + later
     // A theme's own settings: theme_set.<pack>.<state>, the value is a word of the theme file.
     private val themeKey = Regex("theme_set\\.${ThemeFile.ID.pattern}\\.${ThemeFile.ID.pattern}")
     private const val THEME_KEYS = 200
@@ -49,6 +62,10 @@ internal object SettingsTransfer {
         // HDMI identifiers and automatic location results belong to this TV.
         (values["order"] as? String)?.let { order -> values["order"] = order.split(',').filter { pkg.matches(it) }.joinToString(",") }
         (values["row_hidden"] as? Set<*>)?.let { hidden -> values["row_hidden"] = hidden.filterIsInstance<String>().filter { pkg.matches(it) }.toSet() }
+        // One odd entry, such as the system package "android", must not stop the whole backup.
+        fun keep(key: String, ok: (String) -> Boolean) { (values[key] as? Set<*>)?.let { set -> values[key] = set.filterIsInstance<String>().filter(ok).take(512).toSet() } }
+        keep("isl_alert_off", pkg::matches)
+        for (key in showKeys) keep(key, ::showKey)
         if (values["geo_manual"] != true) for (key in listOf("geo_city", "geo_lat", "geo_lon")) values.remove(key)
         return validate(values)
     }
@@ -65,6 +82,15 @@ internal object SettingsTransfer {
                 key in switches -> { require(value is Boolean) { "Invalid $key" }; value }
                 themeKey.matches(key) -> { require(value is String && ThemeFile.ID.matches(value)) { "Invalid $key" }; value }
                 key == "icon_pack" -> { require(value is String && value.length <= 255 && pkg.matches(value)) { "Invalid $key" }; value }
+                key in times -> {
+                    require(value is Number && value.toLong() in times.getValue(key)) { "Invalid $key" }
+                    value.toLong()
+                }
+                key in showKeys -> {
+                    require(value is Collection<*> && value.size <= 512 && value.all { it is String && showKey(it) }) { "Invalid $key" }
+                    value.filterIsInstance<String>().toSet()
+                }
+                key == "theme_pack" -> { require(value is String && ThemeFile.ID.matches(value)) { "Invalid $key" }; value }
                 key in clockFormats -> {
                     require(value is String && clockFormats.getValue(key).accepts(value)) { "Invalid $key" }
                     value
@@ -80,7 +106,7 @@ internal object SettingsTransfer {
                     require(value is Number && value.toDouble() in setOf(1.0, 5.0, 10.0, 15.0, 30.0, 60.0, 1440.0, 10080.0, 43200.0)) { "Invalid $key" }
                     value.toInt()
                 }
-                key in setOf("row_hidden", "row_extras", "row_apps", "cw_off") -> {
+                key in setOf("row_hidden", "row_extras", "row_apps", "cw_off", "isl_alert_off") -> {
                     require(value is Collection<*> && value.size <= 512 && value.all { it is String && pkg.matches(it) }) { "Invalid $key" }
                     value.filterIsInstance<String>().toSet()
                 }
@@ -180,9 +206,9 @@ internal object SettingsTransfer {
             }
         valid["extras_moved"] = true
         val before = prefs.all.filterKeys { known(it) || it == "geo_time" || it == "wx_time" }
-        fun write(values: Map<String, *>): Boolean {
+        fun write(values: Map<String, *>, exact: Boolean): Boolean {
             val edit = prefs.edit()
-            (keys + setOf("geo_time", "wx_time") + prefs.all.keys.filter(themeKey::matches)).forEach { edit.remove(it) }
+            (keys.filter { exact || it !in later } + setOf("geo_time", "wx_time") + prefs.all.keys.filter(themeKey::matches)).forEach { edit.remove(it) }
             for ((key, value) in values) when (value) {
                 is String -> edit.putString(key, value)
                 is Boolean -> edit.putBoolean(key, value)
@@ -193,8 +219,8 @@ internal object SettingsTransfer {
             }
             return edit.commit()
         }
-        if (!write(valid)) {
-            val restored = write(before)
+        if (!write(valid, exact = "theme_pack" in valid)) {
+            val restored = write(before, exact = true)
             throw IOException(if (restored) "Cannot save settings" else "Cannot save or restore settings")
         }
     }

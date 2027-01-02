@@ -3,6 +3,7 @@ package dev.plume.settings
 import android.content.SharedPreferences
 import android.util.Log
 import dev.plume.MainActivity
+import dev.plume.MainActivity.Companion.ROW_SIZES
 import dev.plume.MainActivity.RowStyle
 import dev.plume.R
 import dev.plume.home.ICONS
@@ -104,10 +105,41 @@ internal fun Uses.weatherRows() = clock || weather
 /** The section is worth showing when any of its rows is. */
 internal fun Uses.clockSection() = formats() || weatherRows()
 
+/** Classic's own settings that stand among Plume's rows (renderSettings places them): the icon and the kind of pictures (see OptionArt). */
+private val CLASSIC_ROWS = mapOf(
+    "layout" to (R.drawable.ms_widgets to "layout"), "shape" to (R.drawable.ms_widgets to "shape"), "spacing" to (R.drawable.ms_swap_horiz to "spacing"),
+    "focus" to (R.drawable.ms_open_in_full to null), "rows" to (R.drawable.ms_view_carousel to "rows"),
+    "clockLook" to (R.drawable.ms_schedule to null), "clockPos" to (R.drawable.ms_format_align_left to "position"),
+)
+
+/** True when the theme's settings stand among Plume's own rows and it has no page of its own. */
+internal fun MainActivity.settingsPlaced() = homePack.id == "classic"
+
+/** A setting of the theme as a row of a section: [key] finds it again after Home is read anew. */
+internal class PlacedRow(val key: Int, val state: State, val value: String, val icon: Int, val art: String?)
+
+/** Classic's settings that do something in the layout on screen. */
+internal fun MainActivity.placedRows(): List<PlacedRow> = if (!settingsPlaced()) emptyList() else
+    homePack.states.settings().mapIndexedNotNull { i, s ->
+        val (icon, art) = CLASSIC_ROWS[s.name] ?: return@mapIndexedNotNull null
+        if (s.name !in homePack.usedSettings) null else PlacedRow(-1 - i, s, homePack.values[s.name] ?: s.values.first(), icon, art)
+    }
+
+internal fun MainActivity.stepPlaced(row: PlacedRow, dir: Int) =
+    changeSetting(settingsAfter(homePack.states, chosenSettings(), row.state.name, row.state.stepped(row.value, dir)), row.key)
+
+internal fun MainActivity.resetTheme(reopenAt: Int) = changeSetting(emptyMap(), reopenAt)
+
+/** The sizes the layout on screen has room for. */
+internal fun MainActivity.rowSizes(): List<String> = ROW_SIZES.keys.toList().let {
+    if (settingsPlaced() && homePack.values["layout"] in setOf("centred", "appsOnly")) it - "largest" else it
+}
+
 /** The page of the theme's own settings. [at] is -1 for the first row, -2 for the second..., the last is Reset. */
 internal fun MainActivity.showThemeSettings(at: Int) {
+    if (settingsPlaced()) return renderSettings(R.string.theme_pack)
     val states = homePack.states.settings().filter { it.name in homePack.usedSettings }
-    lastSettings = R.string.section_style
+    lastSettings = if (homePack.floatSettings) R.string.section_style else R.string.section_theme
     // Left and Right step a setting either way, OK forward; the page reopens on the row that changed.
     val step = { i: Int, d: Int ->
         val s = states[i]
@@ -123,7 +155,7 @@ internal fun MainActivity.showThemeSettings(at: Int) {
     val styles = states.mapIndexed { i, s ->
         RowStyle(s.icon?.let(ICONS::get), choices = s.choices().takeIf { !off[i] && !homePack.floatSettings }, enabled = !off[i], help = s.help)
     } + RowStyle(R.drawable.ms_restart_alt.takeIf { homePack.floatSettings }, enabled = canReset(homePack.states, homePack.values))
-    showPage(getString(R.string.theme_settings), rows, -at - 1, steps = steps, styles = styles, crumb = getString(R.string.section_style)) {
+    showPage(getString(R.string.theme_settings), rows, -at - 1, steps = steps, styles = styles, crumb = getString(if (homePack.floatSettings) R.string.section_style else R.string.section_theme)) {
         renderSettings(R.string.theme_settings)
     }
 }
@@ -179,7 +211,9 @@ internal fun sharedSourceOf(row: Int): SharedSource? = SharedSource.entries.firs
 internal fun MainActivity.readsShared(source: String?): Boolean =
     source != null && homePack.states.any { it.from == source }
 
-internal fun MainActivity.readsSharedRow(row: Int): Boolean = readsShared(sharedSourceOf(row)?.source)
+/** Whether a part on screen follows the Plume setting of [row]. */
+internal fun MainActivity.readsSharedRow(row: Int): Boolean =
+    sharedSourceOf(row)?.source.let { source -> source != null && homePack.states.any { it.from == source && it.name in homePack.usedSettings } }
 
 /** Plume's own settings that a theme state may read with `from`; reads no views, so it also works before Home is built. */
 internal fun MainActivity.sharedSettings(): Map<String, String> =

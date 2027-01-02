@@ -21,6 +21,8 @@ import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ScrollView
 import dev.plume.home.App
+import dev.plume.home.Cards
+import dev.plume.home.Prog
 import dev.plume.home.fitAcross
 import dev.plume.home.isBannerStyle
 import dev.plume.home.shareWidth
@@ -54,6 +56,9 @@ class LayoutFitCheck(private val runner: Instrumentation) {
     companion object {
         val DISPLAYS = listOf(Display(1280, 720, 213), Display(1920, 1080, 320), Display(1920, 1080, 240))
         val STYLES = listOf("mono", "banner")
+        /** Tiles across Home in Classic, for Standard, Large and Largest. */
+        val ACROSS = mapOf("classic" to listOf(8, 6, 4), "square" to listOf(9, 7, 5), "round" to listOf(9, 7, 5), "wide" to listOf(6, 5, 4), "banner" to listOf(8, 6, 4))
+        val CENTRED_ACROSS = mapOf("classic" to listOf(6, 4), "square" to listOf(7, 5), "round" to listOf(7, 5), "wide" to listOf(4, 3), "banner" to listOf(6, 4))
         private const val APPS = 24
         private const val APPS_GROWN = 48
         private const val CARDS = 8
@@ -74,7 +79,19 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         // Rail's 212 dp sidebar: 64 dp tiles in 72 dp lines, or Standard 16:9 banners (existing row size rule).
         if (pack == "rail") (if (style == "banner") 94 to 53 else 212 to 72) else null
 
-    fun run() = with(runner) {
+    fun run() = onFixtures { prefs ->
+        // The debug build also carries the sample themes board, desk and harbor; ThemePartsCheck and ThemeFocusCheck cover those.
+        val packs = runner.targetContext.assets.list("themes").orEmpty().sorted().filter { it != "board" && it != "desk" && it != "harbor" }
+        check(packs.containsAll(listOf("classic", "rail", "wall"))) { "Expected classic, rail and wall packs, found $packs" }
+        for (display in DISPLAYS) {
+            setDisplay(display)
+            for (style in STYLES) for (pack in packs) combination(pack, style, display, prefs)
+        }
+        for (pack in packs) resize(pack, prefs)
+    }
+
+    /** Runs [body] and then puts back the display, the prefs and the app cache; fails with everything [fail] collected. */
+    private fun onFixtures(body: (SharedPreferences) -> Unit) = with(runner) {
         ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
             "pm grant ${targetContext.packageName} android.permission.READ_TV_LISTINGS")).use { it.readBytes() }
         val prefs = targetContext.getSharedPreferences("home", Context.MODE_PRIVATE)
@@ -82,18 +99,11 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         val savedCache = appCache.get(null)
         val savedSize = shell("wm size").lines().firstOrNull { it.startsWith("Override size:") }?.substringAfter(":")?.trim()
         val savedDensity = shell("wm density").lines().firstOrNull { it.startsWith("Override density:") }?.substringAfter(":")?.trim()
-        // The debug build also carries the sample themes board, desk and harbor; ThemePartsCheck and ThemeFocusCheck cover those.
-        val packs = targetContext.assets.list("themes").orEmpty().sorted().filter { it != "board" && it != "desk" && it != "harbor" }
-        check(packs.containsAll(listOf("classic", "rail", "wall"))) { "Expected classic, rail and wall packs, found $packs" }
         shell("rm -rf $SHOTS")
         shell("mkdir -p $SHOTS")
         val began = SystemClock.uptimeMillis()
         try {
-            for (display in DISPLAYS) {
-                setDisplay(display)
-                for (style in STYLES) for (pack in packs) combination(pack, style, display, prefs)
-            }
-            for (pack in packs) resize(pack, prefs)
+            body(prefs)
         } finally {
             runOnMainSync { appCache.set(null, savedCache) }
             shell(if (savedSize != null) "wm size $savedSize" else "wm size reset")
@@ -112,8 +122,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
                 }
             }.commit()
         }
-        Log.i("LayoutFit", "${packs.size} packs x ${STYLES.size} styles x ${DISPLAYS.size} displays in " +
-            "${(SystemClock.uptimeMillis() - began) / 1000} s, ${failures.size} failures")
+        Log.i("LayoutFit", "done in ${(SystemClock.uptimeMillis() - began) / 1000} s, ${failures.size} failures")
         check(failures.isEmpty()) { "LayoutFit ${failures.size} failures:\n" + failures.joinToString("\n") }
     }
 
@@ -158,6 +167,79 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         }
     }
 
+    /**
+     * Classic's promise in each Home layout: as many whole tiles as the layout has room for, never a cut one, clear of
+     * the clock and the shows, with few apps, one more than fit, and many. Every layout meets two or three tiles, and the
+     * sizes and spacings in turn; [every] is all of them (about 20 minutes, run it by hand after a change of the tile sizes).
+     */
+    fun classicLayouts(every: Boolean = false) = onFixtures { prefs ->
+        setDisplay(DISPLAYS[1])
+        val sizes = listOf("standard", "large", "largest")
+        val spacings = listOf("normal", "tight", "airy")
+        for ((l, layout) in listOf("classic", "two", "showsFirst", "split", "wallpaper", "appsOnly", "centred").withIndex())
+            for ((t, tile) in ACROSS.keys.withIndex()) for ((i, size) in sizes.withIndex()) for ((s, spacing) in spacings.withIndex()) {
+                if (!every && ((l + t) % 2 != 0 || i != (l + t) % 3 || s != (l + t + t / 3) % 3)) continue
+                val room = if (layout == "centred" || layout == "appsOnly") minOf(i, 1) else i // no room for Largest there
+                val across = (if (layout == "centred") CENTRED_ACROSS else ACROSS).getValue(tile)[room]
+                val rows = if (layout == "appsOnly" || layout == "two" && (i == 0 || i == 1 && tile == "banner")) 2 else 1
+                classicLayout(layout, tile, size, spacing, across, rows, prefs)
+            }
+    }
+
+    private fun classicLayout(layout: String, tile: String, size: String, spacing: String, across: Int, rows: Int, prefs: SharedPreferences) {
+        label = "$layout/$tile/$size/$spacing"
+        val before = failures.size
+        var live: MainActivity? = null
+        try {
+            val set = mapOf("layout" to (if (layout == "two") "classic" else layout), "rows" to (if (layout == "two") "two" else "one"),
+                "shape" to (if (tile == "banner") "classic" else tile), "spacing" to spacing)
+            prefs.edit().putString("row_size", size).apply { set.forEach { (k, v) -> putString("theme_set.classic.$k", v) } }.commit()
+            live = start("classic", if (tile == "banner") "banner" else "mono", prefs)
+            val home = live
+            // Wallpaper keeps its shows below the screen until Down.
+            if (layout != "wallpaper") runner.runOnMainSync {
+                home.homeCards.showWatchNext(Cards(emptyList(), null, List(CARDS) { Prog("Fixture $it", "", 50, null, null, "dev.plume.test.card$it") }))
+            }
+            for (count in listOfNotNull(3.takeIf { layout == "centred" }, across * rows + 1, APPS)) {
+                seedApps(home, count)
+                focusApp(home, 0, "first of $count")
+                settled(home, "first of $count")
+                checkComponents(home, "$count apps")
+                checkWindow(home, "$count apps", minOf(count, across * rows), centred = layout == "centred" && count <= across)
+                focusApp(home, count - 1, "app $count")
+                val r = settled(home, "app $count")
+                runner.runOnMainSync { checkFocused(home, "app $count", r, checkNotNull(home.layout.appScroll)) }
+                if (rows == 1) checkWindow(home, "app $count focused", minOf(count, across), centred = false)
+            }
+        } catch (e: Throwable) {
+            fail("aborted: ${e.message}")
+        } finally {
+            if (failures.size > before) screencap()
+            live?.let { l ->
+                runner.runOnMainSync { if (!l.isDestroyed) l.finish() }
+                runner.waitForIdleSync()
+            }
+        }
+    }
+
+    /** [whole] tiles are in the apps box, all the same width, none is cut by its edge, and in the middle when [centred]. */
+    private fun checkWindow(live: MainActivity, state: String, whole: Int, centred: Boolean) = runner.runOnMainSync {
+        val scroll = checkNotNull(live.layout.appScroll) { "no app scroller" }
+        val host = checkNotNull(live.homeApps.host) { "no apps host" }
+        // Laid-out places: the focused tile is drawn larger than its place.
+        val x = drawn(host).let { it.left to it.top }
+        val tiles = (0 until host.childCount).map { host.getChildAt(it) }.map { Rect(x.first + it.left, x.second + it.top, x.first + it.right, x.second + it.bottom) }
+        val box = box(scroll)
+        val near = Rect(box).apply { inset(-2, -2) }
+        val inside = tiles.filter { near.contains(it) }
+        val cut = tiles.filter { Rect.intersects(it, box) && !near.contains(it) }
+        if (inside.size != whole) fail("$state: expected $whole whole tiles, actual ${inside.size} in $box, first ${tiles.first()}")
+        if (cut.isNotEmpty()) fail("$state: a tile is cut: $cut in $box")
+        if (tiles.maxOf { it.width() } - tiles.minOf { it.width() } > 1) fail("$state: tile widths differ: ${tiles.map { it.width() }.distinct()}")
+        val middle = (tiles.first().left + tiles.last().right) / 2
+        if (centred && abs(middle - live.window.decorView.width / 2) > 2) fail("$state: expected the row in the middle, actual $middle")
+    }
+
     // --- Setup -------------------------------------------------------------------------------------------------
 
     private fun shell(command: String): String =
@@ -190,7 +272,7 @@ class LayoutFitCheck(private val runner: Instrumentation) {
         }
         await("Home did not gain focus") { live.hasWindowFocus() }
         awaitValue("apps did not load") { onMain { live.homeApps.host?.childCount?.takeIf { it > 0 } } }
-        await("initial cards refresh did not settle") { live.homeCards.watchKey != null }
+        await("initial cards refresh did not settle") { live.layout.watchScroll == null || live.homeCards.watchKey != null }
         val drained = CountDownLatch(1)
         live.io.execute { drained.countDown() }
         check(drained.await(5, TimeUnit.SECONDS)) { "onResume cards refresh did not drain" }

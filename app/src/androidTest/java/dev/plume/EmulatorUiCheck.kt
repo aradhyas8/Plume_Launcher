@@ -483,27 +483,25 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             onMain { name = themesPage?.currentFocus?.contentDescription?.toString() }
             return name
         }
-        // The Themes row in Style, with focus on it (the page's Back must land here).
+        // The Change theme row in Theme, with focus on it (the page's Back must land here).
         fun openThemesRow() {
             runner.runOnMainSync { live.findViewById<View>(R.id.launcherSettings).performClick() }
             await("Settings did not open for the picker") { live.findViewById<View>(R.id.settingsScrim).isShown }
-            val styleRow = AtomicReference<View?>()
+            val themeRow = AtomicReference<View?>()
             runner.runOnMainSync {
-                val row = checkNotNull(rowWithText(live.getString(R.string.section_style))) {
-                    "Style section row not found in Settings"
+                val row = checkNotNull(rowWithText(live.getString(R.string.section_theme))) {
+                    "Theme section row not found in Settings"
                 }
-                styleRow.set(row)
-                check(row.requestFocus()) { "Style section row did not take focus" }
+                themeRow.set(row)
+                check(row.requestFocus()) { "Theme section row did not take focus" }
             }
-            await("Style section row did not take focus") { live.currentFocus === styleRow.get() }
+            await("Theme section row did not take focus") { live.currentFocus === themeRow.get() }
             runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
-            await("Style section did not open") {
+            await("Theme section did not open") {
                 live.findViewById<TextView>(R.id.settingsTitle).text.toString() ==
-                    live.getString(R.string.section_style)
+                    live.getString(R.string.section_theme)
             }
-            await("Theme row did not take focus in Style") { rowTitle(live.currentFocus) == live.getString(R.string.theme) }
-            runner.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-            await("Themes row did not take focus") { rowTitle(live.currentFocus) == live.getString(R.string.themes) }
+            await("Change theme row did not take focus") { rowTitle(live.currentFocus) == live.getString(R.string.change_theme) }
         }
         fun awaitThemesClosed() {
             await("Previous Themes page did not finish closing") { themesPage == null && live.hasWindowFocus() }
@@ -517,12 +515,12 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             }
         }
         fun awaitThemesRowFocus(why: String) {
-            await("$why: focus is not on the Themes row") {
+            await("$why: focus is not on the Change theme row") {
                 themesPage == null && live.hasWindowFocus() &&
-                    rowTitle(live.currentFocus) == live.getString(R.string.themes)
+                    rowTitle(live.currentFocus) == live.getString(R.string.change_theme)
             }
         }
-        // The real picker path: Settings -> Style -> Themes row -> OK -> move to a theme -> OK. The pref is read from
+        // The real picker path: Settings -> Theme -> Change theme -> OK -> move to a theme -> OK. The pref is read from
         // disk in the change listener, which runs inside the click before Home changes: commit() has written the file by
         // then and apply() has only queued the write, so a commit-to-apply mutation fails the disk assert.
         fun switchViaPicker(expectedPack: String): MainActivity {
@@ -637,7 +635,7 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
         checkBarCueEntry(live, "rail")
 
         switchTo("wall", reopenPackRow = true, restored = {
-            it.findViewById<View>(R.id.settingsScrim).isShown && it.settingsList.indexOfChild(it.currentFocus) == 1
+            it.findViewById<View>(R.id.settingsScrim).isShown && rowTitle(it.currentFocus) == it.getString(R.string.change_theme)
         })
         check(live.homePack.id == "wall") { "Expected wall pack, home is ${live.homePack.id}" }
         check(live.layout.appScroll is ScrollView && live.layout.appScroll !is HorizontalScrollView) {
@@ -647,8 +645,8 @@ class EmulatorUiCheck(private val runner: Instrumentation) {
             live.findViewById<View>(R.id.settingsScrim).isShown
         }
         runner.runOnMainSync {
-            val row = live.settingsList.indexOfChild(live.currentFocus)
-            check(row == 1) { "Settings reopened on row $row, expected Themes row 1" }
+            val row = rowTitle(live.currentFocus)
+            check(row == live.getString(R.string.change_theme)) { "Settings reopened on $row, expected the Change theme row" }
             live.closeLauncherSettings()
             check(live.settingsList.childCount == 0) { "Closed settings kept ${live.settingsList.childCount} rows" }
         }
