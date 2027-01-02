@@ -565,7 +565,10 @@ internal class GlassLayer(context: Context, private val selected: (View) -> Bool
     fun has(test: (View) -> Boolean): Boolean {
         for (t in tiles) {
             val tile = t.view.get() ?: continue
-            if (tile.isShown && generateSequence(tile) { it.parent as? View }.any(test)) return true
+            // A theme asks for each view it moves, on each frame: a plain walk up, and isShown, a second walk, only for a view that passes.
+            var v: View? = tile
+            while (v != null && !test(v)) v = v.parent as? View
+            if (v != null && tile.isShown) return true
         }
         return false
     }
