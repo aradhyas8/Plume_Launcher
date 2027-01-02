@@ -1,11 +1,31 @@
 # Agent instructions
 
-Before changing a theme, a Home component, or shared TV UI:
+## What to read
 
-1. Read `design/DESIGN-SYSTEM.md` for mandatory constraints and recommended standards.
-2. Read `design/COMPONENTS.md` for existing component capabilities and limitations.
+Read only what the task needs. List a document's headings first (`grep -n '^##' <file>`), then read the matching sections, not the whole file.
 
-Keep runtime theme JSON at `app/src/main/assets/themes/<theme-id>/theme.json`. For a new theme, also follow the blueprint workflow in `design/DESIGN-SYSTEM.md`. Do not document proposals as existing capabilities; update `design/COMPONENTS.md` when a component capability changes.
+| Task | Read |
+|---|---|
+| Simple fix, file known | Nothing more: search for the symbol and read the code around it |
+| Bug or change, file not known | The matching row of `design/CODE-MAP.md` |
+| Theme JSON | The Capability index of `design/theme-format.md`, then the sections it names |
+| Home component or shared TV UI | Its section in `design/COMPONENTS.md`; for a visible change also the matching sections of `design/DESIGN-SYSTEM.md`, always §11 (focus) and §14 (remote) |
+| New component, theme key or other engine capability | The Capability index, `design/COMPONENTS.md` §7 and §9, `design/DESIGN-SYSTEM.md` §1 |
+| New theme | The Capability index, `design/DESIGN-SYSTEM.md` §1 to §5, §11, §13, §14 and §16 (blueprint workflow) |
+| CI or test rules | `docs/TESTING-POLICY.md` |
+
+- **Mandatory** rules in `design/DESIGN-SYSTEM.md` apply even when the task does not need the whole document.
+- Do not read `design/archive/`, `design/theme-engine-v2-*.md` or `docs/superpowers/` unless the task is about them. They are history.
+- Do not read a large Kotlin file from start to end. Search first.
+- Check that the checkout is current (`git fetch`, then compare with `origin/main`) before you trust its documents.
+
+## Engine changes
+
+- Before you propose engine code, check that the capability does not exist: the Capability index, then `design/COMPONENTS.md`, then a search for the key in `theme/ThemeSchema.kt`. Name what you checked in the proposal. Prefer a theme JSON solution.
+- A PR that changes a capability updates its document in the same PR: theme keys, values and limits in `design/theme-format.md` (and its Capability index), component behaviour in `design/COMPONENTS.md`, moved or new entry points in `design/CODE-MAP.md`.
+- Write each fact in one document and link to it. Name symbols, not line numbers.
+- Do not document proposals as existing capabilities.
+- Keep runtime theme JSON at `app/src/main/assets/themes/<theme-id>/theme.json`.
 
 ## Pull requests
 

@@ -1,8 +1,7 @@
 # Plume Component Catalogue
 
-Status: reflects `main` after the Rail Playbill PR, 2026-12-16.
-Companion documents: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) and
-[theme-format.md](theme-format.md).
+Companion documents: [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md),
+[theme-format.md](theme-format.md) and [CODE-MAP.md](CODE-MAP.md).
 
 This is the source of truth for what Plume can build today. Where this file and
 the code disagree, the code wins. Update this file when a component capability
@@ -17,14 +16,14 @@ not a parser key and not usable in themes yet.
 
 | Item | Existing capability | Key limits / source |
 |---|---|---|
-| Components | `clock`, `topBar`, `apps`, `cards`, `cue`; at most one of each | `ThemeFile.kt:58,207` |
+| Components | `clock`, `topBar`, `apps`, `cards`, `cue`; at most one of each | `Component` in `theme/Node.kt` |
 | Required | At least one thing that takes focus: `apps`, `cards`, `topBar`, an `action` or a `list` | `ThemeFile.kt` |
-| Layout primitives | `row`, `column`, `stack`, `spacer`; parts `text`, `image`, `shape`, `progress`, `list` (§7.1) | `HomeBuilder.kt:77-145`, `home/Parts.kt` |
-| `show:"down"` | At most one component per theme | `ThemeFile.kt:120-122` |
-| Theme file | UTF-8 JSON object ≤64 KB; depth ≤24; ≤200 nodes outside items after components are expanded, ≤12 in one item, ≤16 nested Views; 1–16 children | `ThemeFile.kt:40-49,61-125,367-377` |
-| Node sizing | `wrap`, `fill`, 0–960 dp; `weight` 1–100; `gap` 0–64 dp on row/column | `ThemeFile.kt:48,216-244,411-429` |
-| Unknown keys / duplicates | Refused with JSON path; duplicate keys refused in tests | `ThemeFile.kt:30-37,397-401` |
-| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); `style.font` can name `.ttf` files for text faces | `Look.kt:24-31,74-104`, `Appearance.kt:64-82`, `ThemeFile.kt` |
+| Layout primitives | `row`, `column`, `stack`, `spacer`; parts `text`, `image`, `shape`, `progress`, `list` (§7.1) | `HomeBuilder.buildNode`, `home/Parts.kt` |
+| `show:"down"` | At most one component per theme | `ThemeFile.kt` |
+| Theme file | UTF-8 JSON object ≤64 KB; depth ≤24; ≤200 nodes outside items after components are expanded, ≤13 in one item, ≤16 nested Views; 1–16 children | `MAX_*` in `ThemeFile.kt` |
+| Node sizing | `wrap`, `fill`, 0–960 dp; `weight` 1–100; `gap` 0–64 dp on row/column | `ThemeFile.kt` `size`, `weight` |
+| Unknown keys / duplicates | Refused with JSON path; duplicate keys refused in tests | `ThemeFile.kt` `keys`, `ThemeSchema.kt` |
+| Colours/glass/fonts | Code/user settings (`lookOf`), not theme keys; a part's own `color` and `fill` are theme keys (§7.1); `style.font` can name `.ttf` files for text faces | `Look.kt` `lookOf`, `Appearance.kt` `applyTheme`, `ThemeFile.kt` |
 
 Live style tokens (all optional; out-of-range numbers clamp):
 
@@ -53,8 +52,8 @@ Bundled pack reference geometry at 960×540 dp:
 - **Supported presentations (existing):** time `38|48|60` sp; faces `light`,
   `bold`, `serif` (digits only; date stays system sans); date + weather on one
   line; optional featured line; weather/featured are `GONE` without data.
-- **Implementation and source:** `home/HomeBuilder.kt:200-242`,
-  `home/Clock.kt:12-31`, `home/Appearance.kt:43-82`. Vertical `LinearLayout`:
+- **Implementation and source:** `HomeBuilder.clockBlock`,
+  `home/Clock.kt`, `home/Appearance.kt` (`clockFace`, `clockSize`). Vertical `LinearLayout`:
   time → date row → featured line; no background, click, or focus.
 - **Preferred/supported dimensions:**
 
@@ -97,8 +96,8 @@ Bundled pack reference geometry at 960×540 dp:
   the bar. It follows the bar's adaptive ink and wallpaper shadow
   (no shadow with `topBar.focus: "solid"`), is not a
   top-bar key, and is not focusable or editable.
-- **Implementation and source:** `HomeBuilder.kt:170-176`,
-  `home/TopRow.kt:39-561`, `home/TopBar.kt:7-44`,
+- **Implementation and source:** `HomeBuilder.componentBlock`,
+  `home/TopRow.kt`, `home/TopBar.kt`,
   `res/layout/home_top_icons.xml`, `res/drawable/ic_vpn.xml`.
 - **Preferred/supported dimensions:**
 
@@ -149,7 +148,7 @@ Bundled pack reference geometry at 960×540 dp:
 theme's own tree, one control, and OK opens the app. `item` is refused with `iconSize`.
 
 Icon styles are user settings: `mono`, `colour`, `banner`, `bannermono`
-(`Tiles.kt:41-49,96-197`). Banner styles use 16:9 app/uploaded/icon-pack art,
+(`home/Tiles.kt`). Banner styles use 16:9 app/uploaded/icon-pack art,
 center-cropped; missing/too-small system banners fall back to the normal tile.
 
 **App groups (`apps.groups`).** A row of 2–6 named groups (`{id,title}`) shows apps in the theme's order, then apps
@@ -184,9 +183,9 @@ width, capped to the column, and rasterizes at that size with the usual banner
 scale (no upward rise in the icon column, so a focused banner clears the gap).
 Artwork precedence and fallbacks are unchanged, and edit, scroll and navigation are
 the existing column behaviour.
-- **Implementation and source:** `HomeBuilder.kt:268-354`,
-  `home/AppRow.kt:53-595`, `home/Tiles.kt:52-359`,
-  `ui/SnapScrollView.kt:20-83`.
+- **Implementation and source:** `HomeBuilder.appsBlock` and
+  `verticalAppsBlock`, `home/AppRow.kt`, `home/Tiles.kt`,
+  `ui/SnapScrollView.kt`.
 - **Preferred/supported dimensions:**
   - Row width: `shareWidth(box, across, gridGap, index)`; leftover px spread so
     a run fills the box exactly and widths differ by ≤1 px.
@@ -291,8 +290,8 @@ interruptible animator, no layout while moving: the panels on the way are laid o
 clipped; at rest each panel is laid out at the width it shows. The selection stays wide when focus leaves and is centred where the row allows.
 Up to five dots below with a sliding indicator; none for one show. Posters use the same cache and loader, decoded
 once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
-- **Implementation and source:** `HomeBuilder.kt:356-379`,
-  `home/WatchRow.kt:93-789`, `home/ShowRows.kt:7-75`, carousel `home/Carousel.kt`.
+- **Implementation and source:** `HomeBuilder.cardsBlock`,
+  `home/WatchRow.kt`, `home/ShowRows.kt`, carousel `home/Carousel.kt`.
 - **Preferred/supported dimensions:**
   - Across = `fitAcross(boxWidth, 180 dp, gridGap, 4)`, clamped 1–4; narrow boxes
     show fewer, larger cards.
@@ -363,7 +362,7 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
   (300–420 dp wide, 144 high, radius 26 dp) with 20 sp title (40 sp scores, 28 sp under 396 dp,
   62 sp timer), 15 sp detail, marks, seek bar, action buttons; peek without
   focus for alerts; `GONE` when empty or disabled.
-- **Implementation and source:** `HomeBuilder.kt:183-191`,
+- **Implementation and source:** `HomeBuilder.componentBlock`,
   `res/layout/cue_body.xml`, `cue/CueView.kt`, `cue/CueViews.kt`, `cue/Cue.kt`,
   `cue/CueSports.kt` (two-team score fields). Solid `GradientDrawable`,
   `ClipDrawable` timer fill and elevation shadow; ignores Glass, theme ink and
@@ -425,8 +424,8 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 | `stack` | `FrameLayout` (overlap) | 1–16 | Any; child gravity applies |
 | `spacer` | Plain `View` | None | Weight or main-axis dp, not both; no stack |
 
-- **Implementation and source:** `HomeBuilder.kt:77-145`, `Node.kt:16-110`,
-  `ThemeFile.kt:171-264`. Containers never clip; scrollers clip themselves.
+- **Implementation and source:** `HomeBuilder.buildNode` and
+  `layoutParams`, `theme/Node.kt`, `theme/ThemeFile.kt`. Containers never clip; scrollers clip themselves.
   `gap` uses a middle divider so GONE children leave no extra gap.
 - **Preferred/supported dimensions:** root fills screen with id `content`;
   margin/padding scalar or `[top,start,bottom,end]` 0–960 dp; `gap` 0–64 dp;
@@ -453,8 +452,9 @@ once at the wide panel's art width (RGB_565) and centre-cropped for both shapes.
 
 ### 7.1 Parts, `use`, states and settings
 
-A theme file can define its own components from five parts and reuse them. The Home of Classic, Rail, Reel and Wall
-builds none of this (`MainActivity.parts` stays null). Keys and rules: `design/theme-format.md` §10–§16.
+A theme file can define its own components from five parts and reuse them. Classic
+is built with them. Rail, Reel and Wall use none, so `MainActivity.parts` stays null for those three
+(`Pack.custom` is false). Keys and rules: `design/theme-format.md` §10–§20.
 
 | Part | Shows | Takes focus |
 |---|---|---|
@@ -537,7 +537,7 @@ These reuse the look/glass system but are not placed or sized by the theme.
 |---|---|---|---|
 | **All Apps** | `allapps/AllApps.kt`, `allapps/EdgeScroll.kt`, `activity_main.xml` | Overlay ScrollView padding 48/28 dp; 20 sp title; columns `fitAcross(box,130 dp,gridGap,8)` (6 at 960 dp/gap16; 8 at 1280 dp); 76 dp labeled tiles; gap from `gridGap`; header actions with a **Recent apps** shortcut (opens Recent apps) and optional mobile-apps switch; transparent with glass else ground. With `style.allApps.view: "sheet"` (read by the sheet background, the parent's margins and outline): floating sheet radius 34 dp, margins 48/27/48/27 dp, padding 24/18/24/24 dp, transparent background, title sans-serif-medium, scroller edge 14 dp; `style.allApps.item` draws each app like an app item (tag = package, banner at the cell's width, height own dp else 76 dp); `style.allApps.columns` 1–8 gives the grid that many columns in a sheet or with an item, works without an item in a sheet; without it the grid fits to the item's own width when fixed, else 130 dp, up to 8; Back closes and restores Home; opening from Home raises the sheet 32 dp over 220 ms after its first draw, and closing settles Home from 20 dp over 180 ms, with animations on. `style.allApps.open: "down"` opens All apps in the same column only after app navigation declines Down on the last line, returns to the source app on Back or Up at the top, and consumes held-key repeats across the boundary until release | Padding, 130 dp min column, 20 sp title are fixed; grid only, no dedicated empty copy; Back from Recent apps opened by the shortcut returns to All Apps with that shortcut focused; sheet has fixed radius/margins/title face; drawer items are released when the grid is emptied or All apps closes |
 | **Recent Apps** | `allapps/RecentApps.kt`, `RecentWindows.kt` | Window width `min(45% container, 80% height)`; height 44 dp bar + `(width−16) × 9/16` + inset; side scale 0.78; gap `gridGap`; 300 ms glide; Clear all pill | Fixed formulas/scale; bare-wallpaper title; no theme keys; Back returns to All Apps when opened from its shortcut, else to the previous screen |
-| **Launcher Settings** | `activity_main.xml:100-167`, `settings/` | Fixed 440 dp panel over `#99000000` scrim; padding 28/32/40/24; one text edge 44 dp in and one arrow column; 24 sp title; rows 56/68 dp min, title 16 sp, value 15 sp, icon 24 dp; help max 3 lines; focus plate fade 140 ms. The list (`ui/PanelScrollView.kt`) has no scrollbar: rows dissolve over 28 dp where they leave it, and going up a group title stays with its row. The focused row's plate (`panelPlate()`) is 2.4–3.1:1 against a dark panel and 1.3–2:1 against a light one; menus and dialogs keep `plate()` | Fixed width/type/padding; `style.settings.focus`: `solid` gives a named focused row a white plate with dark ink in dark mode and a `#1D1F23` plate with light ink in light mode; `white` gives a white plate with dark ink in both modes; both remove the text shadow, lift 1.03× in the list, and apply to named rows in menus and dialogs too. A row can be dimmed and made non-actionable with `RowStyle(enabled = false)` (used by Keep-one while shuffle runs) |
+| **Launcher Settings** | `activity_main.xml` (`settingsScrim`), `settings/` | Fixed 440 dp panel over `#99000000` scrim; padding 28/32/40/24; one text edge 44 dp in and one arrow column; 24 sp title; rows 56/68 dp min, title 16 sp, value 15 sp, icon 24 dp; help max 3 lines; focus plate fade 140 ms. The list (`ui/PanelScrollView.kt`) has no scrollbar: rows dissolve over 28 dp where they leave it, and going up a group title stays with its row. The focused row's plate (`panelPlate()`) is 2.4–3.1:1 against a dark panel and 1.3–2:1 against a light one; menus and dialogs keep `plate()` | Fixed width/type/padding; `style.settings.focus`: `solid` gives a named focused row a white plate with dark ink in dark mode and a `#1D1F23` plate with light ink in light mode; `white` gives a white plate with dark ink in both modes; both remove the text shadow, lift 1.03× in the list, and apply to named rows in menus and dialogs too. A row can be dimmed and made non-actionable with `RowStyle(enabled = false)` (used by Keep-one while shuffle runs) |
 | **Themes page** | `settings/ThemeGallery.kt` | Full-screen dialog opened by **Style → Themes**: 4 pictures across (16:9, `preview.webp` of the theme, read at the size of its place; at most 8 KB each for bundled ones) with the name below; 32 sp title; names 16 sp. Focus starts on the theme in use; the focused picture grows 1.14× and lifts, with no ring; a check marks the theme in use. OK uses a theme (Home is built again on the same screen, with focus where it was; a new Activity only when that fails); OK on the one in use and Back only close it. A build with a Premium server has a **Premium** button at the end of the heading line; Up from the first row reaches it. Pictures decode off the UI thread and are released on close; the dialog closes when its Activity is destroyed | Valid packs only, bundled and installed; the list is read off the UI thread before the page opens. An installed theme that is not in use is read from its newest release, the one in use stays on its release until Home starts again; a release that does not read gives way to the older one (theme-format.md §8). A theme that no longer reads when it is chosen changes nothing. A missing picture leaves the empty card with its name. Home closes the page with the panel |
 | **Premium page** | `settings/PremiumPage.kt`, `PremiumClient.kt`, `TvSecret.kt` | Same full-screen page as Themes (`fullPage()`), its content centred in height: 32 sp title, 18 sp lines, 48 dp buttons (`pageButton()`, a plate that fills on focus). To connect it shows a QR code of up to 300 dp beside the address and the 8 letters (44 sp), and asks the server every 5 s until the code runs out (15 minutes). Then it installs the themes of the account one by one and says how many went in, with **Choose a theme** and **Check for new themes** or **Try again**. Every other state is one sentence and one button. Back and Home close it | Only in a build with `-PpremiumUrl` (https in a release) and `-PpremiumKeys`; a debug build asks the emulator's host. All work is on one thread that starts with the page and ends with it: Home does nothing for Premium. The TV's secret is encrypted with an Android Keystore key, or lies plain in the app's private folder where the Keystore is broken; it is not in backups. An account that no longer has this TV (401) makes it a new TV. What is installed stays, whatever the server says |
 | **Menus / popup / hold** | `home/HoldMenus.kt` (`popupMenu`, `holdMenu`, `menuBeside`), `settings/Rows.kt` | Glass radius 14 dp or solid radius 12 dp; padding 6 dp; row min height 40 dp; width `[anchor, max(anchor, 360)]` (with `style.menus: beside`, the rows up to 360 dp); `beside` puts it above a small item, beside a wider or blocked one, or under/over/at its foot, mirroring the side order in RTL (`menuBeside`); in themes built from parts, app, show and control menu rows have icons (themes without parts keep plain rows); first row focused; anchored 8 dp above/below; Back/outside dismisses | 40 dp rows below 48 dp target; top-bar edit tray separate (min 360 dp); not layout nodes |

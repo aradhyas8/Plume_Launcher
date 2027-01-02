@@ -5,6 +5,44 @@ The author reference for a Plume theme pack. It describes what the parser in
 `design/theme-engine-v2-plan.md` §4; where this file and the code disagree, the code wins and this file
 is the bug.
 
+## Capability index
+
+Look here first: what you need may exist. Details and limits are in the section named.
+
+| I need | Use | Section |
+|---|---|---|
+| Place, size, overlap or space nodes | `row`, `column`, `stack`, `spacer`, `weight`, `gap`, `margin`, `gravity` | §3 |
+| Plume's clock, top bar, apps, shows or Cue | `component`: `clock`, `topBar`, `apps`, `cards`, `cue` | §4 |
+| Apps as a row, column, grid, icon column, pages or named groups | `apps` `items`, `columns`, `iconSize`, `paged`, `maxRows`, `groups` | §4 |
+| Every app on Home, after the user's own | `apps.all` | §4 |
+| Shows as a row, carousel or stacked layers | `cards` `view`, `items: "layers"`, `loop`, `axis` | §4, §19 |
+| Shows that appear on Down | `cards.show: "down"` | §4, §7 |
+| The show's picture as wallpaper | `cards.cover`, `coverCrop` | §4 |
+| My own look for an app or a show | `apps.item`, `cards.item`; for All apps `style.allApps.item` | §13.4, §13.5, §6 |
+| My own text, picture, shape, bar or ring | parts `text`, `image`, `shape`, `progress` | §13 |
+| A list of inputs, controls, shows or show lists | part `list` with `source` | §13 |
+| A button | `action` on a part, row, column or stack; spoken name in `label` | §13.1, §16 |
+| Time, weather, timer, music, network, counts, selected show | live values, `{clock.time}` | §14 |
+| Start a timer, control music, open a Plume page | actions | §16 |
+| Blur, fade or mask a picture | `blur`, `fade`, `mask` | §13.2 |
+| Text that reads on any wallpaper, one colour for a group | `ink`, `onInk`, `onGlass`, `accent`, `inkFrom` | §13.3, §13 |
+| Content behind a skyline | `behindWallpaper` | §13.1 |
+| A pop-up area on Home | `panel`, `open:<name>`, `close` | §20 |
+| Animate a change, an entry or an exit | `motion`, `motions`, `enter`, `exit` | §18 |
+| Change the look on focus, selection, dark mode or a live value | `when` | §15 |
+| A theme setting the user can change | `states` with `setting` | §11 |
+| React to a Plume setting | `states` with `from` | §11 |
+| Follow where focus is | `states` with `focus: true` | §11 |
+| Stop the user from changing a property | `lock` | §5 |
+| Choose where focus starts | `start` | §2 |
+| Reuse a block | `components`, `use`, `params` | §12 |
+| Translated texts | `strings`, `@name` | §10 |
+| Sizes, gaps, corners, focus lift, fonts | `style.type`, `space`, `shape`, `focus`, `font` | §6 |
+| Look of settings, hold menus and All apps | `style.settings`, `style.menus`, `style.allApps` | §6 |
+| Limits on size and count | the limits table | §2 |
+
+What the engine cannot do is under Limitations in [COMPONENTS.md](COMPONENTS.md) §7. If nothing fits, follow its §9.
+
 ## 1. Where a theme lives
 
 - One folder per theme: `app/src/main/assets/themes/<id>/theme.json`. An installed theme has the same files in one signed package (`theme/ThemePackage.kt`), installed by the Premium page from the configured server. Bundled packs are always read from the APK.
@@ -304,7 +342,7 @@ reachable:
 6. When none of an installed theme's files read, for example on a new TV after a restored backup, Classic is shown with one
    message. The stored choice and settings stay, and are used when the theme is installed.
 
-The top bar always keeps its Plume icon, so the three bundled packs never reach rule 2; it exists for
+The top bar always keeps its Plume icon, so the bundled packs never reach rule 2; it exists for
 packs without a `topBar`.
 
 ## 9. The bundled packs
@@ -782,4 +820,4 @@ A row, column or stack with `panel: "<name>"` is hidden until the action `open:<
 - `EmulatorUiCheck.checkPackNav` checks geometry, reachability within 6 keys, no dead key and the hold-menu
   Settings entry for each bundled non-Classic pack.
 - `ThemeFocusCheck` (emulator) builds Harbor: states that follow focus, two nodes that hide each other, the apps built again, rapid keys during a page slide, the two-size title (also at font scale 1.3), `openPower`, the app's own icon in greyscale style, an idle Home, five recreations, and every control reached with no overlap at 960 x 540 dp and 1280 x 720 dp.
-- Bundled assets stay under 8 KB in total.
+- Bundled theme files: Classic stays under 60 KB, the others under 8 KB in total.
