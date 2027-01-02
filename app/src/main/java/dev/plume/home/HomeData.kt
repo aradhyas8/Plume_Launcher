@@ -105,7 +105,7 @@ internal class HomeData(val a: MainActivity, val used: Set<String>) {
     fun changed(groups: Array<out String>): Set<String> {
         val now = System.currentTimeMillis() // one time for all, or the hour and the minute could be from two minutes
         val names = used.filterTo(HashSet()) { name ->
-            if (name.substringBefore('.') !in groups) return@filterTo false
+            if (groups.none { name.startsWith(it) && (name.length == it.length || name[it.length] == '.') }) return@filterTo false
             val next = read(name, now)
             (name !in last || last[name] != next).also { last[name] = next }
         }

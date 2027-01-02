@@ -149,7 +149,8 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
     private fun entries(): List<Entry> = when (source) {
         Source.SHOWS -> a.homeCards.run {
             window = showWindow(selected, watchList.size, window)
-            watchList.slice(window).map { Entry(a.cardKey(it), "${it.title}/${it.sub}/${it.progress}/${it.picture}/${cwColour()}", { values(it) }) }
+            val colour = cwColour()
+            watchList.slice(window).map { Entry(a.cardKey(it), "${it.title}/${it.sub}/${it.progress}/${it.picture}/$colour", { values(it) }) }
         }
         Source.LISTS -> a.homeCards.run {
             cardSources.map { list ->
@@ -280,7 +281,10 @@ internal class ItemList(val a: MainActivity, val parts: Parts, val node: Node, v
         val before = selectedKey
         selectedKey = itemKey
         // Also when it is hidden: a rule on `selected` may have hidden it, and it shows again now.
-        for (v in roots()) if (keyOf(v) == before) parts.itemFocus(v, a.showsFocus(v), false) else if (keyOf(v) == itemKey) parts.itemFocus(v, a.showsFocus(v), true)
+        for (v in roots()) when (keyOf(v)) {
+            before -> parts.itemFocus(v, a.showsFocus(v), false)
+            itemKey -> parts.itemFocus(v, a.showsFocus(v), true)
+        }
         parts.changed(group)
     }
 
